@@ -7,15 +7,108 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2/dist/leaflet-geoman.css">
 <style>
-  html, body { margin:0; height:100%; font-family:sans-serif; }
-  #map { height:100%; }
-  #bar { position:absolute; top:10px; right:10px; z-index:1000; display:flex; gap:6px; flex-wrap:wrap;
-         background:#fff; padding:8px; border-radius:8px; box-shadow:0 1px 4px rgba(0,0,0,.3); }
-  #bar button, #bar label { font-size:14px; padding:6px 10px; border:1px solid #ccc;
-         border-radius:6px; background:#f7f7f7; cursor:pointer; }
+  :root {
+    --panel-bg: rgba(255, 255, 255, 0.94);
+    --panel-border: rgba(0, 0, 0, 0.08);
+    --primary: #1d4ed8;
+    --primary-soft: #e0ebff;
+    --text: #1f2937;
+    --muted: #6b7280;
+  }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    font-family: Arial, Helvetica, sans-serif;
+    color: var(--text);
+    background: #f3f4f6;
+  }
+
+  #map {
+    height: 100%;
+    width: 100%;
+  }
+
+  #bar {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 1000;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    background: var(--panel-bg);
+    padding: 10px 12px;
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  }
+
+  #bar button, #bar label {
+    font-size: 14px;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    color: var(--text);
+    transition: all 0.15s ease;
+  }
+
+  #bar button:hover, #bar label:hover {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+  }
+
+  .map-title {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    z-index: 1000;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    padding: 12px 14px;
+    max-width: min(320px, calc(100vw - 32px));
+  }
+
+  .map-title h1 {
+    margin: 0 0 4px;
+    font-size: 1.1rem;
+  }
+
+  .map-title p {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  @media (max-width: 640px) {
+    #bar {
+      left: 14px;
+      right: 14px;
+      top: auto;
+      bottom: 14px;
+      justify-content: space-between;
+    }
+
+    .map-title {
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      max-width: none;
+    }
+  }
 </style>
 </head>
 <body>
+<div class="map-title">
+  <h1>MapTHis316</h1>
+  <p>Draw, import, and export KML overlays for your personal map projects.</p>
+</div>
 <div id="bar">
   <button id="locate">📍 Me</button>
   <button id="export">Export KML</button>
@@ -32,13 +125,15 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: '© OpenStreetMap contributors'
 }).addTo(map);
 
+L.control.scale({ position: 'bottomleft', metric: true, imperial: true }).addTo(map);
+
 const esc = s => String(s).replace(/[<>&'"]/g, c =>
   ({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c]));
 
 // Everything you draw lives in this group
 const drawn = L.featureGroup().addTo(map);
 map.pm.addControls({ position:'topleft', drawCircle:false, drawCircleMarker:false,
-                     drawText:false, cutPolygon:false });
+                      drawText:false, cutPolygon:false });
 map.pm.setGlobalOptions({ layerGroup: drawn });
 
 const save = () => localStorage.setItem('myMap', JSON.stringify(drawn.toGeoJSON()));
