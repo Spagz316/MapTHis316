@@ -1,121 +1,129 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>My KML Map</title>
+<title>MapTHis316</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2/dist/leaflet-geoman.css">
 <style>
   :root {
-    --panel-bg: rgba(255, 255, 255, 0.94);
-    --panel-border: rgba(0, 0, 0, 0.08);
-    --primary: #1d4ed8;
-    --primary-soft: #e0ebff;
-    --text: #1f2937;
-    --muted: #6b7280;
+    color-scheme: light;
+    --ink: #202124;
+    --muted: #5f6368;
+    --blue: #1a73e8;
+    --line: #dadce0;
+    --surface: #fff;
+    --shadow: 0 2px 6px rgba(60, 64, 67, .18), 0 1px 2px rgba(60, 64, 67, .10);
   }
 
-  html, body {
-    margin: 0;
-    height: 100%;
-    font-family: Arial, Helvetica, sans-serif;
-    color: var(--text);
-    background: #f3f4f6;
-  }
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; font-family: Arial, Helvetica, sans-serif; color: var(--ink); }
+  body { overflow: hidden; }
+  #map { position: absolute; inset: 0; z-index: 0; background: #e8eaed; }
 
-  #map {
-    height: 100%;
-    width: 100%;
-  }
-
-  #bar {
+  .search-card {
     position: absolute;
-    top: 14px;
-    right: 14px;
     z-index: 1000;
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    background: var(--panel-bg);
-    padding: 10px 12px;
-    border: 1px solid var(--panel-border);
-    border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  }
-
-  #bar button, #bar label {
-    font-size: 14px;
-    padding: 8px 12px;
-    border: 1px solid #d1d5db;
+    top: 16px;
+    left: 16px;
+    width: min(440px, calc(100vw - 32px));
+    background: var(--surface);
     border-radius: 8px;
-    background: #fff;
-    cursor: pointer;
-    color: var(--text);
-    transition: all 0.15s ease;
+    box-shadow: var(--shadow);
+    overflow: hidden;
   }
 
-  #bar button:hover, #bar label:hover {
-    background: var(--primary-soft);
-    border-color: var(--primary);
+  .search-row { min-height: 60px; display: flex; align-items: center; padding: 0 8px 0 18px; gap: 12px; }
+  .brand-mark { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; color: var(--blue); }
+  .brand-mark svg { width: 27px; height: 27px; }
+  .search-form { display: flex; align-items: center; flex: 1; min-width: 0; }
+  #map-search {
+    width: 100%; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent;
+    font-size: 16px; color: var(--ink);
+  }
+  #map-search::placeholder { color: var(--muted); opacity: 1; }
+  .search-submit, .menu-button {
+    width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .search-submit:hover, .menu-button:hover { background: #f1f3f4; color: var(--blue); }
+  .search-submit svg, .menu-button svg { width: 21px; height: 21px; }
+  .search-divider { height: 30px; border-left: 1px solid var(--line); }
+
+  .tool-row {
+    display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 14px;
+    scrollbar-width: none;
+  }
+  .tool-row::-webkit-scrollbar { display: none; }
+  .tool-button, .import-label {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 36px; padding: 0 13px; border: 1px solid var(--line); border-radius: 18px;
+    background: var(--surface); color: #3c4043; font-size: 13px; font-weight: 500;
+    white-space: nowrap; cursor: pointer; transition: background .15s, box-shadow .15s, border-color .15s;
+  }
+  .tool-button:hover, .import-label:hover { background: #f8f9fa; box-shadow: 0 1px 2px rgba(60, 64, 67, .2); }
+  .tool-button svg, .import-label svg { width: 17px; height: 17px; color: var(--blue); }
+  #clear { color: #5f6368; }
+  #clear svg { color: #5f6368; }
+  #import { display: none; }
+
+  .map-hint {
+    position: absolute; z-index: 500; left: 16px; bottom: 24px; padding: 8px 12px;
+    border-radius: 6px; background: rgba(255,255,255,.94); box-shadow: var(--shadow);
+    color: var(--muted); font-size: 12px;
   }
 
-  .map-title {
-    position: absolute;
-    top: 14px;
-    left: 14px;
-    z-index: 1000;
-    background: var(--panel-bg);
-    border: 1px solid var(--panel-border);
-    border-radius: 12px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-    padding: 12px 14px;
-    max-width: min(320px, calc(100vw - 32px));
-  }
+  .leaflet-control-zoom a, .leaflet-bar a { color: #3c4043 !important; }
+  .leaflet-bar { border: 0 !important; border-radius: 8px !important; box-shadow: var(--shadow) !important; overflow: hidden; }
+  .leaflet-bar a { border-bottom: 1px solid #e8eaed !important; }
+  .leaflet-control-attribution { background: rgba(255,255,255,.8) !important; }
 
-  .map-title h1 {
-    margin: 0 0 4px;
-    font-size: 1.1rem;
-  }
-
-  .map-title p {
-    margin: 0;
-    font-size: 0.8rem;
-    color: var(--muted);
-    line-height: 1.4;
-  }
-
-  @media (max-width: 640px) {
-    #bar {
-      left: 14px;
-      right: 14px;
-      top: auto;
-      bottom: 14px;
-      justify-content: space-between;
-    }
-
-    .map-title {
-      top: 14px;
-      left: 14px;
-      right: 14px;
-      max-width: none;
-    }
+  @media (max-width: 600px) {
+    .search-card { top: 10px; left: 10px; width: calc(100vw - 20px); }
+    .search-row { min-height: 54px; padding-left: 12px; gap: 8px; }
+    .tool-row { padding: 0 12px 12px; gap: 6px; }
+    .tool-button, .import-label { min-height: 34px; padding: 0 11px; }
+    .map-hint { left: 10px; bottom: 18px; }
+    .leaflet-top.leaflet-left { top: 125px; }
   }
 </style>
 </head>
 <body>
-<div class="map-title">
-  <h1>MapTHis316</h1>
-  <p>Draw, import, and export KML overlays for your personal map projects.</p>
+<div class="search-card" role="region" aria-label="Map tools">
+  <div class="search-row">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg>
+    </div>
+    <form class="search-form" id="search-form" role="search">
+      <input id="map-search" type="search" placeholder="Search saved places" aria-label="Search saved places" autocomplete="off">
+      <button class="search-submit" type="submit" aria-label="Search map" title="Search saved places">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <span class="search-divider" aria-hidden="true"></span>
+    <button class="menu-button" id="locate" type="button" aria-label="Show my location" title="Show my location">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="tool-row" aria-label="Map actions">
+    <button class="tool-button" id="export" type="button" title="Download your map as a KML file">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Export
+    </button>
+    <label class="import-label" for="import" title="Load a KML file">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Import KML
+    </label>
+    <input type="file" id="import" accept=".kml">
+    <button class="tool-button" id="clear" type="button" title="Remove all saved map features">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Clear map
+    </button>
+  </div>
 </div>
-<div id="bar">
-  <button id="locate">📍 Me</button>
-  <button id="export">Export KML</button>
-  <label>Import KML<input type="file" id="import" accept=".kml" hidden></label>
-  <button id="clear">Clear</button>
-</div>
-<div id="map"></div>
+<div class="map-hint">Draw or edit features with the map tools</div>
+<div id="map" aria-label="Interactive map"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2/dist/leaflet-geoman.js"></script>
@@ -127,7 +135,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 
 L.control.scale({ position: 'bottomleft', metric: true, imperial: true }).addTo(map);
 
-const esc = s => String(s).replace(/[<>&'"]/g, c =>
+const esc = s => String(s).replace(/[<>&'\"]/g, c =>
   ({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c]));
 
 // Everything you draw lives in this group
@@ -151,6 +159,21 @@ const zoomToAll = () => { if (drawn.getLayers().length) map.fitBounds(drawn.getB
 // Restore saved map
 const saved = localStorage.getItem('myMap');
 if (saved) { load(JSON.parse(saved)); zoomToAll(); }
+
+// Search saved feature names and notes without sending queries to an external service.
+document.getElementById('search-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const query = document.getElementById('map-search').value.trim().toLocaleLowerCase();
+  if (!query) { zoomToAll(); return; }
+  const match = drawn.getLayers().find(layer => {
+    const properties = layer.feature?.properties || {};
+    return `${properties.name || ''} ${properties.desc || ''}`.toLocaleLowerCase().includes(query);
+  });
+  if (!match) { alert('No saved places match that search.'); return; }
+  if (match.getBounds) map.fitBounds(match.getBounds(), { maxZoom: 16 });
+  else map.setView(match.getLatLng(), 16);
+  if (match.openPopup) match.openPopup();
+});
 
 // New shape drawn → ask for name and notes
 map.on('pm:create', e => {
@@ -200,7 +223,7 @@ document.getElementById('import').onchange = async e => {
 
 // Show my location
 document.getElementById('locate').onclick = () => map.locate({ setView:true, maxZoom:16 });
-map.on('locationfound', e => L.circleMarker(e.latlng, { radius:8, pmIgnore:true }).addTo(map));
+map.on('locationfound', e => L.circleMarker(e.latlng, { radius:8, color:'#1a73e8', fillColor:'#1a73e8', fillOpacity:.9, weight:3, pmIgnore:true }).addTo(map));
 map.on('locationerror', e => alert('Location unavailable: ' + e.message));
 
 // Clear everything
