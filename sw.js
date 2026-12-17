@@ -1,0 +1,43 @@
+// MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
+const SHELL = 'mapthis316-shell-v1', TILES = 'mapthis316-tiles';
+const LIBS = [
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+  'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.css',
+  'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.js',
+  'https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css',
+  'https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js'
+];
+const TILE_HOSTS = /(^|\.)(tile\.openstreetmap\.org|tile\.opentopomap\.org)$/;
+const tileKey = url => url.replace(/\/\/[a-c]\./, '//');
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', './index.html', ...LIBS]).catch(() => { })).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('mapthis316-shell-') && k !== SHELL).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  // the page itself: newest copy when online, kept copy when not
+  if (req.mode === 'navigate') {
+    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(SHELL).then(c => c.put('./index.html', copy)); return r; })
+      .catch(() => caches.match('./index.html').then(r => r || caches.match('./'))));
+    return;
+  }
+  // map libraries: kept copy first
+  if (url.hostname === 'unpkg.com' || url.hostname === 'cdn.jsdelivr.net') {
+    e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
+      if (r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); }
+      return r;
+    })));
+    return;
+  }
+  // map tiles kept for offline use
+  if (TILE_HOSTS.test(url.hostname)) {
+    e.respondWith(caches.open(TILES).then(c => c.match(tileKey(req.url))).then(hit => hit || fetch(req)));
+  }
+});
