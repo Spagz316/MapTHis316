@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MapTHis316</title>
+<meta name="claude:search" content="A personal map page built on Leaflet where you draw points, lines and areas on a street map, name them, pick a colour, search your saved places and keep them in the browser. It imports and exports KML files, like a lightweight Google My Maps or Google Earth placemark editor, and can show your current location.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.css">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #202124;
+    --muted: #5f6368;
+    --blue: #1a73e8;
+    --line: #dadce0;
+    --surface: #fff;
+    --shadow: 0 2px 6px rgba(60, 64, 67, .18), 0 1px 2px rgba(60, 64, 67, .10);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; margin: 0; font-family: Arial, Helvetica, sans-serif; color: var(--ink); }
+  body { overflow: hidden; }
+  #map { position: absolute; inset: 0; z-index: 0; background: #e8eaed; }
+
+  .search-card {
+    position: absolute;
+    z-index: 1000;
+    top: 16px;
+    left: 16px;
+    width: min(600px, calc(100vw - 32px));
+    background: var(--surface);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .search-row { min-height: 60px; display: flex; align-items: center; padding: 0 8px 0 18px; gap: 12px; }
+  .brand-mark { width: 30px; height: 30px; flex: 0 0 30px; display: grid; place-items: center; color: var(--blue); }
+  .brand-mark svg { width: 27px; height: 27px; }
+  .search-form { display: flex; align-items: center; flex: 1; min-width: 0; }
+  #map-search {
+    width: 100%; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent;
+    font-size: 16px; color: var(--ink);
+  }
+  #map-search::placeholder { color: var(--muted); opacity: 1; }
+  .search-submit, .menu-button {
+    width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .search-submit:hover, .menu-button:hover { background: #f1f3f4; color: var(--blue); }
+  .search-submit svg, .menu-button svg { width: 21px; height: 21px; }
+  .search-divider { height: 30px; border-left: 1px solid var(--line); }
+
+  .tool-row {
+    display: flex; gap: 8px; overflow-x: auto; padding: 0 16px 14px;
+    scrollbar-width: none;
+  }
+  .tool-row::-webkit-scrollbar { display: none; }
+  .tool-button, .import-label {
+    flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 36px; padding: 0 13px; border: 1px solid var(--line); border-radius: 18px;
+    background: var(--surface); color: #3c4043; font-size: 13px; font-weight: 500;
+    white-space: nowrap; cursor: pointer; transition: background .15s, box-shadow .15s, border-color .15s;
+  }
+  .tool-button:hover, .import-label:hover { background: #f8f9fa; box-shadow: 0 1px 2px rgba(60, 64, 67, .2); }
+  .tool-button svg, .import-label svg { width: 17px; height: 17px; color: var(--blue); }
+  #clear { color: #5f6368; }
+  #clear svg { color: #5f6368; }
+  #import { display: none; }
+
+  .map-hint {
+    position: absolute; z-index: 500; left: 16px; bottom: 52px; padding: 8px 12px;
+    border-radius: 6px; background: rgba(255,255,255,.94); box-shadow: var(--shadow);
+    color: var(--muted); font-size: 12px;
+  }
+
+  .leaflet-control-zoom a, .leaflet-bar a { color: #3c4043 !important; }
+  .leaflet-bar { border: 0 !important; border-radius: 8px !important; box-shadow: var(--shadow) !important; overflow: hidden; }
+  .leaflet-bar a { border-bottom: 1px solid #e8eaed !important; }
+  .leaflet-control-attribution { background: rgba(255,255,255,.8) !important; }
+
+  @media (max-width: 600px) {
+    .search-card { top: 10px; left: 10px; width: calc(100vw - 20px); }
+    .search-row { min-height: 54px; padding-left: 12px; gap: 8px; }
+    .tool-row { padding: 0 12px 12px; gap: 6px; }
+    .tool-button, .import-label { min-height: 34px; padding: 0 11px; }
+    .map-hint { left: 10px; bottom: 48px; }
+  }
+
+  #colors { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; padding: 0 4px; }
+  .sw { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #9aa0a6; cursor: pointer; padding: 0; flex: 0 0 auto; }
+  .sw[aria-checked="true"] { box-shadow: 0 0 0 3px var(--ink); }
+  .sw:focus-visible, .tool-button:focus-visible, .menu-button:focus-visible, .search-submit:focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }
+  .tool-row { padding-top: 3px; flex-wrap: wrap; overflow: visible; }
+  .leaflet-top.leaflet-left { top: 140px; }
+  #note { position: absolute; left: 50%; transform: translateX(-50%); bottom: 96px; z-index: 1001; width: max-content; max-width: min(92%, 460px);
+          background: #fff8d6; border: 1px solid #e0c96a; border-radius: 8px; padding: 8px 12px; font-size: 13px; box-shadow: var(--shadow); }
+  #toast { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); z-index: 1002; background: rgba(32,33,36,.9); color: #fff;
+           padding: 10px 14px; border-radius: 8px; max-width: 80%; text-align: center; pointer-events: none; opacity: 0; transition: opacity .2s; font-size: 14px; }
+  #toast.on { opacity: 1; }
+  dialog { border: 0; border-radius: 12px; padding: 18px; width: min(92vw, 380px); box-shadow: 0 6px 30px rgba(0,0,0,.35); color: var(--ink); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h2 { margin: 0 0 12px; font-size: 18px; }
+  dialog label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  dialog input[type=text], dialog textarea { width: 100%; font: inherit; font-size: 16px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+  dialog textarea { min-height: 70px; resize: vertical; }
+  dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  dialog .row button { font: inherit; min-height: 40px; padding: 6px 14px; border-radius: 20px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  dialog .row button.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  dialog .row button.danger { background: #c5221f; border-color: #c5221f; color: #fff; }
+  .pop b { display: block; font-size: 14px; }
+  .pop p { margin: 4px 0 8px; white-space: pre-wrap; }
+  .pop button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 14px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  .pin { background: none; border: 0; }
+  .me-dot { background: var(--blue); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.3); }
+</style>
+</head>
+<body>
+<div class="search-card" role="region" aria-label="Map tools">
+  <div class="search-row">
+    <div class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg>
+    </div>
+    <form class="search-form" id="search-form" role="search">
+      <input id="map-search" type="search" placeholder="Search saved places" aria-label="Search saved places" autocomplete="off">
+      <button class="search-submit" type="submit" aria-label="Search map" title="Search saved places">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </form>
+    <span class="search-divider" aria-hidden="true"></span>
+    <button class="menu-button" id="locate" type="button" aria-label="Show my location" title="Show my location">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div class="tool-row" aria-label="Map actions">
+    <div id="colors" role="radiogroup" aria-label="Colour for new shapes"></div>
+    <button class="tool-button" id="export" type="button" title="Download your map as a KML file">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Export
+    </button>
+    <label class="import-label" for="import" title="Load a KML file">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Import KML
+    </label>
+    <input type="file" id="import" accept=".kml">
+    <button class="tool-button" id="clear" type="button" title="Remove all saved map features">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Clear map
+    </button>
+  </div>
+</div>
+<div class="map-hint">Draw or edit features with the map tools</div>
+<div id="map" aria-label="Interactive map"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.js"></script>
+<script>
+{
+const COLORS = ['#3388ff', '#e53935', '#2e7d32', '#f9a825', '#8e24aa', '#212121'];
+const DEFAULT = COLORS[0];
+const KEY = 'myMap', COLOR_KEY = 'myMapColor';
+const inClaude = !!window.claude;
+
+// ---------- small helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[<>&'"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c]));
+const okColor = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : DEFAULT;
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
+};
+let toastTimer;
+function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
+}
+
+// In-page dialog (browser prompt/confirm don't work everywhere, and are clumsy on phones)
+const dlg = $('dlg'), form = $('dlgForm');
+function openDialog(html, onOpen) {
+  form.innerHTML = html;
+  return new Promise(resolve => {
+    dlg.onclose = () => resolve(dlg.returnValue);
+    dlg.returnValue = '';
+    dlg.showModal();
+    onOpen && onOpen();
+  });
+}
+async function confirmBox(text, okLabel = 'OK', danger = false) {
+  const r = await openDialog(`<h2>${esc(text)}</h2>
+    <div class="row"><button value="no">Cancel</button><button value="yes" class="${danger ? 'danger' : 'primary'}">${esc(okLabel)}</button></div>`);
+  return r === 'yes';
+}
+async function editBox(title, props) {
+  const r = await openDialog(`<h2>${esc(title)}</h2>
+    <label for="f-name">Name</label><input type="text" id="f-name" value="${esc(props.name || '')}" placeholder="Untitled" autocomplete="off">
+    <label for="f-desc">Notes</label><textarea id="f-desc">${esc(props.desc || '')}</textarea>
+    <label>Colour</label><div id="f-colors" style="display:flex;gap:6px">${COLORS.map(c =>
+      `<button type="button" class="sw" data-c="${c}" style="background:${c}" aria-label="${c}" aria-checked="${c === okColor(props.color)}"></button>`).join('')}</div>
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="primary">Save</button></div>`,
+    () => {
+      const n = $('f-name'); n.focus(); n.select();
+      form.querySelectorAll('#f-colors .sw').forEach(b => b.onclick = () =>
+        form.querySelectorAll('#f-colors .sw').forEach(x => x.setAttribute('aria-checked', x === b)));
+    });
+  if (r !== 'ok') return null;
+  return { name: $('f-name').value.trim() || 'Untitled', desc: $('f-desc').value.trim(),
+           color: form.querySelector('#f-colors .sw[aria-checked="true"]')?.dataset.c || okColor(props.color) };
+}
+
+// ---------- map ----------
+const map = L.map('map').setView([37.7749, -122.4194], 12);
+const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+L.control.scale({ position: 'bottomleft', metric: true, imperial: true }).addTo(map);
+// Keep the zoom and drawing tools just below the search card, whatever its height
+const card = document.querySelector('.search-card'), tl = document.querySelector('.leaflet-top.leaflet-left');
+const placeTools = () => { tl.style.top = Math.round(card.getBoundingClientRect().bottom + 8) + 'px'; };
+new ResizeObserver(placeTools).observe(card); addEventListener('resize', placeTools); placeTools();
+let tileErrors = 0;
+tiles.on('tileerror', () => {
+  if (++tileErrors !== 4) return;
+  const n = document.createElement('div'); n.id = 'note';
+  n.textContent = inClaude
+    ? 'The street map can\u2019t load inside Claude. Drawing, names, colours and KML still work here; the full map runs on a normal web address.'
+    : 'The street map didn\u2019t load. Check your connection; your shapes are still here.';
+  n.onclick = () => n.remove();
+  document.body.appendChild(n);
+});
+
+const pinIcon = color => L.divIcon({
+  className: 'pin', iconSize: [26, 38], iconAnchor: [13, 37], popupAnchor: [0, -32],
+  html: `<svg width="26" height="38" viewBox="0 0 26 38" xmlns="http://www.w3.org/2000/svg"><path d="M13 1C6.4 1 1 6.3 1 12.9 1 22 13 37 13 37s12-15 12-24.1C25 6.3 19.6 1 13 1z" fill="${okColor(color)}" stroke="#fff" stroke-width="2"/><circle cx="13" cy="13" r="4.5" fill="#fff"/></svg>`
+});
+const pathStyle = color => ({ color: okColor(color), fillColor: okColor(color), weight: 3, fillOpacity: 0.25 });
+
+// Everything you draw lives in this group
+const drawn = L.featureGroup().addTo(map);
+map.pm.addControls({ position:'topleft', drawCircle:false, drawCircleMarker:false, drawText:false, cutPolygon:false });
+
+let current = okColor(store.get(COLOR_KEY));
+function applyDrawColor() {
+  map.pm.setGlobalOptions({
+    layerGroup: drawn,
+    markerStyle: { icon: pinIcon(current) },
+    pathOptions: pathStyle(current),
+    templineStyle: { color: current },
+    hintlineStyle: { color: current, dashArray: [5, 5] }
+  });
+}
+function paint(layer) {
+  const c = layer.feature.properties.color;
+  if (layer instanceof L.Marker) layer.setIcon(pinIcon(c)); else layer.setStyle(pathStyle(c));
+}
+
+// Colour picker for new shapes
+const colorsEl = $('colors');
+colorsEl.innerHTML = COLORS.map(c =>
+  `<button type="button" class="sw" role="radio" data-c="${c}" style="background:${c}" aria-label="Colour ${c}" aria-checked="${c === current}"></button>`).join('');
+colorsEl.onclick = e => {
+  const b = e.target.closest('.sw'); if (!b) return;
+  current = b.dataset.c; store.set(COLOR_KEY, current);
+  colorsEl.querySelectorAll('.sw').forEach(x => x.setAttribute('aria-checked', x === b));
+  applyDrawColor();
+};
+applyDrawColor();
+
+let saveWarned = false;
+const save = () => {
+  if (!store.set(KEY, JSON.stringify(drawn.toGeoJSON())) && !saveWarned) {
+    saveWarned = true; toast('This browser isn\u2019t letting the page save. Export KML to keep your shapes.', 4000);
+  }
+};
+
+function popupFor(layer) {
+  const p = layer.feature.properties;
+  const el = document.createElement('div'); el.className = 'pop';
+  el.innerHTML = `<b></b>${p.desc ? '<p></p>' : ''}<button type="button">Edit</button>`;
+  el.querySelector('b').textContent = p.name || 'Untitled';
+  if (p.desc) el.querySelector('p').textContent = p.desc;
+  el.querySelector('button').onclick = () => { layer.closePopup(); editLayer(layer); };
+  return el;
+}
+function setup(layer) {
+  const p = layer.feature.properties;
+  p.name = p.name || 'Untitled'; p.desc = p.desc || ''; p.color = okColor(p.color);
+  paint(layer);
+  layer.bindPopup(() => popupFor(layer));
+  layer.on('pm:edit pm:dragend pm:rotateend', save);
+}
+async function editLayer(layer, isNew = false) {
+  const r = await editBox(isNew ? 'Name this shape' : 'Edit shape', layer.feature.properties);
+  if (r) { Object.assign(layer.feature.properties, r); paint(layer); save(); }
+}
+function load(geojson) {
+  L.geoJSON(geojson, {
+    pointToLayer: (f, ll) => L.marker(ll, { icon: pinIcon(f.properties?.color) }),
+    style: f => pathStyle(f.properties?.color)
+  }).eachLayer(l => { l.feature.properties = l.feature.properties || {}; drawn.addLayer(l); setup(l); });
+}
+const zoomToAll = () => { if (drawn.getLayers().length) map.fitBounds(drawn.getBounds(), { maxZoom:15, padding:[30, 30] }); };
+
+// Restore saved map (same storage key as before, so existing shapes still load)
+try { const saved = store.get(KEY); if (saved) { load(JSON.parse(saved)); zoomToAll(); } }
+catch { toast('Couldn\u2019t read the saved map.'); }
+
+// New shape drawn → name, notes and colour
+map.on('pm:create', e => {
+  e.layer.feature = { type:'Feature', properties:{ name:'Untitled', desc:'', color: current } };
+  setup(e.layer); save();
+  editLayer(e.layer, true);
+});
+map.on('pm:remove', save);
+
+// ---------- KML ----------
+// KML colours are aabbggrr; the page uses #rrggbb
+const toKmlColor = (hex, alpha = 'ff') => { const h = okColor(hex).slice(1); return alpha + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); };
+const fromKmlColor = s => {
+  const m = /^\s*([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\s*$/i.exec(s || '');
+  return m ? ('#' + m[4] + m[3] + m[2]).toLowerCase() : null;
+};
+const coordStr = cs => cs.map(c => `${c[0]},${c[1]},0`).join(' ');
+function geomKml(g) {
+  if (g.type === 'Point') return `<Point><coordinates>${g.coordinates[0]},${g.coordinates[1]},0</coordinates></Point>`;
+  if (g.type === 'LineString') return `<LineString><tessellate>1</tessellate><coordinates>${coordStr(g.coordinates)}</coordinates></LineString>`;
+  if (g.type === 'Polygon') return `<Polygon><outerBoundaryIs><LinearRing><coordinates>${coordStr(g.coordinates[0])}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
+  return '';
+}
+function buildKml() {
+  const body = drawn.toGeoJSON().features.map(f => {
+    const p = f.properties || {}, c = okColor(p.color);
+    return `
+  <Placemark><name>${esc(p.name || 'Untitled')}</name><description>${esc(p.desc || '')}</description>
+    <Style><IconStyle><color>${toKmlColor(c)}</color></IconStyle><LineStyle><color>${toKmlColor(c)}</color><width>3</width></LineStyle><PolyStyle><color>${toKmlColor(c, '40')}</color></PolyStyle></Style>
+    ${geomKml(f.geometry)}</Placemark>`;
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>My Map</name>${body}
+</Document></kml>`;
+}
+async function showKmlToCopy(kml) {
+  await openDialog(`<h2>Copy your KML</h2>
+    <p style="margin:0 0 8px;font-size:13px">Files can\u2019t be saved from this view, so copy the KML and paste it into a file named my-map.kml.</p>
+    <textarea id="f-kml" readonly style="min-height:140px;font-size:12px"></textarea>
+    <div class="row"><button value="close">Close</button><button type="button" id="f-copy" class="primary">Copy</button></div>`,
+    () => {
+      const ta = $('f-kml'); ta.value = kml;
+      $('f-copy').onclick = async () => {
+        try { await navigator.clipboard.writeText(kml); toast('KML copied'); }
+        catch { ta.focus(); ta.select(); toast('Select all and copy'); }
+      };
+    });
+}
+$('export').onclick = () => {
+  if (!drawn.getLayers().length) { toast('Nothing to export yet'); return; }
+  const kml = buildKml();
+  if (inClaude) { showKmlToCopy(kml); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([kml], { type:'application/vnd.google-earth.kml+xml' }));
+  a.download = 'my-map.kml'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+
+// Import KML: points, lines and areas, with colours where the file has them
+function kmlStyleColor(xml, pm) {
+  const pick = st => {
+    if (!st) return null;
+    for (const sel of ['LineStyle > color', 'PolyStyle > color', 'IconStyle > color']) {
+      const c = fromKmlColor(st.querySelector(sel)?.textContent); if (c) return c;
+    }
+    return null;
+  };
+  const byId = id => [...xml.querySelectorAll('Style, StyleMap')].find(s => s.getAttribute('id') === id);
+  const resolve = (url, depth = 0) => {
+    if (!url || depth > 3) return null;
+    const node = byId(url.trim().replace(/^.*#/, '')); if (!node) return null;
+    if (node.localName === 'StyleMap') {
+      const pair = [...node.querySelectorAll('Pair')].find(p => p.querySelector('key')?.textContent.trim() === 'normal');
+      const inner = pair?.querySelector('Style');
+      return inner ? pick(inner) : resolve(pair?.querySelector('styleUrl')?.textContent, depth + 1);
+    }
+    return pick(node);
+  };
+  const inline = [...pm.children].find(c => c.localName === 'Style');
+  return pick(inline) || resolve([...pm.children].find(c => c.localName === 'styleUrl')?.textContent) || DEFAULT;
+}
+function parseKml(text) {
+  const xml = new DOMParser().parseFromString(text, 'text/xml');
+  if (xml.querySelector('parsererror')) throw new Error('not KML');
+  const parse = el => el.textContent.trim().split(/\s+/).map(t => t.split(',').slice(0, 2).map(Number))
+                        .filter(c => c.length === 2 && c.every(Number.isFinite));
+  const features = [];
+  xml.querySelectorAll('Placemark').forEach(pm => {
+    const kid = n => [...pm.children].find(c => c.localName === n);
+    const properties = { name: kid('name')?.textContent.trim() || 'Untitled',
+                         desc: kid('description')?.textContent.trim() || '',
+                         color: kmlStyleColor(xml, pm) };
+    const add = geometry => features.push({ type:'Feature', properties:{ ...properties }, geometry });
+    pm.querySelectorAll('Point coordinates').forEach(c => { const p = parse(c)[0]; if (p) add({ type:'Point', coordinates: p }); });
+    pm.querySelectorAll('LineString coordinates').forEach(c => { const p = parse(c); if (p.length > 1) add({ type:'LineString', coordinates: p }); });
+    pm.querySelectorAll('Polygon outerBoundaryIs coordinates').forEach(c => { const p = parse(c); if (p.length > 2) add({ type:'Polygon', coordinates: [p] }); });
+  });
+  return { type:'FeatureCollection', features };
+}
+$('import').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const gj = parseKml(await file.text());
+    if (!gj.features.length) toast('No points, lines or areas found in that file');
+    else { load(gj); save(); zoomToAll(); toast(`Imported ${gj.features.length} item${gj.features.length > 1 ? 's' : ''}`); }
+  } catch { toast('That file couldn\u2019t be read as KML'); }
+  e.target.value = '';
+};
+
+// ---------- my location: one dot, replaced on every tap ----------
+const me = L.layerGroup().addTo(map);
+$('locate').onclick = () => {
+  if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
+  map.locate({ setView:true, maxZoom:16, enableHighAccuracy:true });
+};
+map.on('locationfound', e => {
+  me.clearLayers();
+  L.circle(e.latlng, { radius: e.accuracy, color:'#1a73e8', weight:1, fillOpacity:0.12, interactive:false, pmIgnore:true }).addTo(me);
+  L.marker(e.latlng, { icon: L.divIcon({ className:'me-dot', iconSize:[18, 18] }), interactive:false, keyboard:false, pmIgnore:true }).addTo(me);
+});
+map.on('locationerror', e => toast(inClaude
+  ? 'Location can\u2019t be used inside Claude. It works when the page is on a normal web address.'
+  : 'Location unavailable: ' + e.message, 4000));
+
+// Search saved names and notes, on this device only (nothing is sent anywhere)
+$('search-form').addEventListener('submit', e => {
+  e.preventDefault();
+  const query = $('map-search').value.trim().toLocaleLowerCase();
+  if (!query) { zoomToAll(); return; }
+  const match = drawn.getLayers().find(layer => {
+    const p = layer.feature?.properties || {};
+    return `${p.name || ''} ${p.desc || ''}`.toLocaleLowerCase().includes(query);
+  });
+  if (!match) { toast('No saved places match that search'); return; }
+  if (match.getBounds) map.fitBounds(match.getBounds(), { maxZoom: 16 }); else map.setView(match.getLatLng(), 16);
+  match.openPopup();
+});
+
+// ---------- clear ----------
+$('clear').onclick = async () => {
+  if (!drawn.getLayers().length) { toast('The map is already empty'); return; }
+  if (await confirmBox('Delete everything on this map?', 'Delete all', true)) { drawn.clearLayers(); save(); }
+};
+}
+</script>
+</body>
+</html>
