@@ -1676,12 +1676,12 @@ function drawRoutes(fit) {
   dir.layers.clearLayers();
   dir.routes.forEach((r, i) => {
     if (i === dir.pick) return;
-    L.polyline(r.coords, { color: ROUTE_COLORS[i], weight: 5, opacity: .45, pmIgnore: true }).on('click', () => { dir.pick = i; drawRoutes(false); }).addTo(dir.layers);
+    L.polyline(r.coords, { color: ROUTE_COLORS[i], weight: 5, opacity: .45, pmIgnore: true, className: `mt-rt-alt mt-rc${i}` }).on('click', () => { dir.pick = i; drawRoutes(false); }).addTo(dir.layers);
   });
   const sel = dir.routes[dir.pick];
   if (sel) {
-    L.polyline(sel.coords, { color: '#fff', weight: 10, opacity: .9, pmIgnore: true, interactive: false }).addTo(dir.layers);
-    L.polyline(sel.coords, { color: ROUTE_COLORS[dir.pick], weight: 6, opacity: 1, pmIgnore: true, interactive: false }).addTo(dir.layers);
+    L.polyline(sel.coords, { color: '#fff', weight: 10, opacity: .9, pmIgnore: true, interactive: false, className: 'mt-rt-case' }).addTo(dir.layers);
+    L.polyline(sel.coords, { color: ROUTE_COLORS[dir.pick], weight: 6, opacity: 1, pmIgnore: true, interactive: false, className: `mt-rt-sel mt-rc${dir.pick}` }).addTo(dir.layers);
     if (fit) map.fitBounds(L.latLngBounds(dir.routes.flatMap(r => r.coords)), { paddingTopLeft: [20, 240], paddingBottomRight: [20, 120] });
   }
   const fastest = dir.routes[0];
@@ -3755,9 +3755,10 @@ try {
 map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
 openShared();
 // add-on layers that live in their own files (bridges.js: Low Clearance Bridges US) reach the map through this
-window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCluster, inClaude };
+window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCluster, inClaude, showMe, stopModes };
 }
 </script>
 <script src="bridges.js"></script>
+<script src="view-tools.js"></script>
 </body>
 </html>

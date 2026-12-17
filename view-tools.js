@@ -1,0 +1,324 @@
+// MapTHis316 add-on: compass, 2D / 3D drive view, and high-visibility colours for day and night.
+// Lives in its own file and reaches the map through window.mapthis316, like bridges.js.
+//
+// About 3D: Leaflet draws a flat, north-up map and has no real tilt. The 3D view here is made with
+// CSS: the whole map is turned so the way you're heading is up, then leaned back with perspective,
+// and it follows your GPS position. Buildings and hills stay flat. A true 3D map would need a
+// different map engine (for example MapLibre), which would mean rebuilding every layer.
+(() => {
+  const app = window.mapthis316;
+  if (!app || !app.map || !window.L) return;
+  const { map } = app;
+  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const toast = app.toast || (() => { });
+  const body = document.body;
+  const HIVIS_KEY = 'myMapHiVis', FACE_KEY = 'myMapFacing';
+  const TILT = 35, PERSP = 1000, PIVOT_Y = 0.62;   // 3D lean in degrees, perspective in px, where you sit on screen (share of height)
+
+  // ---------- state ----------
+  const st = {
+    mode: '2d',          // '2d' or '3d'
+    headUp: true,        // in 3D: turn the map so your heading is up (false: north stays up)
+    bearing: 0,          // how far the map is turned, degrees clockwise from north (unwrapped, so turns stay smooth)
+    face: null,          // which way the phone points, degrees from north, or null when unknown
+    faceOn: false,       // compass sensor in use
+    gpsHead: null,       // direction of travel from GPS, when moving
+    watch: null, lastFix: null, stage: null, tilt: null, ctlHost: null, saved: null, raf: 0
+  };
+  const norm = a => ((a % 360) + 360) % 360;
+  // move the unwrapped bearing to the target by the shortest turn
+  const turnTo = target => { const d = ((norm(target) - norm(st.bearing) + 540) % 360) - 180; st.bearing += d; };
+
+  // ---------- phone compass (device orientation) ----------
+  const screenAngle = () => (screen.orientation && typeof screen.orientation.angle === 'number') ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0);
+  let smooth = null;   // low-pass on a unit vector so the needle doesn't jitter
+  function gotHeading(h) {
+    if (h == null || isNaN(h)) return;
+    const r = h * Math.PI / 180, v = [Math.sin(r), Math.cos(r)];
+    smooth = smooth ? [smooth[0] * 0.8 + v[0] * 0.2, smooth[1] * 0.8 + v[1] * 0.2] : v;
+    st.face = norm(Math.atan2(smooth[0], smooth[1]) * 180 / Math.PI);
+    schedule();
+  }
+  function onOrient(e) {
+    if (typeof e.webkitCompassHeading === 'number') { gotHeading(e.webkitCompassHeading + screenAngle()); return; }   // iPhone and iPad
+    if ((e.absolute || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') gotHeading(360 - e.alpha + screenAngle());   // Android
+  }
+  let listening = false;
+  function listen(on) {
+    if (on === listening) return;
+    listening = on;
+    const f = on ? addEventListener : removeEventListener;
+    if ('ondeviceorientationabsolute' in window) f('deviceorientationabsolute', onOrient, true);
+    else f('deviceorientation', onOrient, true);
+    if (!on) { st.face = null; smooth = null; }
+  }
+  // must run straight from a tap: iPhone asks permission here
+  async function startFacing(quiet) {
+    if (!('DeviceOrientationEvent' in window)) { if (!quiet) toast('This browser can\u2019t read the phone\u2019s compass, so only north is shown.', 3600); return false; }
+    try {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted') { if (!quiet) toast('Safari didn\u2019t allow motion and orientation, so only north is shown. Tap the compass to ask again.', 4500); return false; }
+      }
+    } catch { if (!quiet) toast('The phone\u2019s compass isn\u2019t available here, so only north is shown.', 3600); return false; }
+    listen(true); st.faceOn = true; store.set(FACE_KEY, '1'); schedule();
+    return true;
+  }
+  function stopFacing() { listen(false); st.faceOn = false; store.set(FACE_KEY, '0'); schedule(); }
+
+  // ---------- compass and 2D / 3D buttons ----------
+  const ViewCtl = L.Control.extend({
+    options: { position: 'topright' },
+    onAdd() {
+      const box = L.DomUtil.create('div', 'leaflet-bar mt-view');
+      box.innerHTML = `<button type="button" id="mtCompass" title="Compass" aria-label="Compass. North is up.">
+          <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="18" class="mt-ring"/>
+          <g id="mtFace" style="display:none"><path d="M20 20 12.5 4.5A17 17 0 0 1 27.5 4.5Z" class="mt-cone"/></g>
+          <g id="mtNeedle"><path d="M20 4.5 25 20H15Z" class="mt-n"/><path d="M20 35.5 15 20h10Z" class="mt-s"/><circle cx="20" cy="20" r="2.3" class="mt-hub"/>
+          <text x="20" y="13.2" text-anchor="middle" class="mt-nl">N</text></g></svg></button>
+        <button type="button" id="mt3d" title="Switch between a flat 2D map and a 3D drive view" aria-pressed="false">3D</button>`;
+      L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
+      box.querySelector('#mtCompass').addEventListener('click', compassTap);
+      box.querySelector('#mt3d').addEventListener('click', () => setMode(st.mode === '3d' ? '2d' : '3d', true));
+      return box;
+    }
+  });
+  new ViewCtl().addTo(map);
+
+  function compassTap() {
+    if (st.mode === '3d') {
+      st.headUp = !st.headUp;
+      if (!st.headUp) turnTo(0); else if (heading() != null) turnTo(heading());
+      toast(st.headUp ? '3D view: the way you\u2019re heading is up' : '3D view: north is up. Tap the compass again to turn with you.', 3000);
+      schedule(); return;
+    }
+    if (st.faceOn) { stopFacing(); toast('Compass: north only', 2000); return; }
+    startFacing(false).then(ok => { if (ok) toast('The blue cone shows which way the phone is facing. Tap again to hide it.', 3400); });
+  }
+
+  // ---------- drawing: needle, cone, map turn ----------
+  function heading() { return st.gpsHead != null ? st.gpsHead : st.face; }
+  function schedule() { if (!st.raf) st.raf = requestAnimationFrame(draw); }
+  function draw() {
+    st.raf = 0;
+    if (st.mode === '3d' && st.headUp) { const h = heading(); if (h != null) turnTo(h); }
+    const b = st.mode === '3d' ? st.bearing : 0;
+    const needle = document.getElementById('mtNeedle'), face = document.getElementById('mtFace'), cbtn = document.getElementById('mtCompass');
+    if (needle) needle.setAttribute('transform', `rotate(${(-b).toFixed(1)} 20 20)`);
+    if (face) { face.style.display = st.face != null ? '' : 'none'; if (st.face != null) face.setAttribute('transform', `rotate(${(st.face - b).toFixed(1)} 20 20)`); }
+    if (cbtn) cbtn.setAttribute('aria-label', st.mode === '3d' && norm(b) > 1 && norm(b) < 359 ? `Compass. North is ${Math.round(norm(-b))} degrees from up. Tap for north up.` : 'Compass. North is up.');
+    body.classList.toggle('mt-face', st.face != null);
+    body.style.setProperty('--mt-face', (st.face || 0).toFixed(1) + 'deg');
+    body.style.setProperty('--mt-h', b.toFixed(1) + 'deg');
+    if (st.mode === '3d') place3d();
+  }
+
+  // ---------- 3D drive view ----------
+  // The map element is made into a big square, turned under a leaned-back frame. Map controls are lifted into a
+  // flat layer on top so the buttons stay square and tappable.
+  function geom() {
+    const W = innerWidth, H = innerHeight, px = W / 2, py = H * PIVOT_Y;
+    const c = Math.cos(TILT * Math.PI / 180), s = Math.sin(TILT * Math.PI / 180);
+    const upScr = py, downScr = H - py;
+    const up = Math.min(2400, upScr * PERSP / Math.max(80, PERSP * c - upScr * s) * 1.12);   // how far ahead the frame reaches, in map pixels
+    const down = downScr * PERSP / (PERSP * c + downScr * s) * 1.25;
+    const half = (W / 2) * (PERSP + up * s) / PERSP * 1.1;
+    const side = Math.min(3200, Math.ceil(2 * Math.hypot(half, Math.max(up, down))));
+    return { W, H, px, py, up, down, half, side };
+  }
+  function enter3d() {
+    const el = map.getContainer(), g = geom();
+    if (app.stopModes) { try { app.stopModes(); } catch { } }
+    map.closePopup();
+    st.saved = { style: el.getAttribute('style'), parent: el.parentNode, next: el.nextSibling,
+      drag: map.dragging.enabled(), box: map.boxZoom.enabled(), tz: map.options.touchZoom, sw: map.options.scrollWheelZoom, dc: map.options.doubleClickZoom, center: map.getCenter() };
+    // flat layer for the controls
+    const host = document.createElement('div');
+    host.id = 'mtCtl';
+    host.className = [...el.classList].filter(c => /^leaflet-(container|touch|retina|fade-anim|safari|touch-zoom)$/.test(c)).join(' ');
+    st.saved.parent.insertBefore(host, el);
+    host.appendChild(map._controlContainer);
+    // the leaned-back stage
+    const stage = document.createElement('div'); stage.id = 'mtStage';
+    const tilt = document.createElement('div'); tilt.id = 'mtTilt';
+    stage.appendChild(tilt); st.saved.parent.insertBefore(stage, host); tilt.appendChild(el);
+    Object.assign(st, { stage, tilt, ctlHost: host });
+    map.dragging.disable(); map.boxZoom.disable();
+    map.options.touchZoom = 'center'; map.options.scrollWheelZoom = map.options.scrollWheelZoom ? 'center' : false; map.options.doubleClickZoom = map.options.doubleClickZoom ? 'center' : false;
+    body.classList.add('mt3d');
+    layout3d(g, true);
+    if (st.lastFix) map.setView(st.lastFix, Math.max(map.getZoom(), 16), { animate: false });
+    startFollow();
+  }
+  function layout3d(g, first) {
+    g = g || geom();
+    const el = map.getContainer(), big = body.classList.contains('bigmap') ? 1.2 : 1, size = g.side / big;
+    Object.assign(st.stage.style, { perspective: PERSP + 'px', perspectiveOrigin: `${g.px}px ${g.py}px` });
+    Object.assign(st.tilt.style, { left: (g.px - g.half) + 'px', top: (g.py - g.up) + 'px', width: (2 * g.half) + 'px', height: (g.up + g.down) + 'px',
+      transformOrigin: `${g.half}px ${g.up}px`, transform: `rotateX(${TILT}deg)` });
+    el.style.cssText = `position:absolute; inset:auto; left:${g.half - size / 2}px; top:${g.up - size / 2}px; width:${size}px; height:${size}px; transform-origin:50% 50%;`;
+    const c = map.getCenter();
+    map.invalidateSize({ pan: false, animate: false });
+    map.setView(c, map.getZoom(), { animate: false });
+    st.size = size; st.big = big;
+    if (first) { el.style.transition = 'none'; place3d(); void el.offsetWidth; el.style.transition = ''; }
+  }
+  function place3d() {
+    const el = map.getContainer();
+    el.style.transform = `${st.big > 1 ? 'scale(1.2) ' : ''}rotate(${(-st.bearing).toFixed(2)}deg)`;
+  }
+  function exit3d() {
+    const el = map.getContainer(), s = st.saved;
+    stopFollow();
+    const c = map.getCenter();
+    body.classList.remove('mt3d');
+    if (s.style == null) el.removeAttribute('style'); else el.setAttribute('style', s.style);
+    s.parent.insertBefore(el, st.stage);
+    el.appendChild(map._controlContainer);
+    st.stage.remove(); st.ctlHost.remove();
+    Object.assign(st, { stage: null, tilt: null, ctlHost: null });
+    map.options.touchZoom = s.tz; map.options.scrollWheelZoom = s.sw; map.options.doubleClickZoom = s.dc;
+    if (s.drag) map.dragging.enable(); if (s.box) map.boxZoom.enable();
+    st.bearing = 0;
+    map.invalidateSize({ pan: false, animate: false });
+    map.setView(c, map.getZoom(), { animate: false });
+  }
+  function setMode(m, fromTap) {
+    if (m === st.mode) return;
+    const b = document.getElementById('mt3d');
+    if (m === '3d') {
+      st.mode = '3d'; st.headUp = true; enter3d();
+      if (fromTap && !st.faceOn) startFacing(true);   // the tap lets iPhone ask for the compass
+      toast('3D drive view: the map follows you, turned the way you\u2019re heading. Tap 2D for the flat map.', 3800);
+    } else {
+      st.mode = '2d'; exit3d();
+      toast('2D map: north up. Drag and tap the map as usual.', 2600);
+    }
+    if (b) { b.textContent = st.mode === '3d' ? '2D' : '3D'; b.setAttribute('aria-pressed', st.mode === '3d'); b.title = st.mode === '3d' ? 'Back to the flat 2D map' : 'Switch to the 3D drive view'; }
+    const db = document.getElementById('mtDrive3d'); if (db) db.textContent = st.mode === '3d' ? 'Back to 2D' : 'Drive view (3D)';
+    schedule();
+  }
+  addEventListener('resize', () => { if (st.mode === '3d') { layout3d(); schedule(); } });
+  addEventListener('orientationchange', () => setTimeout(() => { if (st.mode === '3d') { layout3d(); schedule(); } }, 300));
+
+  // follow the GPS while in 3D
+  function onFix(pos) {
+    const c = pos.coords, ll = L.latLng(c.latitude, c.longitude);
+    st.lastFix = ll;
+    if (app.showMe) { try { app.showMe(ll, c.accuracy); } catch { } }
+    st.gpsHead = (typeof c.speed === 'number' && c.speed > 2 && typeof c.heading === 'number' && !isNaN(c.heading)) ? c.heading : null;
+    if (st.mode === '3d') map.setView(ll, map.getZoom(), { animate: true, duration: 0.8 });
+    schedule();
+  }
+  function onFixErr(e) {
+    if (e && e.code === 1) toast(app.inClaude ? 'Location can\u2019t be used inside Claude. The 3D view follows you at your GitHub Pages address.' : 'Location permission is off, so the 3D view can\u2019t follow you. It still turns with the compass.', 4500);
+  }
+  function startFollow() {
+    if (!navigator.geolocation || st.watch != null) return;
+    try { st.watch = navigator.geolocation.watchPosition(onFix, onFixErr, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }); } catch { }
+  }
+  function stopFollow() { if (st.watch != null) { try { navigator.geolocation.clearWatch(st.watch); } catch { } } st.watch = null; st.gpsHead = null; }
+
+  // "Drive view (3D)" in the directions panel: the panel hides in 3D and the picked route stays on the map
+  function placeDriveBtn() {
+    const da = document.querySelector('#dirbar .da');
+    if (!da || document.getElementById('mtDrive3d')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'mtDrive3d'; b.textContent = 'Drive view (3D)';
+    b.addEventListener('click', () => setMode(st.mode === '3d' ? '2d' : '3d', true));
+    da.insertBefore(b, da.firstChild.nextSibling);
+  }
+
+  // ---------- high-visibility colours (day and night) ----------
+  const hv = document.createElement('button');
+  hv.type = 'button'; hv.id = 'hivisBtn'; hv.setAttribute('aria-pressed', 'false');
+  hv.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M3 15h18" stroke="#00e5ff" stroke-width="4.5" stroke-linecap="round"/><path d="M12 3 19 10H5Z" fill="#ffea00" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>High-visibility colours';
+  hv.addEventListener('click', e => { e.stopPropagation(); setHiVis(!body.classList.contains('hivis'), true); });
+  function setHiVis(on, say) {
+    body.classList.toggle('hivis', on); store.set(HIVIS_KEY, on ? '1' : '0'); hv.setAttribute('aria-pressed', on);
+    if (say) toast(on ? 'High-visibility colours on, for day and night mode' : 'High-visibility colours off', 2600);
+  }
+  function placeHiVis() {
+    const night = document.getElementById('nightBtn');
+    if (!night || document.getElementById('hivisBtn')) return;
+    night.parentNode.insertBefore(hv, night.nextSibling);
+  }
+
+  // ---------- styles ----------
+  const css = document.createElement('style');
+  css.textContent = `
+  .mt-view { display:flex; flex-direction:column; background:var(--bg, #fff); }
+  .mt-view button { width:44px; height:44px; border:0; padding:0; background:var(--bg, #fff); color:var(--ink, #202124); display:grid; place-items:center; cursor:pointer; }
+  .mt-view button + button { border-top:1px solid var(--line, #dadce0); font:800 14px/1 system-ui, sans-serif; letter-spacing:.3px; }
+  .mt-view #mt3d[aria-pressed="true"] { color:var(--blue, #1a73e8); }
+  .mt-view .mt-ring { fill:#fff; stroke:#5f6368; stroke-width:1.5; }
+  .mt-view .mt-n { fill:#d93025; } .mt-view .mt-s { fill:#9aa0a6; } .mt-view .mt-hub { fill:#fff; stroke:#5f6368; stroke-width:1; }
+  .mt-view .mt-nl { fill:#fff; font:800 7px/1 system-ui, sans-serif; }
+  .mt-view .mt-cone { fill:rgba(26,115,232,.35); }
+  #mtNeedle, #mtFace { transition:transform .3s; }
+  body.dark .mt-view .mt-ring { fill:#303134; stroke:#9aa0a6; } body.dark .mt-view .mt-hub { fill:#303134; } body.dark .mt-view .mt-cone { fill:rgba(138,180,248,.4); }
+  body.dark .mt-view button + button { border-top-color:#3c4043; }
+  #dirbar #mtDrive3d { border:1px solid var(--line, #dadce0); border-radius:16px; background:var(--bg, #fff); color:var(--blue, #1a73e8); padding:6px 12px; font-size:14px; margin:0 6px 0 0; }
+  /* which way the phone faces, on the blue location dot */
+  body.mt-face .me-dot::before { content:''; position:absolute; left:calc(50% - 11px); bottom:50%; width:0; height:0; border-left:11px solid transparent; border-right:11px solid transparent;
+    border-bottom:30px solid rgba(26,115,232,.42); transform-origin:50% 100%; transform:rotate(var(--mt-face, 0deg)); pointer-events:none; }
+  /* 3D drive view */
+  #mtStage { position:absolute; inset:0; overflow:hidden; background:linear-gradient(#cfe3f5, #eef2f6 45%); }
+  body.dark #mtStage { background:linear-gradient(#0b1220, #1b1c1e 45%); }
+  #mtTilt { position:absolute; overflow:hidden; }
+  body.mt3d #map { transition:transform .6s linear; will-change:transform; }
+  #mtCtl { position:absolute; inset:0; pointer-events:none; background:transparent !important; outline:0; overflow:visible; }
+  body.bigmap #mtCtl { right:auto; bottom:auto; width:calc(100% / 1.2); height:calc(100% / 1.2); transform:scale(1.2); transform-origin:0 0; }
+  body.mt3d #dirbar { display:none; }
+  /* keep labels and tags upright while the map turns */
+  body.mt3d .leaflet-marker-icon .lbb, body.mt3d .leaflet-marker-icon .glbl, body.mt3d .leaflet-marker-icon .wtbadge, body.mt3d .leaflet-marker-icon .atpin, body.mt3d .leaflet-marker-icon .rchk,
+  body.mt3d .rlabel span, body.mt3d .wxmk span, body.mt3d .lcb-pin svg, body.mt3d .marker-cluster > div, body.mt3d .pin svg, body.mt3d .bpin svg { transform:rotate(var(--mt-h, 0deg)); }
+  body.mt3d .pin svg, body.mt3d .bpin svg { transform-origin:50% 100%; } body.mt3d .lcb-pin svg { transform-origin:50% 90%; }
+  body.mt3d .leaflet-popup-content-wrapper { transform:rotate(var(--mt-h, 0deg)); transform-origin:50% 100%; } body.mt3d .leaflet-popup-tip-container { visibility:hidden; }
+
+  /* ---- high-visibility colours: day ---- */
+  body.hivis:not(.dark):not(.base-satellite) .leaflet-tile-pane { filter:contrast(1.12) saturate(1.35); }
+  body.hivis path.mt-rt-case { stroke:#000; stroke-width:13px; stroke-opacity:.9; }
+  body.hivis path.mt-rt-sel { stroke-width:8px; }
+  body.hivis path.mt-rt-alt { stroke-opacity:.75; stroke-width:6px; }
+  body.hivis .lbb, body.hivis .wtbadge, body.hivis .rchk { border-color:#fff; box-shadow:0 0 0 1.5px #000, 0 2px 5px rgba(0,0,0,.6); font-size:12.5px; }
+  body.hivis .lbb.low, body.hivis .wtbadge { background:#e00000; }
+  body.hivis .rchk { background:#e00000; } body.hivis .rchk.amber { background:#ffab00; color:#000; }
+  body.hivis .atpin { box-shadow:0 0 0 1.5px #000, 0 1px 4px rgba(0,0,0,.55); }
+  body.hivis .pin svg, body.hivis .bpin svg { filter:drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px rgba(0,0,0,.55)); }
+  body.hivis .lcb-pin svg { transform-origin:50% 90%; transform:scale(1.3); overflow:visible; }
+  body.hivis.mt3d .lcb-pin svg { transform:rotate(var(--mt-h, 0deg)) scale(1.3); }
+  body.hivis .lcb-pin svg path:first-child { stroke:#000; stroke-width:2.2px; }
+  body.hivis .me-dot { box-shadow:0 0 0 2px #000, 0 0 0 8px rgba(26,115,232,.3); }
+  body.hivis .marker-cluster.lcb-cluster div { box-shadow:0 0 0 2px #000; }
+
+  /* ---- high-visibility colours: night ---- */
+  body.dark.hivis:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(1.05) contrast(1.3) saturate(1.6); }
+  body.dark.hivis.base-satellite .leaflet-tile-pane { filter:brightness(.8) contrast(1.15); }
+  body.dark.hivis path.mt-rc0 { stroke:#4dabff; } body.dark.hivis path.mt-rc1 { stroke:#3ddc84; } body.dark.hivis path.mt-rc2 { stroke:#ffab40; }
+  body.dark.hivis path.mt-rc3 { stroke:#d18cff; } body.dark.hivis path.mt-rc4 { stroke:#ff5cc8; }
+  body.dark.hivis path.mt-rt-case { stroke:#000; stroke-opacity:1; }
+  body.dark.hivis .lbb { background:#78909c; }
+  body.dark.hivis .lbb.low, body.dark.hivis .wtbadge, body.dark.hivis .rchk { background:#ff1744; }
+  body.dark.hivis .rchk.amber { background:#ffc400; color:#000; }
+  body.dark.hivis .lbb, body.dark.hivis .wtbadge, body.dark.hivis .rchk, body.dark.hivis .atpin { box-shadow:0 0 0 1.5px #000, 0 0 9px rgba(255,255,255,.55); }
+  body.dark.hivis .pin svg, body.dark.hivis .bpin svg { filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px rgba(255,255,255,.5)); }
+  body.dark.hivis .lcb-pin svg path:first-child { stroke:#fff; stroke-width:2.4px; }
+  body.dark.hivis .lcb-pin svg { filter:drop-shadow(0 0 3px rgba(255,255,255,.65)); }
+  body.dark.hivis .lcb-pin svg path[fill="#d50000"] { fill:#ff1744; } body.dark.hivis .lcb-pin svg path[fill="#ff6d00"] { fill:#ff9100; }
+  body.dark.hivis .lcb-pin svg path[fill="#ffc400"] { fill:#ffea00; } body.dark.hivis .lcb-pin svg path[fill="#757575"] { fill:#cfd8dc; }
+  body.dark.hivis .me-dot { background:#4dabff; box-shadow:0 0 0 2px #000, 0 0 0 8px rgba(77,171,255,.35), 0 0 14px rgba(77,171,255,.8); }
+  body.dark.hivis .start-dot { background:#3ddc84; }
+  body.dark.hivis .glbl { background:#000; color:#fff; }
+  `;
+  document.head.appendChild(css);
+
+  // ---------- start ----------
+  placeHiVis(); placeDriveBtn();
+  setHiVis(store.get(HIVIS_KEY) !== '0', false);   // on unless switched off
+  // Android lets the compass run without a tap; iPhone needs a tap on the compass first
+  if (store.get(FACE_KEY) === '1' && typeof (window.DeviceOrientationEvent || {}).requestPermission !== 'function') startFacing(true);
+  map.on('locationfound', e => { st.lastFix = e.latlng; });
+  draw();
+
+  app.view = { setMode, mode: () => st.mode, setHiVis, compassTap, gotHeading, state: st };
+})();
