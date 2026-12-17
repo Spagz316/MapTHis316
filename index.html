@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MapTHis316</title>
 <meta name="claude:search" content="MapTHis316 is a personal map page built on Leaflet where you drop points, draw lines and areas on a street map, name them, add notes, pick colours and find them again with a saved-places search. It imports and exports KML files, shows your current location and a scale bar, and keeps everything in the browser, like a lightweight Google My Maps.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.css">
 <style>
   :root { color-scheme: light; --ink:#202124; --muted:#5f6368; --line:#dadce0; --blue:#1a73e8; --bg:#fff;
           --shadow:0 2px 8px rgba(60,64,67,.25), 0 1px 3px rgba(60,64,67,.15); }
   * { box-sizing: border-box; min-width: 0; }
-  html, body { margin:0; height:100%; font:15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); overflow:hidden; }
+  html, body { margin:0; height:100%; font:16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); overflow:hidden; }
   #map { position:absolute; inset:0; background:#e8eaed; }
+  /* bigger map wording: the map, its labels, pins and popups drawn 20% larger */
+  body.bigmap #map { right:auto; bottom:auto; width:calc(100% / 1.2); height:calc(100% / 1.2); transform:scale(1.2); transform-origin:0 0; }
   button, input, label { font:inherit; color:inherit; }
   button { cursor:pointer; }
   :focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
@@ -27,25 +30,146 @@
   .round:hover { background:#f1f3f4; color:var(--blue); }
   #results { margin:6px 0 0; padding:6px 0; list-style:none; background:var(--bg); border-radius:14px; box-shadow:var(--shadow); max-height:min(50vh, 360px); overflow:auto; }
   #results[hidden] { display:none; }
+  #mapPill { margin:8px 0 0; display:inline-flex; align-items:center; gap:8px; padding:7px 14px 7px 10px; border:0; border-radius:18px; background:#1b5e20; color:#fff; font-size:14px; font-weight:600; box-shadow:var(--shadow); }
+  #mapPill[hidden], body.recording #mapPill, body.directions #mapPill, body.nearby #mapPill, body.brands #mapPill { display:none; }
+  body.onmap-at:not(.recording) #note { top:calc(116px + env(safe-area-inset-top)); }
+  #mapPill svg { width:18px; height:18px; }
+  .mapchoice { display:grid; gap:8px; margin:10px 0 4px; }
+  .mapchoice button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:12px 14px; border:2px solid #dadce0; border-radius:12px; background:none; text-align:left; }
+  .mapchoice button[aria-current=true] { border-color:var(--blue); background:#e8f0fe; }
+  .mapchoice small { color:var(--muted); font-size:13px; }
+  .atpin { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; border:2px solid #fff; color:#fff; font:700 11px/1 system-ui, sans-serif; box-shadow:0 1px 3px rgba(0,0,0,.45); }
   #results li button { width:100%; display:flex; align-items:center; gap:12px; padding:10px 16px; border:0; background:none; text-align:left; min-height:48px; }
   #results li button:hover, #results li button:focus-visible { background:#f1f3f4; outline:0; }
   #results .dot { width:14px; height:14px; border-radius:50%; flex:none; }
   #results .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #results .kind { color:var(--muted); font-size:13px; }
+  #results .kind { color:var(--muted); font-size:14px; }
   #results .empty { padding:10px 16px; color:var(--muted); }
+  #results .hd { padding:8px 16px 4px; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  #results .attr { padding:6px 16px 2px; font-size:11px; color:var(--muted); }
+  #results .nm small { display:block; font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
+  #results .dot.geo { background:#e52592; border-radius:50% 50% 50% 0; transform:rotate(-45deg); }
+
+  #dirbar { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:min(400px, calc(100% - 72px));
+            background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px 12px; max-height:calc(100% - 210px); overflow:auto; }
+  #dirbar[hidden] { display:none; }
+  body.recording #dirbar { top:calc(206px + env(safe-area-inset-top)); }
+  body.directions #note { display:none; }
+  #dirbar .dh { display:flex; align-items:center; gap:8px; }
+  #dirbar .dh b { flex:1; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #dirbar .x { width:36px; height:36px; border:0; border-radius:50%; background:none; font-size:22px; line-height:1; color:var(--muted); }
+  #dirbar .from { margin:2px 0 8px; font-size:14px; color:var(--muted); }
+  #dirbar .from button { border:0; background:none; color:var(--blue); padding:4px 2px; font-size:14px; text-decoration:underline; }
+  #routes { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  #routes button { width:100%; display:flex; align-items:center; gap:10px; min-height:46px; padding:6px 10px; border:1px solid var(--line); border-radius:10px; background:#fff; text-align:left; }
+  #routes button[aria-pressed="true"] { border-color:var(--blue); box-shadow:0 0 0 1px var(--blue); background:#f8fbff; }
+  #routes .sw2 { width:16px; height:6px; border-radius:3px; flex:none; }
+  #routes .tm { font-weight:700; font-size:16px; }
+  #routes .ds { color:var(--muted); font-size:14px; }
+  #routes .tag { margin-left:auto; font-size:12px; color:var(--text-success, #188038); }
+  #dirbar .msg { font-size:14px; color:var(--muted); margin:4px 0; }
+  #dirbar .da { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:10px; font-size:13px; }
+  #dirbar .da button { min-height:38px; padding:0 14px; border:1px solid var(--line); border-radius:19px; background:#fff; font-size:14px; }
+  #dirbar .da a { color:var(--blue); }
+  #dirbar .attr { margin:8px 0 0; font-size:11px; color:var(--muted); }
+  .pop .acts { flex-wrap:wrap; }
+  #dirbar .avoid { display:flex; gap:14px; flex-wrap:wrap; margin:0 0 8px; font-size:14px; }
+  #dirbar .avoid label { display:flex; align-items:center; gap:6px; min-height:32px; cursor:pointer; }
+  #dirbar .avoid input { width:18px; height:18px; accent-color:var(--blue); }
+  #dirbar details { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+  #dirbar summary { cursor:pointer; font-weight:600; font-size:14px; min-height:32px; display:flex; align-items:center; }
+  #steps { margin:6px 0 0; padding-left:22px; font-size:14px; }
+  #steps li { padding:5px 0; border-bottom:1px solid #f1f3f4; }
+  #steps .sd { color:var(--muted); font-size:13px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; padding:6px 12px 8px; }
+  .chips button { min-height:36px; padding:0 12px; border:1px solid var(--line); border-radius:18px; background:#fff; font-size:14px; }
+  .chips button:hover { background:#f1f3f4; }
+  #nearbar { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:min(400px, calc(100% - 72px));
+             background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px 12px; max-height:calc(100% - 210px); overflow:auto; }
+  #nearbar[hidden], #brandbar[hidden] { display:none; }
+  #brandbar { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:min(400px, calc(100% - 72px));
+             background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px 12px; max-height:calc(100% - 210px); overflow:auto; }
+  body.brands #note { display:none; }
+  #brandbar .dh { display:flex; align-items:center; gap:8px; } #brandbar .dh b { flex:1; font-size:16px; }
+  #brandbar .x { width:36px; height:36px; border:0; border-radius:50%; background:none; font-size:22px; color:var(--muted); }
+  #brandSets { list-style:none; margin:4px 0 8px; padding:0; }
+  #brandSets li { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:6px; font-size:14px; }
+  #brandSets .bt { display:flex; align-items:center; gap:8px; } #brandSets .bt b { flex:1; }
+  #brandSets .bt .dot { width:14px; height:14px; border-radius:50%; flex:none; }
+  #brandSets .bs { color:var(--muted); font-size:13px; margin:2px 0 6px; }
+  #brandSets .ba { display:flex; flex-wrap:wrap; gap:6px; }
+  #brandSets .ba button { min-height:32px; padding:0 11px; border:1px solid var(--line); border-radius:16px; background:#fff; font-size:13px; }
+  #brandSets .ba .bad { color:#c5221f; }
+  .bf { border-top:1px solid var(--line); padding-top:8px; }
+  .bf .bfrow { display:grid; grid-template-columns:110px 1fr; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
+  .bf input, .bf select { font:inherit; font-size:15px; padding:7px 8px; border:1px solid var(--line); border-radius:8px; min-width:0; }
+  .bf .sws { display:flex; gap:6px; flex-wrap:wrap; } .bf .sw { width:26px; height:26px; }
+  .bf .go { min-height:40px; padding:0 18px; border-radius:20px; border:0; background:var(--blue); color:#fff; font-size:15px; margin-top:4px; }
+  #brandbar .msg { font-size:14px; color:var(--muted); margin:6px 0; }
+  #brandbar .attr { margin:8px 0 0; font-size:11px; color:var(--muted); }
+  body.recording #brandbar { top:calc(206px + env(safe-area-inset-top)); }
+  .bpin { background:none; border:0; }
+  .marker-cluster.bc div { color:#fff; font-weight:700; }
+  body.recording #nearbar { top:calc(206px + env(safe-area-inset-top)); }
+  body.nearby #note { display:none; }
+  #nearbar .dh { display:flex; align-items:center; gap:8px; }
+  #nearbar .dh b { flex:1; font-size:16px; }
+  #nearbar .x { width:36px; height:36px; border:0; border-radius:50%; background:none; font-size:22px; color:var(--muted); }
+  #nearbar .chips { padding:4px 0 8px; }
+  #nearbar .chips button[aria-pressed="true"] { border-color:var(--blue); color:var(--blue); background:#e8f0fe; }
+  #nearList { list-style:none; margin:0; padding:0; }
+  #nearList button { width:100%; display:flex; align-items:center; gap:10px; min-height:46px; padding:6px 4px; border:0; border-bottom:1px solid #f1f3f4; background:none; text-align:left; }
+  #nearList .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #nearList .ds { color:var(--muted); font-size:14px; }
+  #nearbar .msg { font-size:14px; color:var(--muted); margin:4px 0; }
+  #nearbar .attr { margin:8px 0 0; font-size:11px; color:var(--muted); }
+  dialog .stat { font-size:15px; color:var(--ink); margin:6px 0 10px; }
+  dialog .sw-row { display:flex; align-items:center; gap:10px; font-size:15px; color:var(--ink); margin:8px 0; }
+  dialog .sw-row input { width:20px; height:20px; accent-color:var(--blue); }
+  .start-dot { background:#188038; border:3px solid #fff; border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.3); }
 
   /* bottom dock */
-  .dock { position:absolute; z-index:1001; left:50%; transform:translateX(-50%); bottom:calc(46px + env(safe-area-inset-bottom));
+  .dock { position:absolute; z-index:1001; left:50%; transform:translateX(-50%); bottom:calc(52px + env(safe-area-inset-bottom));
           display:flex; gap:2px; padding:6px; background:var(--bg); border-radius:18px; box-shadow:var(--shadow); max-width:calc(100% - 16px); }
-  .dock button { width:52px; height:54px; border:0; border-radius:12px; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; color:var(--muted); }
+  .dock button { width:52px; height:54px; border:0; border-radius:12px; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; color:var(--muted); }
   .dock button svg { width:22px; height:22px; }
   .dock button:hover { background:#f1f3f4; }
   .dock button[aria-pressed="true"] { background:#e8f0fe; color:var(--blue); }
   .dock .sep { width:1px; margin:8px 3px; background:var(--line); }
   #colorBtn .chip { width:22px; height:22px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #9aa0a6; }
-  @media (max-width: 420px) { .dock button { width:45px; } .dock .sep { margin:8px 1px; } }
+  @media (max-width: 420px) { .dock { padding:5px; gap:1px; } .dock button { width:40px; font-size:11px; } .dock .sep { margin:8px 1px; } }
+  .dock button.rec { color:#c5221f; } .dock button.rec svg circle { animation:blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
 
-  .pop-up { position:absolute; z-index:1002; left:50%; transform:translateX(-50%); bottom:calc(116px + env(safe-area-inset-bottom));
+  #trackbar { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:min(400px, calc(100% - 72px));
+              background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px 12px; }
+  #trackbar[hidden] { display:none; }
+  #trackbar .stat { display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
+  #trackbar .live { width:10px; height:10px; border-radius:50%; background:#c5221f; flex:none; animation:blink 1.2s infinite; }
+  #trackbar.paused .live { background:#9aa0a6; animation:none; }
+  #trackbar b { font-size:16px; }
+  #trackbar .tip { margin:4px 0 8px; font-size:13px; color:var(--muted); }
+  #trackbar .acts { display:flex; gap:8px; }
+  #trackbar button { min-height:40px; padding:0 16px; border:1px solid var(--line); border-radius:20px; background:#fff; }
+  #trackbar .stop { background:#c5221f; border-color:#c5221f; color:#fff; }
+  body.recording #note { top:calc(206px + env(safe-area-inset-top)); }
+
+  .leaflet-bar.layers { position:relative; overflow:visible; }
+  .layers > button { border-radius:10px; }
+  .layers > button { width:34px; height:34px; border:0; background:#fff; display:grid; place-items:center; color:#3c4043; }
+  .layers > button svg { width:20px; height:20px; }
+  .layers .lmenu { position:absolute; top:0; right:42px; background:#fff; border-radius:12px; box-shadow:var(--shadow); padding:6px; min-width:150px; width:max-content; max-width:min(240px, calc(100vw / 1.2 - 70px)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  .layers .lmenu button { white-space:nowrap; }
+  .layers .lmenu[hidden] { display:none; }
+  .layers .lmenu button { display:flex; align-items:center; gap:10px; width:100%; min-height:42px; padding:0 10px; border:0; border-radius:8px; background:none; text-align:left; font-size:14px; }
+  .layers .lmenu button:hover { background:#f1f3f4; }
+  .layers .lmenu button[aria-checked="true"] { color:var(--blue); font-weight:600; }
+  .layers .lmenu .thumb { width:26px; height:26px; border-radius:6px; flex:none; }
+  .layers .lmenu hr { border:0; border-top:1px solid var(--line); margin:4px 2px; }
+  .layers .lmenu .aa { width:26px; text-align:center; font-weight:700; flex:none; }
+  .layers .lmenu button[aria-pressed="true"] { color:var(--blue); font-weight:600; }
+
+  .pop-up { position:absolute; z-index:1002; left:50%; transform:translateX(-50%); bottom:calc(122px + env(safe-area-inset-bottom));
             background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px; }
   .pop-up[hidden] { display:none !important; }
   #palette { display:grid; grid-template-columns:repeat(4, 44px); gap:8px; }
@@ -66,7 +190,7 @@
   @media (max-width: 600px) { .leaflet-top.leaflet-right { top:calc(66px + env(safe-area-inset-top)); } }
   .leaflet-bar { border:0 !important; border-radius:10px !important; box-shadow:var(--shadow) !important; overflow:hidden; }
   .leaflet-control-scale { margin-bottom:6px !important; }
-  #note { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:max-content; max-width:min(400px, calc(100% - 72px));
+  #note { font-size:14px !important; position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:max-content; max-width:min(400px, calc(100% - 72px));
           background:#fef7e0; border:1px solid #f9d77e; border-radius:10px; padding:8px 12px; font-size:13px; box-shadow:var(--shadow); }
   #toast { position:absolute; z-index:1003; left:50%; top:45%; transform:translate(-50%,-50%); background:rgba(32,33,36,.92); color:#fff; padding:10px 16px;
            border-radius:10px; max-width:80%; text-align:center; pointer-events:none; opacity:0; transition:opacity .2s; }
@@ -86,11 +210,57 @@
   dialog .row .go { background:var(--blue); border-color:var(--blue); color:#fff; }
   dialog .row .bad { background:#c5221f; border-color:#c5221f; color:#fff; }
 
-  .pop b { display:block; font-size:15px; }
-  .pop p { margin:4px 0 8px; white-space:pre-wrap; color:var(--muted); }
+  .pop b { display:block; font-size:16px; }
+  .pop p { margin:4px 0 8px; white-space:pre-wrap; color:var(--muted); font-size:14px; }
   .pop .acts { display:flex; gap:6px; }
-  .pop .acts button { padding:5px 12px; border-radius:14px; border:1px solid var(--line); background:#fff; font-size:13px; }
+  .pop .acts button { padding:6px 13px; border-radius:15px; border:1px solid var(--line); background:#fff; font-size:14px; }
   .pin { background:none; border:0; }
+  path.red-bold { filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px rgba(40,0,0,.9)); }
+  body.water-boost .base-street { filter:saturate(1.3) contrast(1.04); }
+  .red-pin { filter:drop-shadow(0 0 2px rgba(255,255,255,.9)) drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+  .shared-pin { filter:drop-shadow(0 0 3px rgba(0,0,0,.35)); }
+  .coord { display:flex; align-items:center; gap:8px; margin:2px 0 8px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .coord span { flex:1; line-height:1.35; }
+  .coord b { display:inline; font-size:13px; color:var(--ink); font-weight:600; }
+  .coord small { display:block; font-size:12px; }
+  .coord button { padding:4px 10px; border-radius:13px; border:1px solid var(--line); background:#fff; font-size:13px; flex:none; }
+  #cross { position:absolute; z-index:990; left:50%; top:50%; width:30px; height:30px; margin:-15px 0 0 -15px; pointer-events:none; }
+  #cross[hidden], #centerLL[hidden] { display:none; }
+  #centerLL { position:absolute; z-index:990; left:50%; top:calc(50% + 22px); transform:translateX(-50%); border:0; border-radius:14px; padding:5px 11px;
+              background:rgba(32,33,36,.85); color:#fff; font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .rlabel { background:none; border:0; }
+  .rlabel span { position:absolute; transform:translate(-50%,-50%); white-space:nowrap; background:#fff; border:2px solid; border-radius:11px; padding:1px 7px; font-size:12px; font-weight:700; }
+  .wxmk { background:none; border:0; }
+  .wxmk span { position:absolute; transform:translate(-50%,-50%); white-space:nowrap; background:#fff; border-radius:14px; padding:3px 8px; font-size:13px; font-weight:600; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+  #wxBox { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
+  #wxBox[hidden] { display:none; }
+  #wxBox .wxh { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; font-size:14px; }
+  #wxBox .wxh button { min-height:38px; padding:0 14px; border:1px solid var(--line); border-radius:19px; background:#fff; font-size:14px; }
+  #wxBox .wxh button[aria-pressed="true"] { border-color:var(--blue); color:var(--blue); background:#e8f0fe; }
+  #wxBox select, dialog select { font:inherit; font-size:14px; padding:4px 6px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  #wxList { list-style:none; margin:6px 0 0; padding:0; font-size:14px; }
+  #wxList li { display:flex; gap:8px; padding:6px 0; border-bottom:1px solid #f1f3f4; align-items:baseline; }
+  #wxList .t { flex:none; width:74px; font-weight:600; font-variant-numeric:tabular-nums; }
+  #wxList .w { flex:1; } #wxList .w small { display:block; color:var(--muted); font-size:13px; }
+  #dirbar .mode { display:flex; align-items:center; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }
+  #dirbar .mode button { min-height:34px; padding:0 14px; border:1px solid var(--line); border-radius:17px; background:#fff; font-size:14px; }
+  #dirbar .mode button[aria-checked="true"] { border-color:var(--blue); color:var(--blue); background:#e8f0fe; font-weight:600; }
+  #dirbar .mode #vehBtn { margin-left:auto; color:var(--blue); border-color:transparent; text-decoration:underline; padding:0 4px; }
+  #dirbar .mode #vehBtn[hidden] { display:none; }
+  .tnote { margin:0 0 8px; padding:7px 9px; border-radius:8px; background:#fef7e0; color:#5f4b00; font-size:13px; line-height:1.35; }
+  .tnote[hidden] { display:none; }
+  dialog .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:4px 10px; }
+  dialog .grid2 label { margin-top:6px; }
+  dialog .pair { display:flex; gap:6px; } dialog .pair input { min-width:0; }
+  dialog .chips button { font-size:14px; }
+  .layers .legend { padding:4px 8px 6px; font-size:12px; color:var(--muted); max-width:220px; }
+  .layers .legend[hidden] { display:none; }
+  #menu .mh { display:block; font-size:12px; color:var(--muted); margin-left:auto; padding-left:8px; }
+  .layers .legend div { display:flex; align-items:center; gap:8px; min-height:22px; color:var(--ink); }
+  .layers .legend svg { width:34px; height:10px; flex:none; }
+  .coord .trailmi { margin:3px 0 0; font-size:13px; font-weight:600; color:#1b5e20; }
+  .layers .legend p { margin:4px 0 0; line-height:1.3; }
+  .leaflet-pane.leaflet-bounds-pane, .leaflet-pane.leaflet-trucks-pane { pointer-events:none; }
   .me-dot { background:var(--blue); border:3px solid #fff; border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.3), 0 0 0 7px rgba(26,115,232,.18); }
 </style>
 </head>
@@ -100,12 +270,13 @@
 <div class="top">
   <form class="search" id="searchForm" role="search">
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" style="color:var(--blue)"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg>
-    <input id="q" type="search" placeholder="Search saved places" aria-label="Search saved places" autocomplete="off" aria-controls="results">
+    <input id="q" type="search" placeholder="Search your places or any address" aria-label="Search your places or any address" autocomplete="off" aria-controls="results">
     <button class="round" id="locate" type="button" aria-label="Show my location" title="Show my location">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
   </form>
   <ul id="results" hidden aria-label="Saved places"></ul>
+  <button type="button" id="mapPill" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 20 6-12 4 6 3-4 5 10Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Appalachian Trail map</span></button>
 </div>
 
 <div class="dock" role="toolbar" aria-label="Map tools">
@@ -120,6 +291,8 @@
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m4 20 4-1 11-11-3-3L5 16Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Edit</button>
   <button type="button" id="tDelete" aria-pressed="false" title="Tap shapes to delete them">
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Delete</button>
+  <button type="button" id="tTrack" aria-pressed="false" title="Record a track with GPS">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 19c3-1 3-5 6-6s4-4 3-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="2.5 3"/><circle cx="18" cy="17" r="3.2" fill="currentColor"/></svg>Track</button>
   <button type="button" id="colorBtn" aria-haspopup="true" aria-expanded="false" title="Colour for new shapes"><span class="chip"></span>Colour</button>
   <button type="button" id="moreBtn" aria-haspopup="true" aria-expanded="false" title="Import, export and clear">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>More</button>
@@ -127,8 +300,15 @@
 
 <div class="pop-up" id="palette" role="radiogroup" aria-label="Colour for new shapes" hidden></div>
 <div class="pop-up" id="menu" hidden>
-  <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import KML<input type="file" id="import" accept=".kml,application/vnd.google-earth.kml+xml" hidden></label>
-  <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export KML</button>
+  <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import a file<small class="mh">KML, KMZ, GPX or GeoJSON</small><input type="file" id="import" accept=".kml,.kmz,.gpx,.geojson,.json,.xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml,application/geo+json,application/json,text/xml,application/xml" hidden></label>
+  <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export<small class="mh">KML, GPX or GeoJSON</small></button>
+  <button type="button" id="mapsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5m6-11V20" stroke="currentColor" stroke-width="2"/></svg>Saved maps</button>
+  <button type="button" id="radiusBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius circle</button>
+  <button type="button" id="brandBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16l-1.5-5h-13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 10v9h13v-9M10 19v-5h4v5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Store pins by state</button>
+  <button type="button" id="nearbyBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg>Nearby places</button>
+  <button type="button" id="offlineBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Offline maps</button>
+  <button type="button" id="shareMe"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="2"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="currentColor" stroke-width="2"/></svg>Share my location</button>
+  <button type="button" id="shareView"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Share link to this spot</button>
   <button type="button" id="clear" class="danger"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear map</button>
 </div>
 <div class="pop-up" id="drawbar" hidden>
@@ -138,6 +318,51 @@
   <button type="button" id="cancel">Cancel</button>
 </div>
 
+<div id="trackbar" hidden aria-live="polite">
+  <div class="stat"><span class="live" aria-hidden="true"></span><b id="trkState">Recording</b><span id="trkDist">0.00 mi</span><span id="trkTime">0:00</span></div>
+  <p class="tip">Keep this page open and on screen. Phones pause tracking when the screen locks or you switch apps.</p>
+  <div class="acts"><button type="button" id="trkPause">Pause</button><button type="button" id="trkStop" class="stop">Stop and save</button></div>
+</div>
+<div id="dirbar" hidden aria-label="Directions">
+  <div class="dh"><b id="dirTo">Directions</b><button type="button" class="x" id="dirClose" aria-label="Close directions">&times;</button></div>
+  <div class="mode" role="radiogroup" aria-label="Vehicle"><button type="button" role="radio" data-mode="car" aria-checked="true">Car</button><button type="button" role="radio" data-mode="truck" aria-checked="false">Truck</button><button type="button" id="vehBtn" hidden>Vehicle size</button></div>
+  <p class="tnote" id="truckNote" hidden></p>
+  <div class="from">From <span id="dirFromLabel">your location</span> &middot; <button type="button" id="dirPick">Pick a start on the map</button></div>
+  <div class="avoid"><label><input type="checkbox" id="avTolls"> Avoid tolls</label><label><input type="checkbox" id="avHwy"> Avoid highways</label></div>
+  <p class="msg" id="dirMsg" hidden></p>
+  <ul id="routes" aria-label="Driving routes"></ul>
+  <details id="stepsBox" hidden><summary id="stepsSum">Turn-by-turn</summary><ol id="steps"></ol></details>
+  <div id="wxBox" hidden>
+    <div class="wxh"><button type="button" id="wxBtn" aria-pressed="false">Weather along the way</button>
+      <label>Leaving <select id="wxLeave"><option value="0">now</option><option value="1">in 1 hour</option><option value="2">in 2 hours</option><option value="3">in 3 hours</option><option value="6">in 6 hours</option><option value="12">in 12 hours</option><option value="24">tomorrow, same time</option></select></label></div>
+    <p class="msg" id="wxMsg" hidden></p>
+    <ol id="wxList"></ol>
+    <p class="attr" id="wxAttr" hidden>Weather forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></p>
+  </div>
+  <div class="da"><button type="button" id="dirSave">Save this route</button><span id="dirOpen">Open in <a id="dirG" target="_blank" rel="noopener">Google Maps</a> &middot; <a id="dirA" target="_blank" rel="noopener">Apple Maps</a> &middot; <a id="dirW" target="_blank" rel="noopener">Waze</a></span></div>
+  <p class="attr" id="dirAttr">Driving routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors</p>
+</div>
+<div id="brandbar" hidden aria-label="Store pins by state">
+  <div class="dh"><b>Store pins by state</b><button type="button" class="x" id="brandClose" aria-label="Close store pins">&times;</button></div>
+  <ul id="brandSets"></ul>
+  <form id="brandForm" class="bf">
+    <div class="bfrow"><label for="bName">Store or brand</label><input id="bName" type="text" autocomplete="off" placeholder="Dunkin'"></div>
+    <div class="bfrow"><label for="bState">State</label><select id="bState"></select></div>
+    <div class="bfrow"><label>Pin colour</label><div class="sws" id="bColors"></div></div>
+    <button type="submit" class="go" id="bGo">Add pins</button>
+  </form>
+  <p class="msg" id="brandMsg" hidden></p>
+  <p class="attr">Store locations from OpenStreetMap contributors, via the Overpass API. Volunteers keep this up, so a few new or closed stores may be missing or out of date. Tap a pin to fix, move or remove it.</p>
+</div>
+<div id="nearbar" hidden aria-label="Nearby places">
+  <div class="dh"><b id="nearTitle">Nearby</b><button type="button" class="x" id="nearClose" aria-label="Close nearby places">&times;</button></div>
+  <div class="chips" id="nearChips"></div>
+  <p class="msg" id="nearMsg" hidden></p>
+  <ul id="nearList"></ul>
+  <p class="attr">Places from OpenStreetMap contributors, via the Overpass API</p>
+</div>
+<svg id="cross" hidden viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2v9m0 8v9M2 15h9m8 0h9" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M15 2v9m0 8v9M2 15h9m8 0h9" stroke="#202124" stroke-width="2" stroke-linecap="round"/></svg>
+<button type="button" id="centerLL" hidden title="Copy the coordinates of the map centre"></button>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 
@@ -148,10 +373,70 @@
 // ---------- settings ----------
 const COLORS = ['#1a73e8', '#d93025', '#188038', '#f9ab00', '#9334e6', '#12b5cb', '#e52592', '#3c4043'];
 const KEY = 'myMap', COLOR_KEY = 'myMapColor';   // same keys as before, so saved maps still load
+const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail' };
+const mapKey = id => id === 'main' ? KEY : KEY + '@' + id;
 const inClaude = !!window.claude;
 const KIND = { Point: 'Point', LineString: 'Line', Polygon: 'Area' };
 
 // ---------- helpers ----------
+const fmtLL = ll => `${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}`;
+function dms(v, pos, neg) {
+  const tot = Math.round(Math.abs(v) * 36000), d = Math.floor(tot / 36000), m = Math.floor((tot % 36000) / 600), sec = (tot % 600) / 10;
+  return `${d}\u00b0${m}\u2032${sec.toFixed(1)}\u2033${v < 0 ? neg : pos}`;
+}
+const fmtDMS = ll => `${dms(ll.lat, 'N', 'S')} ${dms(ll.lng, 'E', 'W')}`;
+// typed coordinates: "40.7128, -74.0060", "40.7128 N 74.0060 W" or 40\u00b042'46"N 74\u00b00'22"W
+function parseCoords(text) {
+  let s = String(text).trim().toUpperCase().replace(/[\u00b0\u00ba\u02da\u2032\u2019'\u2033\u201d"]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!s || !/^[-+0-9NSEW.,; ]+$/.test(s) || !/\d/.test(s)) return null;
+  let parts;
+  if (/[,;]/.test(s)) parts = s.split(/[,;]/);
+  else if (/^[NSEW]/.test(s)) { const m = /^([NSEW][^NSEW]*)([NSEW].*)$/.exec(s); parts = m && [m[1], m[2]]; }
+  else if (/[NSEW]/.test(s)) { const m = /^([^NSEW]*[NSEW])(.*)$/.exec(s); parts = m && [m[1], m[2]]; }
+  else { const n = s.split(' '); parts = n.length % 2 ? null : [n.slice(0, n.length / 2).join(' '), n.slice(n.length / 2).join(' ')]; }
+  if (!parts || parts.length !== 2) return null;
+  parts = parts.map(x => x.trim());
+  if (/[EW]/.test(parts[0]) && /[NS]/.test(parts[1])) parts.reverse();
+  const one = (x, lat) => {
+    let sign = 1; const h = x.match(/[NSEW]/g) || [];
+    if (h.length > 1) return NaN;
+    if (h.length) { if (lat ? !/[NS]/.test(h[0]) : !/[EW]/.test(h[0])) return NaN; if (/[SW]/.test(h[0])) sign = -1; x = x.replace(/[NSEW]/, ' ').trim(); }
+    if (/^[-+]/.test(x)) { if (x[0] === '-') sign *= -1; x = x.slice(1).trim(); }
+    const n = x.split(' ').filter(Boolean);
+    if (!n.length || n.length > 3 || n.some(t => !/^\d+(\.\d+)?$/.test(t))) return NaN;
+    const [d, m = 0, sec = 0] = n.map(Number);
+    if (m >= 60 || sec >= 60 || (n.length > 1 && !Number.isInteger(d))) return NaN;
+    return sign * (d + m / 60 + sec / 3600);
+  };
+  const lat = one(parts[0], true), lng = one(parts[1], false);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return L.latLng(lat, lng);
+}
+async function copyText(t, msg) {
+  try { await navigator.clipboard.writeText(t); toast(msg || 'Copied'); return; } catch { }
+  await openDialog(`<h2>Copy</h2><input type="text" id="fCopyTxt" readonly><div class="row"><button value="close" class="go">Done</button></div>`, () => { const i = $('fCopyTxt'); i.value = t; i.focus(); i.select(); });
+}
+function coordRow(ll, label) {
+  const d = document.createElement('div'); d.className = 'coord';
+  d.innerHTML = '<span><b></b><small></small></span><button type="button">Copy</button>';
+  d.querySelector('b').textContent = (label ? label + ' ' : '') + fmtLL(ll);
+  d.querySelector('small').textContent = fmtDMS(ll);
+  d.querySelector('button').onclick = () => copyText(fmtLL(ll), 'Coordinates copied');
+  const tm = typeof atLine === 'function' ? atLine(ll) : '';
+  if (tm) { const q = document.createElement('p'); q.className = 'trailmi'; q.textContent = tm; d.querySelector('span').appendChild(q); }
+  elevation(ll).then(m => { if (m != null) d.querySelector('small').textContent = `${fmtDMS(ll)} \u00b7 elevation ${Math.round(m * 3.28084).toLocaleString()} ft (${Math.round(m)} m)`; });
+  return d;
+}
+const elevCache = new Map();
+async function elevation(ll) {
+  const k = ll.lat.toFixed(4) + ',' + ll.lng.toFixed(4);
+  if (elevCache.has(k)) return elevCache.get(k);
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${ll.lat.toFixed(5)}&longitude=${ll.lng.toFixed(5)}`);
+    const j = await r.json(); const m = j && j.elevation && Number.isFinite(j.elevation[0]) ? j.elevation[0] : null;
+    elevCache.set(k, m); return m;
+  } catch { return null; }
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[<>&'"]/g, c => ({ '<':'&lt;', '>':'&gt;', '&':'&amp;', "'":'&apos;', '"':'&quot;' }[c]));
 const okColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c.toLowerCase() : COLORS[0];
@@ -159,6 +444,7 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
 };
+let curMap = MAP_NAMES[store.get(MAPS_KEY)] ? store.get(MAPS_KEY) : 'main';
 let toastT;
 function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
 
@@ -191,20 +477,147 @@ async function detailsBox(title, p) {
 const map = L.map('map', { zoomControl: false }).setView([37.7749, -122.4194], 12);
 L.control.zoom({ position: 'topright' }).addTo(map);
 L.control.scale({ position: 'bottomleft', metric: true, imperial: true }).addTo(map);
-const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
+// ---------- offline maps: keep the map tiles you look at, so they show without signal ----------
+const TILE_CACHE = 'mapthis316-tiles', OFF_KEY = 'myMapOffline', MAX_TILES = 4000;
+const hasCache = (() => { try { return 'caches' in window && !inClaude; } catch { return false; } })();
+let offlineOn = store.get(OFF_KEY) === '1';
+const tileKey = url => url.replace(/\/\/[a-c]\./, '//');
+let putCount = 0;
+async function trimTiles(c) {
+  const keys = await c.keys();
+  if (keys.length > MAX_TILES) for (const k of keys.slice(0, keys.length - MAX_TILES + 200)) await c.delete(k);
+}
+async function tileSrc(url, allowSave) {
+  if (!hasCache) return url;
+  try {
+    const c = await caches.open(TILE_CACHE), key = tileKey(url), hit = await c.match(key);
+    if (hit) return URL.createObjectURL(await hit.blob());
+    if (offlineOn && allowSave) {
+      const r = await fetch(url, { mode: 'cors', credentials: 'omit' });
+      if (r.ok) {
+        await c.put(key, r.clone());
+        if (++putCount % 100 === 0) trimTiles(c);
+        return URL.createObjectURL(await r.blob());
+      }
+    }
+  } catch { }
+  return url;
+}
+const SavingTiles = L.TileLayer.extend({
+  createTile(coords, done) {
+    const tile = document.createElement('img');
+    L.DomEvent.on(tile, 'load', () => { if (tile.src.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(tile.src), 1000); this._tileOnLoad(done, tile); });
+    L.DomEvent.on(tile, 'error', L.Util.bind(this._tileOnError, this, done, tile));
+    tile.alt = ''; tile.setAttribute('role', 'presentation');
+    const url = this.getTileUrl(coords);
+    if (!hasCache) tile.src = url; else tileSrc(url, this.options.offline).then(src => { tile.src = src; });
+    return tile;
+  }
+});
+const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const bases = {
+  street: { label: 'Street', thumb: '#e8eaed', layer: new SavingTiles('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM, offline: true, className: 'base-street' }) },
+  satellite: { label: 'Satellite', thumb: '#3b5a3a', layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19,
+    attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community' }) },
+  terrain: { label: 'Terrain', thumb: '#c9d8a8', layer: new SavingTiles('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 19, maxNativeZoom: 17, offline: true,
+    attribution: 'Map data: ' + OSM + ', SRTM | Style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' }) }
+};
+// stronger relief on the terrain view: hill shading over the contour map
+map.createPane('shade').style.zIndex = 250; map.getPane('shade').style.mixBlendMode = 'multiply';
+const hillshade = new SavingTiles('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
+  { pane: 'shade', maxZoom: 19, maxNativeZoom: 16, opacity: .55, attribution: 'Hillshade: Esri, USGS, NASA' });
+const BASE_KEY = 'myMapBase';
+let baseName = bases[store.get(BASE_KEY)] ? store.get(BASE_KEY) : 'street';
+const LayerCtl = L.Control.extend({
+  options: { position: 'topright' },
+  onAdd() {
+    const box = L.DomUtil.create('div', 'leaflet-bar layers');
+    box.innerHTML = `<button type="button" aria-haspopup="true" aria-expanded="false" title="Map view" aria-label="Map view: street, satellite or terrain">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m3 12.5 9 5 9-5M3 16.5l9 5 9-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+      <div class="lmenu" role="radiogroup" aria-label="Map view" hidden>${Object.entries(bases).map(([k, b]) =>
+        `<button type="button" role="radio" data-base="${k}"><span class="thumb" style="background:${b.thumb}"></span>${b.label}</button>`).join('')}
+        <hr><button type="button" id="bigText" aria-pressed="false"><span class="aa" aria-hidden="true">A+</span>Bigger map text</button>
+        <button type="button" id="bndBtn" aria-pressed="false"><span class="aa" aria-hidden="true" style="letter-spacing:-1px">&middot;&middot;&middot;</span>Boundary lines</button>
+        <button type="button" id="hgvBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#212121" stroke-width="7" stroke-linecap="round"/><path d="M3 15h18" stroke="#ffea00" stroke-width="4" stroke-linecap="round"/></svg></span>Truck routes</button>
+        <button type="button" id="grnBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#43a047" fill-opacity=".3" stroke="#1b5e20" stroke-width="3"/></svg></span>Forests and reserves</button>
+        <button type="button" id="areaBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#64b5f6" fill-opacity=".3" stroke="#0d47a1" stroke-width="3"/></svg></span>Other outlined areas</button>
+        <button type="button" id="railBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#000" stroke-width="8" stroke-dasharray="1.5 3.5"/><path d="M2 12h20" stroke="#000" stroke-width="3"/></svg></span>Railroad tracks</button>
+        <button type="button" id="waterBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 14c3-4 6 4 10 0s7 4 10 0" fill="none" stroke="#005f8f" stroke-width="3.5" stroke-linecap="round"/></svg></span>Water in sea blue</button>
+        <button type="button" id="powerBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#fff" stroke-width="6"/><path d="M2 12h20" stroke="#311b92" stroke-width="3.5"/><circle cx="6" cy="12" r="3" fill="#311b92"/><circle cx="18" cy="12" r="3" fill="#311b92"/></svg></span>Power lines</button>
+        <button type="button" id="ctrBtn" aria-pressed="false"><span class="aa" aria-hidden="true">+</span>Centre coordinates</button>
+        <div class="legend" id="legend" hidden></div></div>`;
+    L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
+    const btn = box.firstElementChild, menu = box.querySelector('.lmenu');
+    const fitMenu = () => {
+      if (menu.hidden) return;
+      const sc = document.body.classList.contains('bigmap') ? 1.2 : 1, top = menu.getBoundingClientRect().top, dk = document.querySelector('.dock');
+      const bottom = dk && dk.getClientRects().length ? dk.getBoundingClientRect().top - 10 : innerHeight - 12;
+      menu.style.maxHeight = Math.max(150, (bottom - top) / sc) + 'px';
+    };
+    btn.onclick = () => { menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); fitMenu(); };
+    addEventListener('resize', fitMenu);
+    menu.onclick = e => {
+      if (e.target.closest('#bigText')) { setBig(!document.body.classList.contains('bigmap')); return; }
+      if (e.target.closest('#bndBtn')) { setBounds(!bnd.on); return; }
+      if (e.target.closest('#hgvBtn')) { setTrucks(!hgv.on); return; }
+      if (e.target.closest('#grnBtn')) { setExtra(grn, !grn.on); return; }
+      if (e.target.closest('#railBtn')) { setExtra(rail, !rail.on); return; }
+      if (e.target.closest('#areaBtn')) { setExtra(areas, !areas.on); return; }
+      if (e.target.closest('#waterBtn')) { setExtra(water, !water.on); return; }
+      if (e.target.closest('#powerBtn')) { setExtra(power, !power.on); return; }
+      if (e.target.closest('#ctrBtn')) { setCentre(!$('cross').hidden ? false : true); return; }
+      const b = e.target.closest('[data-base]'); if (!b) return; setBase(b.dataset.base); menu.hidden = true; btn.setAttribute('aria-expanded', false);
+    };
+    this._menu = menu; this._btn = btn;
+    return box;
+  },
+  close() { if (this._menu) { this._menu.hidden = true; this._btn.setAttribute('aria-expanded', false); } }
+});
+const layerCtl = new LayerCtl().addTo(map);
+function setBase(name) {
+  if (!bases[name]) return;
+  Object.values(bases).forEach(b => map.removeLayer(b.layer));
+  bases[name].layer.addTo(map).bringToBack();
+  if (name === 'terrain') hillshade.addTo(map); else map.removeLayer(hillshade);
+  baseName = name; store.set(BASE_KEY, name);
+  document.querySelectorAll('.lmenu [data-base]').forEach(b => b.setAttribute('aria-checked', b.dataset.base === name));
+}
+const BIG_KEY = 'myMapBigText';
+function setBig(on) {
+  document.body.classList.toggle('bigmap', on); store.set(BIG_KEY, on ? '1' : '0');
+  const t = document.getElementById('bigText'); if (t) t.setAttribute('aria-pressed', on);
+  map.invalidateSize();
+}
+setBig(store.get(BIG_KEY) !== '0');   // on unless switched off
 let tileErr = 0;
-tiles.on('tileerror', () => {
+Object.values(bases).forEach(b => b.layer.on('tileerror', onTileError));
+setBase(baseName);
+function onTileError() {
   if (++tileErr !== 4) return;
   const n = document.createElement('div'); n.id = 'note';
   n.textContent = inClaude
-    ? 'The street map can\u2019t load inside Claude. Drawing, search and KML still work; the full map runs at your GitHub Pages address.'
-    : 'The street map didn\u2019t load. Check your connection; your places are still here.';
+    ? 'The map background can\u2019t load inside Claude. Drawing, search and KML still work; the full map runs at your GitHub Pages address.'
+    : 'The map background didn\u2019t load. Check your connection; your places are still here.';
   n.onclick = () => n.remove(); document.body.appendChild(n);
-});
+}
 
-const pinIcon = c => L.divIcon({ className: 'pin', iconSize: [28, 40], iconAnchor: [14, 39], popupAnchor: [0, -34],
+// anything in red is drawn bolder: thicker, deeper and outlined
+function isRed(hex) {
+  const h = okColor(hex), r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, b = parseInt(h.slice(5, 7), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (d < .25 || mx !== r) return false;
+  const hue = (((g - b) / d) % 6) * 60, sat = d / (1 - Math.abs(2 * l - 1));
+  return (hue <= 18 || hue >= 342) && sat > .45 && l > .2 && l < .72;
+}
+const deepRed = c => isRed(c) ? '#c40000' : okColor(c);
+const pinIcon0 = c => L.divIcon({ className: 'pin red-pin', iconSize: [34, 48], iconAnchor: [17, 47], popupAnchor: [0, -41],
+  html: `<svg width="34" height="48" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg"><path d="M14 1C6.8 1 1 6.7 1 13.8 1 23.5 14 39 14 39s13-15.5 13-25.2C27 6.7 21.2 1 14 1z" fill="#c40000" stroke="#3a0000" stroke-width="2.4"/><circle cx="14" cy="14" r="5.2" fill="#fff" stroke="#3a0000" stroke-width="1"/></svg>` });
+const pinIcon = c => isRed(c) ? pinIcon0(c) : pinIcon1(c);
+const pinIcon1 = c => L.divIcon({ className: 'pin', iconSize: [28, 40], iconAnchor: [14, 39], popupAnchor: [0, -34],
   html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg"><path d="M14 1C6.8 1 1 6.7 1 13.8 1 23.5 14 39 14 39s13-15.5 13-25.2C27 6.7 21.2 1 14 1z" fill="${okColor(c)}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#fff"/></svg>` });
-const pathStyle = c => ({ color: okColor(c), fillColor: okColor(c), weight: 4, opacity: .9, fillOpacity: .22 });
+const pathStyle = c => isRed(c) ? { color: '#c40000', fillColor: '#d50000', weight: 6.5, opacity: 1, fillOpacity: .3, className: 'red-bold' }
+  : { color: okColor(c), fillColor: okColor(c), weight: 5, opacity: 1, fillOpacity: .22, lineJoin: 'round' };
+const markRed = (l, on) => { const el = l.getElement && l.getElement(); if (el && el.classList) el.classList.toggle('red-bold', !!on); };
 
 const drawn = L.featureGroup().addTo(map);
 let current = COLORS.includes(store.get(COLOR_KEY)) ? store.get(COLOR_KEY) : COLORS[0];
@@ -215,35 +628,62 @@ function drawOptions() {
 drawOptions();
 
 let warned = false;
+const RADIUS_COLOR = '#e53935';
+const isCircle = l => l instanceof L.Circle && l.feature && l.feature.properties.radius > 0;
+const fmtRadius = (m, unit) => unit === 'km' ? `${+(m / 1000).toFixed(2)} km` : `${+(m / 1609.344).toFixed(2)} mi`;
+const circleLabels = L.layerGroup().addTo(map);
+function drawCircleLabels() {
+  circleLabels.clearLayers();
+  drawn.eachLayer(l => {
+    if (!isCircle(l)) return;
+    const c = l.getLatLng(), r = l.getRadius(), col = okColor(l.feature.properties.color);
+    L.circleMarker(c, { radius: 3.5, color: '#fff', weight: 1.5, fillColor: col, fillOpacity: 1, interactive: false, pmIgnore: true }).addTo(circleLabels);
+    L.marker([c.lat + r / 111320, c.lng], { icon: L.divIcon({ className: 'rlabel', iconSize: [0, 0], html: `<span style="border-color:${col};color:${col}">${esc(fmtRadius(r, l.feature.properties.unit))}</span>` }),
+      interactive: false, keyboard: false, pmIgnore: true }).addTo(circleLabels);
+  });
+}
 function save() {
-  if (!store.set(KEY, JSON.stringify(drawn.toGeoJSON())) && !warned) { warned = true; toast('This browser isn\u2019t saving the map. Export KML to keep your places.', 4000); }
+  drawn.eachLayer(l => { if (isCircle(l)) l.feature.properties.radius = Math.round(l.getRadius() * 10) / 10; });
+  drawCircleLabels();
+  if (!store.set(mapKey(curMap), JSON.stringify(drawn.toGeoJSON())) && !warned) { warned = true; toast('This browser isn\u2019t saving the map. Export KML to keep your places.', 4000); }
   refreshResults();
 }
-function paint(l) { const c = l.feature.properties.color; if (l instanceof L.Marker) l.setIcon(pinIcon(c)); else l.setStyle(pathStyle(c)); }
+function paint(l) {
+  const c = l.feature.properties.color;
+  if (l instanceof L.Marker) l.setIcon(pinIcon(c));
+  else if (isCircle(l)) { l.setStyle(isRed(c) ? { color: '#c40000', weight: 5, opacity: 1, dashArray: '14 9', lineCap: 'butt', fill: false } : { color: okColor(c), weight: 3, opacity: .95, dashArray: '12 9', lineCap: 'butt', fill: false }); markRed(l, isRed(c)); }
+  else { l.setStyle(pathStyle(c)); markRed(l, isRed(c)); }
+}
 function popupFor(l) {
   const p = l.feature.properties, el = document.createElement('div'); el.className = 'pop';
-  el.innerHTML = `<b></b>${p.desc ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="edit">Edit</button><button type="button" data-a="del">Delete</button></div>`;
+  const circ = isCircle(l), pt = l instanceof L.Marker || circ;
+  el.innerHTML = `<b></b>${p.desc ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="edit">Edit</button>${circ ? '<button type="button" data-a="rad">Change radius</button>' : ''}<button type="button" data-a="dir">Directions</button>${l instanceof L.Marker ? '<button type="button" data-a="ring">Radius</button>' : ''}<button type="button" data-a="share">Share</button><button type="button" data-a="del">Delete</button></div>`;
   el.querySelector('b').textContent = p.name; if (p.desc) el.querySelector('p').textContent = p.desc;
+  if (pt) el.insertBefore(coordRow(l.getLatLng(), circ ? 'Centre' : ''), el.querySelector('.acts'));
+  if (circ) el.querySelector('[data-a=rad]').onclick = async () => { l.closePopup(); const r = await radiusBox(l.getRadius(), p.unit); if (r) { l.setRadius(r.m); p.unit = r.unit; if (/ radius$/.test(p.name)) p.name = `${fmtRadius(r.m, r.unit)} radius`; save(); } };
+  if (l instanceof L.Marker) el.querySelector('[data-a=ring]').onclick = () => { l.closePopup(); addCircleAt(l.getLatLng()); };
   el.querySelector('[data-a=edit]').onclick = () => { l.closePopup(); editLayer(l); };
+  el.querySelector('[data-a=dir]').onclick = () => { l.closePopup(); openDirections(l.getLatLng ? l.getLatLng() : l.getCenter(), p.name); };
+  el.querySelector('[data-a=share]').onclick = () => { l.closePopup(); sharePoint(l.getBounds ? l.getBounds().getCenter() : l.getLatLng(), p.name); };
   el.querySelector('[data-a=del]').onclick = async () => { l.closePopup(); if (await confirmBox(`Delete \u201c${p.name}\u201d?`, 'Delete')) { drawn.removeLayer(l); save(); } };
   return el;
 }
 function setup(l) {
   const p = l.feature.properties; p.name = p.name || 'Untitled'; p.desc = p.desc || ''; p.color = okColor(p.color);
-  paint(l); l.bindPopup(() => popupFor(l)); l.on('pm:edit pm:dragend', save);
+  paint(l); l.on('add', () => paint(l)); l.bindPopup(() => popupFor(l)); l.on('pm:edit pm:dragend', save);
 }
 async function editLayer(l, isNew = false) {
   const r = await detailsBox(isNew ? 'Name this place' : 'Edit place', l.feature.properties);
   if (r) { Object.assign(l.feature.properties, r); paint(l); save(); }
 }
 function load(gj) {
-  L.geoJSON(gj, { pointToLayer: (f, ll) => L.marker(ll, { icon: pinIcon(f.properties?.color) }), style: f => pathStyle(f.properties?.color) })
+  L.geoJSON(gj, { pointToLayer: (f, ll) => f.properties?.radius > 0 ? L.circle(ll, { radius: +f.properties.radius }) : L.marker(ll, { icon: pinIcon(f.properties?.color) }), style: f => pathStyle(f.properties?.color) })
     .eachLayer(l => { l.feature.properties = l.feature.properties || {}; drawn.addLayer(l); setup(l); });
 }
 const fitAll = () => { if (drawn.getLayers().length) map.fitBounds(drawn.getBounds(), { maxZoom: 15, padding: [40, 40] }); };
 const focusLayer = l => { if (l.getBounds) map.fitBounds(l.getBounds(), { maxZoom: 16, padding: [40, 40] }); else map.setView(l.getLatLng(), Math.max(map.getZoom(), 16)); l.openPopup(); };
 
-try { const s = store.get(KEY); if (s) { load(JSON.parse(s)); fitAll(); } } catch { toast('Couldn\u2019t read the saved map'); }
+try { const s = store.get(mapKey(curMap)); if (s) { load(JSON.parse(s)); fitAll(); drawCircleLabels(); } } catch { toast('Couldn\u2019t read the saved map'); }
 
 // ---------- drawing tools ----------
 const toolBtns = { Marker: $('tPoint'), Line: $('tLine'), Polygon: $('tArea') };
@@ -286,8 +726,8 @@ renderPalette();
 pal.onclick = e => { const b = e.target.closest('.sw'); if (!b) return; current = b.dataset.c; store.set(COLOR_KEY, current); renderPalette(); drawOptions(); closePopups(); };
 $('colorBtn').onclick = () => { const open = pal.hidden; closePopups(); pal.hidden = !open; $('colorBtn').setAttribute('aria-expanded', open); };
 $('moreBtn').onclick = () => { const open = $('menu').hidden; closePopups(); $('menu').hidden = !open; $('moreBtn').setAttribute('aria-expanded', open); };
-map.on('click', closePopups);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePopups(); hideResults(); map.pm.disableDraw(); } });
+map.on('click', () => { closePopups(); layerCtl.close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePopups(); hideResults(); map.pm.disableDraw(); if (!$('dirbar').hidden) closeDirections(); } });
 
 // ---------- search saved places ----------
 const q = $('q'), list = $('results');
@@ -296,21 +736,65 @@ const matches = text => {
   return drawn.getLayers().filter(l => { const p = l.feature.properties; return !t || `${p.name} ${p.desc}`.toLocaleLowerCase().includes(t); })
     .sort((a, b) => a.feature.properties.name.localeCompare(b.feature.properties.name));
 };
+// any address or business, from Photon (OpenStreetMap data); asked at most once per pause in typing
+const GEO_URL = 'https://photon.komoot.io/api/';
+let geoHits = [], geoFor = '', geoErr = false, geoT = null, geoCtl = null;
+function geoLabel(p) {
+  const road = [p.housenumber, p.street].filter(Boolean).join(' ');
+  const title = p.name || road || p.city || p.state || p.country || 'Place';
+  const sub = [p.name ? road : '', p.city || p.town || p.village || p.district, p.state, p.country].filter(x => x && x !== title).join(', ');
+  return { title, sub };
+}
+function queueGeo(text) {
+  clearTimeout(geoT);
+  geoT = setTimeout(async () => {
+    if (geoCtl) geoCtl.abort();
+    geoCtl = new AbortController();
+    const c = map.getCenter();
+    try {
+      const r = await fetch(`${GEO_URL}?q=${encodeURIComponent(text)}&limit=6&lang=en&lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}`, { signal: geoCtl.signal });
+      if (!r.ok) throw new Error('http');
+      const j = await r.json();
+      geoHits = (j.features || []).filter(f => f.geometry && f.geometry.type === 'Point')
+        .map(f => ({ ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]], ...geoLabel(f.properties || {}) }));
+      geoErr = false;
+    } catch (e) { if (e.name === 'AbortError') return; geoHits = []; geoErr = true; }
+    geoFor = text;
+    if (!list.hidden && q.value.trim() === text) showResults();
+  }, 450);
+}
 function showResults() {
-  const found = matches(q.value);
-  if (!drawn.getLayers().length) { list.innerHTML = '<li class="empty">No saved places yet. Use Point, Line or Area to add one.</li>'; list.hidden = false; return; }
-  if (!found.length) { list.innerHTML = '<li class="empty">No saved places match.</li>'; list.hidden = false; return; }
-  list.innerHTML = found.slice(0, 60).map(l => {
-    const p = l.feature.properties;
-    return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`;
-  }).join('');
-  list.hidden = false;
+  const text = q.value.trim(), found = matches(q.value);
+  const cc = parseCoords(text);
+  let html = text ? '' : `<li class="hd">Nearby</li><li><div class="chips">${chipsHtml()}</div></li>`;
+  if (cc) html += `<li class="hd">Coordinates</li><li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}</small></span></button></li>`;
+  if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places yet. Use Point, Line or Area to add one, or search for an address.</li>'; }
+  else if (found.length) {
+    html += '<li class="hd">Your places</li>';
+    html += found.slice(0, 60).map(l => {
+      const p = l.feature.properties;
+      return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${isCircle(l) ? 'Circle' : KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`;
+    }).join('');
+  } else html += '<li class="empty">No saved places match.</li>';
+  if (text.length >= 3 && !cc) {
+    html += '<li class="hd">Addresses and places</li>';
+    if (geoFor !== text) { html += '<li class="empty">Searching\u2026</li>'; queueGeo(text); }
+    else if (geoErr) html += `<li class="empty">${inClaude ? 'Address search works at your GitHub Pages address.' : 'Address search isn\u2019t reachable right now.'}</li>`;
+    else if (!geoHits.length) html += '<li class="empty">No addresses found.</li>';
+    else html += geoHits.map((h, i) => `<li><button type="button" data-geo="${i}"><span class="dot geo"></span><span class="nm">${esc(h.title)}${h.sub ? `<small>${esc(h.sub)}</small>` : ''}</span></button></li>`).join('');
+    html += '<li class="attr">Address search by Photon &middot; &copy; OpenStreetMap contributors</li>';
+  }
+  list.innerHTML = html; list.hidden = false;
 }
 const hideResults = () => { list.hidden = true; };
 function refreshResults() { if (!list.hidden) showResults(); }
 q.addEventListener('focus', showResults);
 q.addEventListener('input', showResults);
 list.addEventListener('click', e => {
+  const c = e.target.closest('button[data-ll]');
+  if (c) { const [a, b] = c.dataset.ll.split(',').map(Number); hideResults(); q.blur(); tempPin([a, b], 'Coordinates', '', 16, fmtLL(L.latLng(a, b))); return; }
+  const g = e.target.closest('button[data-geo]');
+  if (g) { const h = geoHits[+g.dataset.geo]; if (h) { hideResults(); q.blur(); tempPin(h.ll, h.title, h.sub, 16, h.sub); } return; }
   const b = e.target.closest('button[data-id]'); if (!b) return;
   const l = drawn.getLayers().find(x => String(L.stamp(x)) === b.dataset.id);
   if (l) { hideResults(); q.blur(); focusLayer(l); }
@@ -318,8 +802,14 @@ list.addEventListener('click', e => {
 $('searchForm').addEventListener('submit', e => {
   e.preventDefault();
   if (!q.value.trim()) { hideResults(); fitAll(); return; }
+  const cc = parseCoords(q.value);
+  if (cc) { hideResults(); q.blur(); tempPin(cc, 'Coordinates', '', 16, fmtLL(cc)); return; }
   const first = matches(q.value)[0];
-  if (!first) { toast('No saved places match that search'); return; }
+  if (!first) {
+    const h = geoFor === q.value.trim() && geoHits[0];
+    if (h) { hideResults(); q.blur(); tempPin(h.ll, h.title, h.sub, 16, h.sub); return; }
+    toast('No saved places match that search'); return;
+  }
   hideResults(); q.blur(); focusLayer(first);
 });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.top')) hideResults(); });
@@ -334,16 +824,33 @@ function geomKml(g) {
   if (g.type === 'Polygon') return `<Polygon><outerBoundaryIs><LinearRing><coordinates>${cs(g.coordinates[0])}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
   return '';
 }
+function ringCoords(lng, lat, m) {
+  const out = [];
+  for (let i = 0; i <= 72; i++) { const a = i / 72 * 2 * Math.PI; out.push([lng + (m * Math.sin(a)) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (m * Math.cos(a)) / 111320]); }
+  return out;
+}
 function buildKml() {
   const body = drawn.toGeoJSON().features.map(f => {
     const p = f.properties || {}, c = okColor(p.color);
+    if (p.radius > 0 && f.geometry.type === 'Point') {
+      const [lng, lat] = f.geometry.coordinates;
+      return `
+  <Placemark><name>${esc(p.name || 'Radius')}</name><description>${esc(p.desc || '')}</description>
+    <ExtendedData><Data name="radius_m"><value>${p.radius}</value></Data><Data name="center"><value>${lng},${lat}</value></Data>${p.unit ? `<Data name="unit"><value>${esc(p.unit)}</value></Data>` : ''}</ExtendedData>
+    <Style><LineStyle><color>${toKml(c)}</color><width>3</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
+    <Polygon><outerBoundaryIs><LinearRing><coordinates>${cs(ringCoords(lng, lat, p.radius))}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+    }
     return `
   <Placemark><name>${esc(p.name || 'Untitled')}</name><description>${esc(p.desc || '')}</description>
     <Style><IconStyle><color>${toKml(c)}</color></IconStyle><LineStyle><color>${toKml(c)}</color><width>4</width></LineStyle><PolyStyle><color>${toKml(c, '40')}</color></PolyStyle></Style>
     ${geomKml(f.geometry)}</Placemark>`;
   }).join('');
+  const folders = (typeof brands === 'undefined' || curMap !== 'main' ? [] : brands.sets).filter(s => !s.hidden).map(set => `
+  <Folder><name>${esc(set.brand)} in ${esc(STATES[set.state] || set.state)}</name>${storesOf(set).map(st => `
+    <Placemark><name>${esc(st.name)}</name><description>${esc(st.addr || '')}</description><Style><IconStyle><color>${toKml(set.color)}</color></IconStyle></Style><Point><coordinates>${st.lng},${st.lat},0</coordinates></Point></Placemark>`).join('')}
+  </Folder>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>MapTHis316</name>${body}
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>MapTHis316${curMap === 'main' ? '' : ' ' + esc(MAP_NAMES[curMap])}</name>${body}${folders}${typeof atKml === 'function' ? atKml() : ''}
 </Document></kml>`;
 }
 function styleColor(xml, pm) {
@@ -370,39 +877,149 @@ function parseKml(text) {
   xml.querySelectorAll('Placemark').forEach(pm => {
     const kid = n => [...pm.children].find(c => c.localName === n);
     const props = { name: kid('name')?.textContent.trim() || 'Untitled', desc: kid('description')?.textContent.trim() || '', color: styleColor(xml, pm) };
+    const data = n => [...pm.querySelectorAll('ExtendedData Data')].find(d => d.getAttribute('name') === n)?.querySelector('value')?.textContent.trim();
+    const rad = parseFloat(data('radius_m')), ctr = (data('center') || '').split(',').map(Number);
+    if (rad > 0 && ctr.length === 2 && ctr.every(Number.isFinite)) { features.push({ type: 'Feature', properties: { ...props, radius: rad, unit: data('unit') === 'km' ? 'km' : 'mi' }, geometry: { type: 'Point', coordinates: ctr } }); return; }
     const add = g => features.push({ type: 'Feature', properties: { ...props }, geometry: g });
     pm.querySelectorAll('Point coordinates').forEach(c => { const p = parse(c)[0]; if (p) add({ type: 'Point', coordinates: p }); });
     pm.querySelectorAll('LineString coordinates').forEach(c => { const p = parse(c); if (p.length > 1) add({ type: 'LineString', coordinates: p }); });
     pm.querySelectorAll('Polygon outerBoundaryIs coordinates').forEach(c => { const p = parse(c); if (p.length > 2) add({ type: 'Polygon', coordinates: [p] }); });
+    [...pm.getElementsByTagName('*')].filter(n => n.localName === 'Track').forEach(t => { const p = [...t.getElementsByTagName('*')].filter(n => n.localName === 'coord').map(n => n.textContent.trim().split(/\s+/).slice(0, 2).map(Number)).filter(c => c.length === 2 && c.every(Number.isFinite)); if (p.length > 1) add({ type: 'LineString', coordinates: p }); });
   });
   return { type: 'FeatureCollection', features };
 }
+// GPX: waypoints for points, tracks for lines (GPX has no areas, so an area's outline goes in as a track)
+function buildGpx() {
+  const pt = (tag, lat, lng, inner = '') => `<${tag} lat="${(+lat).toFixed(6)}" lon="${(+lng).toFixed(6)}">${inner}</${tag}>`;
+  const nd = (n, d) => `<name>${esc(n || 'Untitled')}</name>${d ? `<desc>${esc(d)}</desc>` : ''}`;
+  const trk = (n, d, lines) => `\n  <trk>${nd(n, d)}${lines.map(ln => `<trkseg>${ln.map(c => pt('trkpt', c[1], c[0])).join('')}</trkseg>`).join('')}</trk>`;
+  let w = '', t = '';
+  drawn.toGeoJSON().features.forEach(f => {
+    const p = f.properties || {}, g = f.geometry; if (!g) return;
+    if (p.radius > 0 && g.type === 'Point') { t += trk(p.name || 'Radius', `Radius ${fmtRadius(p.radius, p.unit)}`, [ringCoords(g.coordinates[0], g.coordinates[1], p.radius)]); return; }
+    if (g.type === 'Point') w += '\n  ' + pt('wpt', g.coordinates[1], g.coordinates[0], nd(p.name, p.desc));
+    else if (g.type === 'MultiPoint') g.coordinates.forEach(c => { w += '\n  ' + pt('wpt', c[1], c[0], nd(p.name, p.desc)); });
+    else if (g.type === 'LineString') t += trk(p.name, p.desc, [g.coordinates]);
+    else if (g.type === 'MultiLineString') t += trk(p.name, p.desc, g.coordinates);
+    else if (g.type === 'Polygon') t += trk(p.name, p.desc, [g.coordinates[0]]);
+    else if (g.type === 'MultiPolygon') t += trk(p.name, p.desc, g.coordinates.map(r => r[0]));
+  });
+  if (curMap === 'main') (typeof brands === 'undefined' ? [] : brands.sets).filter(st => !st.hidden).forEach(set => storesOf(set).forEach(st => { w += '\n  ' + pt('wpt', st.lat, st.lng, nd(st.name, [st.addr, `${set.brand} in ${STATES[set.state] || set.state}`].filter(Boolean).join(' \u00b7 '))); }));
+  if (curMap === 'at' && typeof at !== 'undefined' && at.chain) {
+    t += trk('Appalachian Trail', 'From OpenStreetMap. Miles along the trail are approximate.', [at.chain.map(c => [c[1], c[0]]), ...at.extra.map(ln => ln.map(c => [c[1], c[0]]))]);
+    at.pois.forEach(po => { w += '\n  ' + pt('wpt', po.lat, po.lng, nd(po.name, `${AT_KINDS[po.kind].label}${po.mi != null ? ` \u00b7 trail mile ${po.mi.toFixed(1)}` : ''}`)); });
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MapTHis316" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>MapTHis316 ${esc(MAP_NAMES[curMap])}</name></metadata>${w}${t}\n</gpx>\n`;
+}
+function buildGeoJson() {
+  const gj = drawn.toGeoJSON();
+  gj.features.forEach(f => { const p = f.properties || {}; if (p.radius > 0) p.radius_m = p.radius; });
+  if (curMap === 'main') (typeof brands === 'undefined' ? [] : brands.sets).filter(st => !st.hidden).forEach(set => storesOf(set).forEach(st => gj.features.push({ type: 'Feature', properties: { name: st.name, desc: st.addr || '', color: set.color, list: `${set.brand} in ${STATES[set.state] || set.state}` }, geometry: { type: 'Point', coordinates: [st.lng, st.lat] } })));
+  if (curMap === 'at' && typeof at !== 'undefined' && at.chain) {
+    gj.features.push({ type: 'Feature', properties: { name: 'Appalachian Trail', desc: 'From OpenStreetMap. Miles along the trail are approximate.', color: AT_COLOR }, geometry: { type: 'MultiLineString', coordinates: [at.chain.map(c => [c[1], c[0]]), ...at.extra.map(ln => ln.map(c => [c[1], c[0]]))] } });
+    at.pois.forEach(po => gj.features.push({ type: 'Feature', properties: { name: po.name, desc: AT_KINDS[po.kind].label, color: AT_KINDS[po.kind].color, trail_mile: po.mi != null ? +po.mi.toFixed(1) : null }, geometry: { type: 'Point', coordinates: [po.lng, po.lat] } }));
+  }
+  return JSON.stringify(gj, null, 1);
+}
+const FORMATS = {
+  kml: { label: 'KML', note: 'Google Earth, Google My Maps', type: 'application/vnd.google-earth.kml+xml', build: () => buildKml() },
+  gpx: { label: 'GPX', note: 'GPS units, Garmin, trail apps', type: 'application/gpx+xml', build: () => buildGpx() },
+  geojson: { label: 'GeoJSON', note: 'Mapping and GIS tools', type: 'application/geo+json', build: () => buildGeoJson() }
+};
+const fileBase = () => curMap === 'main' ? 'mapthis316' : 'mapthis316-' + MAP_NAMES[curMap].toLowerCase().replace(/[^a-z0-9]+/g, '-');
 $('export').onclick = async () => {
   closePopups();
-  if (!drawn.getLayers().length) { toast('Nothing to export yet'); return; }
-  const kml = buildKml();
+  const hasAt = curMap === 'at' && typeof at !== 'undefined' && at.chain;
+  if (!drawn.getLayers().length && !hasAt && !(curMap === 'main' && brands.sets.some(s => !s.hidden))) { toast('Nothing to export yet'); return; }
+  const pick = await openDialog(`<h2>Export ${esc(MAP_NAMES[curMap])}</h2><p>Pick a file type.</p><div class="mapchoice">${Object.entries(FORMATS).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
+    <div class="row"><button value="cancel">Cancel</button></div>`);
+  const fmt = FORMATS[pick]; if (!fmt) return;
+  const text = fmt.build(), name = `${fileBase()}.${pick}`;
   if (inClaude) {
-    await openDialog(`<h2>Copy your KML</h2><p>Files can\u2019t be saved from this view. Copy the KML and paste it into a file named mapthis316.kml.</p>
+    await openDialog(`<h2>Copy your ${fmt.label}</h2><p>Files can\u2019t be saved from this view. Copy this and paste it into a file named ${esc(name)}.</p>
       <textarea id="fKml" readonly style="min-height:150px;font-size:12px"></textarea>
       <div class="row"><button value="close">Close</button><button type="button" id="fCopy" class="go">Copy</button></div>`, () => {
-      const ta = $('fKml'); ta.value = kml;
-      $('fCopy').onclick = async () => { try { await navigator.clipboard.writeText(kml); toast('KML copied'); } catch { ta.focus(); ta.select(); toast('Select all and copy'); } };
+      const ta = $('fKml'); ta.value = text;
+      $('fCopy').onclick = async () => { try { await navigator.clipboard.writeText(text); toast(`${fmt.label} copied`); } catch { ta.focus(); ta.select(); toast('Select all and copy'); } };
     });
     return;
   }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' }));
-  a.download = 'mapthis316.kml'; document.body.appendChild(a); a.click(); a.remove();
+  a.href = URL.createObjectURL(new Blob([text], { type: fmt.type }));
+  a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
+function parseGpx(text) {
+  const xml = new DOMParser().parseFromString(text, 'text/xml');
+  if (xml.querySelector('parsererror')) throw new Error('bad');
+  const all = (el, n) => [...el.getElementsByTagName('*')].filter(x => x.localName === n);
+  const kid = (el, n) => [...el.children].find(x => x.localName === n)?.textContent.trim() || '';
+  const ll = el => [parseFloat(el.getAttribute('lon')), parseFloat(el.getAttribute('lat'))];
+  const ok = c => c.every(Number.isFinite), features = [];
+  all(xml, 'wpt').forEach(w => { const c = ll(w); if (ok(c)) features.push({ type: 'Feature', properties: { name: kid(w, 'name') || 'Waypoint', desc: kid(w, 'desc') || kid(w, 'cmt') }, geometry: { type: 'Point', coordinates: c } }); });
+  all(xml, 'trk').forEach(t => all(t, 'trkseg').forEach(sg => { const c = all(sg, 'trkpt').map(ll).filter(ok); if (c.length > 1) features.push({ type: 'Feature', properties: { name: kid(t, 'name') || 'Track', desc: kid(t, 'desc') }, geometry: { type: 'LineString', coordinates: c } }); }));
+  all(xml, 'rte').forEach(r => { const c = all(r, 'rtept').map(ll).filter(ok); if (c.length > 1) features.push({ type: 'Feature', properties: { name: kid(r, 'name') || 'Route', desc: kid(r, 'desc') }, geometry: { type: 'LineString', coordinates: c } }); });
+  return { type: 'FeatureCollection', features };
+}
+function parseGeoJson(text) {
+  const j = JSON.parse(text), out = [];
+  const feats = j.type === 'FeatureCollection' ? j.features : j.type === 'Feature' ? [j] : j.type ? [{ type: 'Feature', properties: {}, geometry: j }] : [];
+  const okC = c => Array.isArray(c) && c.length >= 2 && Number.isFinite(+c[0]) && Number.isFinite(+c[1]);
+  const push = (g, p) => out.push({ type: 'Feature', properties: p, geometry: g });
+  (feats || []).forEach(f => {
+    if (!f || !f.geometry) return;
+    const g = f.geometry, pr = f.properties || {};
+    const p = { name: String(pr.name || pr.title || pr.Name || 'Untitled'), desc: String(pr.desc || pr.description || ''), color: pr.color || pr.stroke || pr['marker-color'] };
+    if (pr.radius_m > 0 || pr.radius > 0) { p.radius = +(pr.radius_m || pr.radius); p.unit = pr.unit === 'km' ? 'km' : 'mi'; }
+    const parts = g.type === 'GeometryCollection' ? g.geometries || [] : [g];
+    parts.forEach(q => {
+      if (q.type === 'Point' && okC(q.coordinates)) push({ type: 'Point', coordinates: q.coordinates.slice(0, 2) }, { ...p });
+      else if (q.type === 'MultiPoint') q.coordinates.filter(okC).forEach(c => push({ type: 'Point', coordinates: c.slice(0, 2) }, { ...p }));
+      else if (q.type === 'LineString' && q.coordinates.length > 1) push({ type: 'LineString', coordinates: q.coordinates.map(c => c.slice(0, 2)) }, { ...p });
+      else if (q.type === 'MultiLineString') q.coordinates.forEach(l => l.length > 1 && push({ type: 'LineString', coordinates: l.map(c => c.slice(0, 2)) }, { ...p }));
+      else if (q.type === 'Polygon' && q.coordinates[0]?.length > 2) push({ type: 'Polygon', coordinates: [q.coordinates[0].map(c => c.slice(0, 2))] }, { ...p });
+      else if (q.type === 'MultiPolygon') q.coordinates.forEach(r => r[0]?.length > 2 && push({ type: 'Polygon', coordinates: [r[0].map(c => c.slice(0, 2))] }, { ...p }));
+    });
+  });
+  return { type: 'FeatureCollection', features: out };
+}
+// KMZ is a zip with a KML inside; unzip it with the browser's own decompressor
+async function kmzText(buf) {
+  const v = new DataView(buf), u8 = new Uint8Array(buf);
+  let e = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('zip');
+  let off = v.getUint32(e + 16, true); const n = v.getUint16(e + 10, true), dec = new TextDecoder();
+  const entries = [];
+  for (let k = 0; k < n; k++) {
+    if (v.getUint32(off, true) !== 0x02014b50) break;
+    const method = v.getUint16(off + 10, true), csize = v.getUint32(off + 20, true), nl = v.getUint16(off + 28, true), xl = v.getUint16(off + 30, true), cl = v.getUint16(off + 32, true), lho = v.getUint32(off + 42, true);
+    entries.push({ name: dec.decode(u8.subarray(off + 46, off + 46 + nl)), method, csize, lho }); off += 46 + nl + xl + cl;
+  }
+  const ent = entries.find(x => /(^|\/)doc\.kml$/i.test(x.name)) || entries.find(x => /\.kml$/i.test(x.name));
+  if (!ent) throw new Error('nokml');
+  const start = ent.lho + 30 + v.getUint16(ent.lho + 26, true) + v.getUint16(ent.lho + 28, true), data = u8.subarray(start, start + ent.csize);
+  if (ent.method === 0) return dec.decode(data);
+  if (ent.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('method');
+  const out = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+  return dec.decode(out);
+}
+async function parseAny(file) {
+  const name = (file.name || '').toLowerCase();
+  if (name.endsWith('.kmz')) return { gj: parseKml(await kmzText(await file.arrayBuffer())), kind: 'KMZ' };
+  const text = await file.text(), head = text.slice(0, 2000).replace(/^\uFEFF/, '').trim();
+  if (name.endsWith('.geojson') || name.endsWith('.json') || head.startsWith('{')) return { gj: parseGeoJson(text), kind: 'GeoJSON' };
+  if (name.endsWith('.gpx') || /<gpx[\s>]/i.test(head)) return { gj: parseGpx(text), kind: 'GPX' };
+  return { gj: parseKml(text), kind: 'KML' };
+}
 $('import').onchange = async e => {
   closePopups();
   const file = e.target.files[0]; if (!file) return;
   try {
-    const gj = parseKml(await file.text());
+    const { gj } = await parseAny(file);
+    gj.features.forEach(f => { f.properties = f.properties || {}; if (!f.properties.color || !/^#[0-9a-f]{6}$/i.test(f.properties.color)) f.properties.color = current; });
     if (!gj.features.length) toast('No points, lines or areas in that file');
-    else { load(gj); save(); fitAll(); toast(`Imported ${gj.features.length} place${gj.features.length > 1 ? 's' : ''}`); }
-  } catch { toast('That file couldn\u2019t be read as KML'); }
+    else { load(gj); save(); fitAll(); toast(`Imported ${gj.features.length} place${gj.features.length > 1 ? 's' : ''} into ${MAP_NAMES[curMap]}`); }
+  } catch (err) { toast(err && err.message === 'method' ? 'This browser can\u2019t open that KMZ. Unzip it and import the KML inside.' : 'That file couldn\u2019t be read as KML, KMZ, GPX or GeoJSON', 3800); }
   e.target.value = '';
 };
 $('clear').onclick = async () => {
@@ -411,18 +1028,1221 @@ $('clear').onclick = async () => {
   if (await confirmBox('Delete every place on this map?', 'Delete all')) { drawn.clearLayers(); save(); }
 };
 
+// ---------- sharing a place as a link (a fixed point, never live) ----------
+const LIVE_URL = 'https://spagz316.github.io/MapTHis316/';
+const baseUrl = () => /^https?:$/.test(location.protocol) && !inClaude && location.hostname !== 'localhost' ? location.origin + location.pathname : LIVE_URL;
+function shareUrl(ll, name, zoom) {
+  const q = new URLSearchParams({ p: `${ll.lat.toFixed(5)},${ll.lng.toFixed(5)}`, z: String(Math.round(zoom)) });
+  if (name) q.set('n', name.slice(0, 80));
+  return baseUrl() + '#' + q.toString();
+}
+async function sharePoint(ll, name) {
+  closePopups();
+  const url = shareUrl(ll, name, Math.max(map.getZoom(), 15)), title = name || 'A spot on MapTHis316';
+  if (navigator.share) {
+    try { await navigator.share({ title, text: name || 'Here\u2019s the spot', url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast('Link copied. Paste it in a message to share.'); return; } catch { }
+  await openDialog(`<h2>Share this link</h2><p>Copy the link and paste it in a message. It opens the map on this spot.</p>
+    <input type="text" id="fLink" readonly><div class="row"><button value="close" class="go">Done</button></div>`, () => { const i = $('fLink'); i.value = url; i.focus(); i.select(); });
+}
+$('shareView').onclick = () => sharePoint(map.getCenter(), '');
+$('shareMe').onclick = () => {
+  closePopups();
+  if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
+  toast('Finding your location\u2026');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const ll = L.latLng(pos.coords.latitude, pos.coords.longitude);
+    showMe(ll, pos.coords.accuracy); map.setView(ll, Math.max(map.getZoom(), 16));
+    sharePoint(ll, 'My location');
+  }, () => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable, so it couldn\u2019t be shared.', 4000),
+  { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+};
+// a pin that isn't saved yet: from a search, a shared link, or pressing and holding the map
+let tempMarker = null;
+function tempPin(ll, name, sub, zoom, saveDesc = '') {
+  if (tempMarker) map.removeLayer(tempMarker);
+  ll = L.latLng(ll);
+  tempMarker = L.marker(ll, { icon: pinIcon('#e52592'), pmIgnore: true, zIndexOffset: 500 }).addTo(map);
+  tempMarker.getElement()?.classList.add('shared-pin');
+  const el = document.createElement('div'); el.className = 'pop';
+  el.innerHTML = `<b></b>${sub ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="dir">Directions</button><button type="button" data-a="save">Save</button><button type="button" data-a="ring">Radius</button><button type="button" data-a="share">Share</button></div>`;
+  el.querySelector('b').textContent = name; if (sub) el.querySelector('p').textContent = sub;
+  el.insertBefore(coordRow(ll), el.querySelector('.acts'));
+  el.querySelector('[data-a=ring]').onclick = () => { tempMarker.closePopup(); addCircleAt(ll); };
+  el.querySelector('[data-a=save]').onclick = () => {
+    const l = L.marker(ll); l.feature = { type: 'Feature', properties: { name, desc: saveDesc, color: current } };
+    drawn.addLayer(l); setup(l); save(); map.removeLayer(tempMarker); tempMarker = null; toast('Saved to your places');
+  };
+  el.querySelector('[data-a=share]').onclick = () => sharePoint(ll, name);
+  el.querySelector('[data-a=dir]').onclick = () => { tempMarker.closePopup(); openDirections(ll, name); };
+  tempMarker.bindPopup(el);
+  map.setView(ll, zoom || Math.max(map.getZoom(), 16)); tempMarker.openPopup();
+  return tempMarker;
+}
+function openShared() {
+  const q = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(q.get('p') || '');
+  if (!m) return;
+  const lat = +m[1], lng = +m[2]; if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
+  const name = (q.get('n') || 'Shared spot').slice(0, 80), z = Math.min(19, Math.max(2, parseInt(q.get('z'), 10) || 16));
+  tempPin([lat, lng], name, 'Shared with you', z, '');
+}
+map.on('contextmenu', e => {
+  if (map.pm.globalDrawModeEnabled?.() || map.pm.globalEditModeEnabled() || map.pm.globalRemovalModeEnabled()) return;
+  tempPin(e.latlng, 'Dropped pin', '', map.getZoom(), fmtLL(e.latlng));
+});
+
+// ---------- directions: up to five driving routes ----------
+const ROUTE_URL = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
+const ROUTE_URL2 = 'https://router.project-osrm.org/route/v1/driving/';   // used only when avoiding tolls or highways fails on the first
+const AVOID_KEY = 'myMapAvoid';
+const avoidSaved = (store.get(AVOID_KEY) || '').split(',');
+$('avTolls').checked = avoidSaved.includes('toll'); $('avHwy').checked = avoidSaved.includes('motorway');
+const avoidList = () => [$('avTolls').checked && 'toll', $('avHwy').checked && 'motorway'].filter(Boolean);
+let avoidFailed = false;
+// truck mode: routes from Valhalla's truck profile, using the vehicle's size
+const VAL_URL = 'https://valhalla1.openstreetmap.de/route';
+const MODE_KEY = 'myMapMode', VEH_KEY = 'myMapVehicle';
+const VEH_DEFAULT = { h: 4.11, w: 2.59, l: 21.3, wt: 36.29, ax: 9.07, hz: false, metric: false };   // a typical 53 ft semi
+let mode = store.get(MODE_KEY) === 'truck' ? 'truck' : 'car';
+function veh() { try { return { ...VEH_DEFAULT, ...JSON.parse(store.get(VEH_KEY) || '{}') }; } catch { return { ...VEH_DEFAULT }; } }
+const M_FT = 3.28084, T_LB = 2204.62;
+const ftIn = m => { let i = Math.round(m * 39.3701); return `${Math.floor(i / 12)} ft ${i % 12} in`; };
+function vehSummary(v) {
+  return v.metric ? `${v.h.toFixed(2)} m tall, ${v.w.toFixed(2)} m wide, ${v.l.toFixed(1)} m long, ${v.wt.toFixed(1)} t${v.hz ? ', hazmat' : ''}`
+    : `${ftIn(v.h)} tall, ${ftIn(v.w)} wide, ${Math.round(v.l * M_FT)} ft long, ${Math.round(v.wt * T_LB).toLocaleString()} lb${v.hz ? ', hazmat' : ''}`;
+}
+function modeUi() {
+  document.querySelectorAll('#dirbar [data-mode]').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === mode));
+  const truck = mode === 'truck';
+  $('vehBtn').hidden = !truck; $('truckNote').hidden = !truck; $('dirOpen').hidden = truck;
+  if (truck) $('truckNote').textContent = `Truck routes for ${vehSummary(veh())}. They use the height, weight and hazmat limits in OpenStreetMap, which are incomplete, so this doesn\u2019t replace certified truck GPS or posted signs.`;
+  $('dirAttr').innerHTML = truck ? 'Truck routes by Valhalla on FOSSGIS servers &middot; &copy; OpenStreetMap contributors' : 'Driving routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors';
+}
+function decode6(str) {
+  const out = []; let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let b, shift = 0, res = 0;
+      do { b = str.charCodeAt(i++) - 63; res |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20);
+      const d = res & 1 ? ~(res >> 1) : res >> 1;
+      if (k === 0) lat += d; else lng += d;
+    }
+    out.push([lat / 1e6, lng / 1e6]);
+  }
+  return out;
+}
+async function valhallaReq(body) {
+  const r = await fetch(VAL_URL + '?json=' + encodeURIComponent(JSON.stringify(body)));
+  let j = null; try { j = await r.json(); } catch { }
+  if (!r.ok || !j || !j.trip) { const e = new Error('val'); e.code = j && j.error_code; e.answered = !!j; throw e; }
+  return [j, ...(j.alternates || [])].map(a => a.trip).filter(Boolean).map(t => {
+    const lg = t.legs && t.legs[0];
+    return { dist: t.summary.length * 1000, time: t.summary.time, coords: decode6(lg.shape),
+      steps: (lg.maneuvers || []).map(m => ({ text: m.instruction, distance: (m.length || 0) * 1000, arrive: [4, 5, 6].includes(m.type) })) };
+  });
+}
+async function truckRoutes(from, to) {
+  const v = veh(), opt = { height: +v.h.toFixed(2), width: +v.w.toFixed(2), length: +v.l.toFixed(1), weight: +v.wt.toFixed(2), axle_load: +v.ax.toFixed(2), hazmat: !!v.hz };
+  if ($('avTolls').checked) opt.use_tolls = 0;
+  if ($('avHwy').checked) opt.use_highways = 0;
+  const body = { locations: [{ lat: from.lat, lon: from.lng }, { lat: to.lat, lon: to.lng }], costing: 'truck', costing_options: { truck: opt }, units: 'kilometers', alternates: 4, language: 'en-US' };
+  try { return await valhallaReq(body); }
+  catch (e) { if (!e.answered || e.code === 442 || e.code === 171) throw e; body.alternates = 0; return valhallaReq(body); }
+}
+async function vehicleBox() {
+  const v = veh();
+  const fields = (u, x) => u === 'metric'
+    ? `<div class="grid2"><div><label for="vH">Height (m)</label><input id="vH" type="number" step="0.01" min="1" max="6" value="${x.h.toFixed(2)}"></div>
+       <div><label for="vW">Width (m)</label><input id="vW" type="number" step="0.01" min="1" max="4" value="${x.w.toFixed(2)}"></div>
+       <div><label for="vL">Length (m)</label><input id="vL" type="number" step="0.1" min="2" max="40" value="${x.l.toFixed(1)}"></div>
+       <div><label for="vWt">Weight (tonnes)</label><input id="vWt" type="number" step="0.1" min="1" max="100" value="${x.wt.toFixed(1)}"></div>
+       <div><label for="vAx">Axle load (tonnes)</label><input id="vAx" type="number" step="0.1" min="1" max="30" value="${x.ax.toFixed(1)}"></div></div>`
+    : `<div class="grid2"><div><label>Height</label><div class="pair"><input id="vHf" type="number" min="3" max="20" aria-label="Height feet" value="${Math.floor(Math.round(x.h * 39.3701) / 12)}"><input id="vHi" type="number" min="0" max="11" aria-label="Height inches" value="${Math.round(x.h * 39.3701) % 12}"></div></div>
+       <div><label>Width</label><div class="pair"><input id="vWf" type="number" min="3" max="12" aria-label="Width feet" value="${Math.floor(Math.round(x.w * 39.3701) / 12)}"><input id="vWi" type="number" min="0" max="11" aria-label="Width inches" value="${Math.round(x.w * 39.3701) % 12}"></div></div>
+       <div><label for="vL">Length (ft)</label><input id="vL" type="number" min="6" max="130" value="${Math.round(x.l * M_FT)}"></div>
+       <div><label for="vWt">Weight (lb)</label><input id="vWt" type="number" step="500" min="2000" max="220000" value="${Math.round(x.wt * T_LB)}"></div>
+       <div><label for="vAx">Axle load (lb)</label><input id="vAx" type="number" step="500" min="2000" max="60000" value="${Math.round(x.ax * T_LB)}"></div></div>`;
+  const read = u => {
+    const n = id => parseFloat($(id).value);
+    const x = u === 'metric' ? { h: n('vH'), w: n('vW'), l: n('vL'), wt: n('vWt'), ax: n('vAx') }
+      : { h: (n('vHf') * 12 + (n('vHi') || 0)) / 39.3701, w: (n('vWf') * 12 + (n('vWi') || 0)) / 39.3701, l: n('vL') / M_FT, wt: n('vWt') / T_LB, ax: n('vAx') / T_LB };
+    return Object.values(x).every(t => Number.isFinite(t) && t > 0) ? x : null;
+  };
+  let unit = v.metric ? 'metric' : 'us', cur = { ...v };
+  const r = await openDialog(`<h2>Vehicle size</h2><p>Truck routes avoid roads whose posted limits this vehicle is over, where OpenStreetMap has them.</p>
+    <label for="vUnit">Units</label><select id="vUnit"><option value="us">Feet, inches and pounds</option><option value="metric">Metres and tonnes</option></select>
+    <div id="vFields">${fields(unit, cur)}</div>
+    <label class="sw-row"><input type="checkbox" id="vHz" ${v.hz ? 'checked' : ''}> Carrying hazardous materials</label>
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => {
+    $('vUnit').value = unit;
+    $('vUnit').onchange = () => { const x = read(unit); if (x) cur = { ...cur, ...x }; unit = $('vUnit').value; $('vFields').innerHTML = fields(unit, cur); };
+  });
+  if (r !== 'ok') return;
+  const x = read(unit);
+  if (!x) { toast('Some of those sizes weren\u2019t numbers, so nothing changed', 3500); return; }
+  store.set(VEH_KEY, JSON.stringify({ ...x, hz: !!form.querySelector('#vHz')?.checked, metric: unit === 'metric' }));
+  modeUi(); toast('Vehicle size saved');
+  if (mode === 'truck' && dir.from && dir.to) findRoutes();
+}
+const ROUTE_COLORS = ['#1a73e8', '#188038', '#e8710a', '#9334e6', '#d01884'];
+const dir = { to: null, name: '', from: null, fromLabel: 'your location', routes: [], pick: 0, layers: L.layerGroup().addTo(map), startMk: null, seq: 0 };
+const fmtMin = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+const fmtMi = m => { const mi = m / 1609.344; return mi < 0.2 ? `${Math.round(m * 3.28084)} ft` : `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`; };
+function dirMsg(t) { $('dirMsg').hidden = !t; $('dirMsg').textContent = t || ''; }
+async function osrmAt(base, coords, avoid) {
+  const url = base + coords.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=full&geometries=geojson&steps=true&alternatives=' + (coords.length === 2 ? 3 : 'false')
+    + (avoid.length ? '&exclude=' + avoid.join(',') : '');
+  const r = await fetch(url); let j = null; try { j = await r.json(); } catch { }
+  if (!r.ok || !j || j.code !== 'Ok') { const e = new Error((j && j.code) || 'http'); e.bad = !!(j && /Invalid/i.test(j.code || '')); throw e; }
+  return j.routes.map(rt => {
+    const legs = rt.legs || [], steps = [];
+    legs.forEach((lg, li) => (lg.steps || []).forEach(st => {
+      const t = st.maneuver && st.maneuver.type;
+      if (t === 'depart' && li > 0) return;
+      if (t === 'arrive' && li < legs.length - 1) return;
+      steps.push(st);
+    }));
+    return { dist: rt.distance, time: rt.duration, coords: rt.geometry.coordinates.map(c => [c[1], c[0]]), steps };
+  });
+}
+async function osrm(coords) {
+  const avoid = avoidList();
+  if (!avoid.length) return osrmAt(ROUTE_URL, coords, []);
+  try { return await osrmAt(ROUTE_URL, coords, avoid); }
+  catch (e) {
+    try { return await osrmAt(ROUTE_URL2, coords, avoid); }
+    catch { avoidFailed = true; return osrmAt(ROUTE_URL, coords, []); }
+  }
+}
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+function stepText(st) {
+  if (st.text) return st.text;
+  const m = st.maneuver || {}, mod = m.modifier || '', road = st.name || st.ref || '', onto = road ? ` onto ${road}` : '';
+  switch (m.type) {
+    case 'depart': return `Head ${['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(((m.bearing_after || 0) % 360) / 45) % 8]}${road ? ' on ' + road : ''}`;
+    case 'arrive': return mod && mod !== 'straight' ? `Arrive at ${dir.name}, on the ${mod.replace('slight ', '')}` : `Arrive at ${dir.name}`;
+    case 'turn': case 'end of road': return mod === 'uturn' ? `Make a U-turn${onto}` : `Turn ${mod}${onto}${m.type === 'end of road' ? ' at the end of the road' : ''}`;
+    case 'continue': case 'new name': return mod && !/straight/.test(mod) ? `Keep ${mod.replace('slight ', '')}${onto}` : `Continue${onto || ' straight'}`;
+    case 'merge': return `Merge${mod ? ' ' + mod.replace('slight ', '') : ''}${onto}`;
+    case 'on ramp': return `Take the ramp${mod ? ' on the ' + mod.replace('slight ', '') : ''}${onto}`;
+    case 'off ramp': return `Take the exit${mod ? ' on the ' + mod.replace('slight ', '') : ''}${onto}`;
+    case 'fork': return `Keep ${mod.replace('slight ', '') || 'straight'} at the fork${onto}`;
+    case 'roundabout': case 'rotary': case 'roundabout turn': return `At the roundabout, take exit ${m.exit || 1}${onto}`;
+    case 'exit roundabout': case 'exit rotary': return `Leave the roundabout${onto}`;
+    default: return cap(`${m.type || 'continue'}${mod ? ' ' + mod : ''}${onto}`);
+  }
+}
+function renderSteps() {
+  const r = dir.routes[dir.pick];
+  $('stepsBox').hidden = !r || !r.steps.length;
+  if (!r) return;
+  $('stepsSum').textContent = `Turn-by-turn (${r.steps.length} steps)`;
+  $('steps').innerHTML = r.steps.map(st => `<li>${esc(stepText(st))}${st.distance > 30 && !(st.arrive || st.maneuver?.type === 'arrive') ? ` <span class="sd">then ${fmtMi(st.distance)}</span>` : ''}</li>`).join('');
+}
+// true when most of route a runs along route b
+function sameAs(a, b) {
+  const step = Math.max(1, Math.floor(a.coords.length / 40)); let near = 0, n = 0;
+  const lb = L.polyline(b.coords);
+  for (let i = 0; i < a.coords.length; i += step) {
+    n++; const pt = L.latLng(a.coords[i]);
+    if (lb.getLatLngs().some(q => q.distanceTo(pt) < 80)) near++;
+  }
+  return near / n > 0.85;
+}
+async function findRoutes() {
+  const seq = ++dir.seq, from = L.latLng(dir.from), to = L.latLng(dir.to);
+  dirMsg('Finding routes\u2026'); $('routes').innerHTML = ''; dir.layers.clearLayers(); dir.routes = []; renderSteps();
+  let routes = []; avoidFailed = false; clearWx();
+  const truck = mode === 'truck';
+  try { routes = truck ? await truckRoutes(from, to) : await osrm([from, to]); }
+  catch (e) {
+    if (seq !== dir.seq) return;
+    if (truck && e.code === 442) dirMsg('No truck route was found for this vehicle. A height, weight or hazmat limit may block every way there, or the points may be off the road network.');
+    else dirMsg(inClaude ? 'Directions work at your GitHub Pages address.' : `${truck ? 'Truck routes' : 'Directions'} aren\u2019t reachable right now. Try again in a moment.`);
+    return;
+  }
+  if (seq !== dir.seq) return;
+  if (!routes.length) { dirMsg('No driving route was found between these points.'); return; }
+  if (truck) {
+    routes.sort((a, b) => a.time - b.time); dir.routes = routes.slice(0, 5); dir.pick = 0;
+    const n = dir.routes.length;
+    dirMsg(`${n === 1 ? 'Only one truck route came back' : n + ' truck routes came back'} for this trip.${avoidList().length ? ' Avoiding tolls or highways is a preference for trucks, so a route may still use them where there\u2019s no other way.' : ''}`);
+    drawRoutes(true); return;
+  }
+  // the service gives up to three; ask for detours through points either side of the straight line for more
+  if (routes.length < 5) {
+    const mid = L.latLng((from.lat + to.lat) / 2, (from.lng + to.lng) / 2);
+    const dLat = to.lat - from.lat, dLng = (to.lng - from.lng) * Math.cos(mid.lat * Math.PI / 180);
+    const len = Math.hypot(dLat, dLng) || 1e-9;
+    const off = k => L.latLng(mid.lat + (-dLng / len) * k * len, mid.lng + ((dLat / len) * k * len) / Math.cos(mid.lat * Math.PI / 180));
+    const vias = [0.25, -0.25, 0.45, -0.45].map(off);
+    const extra = await Promise.all(vias.map(v => osrm([from, v, to]).then(r => r[0]).catch(() => null)));
+    if (seq !== dir.seq) return;
+    const fastest = Math.min(...routes.map(r => r.time));
+    for (const r of extra) {
+      if (!r || routes.length >= 5) continue;
+      if (r.time > fastest * 1.6) continue;                       // a big detour isn't a sensible option
+      if (routes.some(x => sameAs(r, x) || Math.abs(x.time - r.time) < 20 && Math.abs(x.dist - r.dist) < 150)) continue;
+      routes.push(r);
+    }
+  }
+  routes.sort((a, b) => a.time - b.time);
+  dir.routes = routes.slice(0, 5); dir.pick = 0;
+  const note = dir.routes.length < 5 ? `${dir.routes.length === 1 ? 'Only one sensible route' : dir.routes.length + ' different routes'} for this trip.` : '';
+  dirMsg(avoidFailed ? 'The free route service couldn\u2019t avoid tolls or highways for this trip, so these routes may use them. ' + note : note);
+  drawRoutes(true);
+}
+function drawRoutes(fit) {
+  dir.layers.clearLayers();
+  dir.routes.forEach((r, i) => {
+    if (i === dir.pick) return;
+    L.polyline(r.coords, { color: ROUTE_COLORS[i], weight: 5, opacity: .45, pmIgnore: true }).on('click', () => { dir.pick = i; drawRoutes(false); }).addTo(dir.layers);
+  });
+  const sel = dir.routes[dir.pick];
+  if (sel) {
+    L.polyline(sel.coords, { color: '#fff', weight: 10, opacity: .9, pmIgnore: true, interactive: false }).addTo(dir.layers);
+    L.polyline(sel.coords, { color: ROUTE_COLORS[dir.pick], weight: 6, opacity: 1, pmIgnore: true, interactive: false }).addTo(dir.layers);
+    if (fit) map.fitBounds(L.latLngBounds(dir.routes.flatMap(r => r.coords)), { paddingTopLeft: [20, 240], paddingBottomRight: [20, 120] });
+  }
+  const fastest = dir.routes[0];
+  $('routes').innerHTML = dir.routes.map((r, i) => `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
+    <span class="sw2" style="background:${ROUTE_COLORS[i]}"></span><span class="tm">${fmtMin(r.time)}</span><span class="ds">${fmtMi(r.dist)}</span>
+    ${i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag" style="color:var(--muted)">+${fmtMin(r.time - fastest.time)}</span>`}</button></li>`).join('');
+  renderSteps();
+  $('wxBox').hidden = !sel;
+  if (sel && wx.on) loadWeather();
+}
+$('routes').onclick = e => { const b = e.target.closest('[data-r]'); if (b) { dir.pick = +b.dataset.r; drawRoutes(false); } };
+function setStart(ll, label) {
+  dir.from = L.latLng(ll); dir.fromLabel = label; $('dirFromLabel').textContent = label;
+  if (dir.startMk) map.removeLayer(dir.startMk);
+  dir.startMk = L.marker(dir.from, { icon: L.divIcon({ className: 'start-dot', iconSize: [16, 16] }), interactive: false, pmIgnore: true }).addTo(map);
+  findRoutes();
+}
+function pickStart() {
+  dirMsg('Tap the map where you want to start.'); $('routes').innerHTML = ''; dir.layers.clearLayers();
+  map.once('click', e => setStart(e.latlng, 'the point you picked'));
+}
+function openDirections(to, name) {
+  closePopups(); stopModes(); hideResults(); closeNearby();
+  dir.to = L.latLng(to); dir.name = name || 'this spot';
+  $('dirTo').textContent = `To ${dir.name}`;
+  const t = `${dir.to.lat.toFixed(6)},${dir.to.lng.toFixed(6)}`;
+  $('dirG').href = `https://www.google.com/maps/dir/?api=1&destination=${t}&travelmode=driving`;
+  $('dirA').href = `https://maps.apple.com/?daddr=${t}&dirflg=d`;
+  $('dirW').href = `https://waze.com/ul?ll=${t}&navigate=yes`;
+  $('dirbar').hidden = false; document.body.classList.add('directions');
+  if (dir.from) { findRoutes(); return; }
+  if (!navigator.geolocation) { pickStart(); return; }
+  dirMsg('Finding your location\u2026');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const ll = L.latLng(pos.coords.latitude, pos.coords.longitude); showMe(ll, pos.coords.accuracy); setStart(ll, 'your location');
+  }, () => { dirMsg(''); pickStart(); toast('Your location isn\u2019t available, so tap the map to pick a start.', 3500); },
+  { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+}
+function closeDirections() {
+  dir.seq++; dir.layers.clearLayers(); dir.routes = []; dir.from = null; clearWx(); $('wxBox').hidden = true;
+  if (dir.startMk) { map.removeLayer(dir.startMk); dir.startMk = null; }
+  $('dirbar').hidden = true; document.body.classList.remove('directions');
+}
+$('dirClose').onclick = closeDirections;
+['avTolls', 'avHwy'].forEach(id => $(id).onchange = () => { store.set(AVOID_KEY, avoidList().join(',')); if (dir.from && dir.to) findRoutes(); });
+$('dirPick').onclick = pickStart;
+document.querySelectorAll('#dirbar [data-mode]').forEach(b => b.onclick = () => {
+  if (mode === b.dataset.mode) return;
+  mode = b.dataset.mode; store.set(MODE_KEY, mode); modeUi();
+  if (dir.from && dir.to) findRoutes();
+});
+$('vehBtn').onclick = vehicleBox;
+modeUi();
+
+// weather along the chosen route, at the time you'd reach each spot
+const WX_URL = 'https://api.open-meteo.com/v1/forecast';
+const wx = { on: false, seq: 0, layer: L.layerGroup().addTo(map) };
+const WMO = c => c === 0 ? ['\u2600\ufe0f', 'Clear'] : c <= 2 ? ['\u26c5', 'Partly cloudy'] : c === 3 ? ['\u2601\ufe0f', 'Cloudy'] : c <= 48 ? ['\ud83c\udf2b\ufe0f', 'Fog']
+  : c <= 57 ? ['\ud83c\udf26\ufe0f', 'Drizzle'] : c <= 67 ? ['\ud83c\udf27\ufe0f', 'Rain'] : c <= 77 ? ['\ud83c\udf28\ufe0f', 'Snow'] : c <= 82 ? ['\ud83c\udf26\ufe0f', 'Showers']
+  : c <= 86 ? ['\ud83c\udf28\ufe0f', 'Snow showers'] : ['\u26c8\ufe0f', 'Thunderstorms'];
+function wxMsg(t) { $('wxMsg').hidden = !t; $('wxMsg').textContent = t || ''; }
+function clearWx() { wx.seq++; wx.layer.clearLayers(); $('wxList').innerHTML = ''; wxMsg(''); $('wxAttr').hidden = true; }
+function routeSamples(r) {
+  const c = r.coords.map(x => L.latLng(x)), cum = [0];
+  for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + c[i - 1].distanceTo(c[i]));
+  const total = cum[cum.length - 1] || 1, n = Math.max(2, Math.min(8, Math.round(total / 48000) + 2)), out = [];
+  for (let k = 0; k < n; k++) {
+    const target = total * k / (n - 1); let i = cum.findIndex(d => d >= target); if (i < 1) i = Math.max(1, i === -1 ? c.length - 1 : 1);
+    const seg = cum[i] - cum[i - 1] || 1, f = Math.min(1, Math.max(0, (target - cum[i - 1]) / seg));
+    out.push({ ll: L.latLng(c[i - 1].lat + (c[i].lat - c[i - 1].lat) * f, c[i - 1].lng + (c[i].lng - c[i - 1].lng) * f), d: target, frac: target / total });
+  }
+  return out;
+}
+async function loadWeather() {
+  const r = dir.routes[dir.pick]; if (!r) return;
+  const seq = ++wx.seq; wx.layer.clearLayers(); $('wxList').innerHTML = ''; wxMsg('Getting the forecast\u2026');
+  const leave = Date.now() + (+$('wxLeave').value || 0) * 3600e3, pts = routeSamples(r);
+  pts.forEach(p => { p.eta = leave + r.time * p.frac * 1000; });
+  const url = `${WX_URL}?latitude=${pts.map(p => p.ll.lat.toFixed(3)).join(',')}&longitude=${pts.map(p => p.ll.lng.toFixed(3)).join(',')}`
+    + '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,snowfall&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&forecast_days=7';
+  let data;
+  try { const res = await fetch(url); if (!res.ok) throw new Error('http'); data = await res.json(); }
+  catch { if (seq === wx.seq) wxMsg(inClaude ? 'Weather works at your GitHub Pages address.' : 'The weather forecast isn\u2019t reachable right now. Try again in a moment.'); return; }
+  if (seq !== wx.seq) return;
+  const list = Array.isArray(data) ? data : [data];
+  const day = t => new Date(t).toDateString() === new Date().toDateString() ? '' : new Date(t).toLocaleDateString([], { weekday: 'short' }) + ' ';
+  const rows = pts.map((p, i) => {
+    const h = list[i] && list[i].hourly, when = `${day(p.eta)}${new Date(p.eta).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+    const where = i === 0 ? 'Start' : i === pts.length - 1 ? 'Arrive' : `Mile ${Math.round(p.d / 1609.344)}`;
+    if (!h || !h.time || !h.time.length) return { p, when, where, none: true };
+    let k = 0, best = Infinity; h.time.forEach((t, j) => { const dd = Math.abs(t * 1000 - p.eta); if (dd < best) { best = dd; k = j; } });
+    if (best > 2 * 3600e3) return { p, when, where, none: true };
+    const code = h.weather_code[k], [icon, word] = WMO(code), snow = (h.snowfall && h.snowfall[k] > 0) || (code >= 71 && code <= 77) || code === 85 || code === 86;
+    return { p, when, where, icon, word, t: Math.round(h.temperature_2m[k]), pp: h.precipitation_probability ? h.precipitation_probability[k] : null, wind: Math.round(h.wind_speed_10m[k]), snow };
+  });
+  rows.forEach(x => {
+    if (x.none) return;
+    L.marker(x.p.ll, { icon: L.divIcon({ className: 'wxmk', iconSize: [0, 0], html: `<span>${x.icon} ${x.t}\u00b0</span>` }), keyboard: false, pmIgnore: true, zIndexOffset: 300 })
+      .bindPopup(`<div class="pop"><b>${esc(x.where)}, ${esc(x.when)}</b><p>${esc(x.word)}, ${x.t}\u00b0F${x.pp != null ? `, ${x.snow ? 'snow' : 'rain'} chance ${x.pp}%` : ''}, wind ${x.wind} mph</p></div>`).addTo(wx.layer);
+  });
+  $('wxList').innerHTML = rows.map(x => `<li><span class="t">${esc(x.when)}</span><span class="w">${x.none ? `${esc(x.where)}: no forecast yet for this time`
+    : `${x.icon} ${x.t}\u00b0F, ${esc(x.word.toLowerCase())}<small>${esc(x.where)} \u00b7 ${x.pp != null ? `${x.snow ? 'snow' : 'rain'} ${x.pp}% \u00b7 ` : ''}wind ${x.wind} mph</small>`}</span></li>`).join('');
+  wxMsg(rows.every(x => x.none) ? 'No forecast is available yet for these times.' : ''); $('wxAttr').hidden = false;
+}
+$('wxBtn').onclick = () => {
+  wx.on = !wx.on; $('wxBtn').setAttribute('aria-pressed', wx.on);
+  if (wx.on) loadWeather(); else clearWx();
+};
+$('wxLeave').onchange = () => { if (wx.on) loadWeather(); };
+$('dirSave').onclick = () => {
+  const r = dir.routes[dir.pick]; if (!r) { toast('No route to save yet'); return; }
+  const l = L.polyline(r.coords, pathStyle(current));
+  l.feature = { type: 'Feature', properties: { name: `${mode === 'truck' ? 'Truck route' : 'Drive'} to ${dir.name}`, desc: `${fmtMi(r.dist)}, about ${fmtMin(r.time)}`, color: current } };
+  drawn.addLayer(l); setup(l); save(); toast('Route saved to your places');
+};
+window.addEventListener('hashchange', openShared);
+
+// ---------- radius circles: dashed rings with their distance on them ----------
+async function radiusBox(m, unit) {
+  unit = unit === 'km' ? 'km' : 'mi';
+  const val = m ? +(m / (unit === 'km' ? 1000 : 1609.344)).toFixed(2) : (+store.get('myMapRadius') || 1);
+  const r = await openDialog(`<h2>Radius circle</h2>
+    <label for="fRad">Distance from the centre</label>
+    <div class="pair"><input type="number" id="fRad" min="0.01" max="5000" step="any" value="${val}" inputmode="decimal"><select id="fUnit" aria-label="Unit"><option value="mi">miles</option><option value="km">km</option></select></div>
+    <div class="chips" id="fRadQuick" style="padding:8px 0 0">${[0.25, 0.5, 1, 5, 10, 25, 50, 100].map(v => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Draw circle</button></div>`, () => {
+    $('fUnit').value = unit; $('fRad').focus(); $('fRad').select();
+    $('fRadQuick').onclick = e => { const b = e.target.closest('[data-v]'); if (b) $('fRad').value = b.dataset.v; };
+  });
+  if (r !== 'ok') return null;
+  const v = parseFloat(form.querySelector('#fRad').value), u = form.querySelector('#fUnit').value === 'km' ? 'km' : 'mi';
+  if (!(v > 0 && v <= 5000)) { toast('Enter a distance above zero'); return null; }
+  store.set('myMapRadius', String(v));
+  return { m: v * (u === 'km' ? 1000 : 1609.344), unit: u };
+}
+async function addCircleAt(ll) {
+  const r = await radiusBox(0); if (!r) return;
+  const l = L.circle(ll, { radius: r.m });
+  l.feature = { type: 'Feature', properties: { name: `${fmtRadius(r.m, r.unit)} radius`, desc: '', color: RADIUS_COLOR, radius: r.m, unit: r.unit } };
+  drawn.addLayer(l); setup(l); save();
+  map.fitBounds(l.getBounds(), { paddingTopLeft: [20, 90], paddingBottomRight: [20, 130] });
+  toast('Circle added. Tap its line to rename, resize or delete it.', 3200);
+}
+$('radiusBtn').onclick = () => {
+  closePopups(); stopModes();
+  toast('Tap the map where the centre should go', 3000);
+  map.once('click', e => addCircleAt(e.latlng));
+};
+
+// ---------- overlays: dotted boundary lines and highlighted truck routes ----------
+map.createPane('bounds').style.zIndex = 350; map.getPane('bounds').classList.add('leaflet-bounds-pane');
+map.createPane('trucks').style.zIndex = 360; map.getPane('trucks').classList.add('leaflet-trucks-pane');
+const BND = {
+  state: { label: 'State lines', color: '#8e24aa', w: 3.2, dash: '1 8' },
+  county: { label: 'County lines', color: '#ef6c00', w: 2.6, dash: '1 7' },
+  city: { label: 'City limits', color: '#d81b60', w: 2.4, dash: '1 6' },
+  town: { label: 'Town and village lines', color: '#00838f', w: 2.4, dash: '1 6' },
+  muni: { label: 'Townships and other municipalities', color: '#6d4c41', w: 2, dash: '1 5' }
+};
+const ATLAS = 'https://cdn.jsdelivr.net/npm/us-atlas@3/', TOPO_JS = 'https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js';
+const OVERPASS_GET = 'https://overpass-api.de/api/interpreter';
+const BND_KEY = 'myMapBounds', HGV_KEY = 'myMapTrucks', CTR_KEY = 'myMapCentre';
+const bnd = { on: false, state: L.layerGroup(), county: L.layerGroup(), local: L.layerGroup(), counties: null, atlasP: null, cache: new Map(), seq: 0, failed: false };
+const hgv = { on: false, layer: L.layerGroup(), cache: new Map(), seq: 0, failed: false };
+map.createPane('green').style.zIndex = 340; map.getPane('green').classList.add('leaflet-bounds-pane');
+map.createPane('rail').style.zIndex = 355; map.getPane('rail').classList.add('leaflet-bounds-pane');
+// forests, woods, parks, reserves and reservations: bold deep-green outline with a light fill
+const grn = { key: 'myMapGreen', btn: 'grnBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 11,
+  query: (bb, z) => `[out:json][timeout:25];(relation["boundary"~"^(protected_area|national_park|aboriginal_lands)$"](${bb});way["boundary"~"^(protected_area|national_park|aboriginal_lands)$"](${bb});relation["leisure"="nature_reserve"](${bb});way["leisure"="nature_reserve"](${bb});`
+    + (z >= 13 ? `way["landuse"="forest"](${bb});relation["landuse"="forest"](${bb});way["natural"="wood"](${bb});relation["natural"="wood"](${bb});` : '') + `);out geom(${bb});`,
+  draw(el, layer) {
+    const t = el.tags || {}, cons = t.boundary === 'protected_area' || t.leisure === 'nature_reserve' || t.boundary === 'national_park';
+    const kind = t.boundary === 'aboriginal_lands' ? AREA.reservation : cons ? AREA.conservation : AREA.forest;
+    drawArea(el, layer, kind, 'green');
+  } };
+// other outlined places, each with its own colour
+const AREA = {
+  forest: { label: 'Forests and woods', color: '#1b5e20', fill: '#2e7d32' },
+  conservation: { label: 'Conservation land, parks and reserves', color: '#33691e', fill: '#9ccc65', dash: '10 5' },
+  reservation: { label: 'Reservations and tribal lands', color: '#4e342e', fill: '#a1887f' },
+  military: { label: 'Military land', color: '#b71c1c', fill: '#ef9a9a', dash: '3 4' },
+  golf: { label: 'Golf courses', color: '#558b2f', fill: '#c5e1a5' },
+  cemetery: { label: 'Cemeteries', color: '#455a64', fill: '#b0bec5' },
+  water: { label: 'Lakes, ponds and reservoirs', color: '#005f8f', fill: '#1e88c8' },
+  industrial: { label: 'Industrial land and landfills', color: '#6a1b9a', fill: '#ce93d8' }
+};
+function drawArea(el, layer, kind, pane) {
+  const t = el.tags || {}, name = t.name || t.official_name || kind.label.replace(/s(,.*)?$/, '').replace(/ and .*/, '');
+  const fillSt = { pane, stroke: false, fillColor: kind.fill, fillOpacity: .22, interactive: false, pmIgnore: true };
+  const lineSt = { pane, color: kind.color, weight: 3.5, opacity: 1, dashArray: kind.dash || null, lineJoin: 'round', fill: false, pmIgnore: true, bubblingMouseEvents: true };
+  const ring = g => g.filter(Boolean).map(p => [p.lat, p.lon]);
+  const tip = l => l.bindPopup(`<div class="pop"><b>${esc(name)}</b><p>${esc(kind.label)}</p></div>`).addTo(layer);
+  if (el.type === 'way' && el.geometry && el.geometry.length > 1) {
+    const r = ring(el.geometry), closed = r.length > 3 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1];
+    if (closed) L.polygon(r, fillSt).addTo(layer);
+    tip(L.polyline(r, lineSt));
+  } else if (el.type === 'relation') {
+    (el.members || []).forEach(m => { if (m.type === 'way' && m.geometry && m.geometry.length > 1 && m.role !== 'inner') tip(L.polyline(ring(m.geometry), lineSt)); });
+  }
+}
+map.createPane('areas').style.zIndex = 338; map.getPane('areas').classList.add('leaflet-bounds-pane');
+const areas = { key: 'myMapAreas', btn: 'areaBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 12,
+  query: (bb, z) => `[out:json][timeout:25];(nwr["landuse"="military"](${bb});nwr["leisure"="golf_course"](${bb});nwr["landuse"="cemetery"](${bb});nwr["amenity"="grave_yard"](${bb});`
+    + `nwr["landuse"~"^(industrial|landfill)$"](${bb});` + (z >= 13 ? `nwr["natural"="water"]["water"!~"^(river|stream|canal|ditch)$"](${bb});` : '') + `);out geom(${bb});`,
+  draw(el, layer) {
+    const t = el.tags || {};
+    const kind = t.landuse === 'military' ? AREA.military : t.leisure === 'golf_course' ? AREA.golf : (t.landuse === 'cemetery' || t.amenity === 'grave_yard') ? AREA.cemetery
+      : t.natural === 'water' ? AREA.water : AREA.industrial;
+    if (el.type === 'node') return;
+    drawArea(el, layer, kind, 'areas');
+  } };
+// railroad tracks: dark black line with cross ties
+const rail = { key: 'myMapRail', btn: 'railBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 11,
+  query: bb => `[out:json][timeout:25];way["railway"~"^(rail|light_rail|subway|narrow_gauge|tram)$"]["service"!~"^(yard|spur|siding)$"](${bb});out geom(${bb});`,
+  draw(el, layer) {
+    if (!el.geometry || el.geometry.length < 2) return;
+    const ll = el.geometry.filter(Boolean).map(p => [p.lat, p.lon]), main = el.tags && el.tags.railway === 'rail';
+    L.polyline(ll, { pane: 'rail', color: '#000', weight: main ? 9 : 7, opacity: .9, dashArray: '2 7', lineCap: 'butt', interactive: false, pmIgnore: true }).addTo(layer);
+    L.polyline(ll, { pane: 'rail', color: '#000', weight: main ? 3.5 : 2.5, opacity: 1, interactive: false, pmIgnore: true }).addTo(layer);
+  } };
+// oceans, lakes, rivers, streams and brooks in a clear sea blue
+const SEA = '#005f8f', SEA_FILL = '#1e88c8';
+const WATER_W = { coastline: 4.5, river: 5, canal: 4, stream: 2.8, brook: 2.4, ditch: 1.8, drain: 1.8 };
+map.createPane('water').style.zIndex = 336; map.getPane('water').classList.add('leaflet-bounds-pane');
+const water = { key: 'myMapWater', btn: 'waterBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 10, detail: 13,
+  query: (bb, z) => `[out:json][timeout:25];(way["natural"="coastline"](${bb});way["waterway"~"^(river|canal)$"](${bb});way["natural"="water"](${bb});relation["natural"="water"](${bb});`
+    + (z >= 13 ? `way["waterway"~"^(stream|brook|ditch|drain)$"](${bb});` : '') + `);out geom(${bb});`,
+  draw(el, layer) {
+    const t = el.tags || {}, ring = g => g.filter(Boolean).map(p => [p.lat, p.lon]);
+    const kind = t.natural === 'coastline' ? 'coastline' : t.waterway || 'lake';
+    const name = t.name || ({ coastline: 'Coastline', river: 'River', canal: 'Canal', stream: 'Stream', brook: 'Brook', ditch: 'Ditch', drain: 'Drain', lake: 'Lake or pond' })[kind] || 'Water';
+    const line = (ll, w) => {
+      L.polyline(ll, { pane: 'water', color: '#fff', weight: w + 2, opacity: .5, interactive: false, pmIgnore: true }).addTo(layer);
+      L.polyline(ll, { pane: 'water', color: SEA, weight: w, opacity: 1, lineJoin: 'round', lineCap: 'round', pmIgnore: true })
+        .bindPopup(`<div class="pop"><b>${esc(name)}</b><p>Water</p></div>`).addTo(layer);
+    };
+    if (kind === 'lake') {
+      const fillIt = r => L.polygon(r, { pane: 'water', stroke: false, fillColor: SEA_FILL, fillOpacity: .45, interactive: false, pmIgnore: true }).addTo(layer);
+      if (el.type === 'way' && el.geometry && el.geometry.length > 2) { const r = ring(el.geometry); fillIt(r); line(r, 2.5); }
+      else (el.members || []).forEach(m => { if (m.type === 'way' && m.geometry && m.geometry.length > 1 && m.role !== 'inner') { const r = ring(m.geometry); if (r.length > 3) fillIt(r); line(r, 2.5); } });
+      return;
+    }
+    if (el.geometry && el.geometry.length > 1) line(ring(el.geometry), WATER_W[kind] || 2.5);
+  } };
+// power lines: dark indigo line with tower dots once zoomed in
+const POWER = '#311b92';
+map.createPane('power').style.zIndex = 352; map.getPane('power').classList.add('leaflet-bounds-pane');
+const power = { key: 'myMapPower', btn: 'powerBtn', on: false, layer: L.layerGroup(), towers: L.layerGroup(), cache: new Map(), failed: false, minZoom: 11, detail: 13,
+  query: (bb, z) => `[out:json][timeout:25];(way["power"="line"](${bb});` + (z >= 13 ? `way["power"="minor_line"](${bb});` : '') + `);out geom(${bb});`,
+  draw(el, layer) {
+    if (!el.geometry || el.geometry.length < 2) return;
+    const ll = el.geometry.filter(Boolean).map(p => [p.lat, p.lon]), major = el.tags && el.tags.power === 'line', w = major ? 3.5 : 2.2;
+    L.polyline(ll, { pane: 'power', color: '#fff', weight: w + 2.5, opacity: .6, interactive: false, pmIgnore: true }).addTo(layer);
+    L.polyline(ll, { pane: 'power', color: POWER, weight: w, opacity: 1, lineJoin: 'round', interactive: false, pmIgnore: true }).addTo(layer);
+    if (major) ll.forEach(p => L.circleMarker(p, { pane: 'power', radius: 3, color: '#fff', weight: 1, fillColor: POWER, fillOpacity: 1, interactive: false, pmIgnore: true }).addTo(power.towers));
+  } };
+const showTowers = () => { if (power.on && map.getZoom() >= 14) power.towers.addTo(map); else map.removeLayer(power.towers); };
+map.on('zoomend', showTowers);
+grn.detail = 13; areas.detail = 13;
+const extras = [grn, rail, areas, water, power];
+async function refreshExtra(o) {
+  if (!o.on) return;
+  const z = map.getZoom();
+  if (z < o.minZoom) { map.removeLayer(o.layer); return; }
+  o.layer.addTo(map);
+  const v = viewKey(), key = [v.s, v.w, v.n, v.e].map(x => x.toFixed(2)).join(',') + (o.detail && z >= o.detail ? 'f' : '');
+  if (o.cache.has(key)) return;
+  o.cache.set(key, 1);
+  try {
+    const els = await overpass(o.query(`${v.s},${v.w},${v.n},${v.e}`, z));
+    if (!o.on) return;
+    if (o.layer.getLayers().length > 4000) { o.layer.clearLayers(); o.towers?.clearLayers(); [...o.cache.keys()].forEach(k => { if (/^(way|relation|node)/.test(k)) o.cache.delete(k); }); }
+    els.forEach(el => { const id = el.type + el.id; if (o.cache.has(id)) return; o.cache.set(id, 1); o.draw(el, o.layer); });
+    o.failed = false;
+  } catch { o.cache.delete(key); o.failed = true; }
+  if (o === power) showTowers();
+  updLegend();
+}
+function setExtra(o, on) {
+  o.on = on; store.set(o.key, on ? '1' : '0');
+  if (on) { refreshExtra(o); if (map.getZoom() < o.minZoom) toast('Zoom in a bit to see them', 2600); } else { map.removeLayer(o.layer); if (o.towers) map.removeLayer(o.towers); }
+  if (o === water) document.body.classList.toggle('water-boost', on);
+  updLegend();
+}
+const dashLine = (latlngs, st) => L.layerGroup([
+  L.polyline(latlngs, { pane: 'bounds', color: '#fff', weight: st.w + 2.5, opacity: .55, interactive: false, pmIgnore: true }),
+  L.polyline(latlngs, { pane: 'bounds', color: st.color, weight: st.w, opacity: 1, dashArray: st.dash, lineCap: 'round', interactive: false, pmIgnore: true })]);
+function loadScript(src) { return new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); }
+async function atlas(file) {
+  if (!window.topojson) await loadScript(TOPO_JS);
+  const r = await fetch(ATLAS + file); if (!r.ok) throw new Error('http'); return r.json();
+}
+const meshLL = mls => mls.coordinates.map(line => line.map(c => [c[1], c[0]]));
+function legendHtml() {
+  const row = (color, dash, w, label, halo) => `<div><svg viewBox="0 0 34 10" aria-hidden="true">${halo ? `<path d="M2 5h30" stroke="${halo}" stroke-width="${w + 3}" stroke-linecap="round"/>` : ''}<path d="M2 5h30" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="${dash && dash.startsWith('1 ') ? 'round' : 'butt'}"/></svg>${label}</div>`;
+  let h = '';
+  if (bnd.on) h += Object.values(BND).map(b => row(b.color, b.dash, b.w, b.label)).join('');
+  h += row(RADIUS_COLOR, '6 4', 2.5, 'Radius circles');
+  if (hgv.on) h += row('#ffea00', '', 5, 'Designated truck routes', '#212121');
+  const box = k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${k.fill}" fill-opacity=".35" stroke="${k.color}" stroke-width="2.5" ${k.dash ? `stroke-dasharray="${k.dash.split(' ').map(n => n / 2).join(' ')}"` : ''}/></svg>${k.label}</div>`;
+  if (grn.on) h += [AREA.forest, AREA.conservation, AREA.reservation].map(box).join('');
+  if (areas.on) h += [AREA.military, AREA.golf, AREA.cemetery, AREA.water, AREA.industrial].map(box).join('');
+  if (rail.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#000" stroke-width="8" stroke-dasharray="1.5 4"/><path d="M2 5h30" stroke="#000" stroke-width="2.5"/></svg>Railroad tracks</div>`;
+  if (curMap === 'at' && typeof AT_KINDS !== 'undefined') h += row('#fff', '', 4, 'Appalachian Trail', AT_COLOR) + Object.values(AT_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
+  if (water.on) h += row(SEA, '', 4.5, 'Rivers and coastline', '#fff') + row(SEA, '', 2.2, 'Streams and brooks', '#fff')
+    + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${SEA_FILL}" fill-opacity=".5" stroke="${SEA}" stroke-width="2"/></svg>Oceans, lakes and ponds</div>`;
+  if (power.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#fff" stroke-width="6"/><path d="M2 5h30" stroke="${POWER}" stroke-width="3.5"/><circle cx="9" cy="5" r="3" fill="${POWER}"/><circle cx="25" cy="5" r="3" fill="${POWER}"/></svg>Power lines</div>`;
+  if (drawn.getLayers().some(l => isRed(l.feature?.properties?.color))) h += row('#c40000', '', 4.5, 'Your red places, drawn bolder', '#fff');
+  const z = map.getZoom(), notes = [];
+  if (bnd.on) { notes.push('State lines are for the US.'); if (z < 8) notes.push('Zoom in for county lines.'); if (z < 11) notes.push('Zoom in closer for city and town lines.'); }
+  if ((grn.on && z < 11) || (rail.on && z < 11)) notes.push('Zoom in a bit for forests, reserves and railroad tracks.');
+  if (areas.on && z < 12) notes.push('Zoom in a bit for the other outlined areas.');
+  if (water.on && z < 10) notes.push('Zoom in a bit for water.'); else if (water.on && z < 13) notes.push('Zoom in closer for streams and brooks.');
+  if (power.on && z < 11) notes.push('Zoom in a bit for power lines.'); else if (power.on && z < 14) notes.push('Zoom in closer for towers and smaller lines.');
+  if (grn.on || areas.on || water.on) notes.push('Tap an outline or waterway to see its name.');
+  if (grn.on && z >= 11 && z < 13) notes.push('Zoom in closer to add woods and forests.');
+  if (curMap === 'at' && typeof at !== 'undefined') { if (at.chain) notes.push(`The trail here measures about ${Math.round(at.total).toLocaleString()} miles. Tap the trail or any pin for its trail mile, which is approximate.`); if (z < 10) notes.push('Zoom in for shelters, campsites, trailheads and water.'); }
+  if (hgv.on) { notes.push('Truck routes show once zoomed in. Coverage varies, and a road that isn\u2019t highlighted isn\u2019t necessarily closed to trucks.'); }
+  if (bnd.failed || hgv.failed || extras.some(o => o.failed)) notes.push(inClaude ? 'These lines load at your GitHub Pages address.' : 'Some lines couldn\u2019t load just now.');
+  return h + (notes.length ? `<p>${notes.join(' ')}</p>` : '');
+}
+function updLegend() {
+  const el = $('legend'); if (!el) return;
+  el.hidden = !(bnd.on || hgv.on || extras.some(o => o.on)); if (!el.hidden) el.innerHTML = legendHtml();
+  $('bndBtn')?.setAttribute('aria-pressed', bnd.on); $('hgvBtn')?.setAttribute('aria-pressed', hgv.on);
+  extras.forEach(o => $(o.btn)?.setAttribute('aria-pressed', o.on));
+}
+// one Overpass ask per view, padded so small pans don't ask again
+function viewKey(minZoom) {
+  const b = map.getBounds().pad(0.15), g = map.getZoom() >= 14 ? 0.05 : 0.1, f = v => Math.floor(v / g) * g;
+  return { s: f(b.getSouth()), w: f(b.getWest()), n: f(b.getNorth()) + g, e: f(b.getEast()) + g, key: '' };
+}
+async function overpass(query, signalSeq, getSeq) {
+  const r = await fetch(OVERPASS_GET, { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+  if (!r.ok) throw new Error('http'); const j = await r.json(); return j.elements || [];
+}
+function classify(t) {
+  const lv = +t.admin_level, bt = `${t.border_type || ''} ${t.place || ''}`.toLowerCase();
+  if (/city/.test(bt)) return 'city';
+  if (/town|village|borough|hamlet/.test(bt)) return 'town';
+  return lv === 8 ? 'town' : 'muni';
+}
+let ovT = null;
+async function refreshOverlays() {
+  updLegend();
+  const z = map.getZoom();
+  if (bnd.on) {
+    if (z >= 8 && !bnd.counties && !bnd.countyP) {
+      bnd.countyP = atlas('counties-10m.json').then(t => {
+        bnd.counties = true;
+        dashLine(meshLL(topojson.mesh(t, t.objects.counties, (a, b) => a !== b && String(a.id).slice(0, 2) === String(b.id).slice(0, 2))), BND.county).addTo(bnd.county);
+      }).catch(() => { bnd.failed = true; bnd.countyP = null; updLegend(); });
+    }
+    if (z >= 8) bnd.county.addTo(map); else map.removeLayer(bnd.county);
+    if (z >= 11) {
+      bnd.local.addTo(map);
+      const v = viewKey(); v.key = [v.s, v.w, v.n, v.e].map(x => x.toFixed(2)).join(',');
+      if (!bnd.cache.has(v.key)) {
+        bnd.cache.set(v.key, 1); const seq = ++bnd.seq;
+        const bb = `${v.s},${v.w},${v.n},${v.e}`;
+        try {
+          const els = await overpass(`[out:json][timeout:25];relation["boundary"="administrative"]["admin_level"~"^(7|8|9)$"](${bb});out geom(${bb});`);
+          if (!bnd.on) return;
+          if (bnd.local.getLayers().length > 1500) bnd.local.clearLayers();
+          const seen = new Set();
+          els.forEach(rel => {
+            const cls = classify(rel.tags || {}), st = BND[cls];
+            (rel.members || []).forEach(m => {
+              if (m.type !== 'way' || !m.geometry || m.geometry.length < 2) return;
+              const k = cls + m.ref; if (seen.has(k)) return; seen.add(k);
+              dashLine(m.geometry.filter(Boolean).map(g => [g.lat, g.lon]), st).addTo(bnd.local);
+            });
+          });
+          bnd.failed = false;
+        } catch { bnd.cache.delete(v.key); bnd.failed = true; }
+        updLegend();
+      }
+    } else map.removeLayer(bnd.local);
+  }
+  if (hgv.on) {
+    if (z >= 10) {
+      hgv.layer.addTo(map);
+      const v = viewKey(); v.key = [v.s, v.w, v.n, v.e].map(x => x.toFixed(2)).join(',');
+      if (!hgv.cache.has(v.key)) {
+        hgv.cache.set(v.key, 1);
+        const bb = `${v.s},${v.w},${v.n},${v.e}`;
+        try {
+          const els = await overpass(`[out:json][timeout:25];(way["hgv"="designated"]["highway"](${bb});way["hgv:national_network"="yes"]["highway"](${bb});way["hgv"="local"]["highway"](${bb}););out geom(${bb});`);
+          if (!hgv.on) return;
+          if (hgv.layer.getLayers().length > 3000) hgv.layer.clearLayers();
+          els.forEach(w => {
+            if (!w.geometry || w.geometry.length < 2 || hgv.cache.has('w' + w.id)) return; hgv.cache.set('w' + w.id, 1);
+            const ll = w.geometry.filter(Boolean).map(g => [g.lat, g.lon]);
+            L.polyline(ll, { pane: 'trucks', color: '#212121', weight: 11, opacity: .85, lineCap: 'round', interactive: false, pmIgnore: true }).addTo(hgv.layer);
+            L.polyline(ll, { pane: 'trucks', color: '#ffea00', weight: 7, opacity: 1, lineCap: 'round', interactive: false, pmIgnore: true }).addTo(hgv.layer);
+          });
+          hgv.failed = false;
+        } catch { hgv.cache.delete(v.key); hgv.failed = true; }
+        updLegend();
+      }
+    } else map.removeLayer(hgv.layer);
+  }
+}
+map.on('moveend', () => { clearTimeout(ovT); if (bnd.on || hgv.on || extras.some(o => o.on)) ovT = setTimeout(() => { refreshOverlays(); extras.forEach(refreshExtra); }, 700); else updLegend(); });
+function setBounds(on) {
+  bnd.on = on; store.set(BND_KEY, on ? '1' : '0');
+  if (on) {
+    bnd.state.addTo(map);
+    if (!bnd.atlasP) bnd.atlasP = atlas('states-10m.json').then(t => {
+      dashLine(meshLL(topojson.mesh(t, t.objects.states, (a, b) => a !== b)), BND.state).addTo(bnd.state);
+    }).catch(() => { bnd.failed = true; bnd.atlasP = null; updLegend(); });
+    refreshOverlays();
+  } else { [bnd.state, bnd.county, bnd.local].forEach(l => map.removeLayer(l)); updLegend(); }
+}
+function setTrucks(on) {
+  hgv.on = on; store.set(HGV_KEY, on ? '1' : '0');
+  if (on) { refreshOverlays(); if (map.getZoom() < 10) toast('Zoom in to see truck routes highlighted', 3000); }
+  else { map.removeLayer(hgv.layer); updLegend(); }
+}
+// a crosshair with the map centre's coordinates; tap to copy
+function updCentre() { if (!$('cross').hidden) $('centerLL').textContent = fmtLL(map.getCenter()); }
+function setCentre(on) {
+  $('cross').hidden = $('centerLL').hidden = !on; store.set(CTR_KEY, on ? '1' : '0');
+  $('ctrBtn')?.setAttribute('aria-pressed', on); updCentre();
+}
+map.on('move', updCentre);
+$('centerLL').onclick = () => copyText(fmtLL(map.getCenter()), 'Centre coordinates copied');
+if (store.get(BND_KEY) === '1') setBounds(true);
+if (store.get(HGV_KEY) === '1') setTrucks(true);
+if (store.get(CTR_KEY) === '1') setCentre(true);
+extras.forEach(o => { if (store.get(o.key) === '1') setExtra(o, true); });
+updLegend();
+
+// ---------- store pins by state (for example every Dunkin' in Massachusetts), with your own fixes kept on top ----------
+const BRAND_KEY = 'myMapBrands', MC_JS = 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js';
+const STATES = { AL:'Alabama', AK:'Alaska', AZ:'Arizona', AR:'Arkansas', CA:'California', CO:'Colorado', CT:'Connecticut', DE:'Delaware', DC:'District of Columbia', FL:'Florida', GA:'Georgia', HI:'Hawaii', ID:'Idaho', IL:'Illinois', IN:'Indiana', IA:'Iowa', KS:'Kansas', KY:'Kentucky', LA:'Louisiana', ME:'Maine', MD:'Maryland', MA:'Massachusetts', MI:'Michigan', MN:'Minnesota', MS:'Mississippi', MO:'Missouri', MT:'Montana', NE:'Nebraska', NV:'Nevada', NH:'New Hampshire', NJ:'New Jersey', NM:'New Mexico', NY:'New York', NC:'North Carolina', ND:'North Dakota', OH:'Ohio', OK:'Oklahoma', OR:'Oregon', PA:'Pennsylvania', RI:'Rhode Island', SC:'South Carolina', SD:'South Dakota', TN:'Tennessee', TX:'Texas', UT:'Utah', VT:'Vermont', VA:'Virginia', WA:'Washington', WV:'West Virginia', WI:'Wisconsin', WY:'Wyoming' };
+const BRAND_QIDS = { dunkin: 'Q847743', starbucks: 'Q37158', mcdonalds: 'Q38076' };
+const brandKey = n => n.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/donuts$/, '');
+let brands = { sets: [] };
+try { const b = JSON.parse(store.get(BRAND_KEY) || 'null'); if (b && Array.isArray(b.sets)) brands = b; } catch { }
+const brandSave = () => { if (!store.set(BRAND_KEY, JSON.stringify(brands))) toast('This browser couldn\u2019t save the store pins', 3500); };
+const brandLayers = new Map();   // set id -> cluster or layer group
+let mcP = null;
+const ensureCluster = () => mcP || (mcP = (L.markerClusterGroup ? Promise.resolve() : loadScript(MC_JS)).catch(e => { mcP = null; throw e; }));
+const brandPin = c => L.divIcon({ className: 'bpin', iconSize: [22, 32], iconAnchor: [11, 31], popupAnchor: [0, -27],
+  html: `<svg width="22" height="32" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg"><path d="M14 1C6.8 1 1 6.7 1 13.8 1 23.5 14 39 14 39s13-15.5 13-25.2C27 6.7 21.2 1 14 1z" fill="${okColor(c)}" stroke="#fff" stroke-width="2.5"/><circle cx="14" cy="14" r="4.5" fill="#fff"/></svg>` });
+function storesOf(set) {
+  const e = set.edits || {}, removed = new Set(e.removed || []), out = [];
+  for (const st of set.stores) {
+    if (removed.has(st.id)) continue;
+    const mv = e.moved && e.moved[st.id], rn = e.renamed && e.renamed[st.id];
+    out.push({ ...st, ...(rn || {}), lat: mv ? mv[0] : st.lat, lng: mv ? mv[1] : st.lng, fixed: !!(mv || rn) });
+  }
+  for (const a of e.added || []) out.push({ ...a, added: true });
+  return out;
+}
+function editsOf(set) { set.edits = set.edits || {}; const e = set.edits; e.moved = e.moved || {}; e.renamed = e.renamed || {}; e.removed = e.removed || []; e.added = e.added || []; return e; }
+async function storeBox(title, st) {
+  const r = await openDialog(`<h2>${esc(title)}</h2>
+    <label for="sName">Name</label><input type="text" id="sName" autocomplete="off" value="${esc(st.name || '')}">
+    <label for="sAddr">Address</label><input type="text" id="sAddr" autocomplete="off" value="${esc(st.addr || '')}">
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => $('sName').focus());
+  return r === 'ok' ? { name: form.querySelector('#sName').value.trim() || st.name || 'Store', addr: form.querySelector('#sAddr').value.trim() } : null;
+}
+function storePopup(set, st, mk) {
+  const el = document.createElement('div'); el.className = 'pop';
+  el.innerHTML = `<b></b>${st.addr ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="edit">Edit</button><button type="button" data-a="move">Move</button><button type="button" data-a="dir">Directions</button><button type="button" data-a="del">Remove</button></div>`;
+  el.querySelector('b').textContent = st.name; if (st.addr) el.querySelector('p').textContent = st.addr;
+  el.insertBefore(coordRow(mk.getLatLng()), el.querySelector('.acts'));
+  const e = () => editsOf(set);
+  el.querySelector('[data-a=edit]').onclick = async () => {
+    mk.closePopup(); const r = await storeBox('Fix this store', st); if (!r) return;
+    if (st.added) Object.assign(e().added.find(a => a.id === st.id) || {}, r); else e().renamed[st.id] = r;
+    brandSave(); renderSet(set); toast('Store updated');
+  };
+  el.querySelector('[data-a=move]').onclick = () => {
+    mk.closePopup(); const c = brandLayers.get(set.id);
+    if (c && c.zoomToShowLayer) c.zoomToShowLayer(mk, () => { mk.dragging?.enable(); });
+    else mk.dragging?.enable();
+    toast('Drag the pin to the right spot', 3000);
+    mk.once('dragend', () => {
+      const ll = mk.getLatLng(); mk.dragging?.disable();
+      if (st.added) Object.assign(e().added.find(a => a.id === st.id) || {}, { lat: ll.lat, lng: ll.lng }); else e().moved[st.id] = [ll.lat, ll.lng];
+      brandSave(); toast('Store moved');
+    });
+  };
+  el.querySelector('[data-a=dir]').onclick = () => { mk.closePopup(); openDirections(mk.getLatLng(), st.name); };
+  el.querySelector('[data-a=del]').onclick = async () => {
+    mk.closePopup(); if (!await confirmBox(`Remove \u201c${st.name}\u201d from this list?`, 'Remove')) return;
+    if (st.added) e().added = e().added.filter(a => a.id !== st.id); else if (!e().removed.includes(st.id)) e().removed.push(st.id);
+    brandSave(); renderSet(set); renderBrandSets(); toast('Store removed. It stays hidden if you refresh the list.', 3200);
+  };
+  return el;
+}
+async function renderSet(set) {
+  const old = brandLayers.get(set.id); if (old) map.removeLayer(old);
+  brandLayers.delete(set.id);
+  if (set.hidden || curMap !== 'main') return;
+  let group;
+  try { await ensureCluster(); group = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50, chunkedLoading: true,
+    iconCreateFunction: c => L.divIcon({ html: `<div style="background:${okColor(set.color)}"><span>${c.getChildCount()}</span></div>`, className: 'marker-cluster bc', iconSize: [40, 40] }) }); }
+  catch { group = L.layerGroup(); }
+  storesOf(set).forEach(st => {
+    const mk = L.marker([st.lat, st.lng], { icon: brandPin(set.color), pmIgnore: true, draggable: true, title: st.name });
+    mk.dragging?.disable(); mk.on('add', () => mk.dragging && !mk._moving && mk.dragging.disable());
+    mk.bindPopup(() => storePopup(set, st, mk)); group.addLayer(mk);
+  });
+  group.addTo(map); brandLayers.set(set.id, group);
+}
+function renderBrandSets() {
+  $('brandSets').innerHTML = brands.sets.map(set => {
+    const n = storesOf(set).length, e = set.edits || {}, fixes = (e.removed || []).length + Object.keys(e.moved || {}).length + Object.keys(e.renamed || {}).length + (e.added || []).length;
+    return `<li data-set="${set.id}"><div class="bt"><span class="dot" style="background:${okColor(set.color)}"></span><b>${esc(set.brand)} in ${esc(STATES[set.state] || set.state)}</b></div>
+      <div class="bs">${n.toLocaleString()} pins${fixes ? ` \u00b7 ${fixes} of your fixes kept` : ''}${set.at ? ` \u00b7 data from ${new Date(set.at).toLocaleDateString()}` : ''}</div>
+      <div class="ba"><button type="button" data-b="show">${set.hidden ? 'Show' : 'Hide'}</button><button type="button" data-b="fit">Zoom to</button><button type="button" data-b="add">Add a missing store</button><button type="button" data-b="refresh">Refresh</button><button type="button" data-b="del" class="bad">Delete list</button></div></li>`;
+  }).join('');
+}
+function brandMsg(t) { $('brandMsg').hidden = !t; $('brandMsg').textContent = t || ''; }
+async function fetchBrand(brand, state) {
+  const re = brand.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['\u2019]/g, '.?').replace(/\s+/g, '.?');
+  const qid = BRAND_QIDS[brandKey(brand)];
+  const q = `[out:json][timeout:90];area["ISO3166-2"="US-${state}"]["admin_level"="4"]->.a;(`
+    + (qid ? `nwr["brand:wikidata"="${qid}"](area.a);` : '')
+    + `nwr["brand"~"^${re}",i](area.a);nwr["name"~"^${re}",i]["amenity"](area.a);nwr["name"~"^${re}",i]["shop"](area.a););out center tags;`;
+  const els = await overpass(q);
+  const seen = new Set(), out = [];
+  for (const el of els) {
+    const lat = el.lat ?? el.center?.lat, lng = el.lon ?? el.center?.lon; if (lat == null) continue;
+    const id = el.type[0] + el.id; if (seen.has(id)) continue; seen.add(id);
+    const t = el.tags || {};
+    if (!qid || t['brand:wikidata'] !== qid) { const nm = `${t.brand || ''} ${t.name || ''}`; if (!new RegExp('^' + re, 'i').test(t.brand || '') && !new RegExp('^' + re, 'i').test(t.name || '')) continue; if (/center|arena|stadium/i.test(nm) && !t.amenity && !t.shop) continue; }
+    const addr = [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', ');
+    out.push({ id, lat: +lat.toFixed(6), lng: +lng.toFixed(6), name: t.name || t.brand || brand, addr });
+  }
+  return out;
+}
+async function runBrand(brand, state, color, existing) {
+  brandMsg(`Looking for every ${brand} in ${STATES[state]}\u2026 this can take up to a minute.`);
+  let stores;
+  try { stores = await fetchBrand(brand, state); }
+  catch { brandMsg(inClaude ? 'Store pins load at your GitHub Pages address.' : 'The store list isn\u2019t reachable right now. Try again in a moment.'); return null; }
+  const set = existing || { id: 's' + Date.now().toString(36), brand, state, color, edits: {} };
+  set.stores = stores; set.at = Date.now();
+  if (!existing) brands.sets.push(set);
+  brandSave(); await renderSet(set); renderBrandSets();
+  const n = storesOf(set).length;
+  brandMsg(n ? `Found ${n.toLocaleString()} ${brand} ${n === 1 ? 'location' : 'locations'} in ${STATES[state]}.` : `No ${brand} locations were found in ${STATES[state]}. Check the spelling, or try the name as it appears on the sign.`);
+  if (n) { const g = brandLayers.get(set.id); try { map.fitBounds(g.getBounds(), { paddingTopLeft: [20, 90], paddingBottomRight: [20, 130] }); } catch { } }
+  return set;
+}
+let bColor = '#f57c00';
+$('bState').innerHTML = Object.entries(STATES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+$('bState').value = 'MA';
+const BRAND_COLORS = ['#f57c00', '#e91e63', '#d32f2f', '#7b1fa2', '#1976d2', '#00897b', '#388e3c', '#5d4037'];
+function renderBColors() { $('bColors').innerHTML = BRAND_COLORS.map(c => `<button type="button" class="sw" data-c="${c}" style="background:${c}" aria-label="Colour ${c}" aria-checked="${c === bColor}"></button>`).join(''); }
+renderBColors();
+$('bColors').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { bColor = b.dataset.c; renderBColors(); } };
+$('brandForm').onsubmit = async e => {
+  e.preventDefault();
+  const brand = $('bName').value.trim() || "Dunkin'", state = $('bState').value;
+  const dup = brands.sets.find(s => brandKey(s.brand) === brandKey(brand) && s.state === state);
+  $('bGo').disabled = true; await runBrand(brand, state, dup ? dup.color : bColor, dup); $('bGo').disabled = false;
+};
+$('brandSets').onclick = async e => {
+  const b = e.target.closest('[data-b]'); if (!b) return;
+  const set = brands.sets.find(s => s.id === b.closest('[data-set]').dataset.set); if (!set) return;
+  const act = b.dataset.b;
+  if (act === 'show') { set.hidden = !set.hidden; brandSave(); await renderSet(set); renderBrandSets(); }
+  if (act === 'fit') { const g = brandLayers.get(set.id); try { map.fitBounds(g.getBounds(), { padding: [40, 40] }); } catch { toast('Nothing to show in this list'); } }
+  if (act === 'refresh') { b.disabled = true; await runBrand(set.brand, set.state, set.color, set); }
+  if (act === 'del') { if (await confirmBox(`Delete the ${set.brand} pins for ${STATES[set.state]}, and your fixes to them?`, 'Delete')) { const g = brandLayers.get(set.id); if (g) map.removeLayer(g); brandLayers.delete(set.id); brands.sets = brands.sets.filter(s => s !== set); brandSave(); renderBrandSets(); } }
+  if (act === 'add') {
+    closeBrands(); toast('Tap the map where the store is', 3000);
+    map.once('click', async ev => {
+      const r = await storeBox(`Add a ${set.brand}`, { name: set.brand, addr: '' }); if (!r) return;
+      editsOf(set).added.push({ id: 'u' + Date.now().toString(36), lat: +ev.latlng.lat.toFixed(6), lng: +ev.latlng.lng.toFixed(6), ...r });
+      brandSave(); renderSet(set); toast('Store added');
+    });
+  }
+};
+function openBrands() { closePopups(); hideResults(); if (!$('nearbar').hidden) closeNearby(); if (!$('dirbar').hidden) closeDirections(); renderBrandSets(); $('brandbar').hidden = false; document.body.classList.add('brands'); }
+function closeBrands() { $('brandbar').hidden = true; document.body.classList.remove('brands'); brandMsg(''); }
+$('brandBtn').onclick = openBrands;
+$('brandClose').onclick = closeBrands;
+brands.sets.forEach(renderSet);
+// the first time, start with every Dunkin' in Massachusetts in orange
+if (!store.get(BRAND_KEY) && !inClaude) { brandSave(); runBrand("Dunkin'", 'MA', '#f57c00').then(set => { if (set) toast(`${storesOf(set).length.toLocaleString()} Dunkin' pins added in Massachusetts`, 4000); }); }
+
+// ---------- saved maps, and the Appalachian Trail map ----------
+var AT_COLOR = '#1b5e20', AT_CACHE = 'mapthis316-data', AT_URL = 'https://mapthis316.local/at-v1.json';
+var AT_KINDS = {
+  shelter: { label: 'Shelter', letter: 'S', color: '#6d4c41' },
+  camp: { label: 'Campsite', letter: 'C', color: '#2e7d32' },
+  trailhead: { label: 'Trailhead', letter: 'T', color: '#37474f' },
+  water: { label: 'Water source', letter: 'W', color: '#0277bd' }
+};
+map.createPane('trail').style.zIndex = 362; map.getPane('trail').classList.add('leaflet-bounds-pane');
+var at = { chain: null, extra: [], total: 0, layer: L.layerGroup(), pois: [], loading: null };
+const atPois = { key: null, on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 10,
+  query: bb => `[out:json][timeout:25];(nwr["amenity"="shelter"](${bb});nwr["tourism"~"^(camp_site|wilderness_hut|camp_pitch)$"](${bb});node["highway"="trailhead"](${bb});node["amenity"~"^(drinking_water|water_point)$"](${bb});node["natural"="spring"](${bb}););out center tags;`,
+  draw(el, layer) {
+    if (!at.chain) return;
+    const t = el.tags || {}, lat = el.lat ?? el.center?.lat, lng = el.lon ?? el.center?.lon; if (lat == null) return;
+    const kind = (t.amenity === 'shelter' || t.tourism === 'wilderness_hut' || (t.tourism === 'camp_site' && t.shelter === 'yes') || /shelter|lean-?to/i.test(t.name || '')) ? 'shelter'
+      : /camp/.test(t.tourism || '') ? 'camp' : t.highway === 'trailhead' ? 'trailhead' : 'water';
+    const ll = L.latLng(lat, lng), near = atNearest(ll);
+    if (!near || near.off > (kind === 'water' || kind === 'trailhead' ? 0.3 : 0.5)) return;   // only what's on or right by the trail
+    const k = AT_KINDS[kind], po = { lat, lng, kind, name: t.name || k.label, mi: near.mi };
+    at.pois.push(po);
+    L.marker(ll, { icon: L.divIcon({ className: '', iconSize: [22, 22], html: `<span class="atpin" style="background:${k.color}">${k.letter}</span>` }), pmIgnore: true, title: po.name, keyboard: false })
+      .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b></b><p>${esc(k.label)}</p><div class="acts"><button type="button" data-a="dir">Directions</button></div>`; d.querySelector('b').textContent = po.name; d.insertBefore(coordRow(ll), d.querySelector('.acts')); d.querySelector('[data-a=dir]').onclick = () => { map.closePopup(); openDirections(ll, po.name); }; return d; })
+      .addTo(layer);
+  } };
+extras.push(atPois);
+const M2MI = 1 / 1609.344;
+// nearest spot on the trail: miles from Springer Mountain, and how far off the trail
+function atNearest(ll) {
+  const c = at.chain; if (!c || c.length < 2) return null;
+  const k = Math.cos(ll.lat * Math.PI / 180), x = ll.lng * k, y = ll.lat;
+  let best = Infinity, bi = 0, bf = 0;
+  for (let i = 1; i < c.length; i++) {
+    const ax = c[i - 1][1] * k, ay = c[i - 1][0], bx = c[i][1] * k, by = c[i][0], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+    const f = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0, px = ax + f * dx - x, py = ay + f * dy - y, d = px * px + py * py;
+    if (d < best) { best = d; bi = i; bf = f; }
+  }
+  const a = c[bi - 1], b = c[bi], p = L.latLng(a[0] + (b[0] - a[0]) * bf, a[1] + (b[1] - a[1]) * bf);
+  return { mi: a[2] + (b[2] - a[2]) * bf, off: p.distanceTo(ll) * M2MI, at: p };
+}
+function atLine(ll) {
+  if (curMap !== 'at' || !at.chain) return '';
+  const n = atNearest(L.latLng(ll)); if (!n) return '';
+  const f = v => v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return `Trail mile ${f(n.mi)} from Springer Mountain, ${f(Math.max(0, at.total - n.mi))} to Katahdin` + (n.off > 0.05 ? ` \u00b7 ${f(n.off)} mi off the trail` : '') + ' (approximate)';
+}
+function atKml() {
+  if (curMap !== 'at' || !at.chain) return '';
+  const line = pts => `<LineString><tessellate>1</tessellate><coordinates>${pts.map(c => `${c[1]},${c[0]},0`).join(' ')}</coordinates></LineString>`;
+  return `
+  <Folder><name>Appalachian Trail</name><description>From OpenStreetMap. Miles along the trail are approximate.</description>
+    <Placemark><name>Appalachian Trail</name><Style><LineStyle><color>${toKml(AT_COLOR)}</color><width>5</width></LineStyle></Style><MultiGeometry>${line(at.chain)}${at.extra.map(line).join('')}</MultiGeometry></Placemark>${at.pois.map(po => `
+    <Placemark><name>${esc(po.name)}</name><description>${esc(AT_KINDS[po.kind].label)}${po.mi != null ? ` \u00b7 trail mile ${po.mi.toFixed(1)}` : ''}</description><Style><IconStyle><color>${toKml(AT_KINDS[po.kind].color)}</color></IconStyle></Style><Point><coordinates>${po.lng},${po.lat},0</coordinates></Point></Placemark>`).join('')}
+  </Folder>`;
+}
+// keep only the points that matter to the shape (Douglas-Peucker), about 15 m
+function simplify(pts, tol = 15) {
+  if (pts.length < 3) return pts;
+  const k = Math.cos(pts[0][0] * Math.PI / 180) * 111320, K = 111320, keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [s0, e0] = stack.pop(); let md = 0, mi = -1;
+    const ax = pts[s0][1] * k, ay = pts[s0][0] * K, bx = pts[e0][1] * k, by = pts[e0][0] * K, dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9;
+    for (let i = s0 + 1; i < e0; i++) {
+      const x = pts[i][1] * k, y = pts[i][0] * K, f = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)), ex = ax + f * dx - x, ey = ay + f * dy - y, d = ex * ex + ey * ey;
+      if (d > md) { md = d; mi = i; }
+    }
+    if (mi > 0 && md > tol * tol) { keep[mi] = 1; stack.push([s0, mi], [mi, e0]); }
+  }
+  return pts.filter((_, i) => keep[i]);
+}
+// turn the trail's pieces from OpenStreetMap into one line from Georgia to Maine
+function buildTrail(els) {
+  const segs = [], side = /approach|alternate|excursion|connection|side|link|spur/i;
+  els.filter(e => e.type === 'relation').forEach(r => (r.members || []).forEach(m => {
+    if (m.type !== 'way' || !m.geometry || m.geometry.length < 2) return;
+    const g = m.geometry.filter(Boolean).map(p => [p.lat, p.lon]);
+    segs.push({ g, side: side.test(m.role || '') || side.test(r.tags && (r.tags.name || '') + ' ' + (r.tags.role || '') || '') && !/^Appalachian( National Scenic)? Trail( \(|$)/.test(r.tags.name || ''), used: false });
+  }));
+  const main = segs.filter(x => !x.side); if (!main.length) return null;
+  const d2 = (a, b) => { const k = Math.cos(a[0] * Math.PI / 180); return ((a[0] - b[0]) ** 2 + ((a[1] - b[1]) * k) ** 2); };
+  let start = main[0], flip = false, minLat = Infinity;
+  main.forEach(sg => { const a = sg.g[0], b = sg.g[sg.g.length - 1]; if (a[0] < minLat) { minLat = a[0]; start = sg; flip = false; } if (b[0] < minLat) { minLat = b[0]; start = sg; flip = true; } });
+  const chain = [...(flip ? [...start.g].reverse() : start.g)]; start.used = true;
+  for (;;) {
+    const end = chain[chain.length - 1]; let best = Infinity, bs = null, bf = false;
+    for (const sg of main) { if (sg.used) continue; const a = d2(end, sg.g[0]), b = d2(end, sg.g[sg.g.length - 1]); if (a < best) { best = a; bs = sg; bf = false; } if (b < best) { best = b; bs = sg; bf = true; } }
+    if (!bs) break;
+    if (Math.sqrt(best) * 111.32 > 40) break;        // more than about 25 miles away: not part of this line
+    bs.used = true; const g = bf ? [...bs.g].reverse() : bs.g; chain.push(...(best < 1e-12 ? g.slice(1) : g));
+  }
+  let cum = 0; const withMi = chain.map((p, i) => { if (i) cum += L.latLng(chain[i - 1]).distanceTo(L.latLng(p)); return [p[0], p[1], cum * M2MI]; });
+  const r5 = v => Math.round(v * 1e5) / 1e5;
+  return { chain: simplify(withMi).map(p => [r5(p[0]), r5(p[1]), Math.round(p[2] * 100) / 100]), extra: segs.filter(x => !x.used).map(x => simplify(x.g).map(p => [r5(p[0]), r5(p[1])])), total: cum * M2MI };
+}
+async function atData() {
+  try { const c = await caches.open(AT_CACHE), r = await c.match(AT_URL); if (r) return await r.json(); } catch { }
+  const q1 = `[out:json][timeout:180];rel["route"="hiking"]["name"="Appalachian Trail"]->.a;(rel(r.a);.a;)->.all;.all out geom;`;
+  let els = await overpass(q1), data = buildTrail(els);
+  if (!data) { els = await overpass(`[out:json][timeout:180];rel["route"~"^(hiking|foot)$"]["name"~"^Appalachian (National Scenic )?Trail"]->.a;(rel(r.a);.a;)->.all;.all out geom;`); data = buildTrail(els); }
+  if (!data) throw new Error('none');
+  try { const c = await caches.open(AT_CACHE); await c.put(AT_URL, new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } })); } catch { }
+  return data;
+}
+function drawTrail() {
+  at.layer.clearLayers();
+  const tip = l => l.bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = '<b>Appalachian Trail</b>'; d.appendChild(coordRow(l._tapAt || map.getCenter())); return d; })
+    .on('click', e => { l._tapAt = e.latlng; });
+  const draw = (pts, w) => {
+    L.polyline(pts, { pane: 'trail', color: AT_COLOR, weight: w + 4, opacity: 1, lineJoin: 'round', interactive: false, pmIgnore: true }).addTo(at.layer);
+    tip(L.polyline(pts, { pane: 'trail', color: '#fff', weight: w, opacity: 1, lineJoin: 'round', pmIgnore: true, bubblingMouseEvents: false })).addTo(at.layer);
+  };
+  draw(at.chain.map(p => [p[0], p[1]]), 5);
+  at.extra.forEach(g => draw(g, 2));
+}
+async function enterAT(fit) {
+  at.layer.addTo(map); $('mapPill').hidden = false; document.body.classList.add('onmap-at'); updLegend();
+  if (!at.chain) {
+    if (!at.loading) at.loading = (async () => {
+      if (inClaude) throw new Error('claude');
+      toast('Loading the Appalachian Trail. The first time can take a minute.', 6000);
+      const d = await atData(); Object.assign(at, d); return d;
+    })().catch(e => { at.loading = null; throw e; });
+    try { await at.loading; } catch (e) { if (curMap === 'at') toast(e.message === 'claude' ? 'The trail loads at your GitHub Pages address.' : 'The trail couldn\u2019t load just now. Switch maps again to retry.', 4500); updLegend(); return; }
+    if (curMap !== 'at') return;
+    drawTrail(); fit = fit || !drawn.getLayers().length;
+    toast(`Appalachian Trail loaded: about ${Math.round(at.total).toLocaleString()} miles`, 4000);
+  } else if (!at.layer.getLayers().length) drawTrail();
+  if (fit) map.fitBounds(L.latLngBounds(at.chain.map(p => [p[0], p[1]])), { padding: [30, 30] });
+  atPois.on = true; refreshExtra(atPois); updLegend();
+}
+function leaveAT() { map.removeLayer(at.layer); atPois.on = false; map.removeLayer(atPois.layer); $('mapPill').hidden = true; document.body.classList.remove('onmap-at'); updLegend(); }
+function switchMap(id) {
+  if (id === curMap || !MAP_NAMES[id]) return;
+  save(); stopModes(); closePopups(); map.closePopup();
+  drawn.clearLayers(); curMap = id; store.set(MAPS_KEY, id);
+  try { const s = store.get(mapKey(id)); if (s) load(JSON.parse(s)); } catch { }
+  drawCircleLabels(); refreshResults();
+  brands.sets.forEach(renderSet);
+  if (id === 'at') enterAT(true); else { leaveAT(); fitAll(); }
+  toast(`Now on ${MAP_NAMES[id]}`);
+}
+async function mapsBox() {
+  closePopups();
+  const pick = await openDialog(`<h2>Saved maps</h2><p>Each map keeps its own places. Imports and new shapes go into the one you\u2019re on.</p>
+    <div class="mapchoice"><button value="main" aria-current="${curMap === 'main'}"><b>My map</b><small>Your places, store pins and routes</small></button>
+    <button value="at" aria-current="${curMap === 'at'}"><b>Appalachian Trail</b><small>Georgia to Maine, with shelters, campsites, trailheads and water</small></button></div>
+    <div class="row"><button value="cancel">Close</button></div>`);
+  if (MAP_NAMES[pick]) switchMap(pick);
+}
+$('mapsBtn').onclick = mapsBox;
+$('mapPill').onclick = mapsBox;
+if (curMap === 'at') enterAT(false);
+
+// ---------- nearby places from OpenStreetMap ----------
+const OVERPASS = 'https://overpass-api.de/api/interpreter';
+const CATS = {
+  gas: { label: 'Gas', q: 'nwr["amenity"="fuel"]', color: '#d93025' },
+  food: { label: 'Food', q: 'nwr["amenity"~"^(restaurant|fast_food)$"]', color: '#e8710a' },
+  coffee: { label: 'Coffee', q: 'nwr["amenity"="cafe"]', color: '#795548' },
+  parking: { label: 'Parking', q: 'nwr["amenity"="parking"]["access"!~"^(private|no)$"]', color: '#1a73e8' },
+  groceries: { label: 'Groceries', q: 'nwr["shop"~"^(supermarket|convenience|grocery)$"]', color: '#188038' },
+  charging: { label: 'EV charging', q: 'nwr["amenity"="charging_station"]', color: '#12b5cb' }
+};
+const chipsHtml = () => Object.entries(CATS).map(([k, c]) => `<button type="button" data-cat="${k}">${c.label}</button>`).join('');
+$('nearChips').innerHTML = chipsHtml();
+const near = { layer: L.layerGroup().addTo(map), seq: 0, items: [] };
+function nearMsg(t) { $('nearMsg').hidden = !t; $('nearMsg').textContent = t || ''; }
+function closeNearby() { near.seq++; near.layer.clearLayers(); $('nearbar').hidden = true; document.body.classList.remove('nearby'); }
+async function findNearby(cat) {
+  const c = CATS[cat]; if (!c) return;
+  closePopups(); hideResults(); if (!$('dirbar').hidden) closeDirections();
+  const meLL = me.getLayers()[1] && me.getLayers()[1].getLatLng ? me.getLayers()[1].getLatLng() : null;
+  const at = meLL && map.getBounds().contains(meLL) ? meLL : map.getCenter();
+  const where = at === meLL ? 'you' : 'the map centre';
+  $('nearbar').hidden = false; document.body.classList.add('nearby');
+  $('nearTitle').textContent = `${c.label} near ${where}`;
+  document.querySelectorAll('#nearChips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === cat));
+  $('nearList').innerHTML = ''; near.layer.clearLayers(); nearMsg('Looking nearby\u2026');
+  const seq = ++near.seq, radius = 2500;
+  const query = `[out:json][timeout:20];${c.q}(around:${radius},${at.lat.toFixed(5)},${at.lng.toFixed(5)});out center 60;`;
+  let els = [];
+  try {
+    const r = await fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    if (!r.ok) throw new Error('http'); els = (await r.json()).elements || [];
+  } catch { if (seq === near.seq) nearMsg(inClaude ? 'Nearby places work at your GitHub Pages address.' : 'Nearby places aren\u2019t reachable right now. Try again in a moment.'); return; }
+  if (seq !== near.seq) return;
+  near.items = els.map(e => {
+    const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon; if (lat == null) return null;
+    const t = e.tags || {}, ll = L.latLng(lat, lng);
+    const name = t.name || t.brand || t.operator || c.label;
+    const addr = [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', ');
+    return { ll, name, addr, d: at.distanceTo(ll) };
+  }).filter(Boolean).sort((a, b) => a.d - b.d).slice(0, 40);
+  if (!near.items.length) { nearMsg(`No ${c.label.toLowerCase()} places found within ${fmtMi(radius)}.`); return; }
+  nearMsg('');
+  near.items.forEach((it, i) => L.circleMarker(it.ll, { radius: 8, color: '#fff', weight: 2, fillColor: c.color, fillOpacity: 1, pmIgnore: true })
+    .on('click', () => pickNear(i)).addTo(near.layer));
+  $('nearList').innerHTML = near.items.map((it, i) => `<li><button type="button" data-n="${i}"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${c.color};flex:none"></span><span class="nm">${esc(it.name)}</span><span class="ds">${fmtMi(it.d)}</span></button></li>`).join('');
+  map.fitBounds(L.latLngBounds([at, ...near.items.slice(0, 10).map(i => i.ll)]), { paddingTopLeft: [20, 260], paddingBottomRight: [20, 120], maxZoom: 16 });
+}
+function pickNear(i) { const it = near.items[i]; if (it) tempPin(it.ll, it.name, it.addr, Math.max(map.getZoom(), 16), it.addr); }
+$('nearChips').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) findNearby(b.dataset.cat); };
+$('nearList').onclick = e => { const b = e.target.closest('[data-n]'); if (b) pickNear(+b.dataset.n); };
+$('nearClose').onclick = closeNearby;
+$('nearbyBtn').onclick = () => { closePopups(); $('nearbar').hidden = false; document.body.classList.add('nearby'); $('nearTitle').textContent = 'Find nearby'; $('nearList').innerHTML = ''; nearMsg('Pick what you\u2019re looking for.'); };
+list.addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) findNearby(b.dataset.cat); });
+
+// offline maps dialog
+async function offlineStats() {
+  if (!hasCache) return null;
+  try { const c = await caches.open(TILE_CACHE); const n = (await c.keys()).length; let mb = null;
+    try { const est = await navigator.storage.estimate(); if (est.usageDetails && est.usageDetails.caches) mb = est.usageDetails.caches / 1048576; else mb = n * 0.015; } catch { mb = n * 0.015; }
+    return { n, mb }; } catch { return null; }
+}
+$('offlineBtn').onclick = async () => {
+  closePopups();
+  if (!hasCache) { toast(inClaude ? 'Offline maps work at your GitHub Pages address.' : 'This browser can\u2019t keep maps offline.', 4000); return; }
+  const st = await offlineStats();
+  const r = await openDialog(`<h2>Offline maps</h2>
+    <p>While this is on, the street and terrain maps you look at are kept on this device, so they still show without signal. To keep an area, look over it at the zoom levels you\u2019ll want. OpenStreetMap\u2019s rules don\u2019t allow downloading whole areas at once. Satellite images aren\u2019t kept.</p>
+    <label class="sw-row"><input type="checkbox" id="fOff" ${offlineOn ? 'checked' : ''}> Keep maps I look at for offline use</label>
+    <p class="stat" id="fOffStat">${st ? `${st.n.toLocaleString()} map tiles kept, about ${Math.max(0.1, st.mb).toFixed(1)} MB (up to ${MAX_TILES.toLocaleString()} tiles).` : ''}</p>
+    <div class="row"><button type="button" id="fOffClear" class="bad">Delete kept maps</button><button value="ok" class="go">Done</button></div>`, () => {
+    $('fOffClear').onclick = async () => { try { await caches.delete(TILE_CACHE); } catch { } $('fOffStat').textContent = 'No map tiles kept.'; toast('Kept maps deleted'); };
+  });
+  const on = !!form.querySelector('#fOff')?.checked;
+  if (on !== offlineOn) { offlineOn = on; store.set(OFF_KEY, on ? '1' : '0'); toast(on ? 'Maps you look at will now be kept for offline use' : 'Maps are no longer being kept'); }
+};
+// lets the page itself open with no signal, when sw.js sits next to index.html
+if ('serviceWorker' in navigator && /^https:$/.test(location.protocol) && !inClaude) {
+  navigator.serviceWorker.register('sw.js').catch(() => { });
+}
+
 // ---------- my location: one dot, replaced on each tap ----------
 const me = L.layerGroup().addTo(map);
 $('locate').onclick = () => {
   if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
   map.locate({ setView: true, maxZoom: 16, enableHighAccuracy: true });
 };
-map.on('locationfound', e => {
-  me.clearLayers();
-  L.circle(e.latlng, { radius: e.accuracy, color: '#1a73e8', weight: 1, fillOpacity: .1, interactive: false, pmIgnore: true }).addTo(me);
-  L.marker(e.latlng, { icon: L.divIcon({ className: 'me-dot', iconSize: [18, 18] }), interactive: false, keyboard: false, pmIgnore: true }).addTo(me);
-});
+let meCircle = null, meMk = null;
+function mePopup() {
+  const ll = meMk.getLatLng(), el = document.createElement('div'); el.className = 'pop';
+  el.innerHTML = '<b>My location</b><div class="acts"><button type="button" data-a="ring">Radius</button><button type="button" data-a="share">Share</button></div>';
+  el.insertBefore(coordRow(ll), el.querySelector('.acts'));
+  el.querySelector('[data-a=ring]').onclick = () => { meMk.closePopup(); addCircleAt(ll); };
+  el.querySelector('[data-a=share]').onclick = () => { meMk.closePopup(); sharePoint(ll, 'My location'); };
+  return el;
+}
+function showMe(latlng, accuracy) {
+  if (!meMk) {
+    meCircle = L.circle(latlng, { radius: accuracy || 0, color: '#1a73e8', weight: 1, fillOpacity: .1, interactive: false, pmIgnore: true }).addTo(me);
+    meMk = L.marker(latlng, { icon: L.divIcon({ className: 'me-dot', iconSize: [18, 18] }), keyboard: false, pmIgnore: true, title: 'My location', zIndexOffset: 400 }).addTo(me);
+    meMk.bindPopup(() => mePopup());
+  } else { meCircle.setLatLng(latlng).setRadius(accuracy || 0); meMk.setLatLng(latlng); }
+}
+map.on('locationfound', e => showMe(e.latlng, e.accuracy));
+
+// ---------- track recording ----------
+const TRACK_KEY = 'myMapTrack';
+const trk = { on: false, paused: false, watch: null, pts: [], dist: 0, ms: 0, since: 0, gap: false, line: null, tick: null, lock: null };
+const fmtDist = m => { const mi = m / 1609.344; return `${mi.toFixed(2)} mi (${(m / 1000).toFixed(2)} km)`; };
+const fmtTime = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+const elapsed = () => trk.ms + (trk.on && !trk.paused ? Date.now() - trk.since : 0);
+function trkUi() {
+  $('trkDist').textContent = fmtDist(trk.dist); $('trkTime').textContent = fmtTime(elapsed());
+  $('trkState').textContent = trk.paused ? 'Paused' : 'Recording';
+  $('trkPause').textContent = trk.paused ? 'Resume' : 'Pause';
+  $('trackbar').classList.toggle('paused', trk.paused);
+}
+function trkStore() { store.set(TRACK_KEY, JSON.stringify({ pts: trk.pts, dist: trk.dist, ms: elapsed(), color: current })); }
+async function wake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !trk.lock) { trk.lock = await navigator.wakeLock.request('screen'); trk.lock.addEventListener('release', () => { trk.lock = null; }); }
+    if (!on && trk.lock) { await trk.lock.release(); trk.lock = null; }
+  } catch { }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && trk.on && !trk.paused) wake(true); });
+function onFix(pos) {
+  const { latitude, longitude, accuracy } = pos.coords, ll = L.latLng(latitude, longitude);
+  showMe(ll, accuracy);
+  if (!trk.on || trk.paused) return;
+  if (accuracy > 75 && trk.pts.length) return;             // skip very rough fixes
+  const last = trk.pts.length ? L.latLng(trk.pts[trk.pts.length - 1]) : null;
+  if (last) {
+    const d = map.distance(last, ll);
+    if (d < Math.max(3, Math.min(accuracy || 0, 20)) && !trk.gap) return;   // ignore GPS jitter
+    if (!trk.gap) trk.dist += d;
+  }
+  trk.gap = false;
+  trk.pts.push([latitude, longitude]); trk.line.addLatLng(ll);
+  if (!map.getBounds().pad(-0.15).contains(ll)) map.panTo(ll);
+  trkStore(); trkUi();
+}
+function onFixError(err) {
+  if (err && err.code === 1) { toast(inClaude ? 'Location can’t be used inside Claude. Track recording works at your GitHub Pages address.' : 'Location permission was denied, so the track can’t record.', 4500); stopTrack(false); }
+  else toast('Waiting for a GPS signal…');
+}
+function startWatch() { trk.watch = navigator.geolocation.watchPosition(onFix, onFixError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }); }
+function stopWatch() { if (trk.watch != null) navigator.geolocation.clearWatch(trk.watch); trk.watch = null; }
+function startTrack() {
+  if (!navigator.geolocation) { toast('Location isn’t available in this browser'); return; }
+  closePopups(); stopModes();
+  Object.assign(trk, { on: true, paused: false, pts: [], dist: 0, ms: 0, since: Date.now(), gap: false });
+  trk.line = L.polyline([], { color: current, weight: 5, opacity: .9, pmIgnore: true, interactive: false }).addTo(map);
+  $('trackbar').hidden = false; document.body.classList.add('recording');
+  $('tTrack').setAttribute('aria-pressed', true); $('tTrack').classList.add('rec');
+  trkUi(); trk.tick = setInterval(trkUi, 1000);
+  startWatch(); wake(true);
+}
+function pauseTrack() {
+  if (!trk.on) return;
+  if (!trk.paused) { trk.ms = elapsed(); trk.paused = true; stopWatch(); wake(false); }
+  else { trk.paused = false; trk.since = Date.now(); trk.gap = true; startWatch(); wake(true); }
+  trkStore(); trkUi();
+}
+function stopTrack(keep = true) {
+  if (!trk.on) return;
+  const ms = elapsed();
+  stopWatch(); wake(false); clearInterval(trk.tick);
+  trk.on = false; trk.paused = false;
+  if (trk.line) map.removeLayer(trk.line);
+  $('trackbar').hidden = true; document.body.classList.remove('recording');
+  $('tTrack').setAttribute('aria-pressed', false); $('tTrack').classList.remove('rec');
+  try { localStorage.removeItem(TRACK_KEY); } catch { }
+  if (!keep) return;
+  if (trk.pts.length < 2) { toast('The track was too short to save'); return; }
+  saveTrack(trk.pts, trk.dist, ms, current, true);
+}
+function saveTrack(pts, dist, ms, color, ask) {
+  const when = new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const l = L.polyline(pts, pathStyle(color));
+  l.feature = { type: 'Feature', properties: { name: `Track ${when}`, desc: `${fmtDist(dist)} in ${fmtTime(ms)}`, color: okColor(color) } };
+  drawn.addLayer(l); setup(l); save();
+  map.fitBounds(l.getBounds(), { maxZoom: 17, padding: [40, 40] });
+  if (ask) editLayer(l, true);
+  return l;
+}
+$('tTrack').onclick = () => { if (trk.on) { if (!trk.paused) pauseTrack(); } else startTrack(); };
+$('trkPause').onclick = pauseTrack;
+$('trkStop').onclick = () => stopTrack(true);
+// a track left unfinished (page closed or reloaded) is kept as a saved line
+try {
+  const left = JSON.parse(store.get(TRACK_KEY) || 'null');
+  if (left && Array.isArray(left.pts) && left.pts.length > 1) { saveTrack(left.pts, left.dist || 0, left.ms || 0, left.color, false); toast('Your unfinished track was saved to your places', 4000); }
+  try { localStorage.removeItem(TRACK_KEY); } catch { }
+} catch { }
 map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
+openShared();
 }
 </script>
 </body>
