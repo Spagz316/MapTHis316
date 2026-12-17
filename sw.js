@@ -1,5 +1,5 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
-const SHELL = 'mapthis316-shell-v1', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v2', TILES = 'mapthis316-tiles';
 const LIBS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
@@ -12,7 +12,7 @@ const TILE_HOSTS = /(^|\.)(tile\.openstreetmap\.org|tile\.opentopomap\.org)$/;
 const tileKey = url => url.replace(/\/\/[a-c]\./, '//');
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', './index.html', ...LIBS]).catch(() => { })).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', './index.html', './bridges.js', ...LIBS]).catch(() => { })).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('mapthis316-shell-') && k !== SHELL).map(k => caches.delete(k))))
@@ -26,6 +26,12 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(SHELL).then(c => c.put('./index.html', copy)); return r; })
       .catch(() => caches.match('./index.html').then(r => r || caches.match('./'))));
+    return;
+  }
+  // add-on layer files (Low Clearance Bridges US): newest copy when online, kept copy when not
+  if (url.origin === location.origin && /\/(bridges\.js|low-clearance-bridges\.json)$/.test(url.pathname)) {
+    e.respondWith(fetch(req).then(r => { if (r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); } return r; })
+      .catch(() => caches.match(req).then(r => r || Response.error())));
     return;
   }
   // map libraries: kept copy first
