@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MapTHis316</title>
+<meta name="claude:search" content="MapTHis316 is a personal map page built on Leaflet where you drop points, draw lines and areas on a street map, name them, add notes, pick colours and find them again with a saved-places search. It imports and exports KML files, shows your current location and a scale bar, and keeps everything in the browser, like a lightweight Google My Maps.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.css">
+<style>
+  :root { color-scheme: light; --ink:#202124; --muted:#5f6368; --line:#dadce0; --blue:#1a73e8; --bg:#fff;
+          --shadow:0 2px 8px rgba(60,64,67,.25), 0 1px 3px rgba(60,64,67,.15); }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin:0; height:100%; font:15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); overflow:hidden; }
+  #map { position:absolute; inset:0; background:#e8eaed; }
+  button, input, label { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+
+  /* search */
+  .top { position:absolute; z-index:1001; top:calc(12px + env(safe-area-inset-top)); left:12px; width:min(400px, calc(100% - 24px)); }
+  .search { display:flex; align-items:center; gap:4px; height:50px; padding:0 4px 0 16px; background:var(--bg); border-radius:25px; box-shadow:var(--shadow); }
+  .search svg { width:20px; height:20px; flex:none; }
+  #q { flex:1; height:44px; border:0; outline:0; background:none; font-size:16px; }
+  #q::placeholder { color:var(--muted); }
+  .round { width:44px; height:44px; flex:none; border:0; border-radius:50%; background:none; display:grid; place-items:center; color:var(--muted); }
+  .round:hover { background:#f1f3f4; color:var(--blue); }
+  #results { margin:6px 0 0; padding:6px 0; list-style:none; background:var(--bg); border-radius:14px; box-shadow:var(--shadow); max-height:min(50vh, 360px); overflow:auto; }
+  #results[hidden] { display:none; }
+  #results li button { width:100%; display:flex; align-items:center; gap:12px; padding:10px 16px; border:0; background:none; text-align:left; min-height:48px; }
+  #results li button:hover, #results li button:focus-visible { background:#f1f3f4; outline:0; }
+  #results .dot { width:14px; height:14px; border-radius:50%; flex:none; }
+  #results .nm { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #results .kind { color:var(--muted); font-size:13px; }
+  #results .empty { padding:10px 16px; color:var(--muted); }
+
+  /* bottom dock */
+  .dock { position:absolute; z-index:1001; left:50%; transform:translateX(-50%); bottom:calc(46px + env(safe-area-inset-bottom));
+          display:flex; gap:2px; padding:6px; background:var(--bg); border-radius:18px; box-shadow:var(--shadow); max-width:calc(100% - 16px); }
+  .dock button { width:52px; height:54px; border:0; border-radius:12px; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; color:var(--muted); }
+  .dock button svg { width:22px; height:22px; }
+  .dock button:hover { background:#f1f3f4; }
+  .dock button[aria-pressed="true"] { background:#e8f0fe; color:var(--blue); }
+  .dock .sep { width:1px; margin:8px 3px; background:var(--line); }
+  #colorBtn .chip { width:22px; height:22px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #9aa0a6; }
+  @media (max-width: 420px) { .dock button { width:45px; } .dock .sep { margin:8px 1px; } }
+
+  .pop-up { position:absolute; z-index:1002; left:50%; transform:translateX(-50%); bottom:calc(116px + env(safe-area-inset-bottom));
+            background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px; }
+  .pop-up[hidden] { display:none !important; }
+  #palette { display:grid; grid-template-columns:repeat(4, 44px); gap:8px; }
+  .sw { width:44px; height:44px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px #9aa0a6; padding:0; }
+  .sw[aria-checked="true"] { box-shadow:0 0 0 3px var(--ink); }
+  #menu { display:flex; flex-direction:column; min-width:200px; padding:6px; }
+  #menu button, #menu label { display:flex; align-items:center; gap:12px; min-height:46px; padding:0 14px; border:0; border-radius:10px; background:none; text-align:left; cursor:pointer; }
+  #menu button:hover, #menu label:hover { background:#f1f3f4; }
+  #menu svg { width:20px; height:20px; color:var(--muted); }
+  #menu .danger { color:#c5221f; } #menu .danger svg { color:#c5221f; }
+
+  #drawbar { display:flex; align-items:center; gap:8px; padding:8px 8px 8px 14px; width:max-content; max-width:calc(100vw - 16px); }
+  #drawbar span { font-size:14px; }
+  #drawbar button { min-height:40px; padding:0 14px; border:1px solid var(--line); border-radius:20px; background:#fff; }
+  #drawbar .go { background:var(--blue); border-color:var(--blue); color:#fff; }
+
+  .leaflet-top.leaflet-right { top:calc(2px + env(safe-area-inset-top)); }
+  @media (max-width: 600px) { .leaflet-top.leaflet-right { top:calc(66px + env(safe-area-inset-top)); } }
+  .leaflet-bar { border:0 !important; border-radius:10px !important; box-shadow:var(--shadow) !important; overflow:hidden; }
+  .leaflet-control-scale { margin-bottom:6px !important; }
+  #note { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:max-content; max-width:min(400px, calc(100% - 72px));
+          background:#fef7e0; border:1px solid #f9d77e; border-radius:10px; padding:8px 12px; font-size:13px; box-shadow:var(--shadow); }
+  #toast { position:absolute; z-index:1003; left:50%; top:45%; transform:translate(-50%,-50%); background:rgba(32,33,36,.92); color:#fff; padding:10px 16px;
+           border-radius:10px; max-width:80%; text-align:center; pointer-events:none; opacity:0; transition:opacity .2s; }
+  #toast.on { opacity:1; }
+
+  dialog { border:0; border-radius:16px; padding:20px; width:min(92vw, 380px); box-shadow:0 8px 32px rgba(0,0,0,.35); color:var(--ink); }
+  dialog::backdrop { background:rgba(0,0,0,.35); }
+  dialog h2 { margin:0 0 12px; font-size:18px; }
+  dialog p { margin:0 0 10px; font-size:14px; color:var(--muted); }
+  dialog label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+  dialog input[type=text], dialog textarea { width:100%; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:10px; }
+  dialog textarea { min-height:72px; resize:vertical; }
+  dialog .sws { display:flex; flex-wrap:wrap; gap:8px; }
+  dialog .sws .sw { width:36px; height:36px; }
+  dialog .row { display:flex; gap:8px; justify-content:flex-end; margin-top:18px; flex-wrap:wrap; }
+  dialog .row button { min-height:42px; padding:0 16px; border-radius:21px; border:1px solid var(--line); background:#fff; }
+  dialog .row .go { background:var(--blue); border-color:var(--blue); color:#fff; }
+  dialog .row .bad { background:#c5221f; border-color:#c5221f; color:#fff; }
+
+  .pop b { display:block; font-size:15px; }
+  .pop p { margin:4px 0 8px; white-space:pre-wrap; color:var(--muted); }
+  .pop .acts { display:flex; gap:6px; }
+  .pop .acts button { padding:5px 12px; border-radius:14px; border:1px solid var(--line); background:#fff; font-size:13px; }
+  .pin { background:none; border:0; }
+  .me-dot { background:var(--blue); border:3px solid #fff; border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.3), 0 0 0 7px rgba(26,115,232,.18); }
+</style>
+</head>
+<body>
+<div id="map" aria-label="Map"></div>
+
+<div class="top">
+  <form class="search" id="searchForm" role="search">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" style="color:var(--blue)"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg>
+    <input id="q" type="search" placeholder="Search saved places" aria-label="Search saved places" autocomplete="off" aria-controls="results">
+    <button class="round" id="locate" type="button" aria-label="Show my location" title="Show my location">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </form>
+  <ul id="results" hidden aria-label="Saved places"></ul>
+</div>
+
+<div class="dock" role="toolbar" aria-label="Map tools">
+  <button type="button" id="tPoint" data-shape="Marker" aria-pressed="false" title="Drop a point">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg>Point</button>
+  <button type="button" id="tLine" data-shape="Line" aria-pressed="false" title="Draw a line">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19 10 9l5 6 5-10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="4" cy="19" r="2" fill="currentColor"/><circle cx="20" cy="5" r="2" fill="currentColor"/></svg>Line</button>
+  <button type="button" id="tArea" data-shape="Polygon" aria-pressed="false" title="Draw an area">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 7 12 3l7 5-2 11H7Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="currentColor" fill-opacity=".15"/></svg>Area</button>
+  <span class="sep" aria-hidden="true"></span>
+  <button type="button" id="tEdit" aria-pressed="false" title="Move or reshape">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m4 20 4-1 11-11-3-3L5 16Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Edit</button>
+  <button type="button" id="tDelete" aria-pressed="false" title="Tap shapes to delete them">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Delete</button>
+  <button type="button" id="colorBtn" aria-haspopup="true" aria-expanded="false" title="Colour for new shapes"><span class="chip"></span>Colour</button>
+  <button type="button" id="moreBtn" aria-haspopup="true" aria-expanded="false" title="Import, export and clear">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>More</button>
+</div>
+
+<div class="pop-up" id="palette" role="radiogroup" aria-label="Colour for new shapes" hidden></div>
+<div class="pop-up" id="menu" hidden>
+  <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import KML<input type="file" id="import" accept=".kml,application/vnd.google-earth.kml+xml" hidden></label>
+  <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export KML</button>
+  <button type="button" id="clear" class="danger"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear map</button>
+</div>
+<div class="pop-up" id="drawbar" hidden>
+  <span id="drawMsg"></span>
+  <button type="button" id="undo">Undo</button>
+  <button type="button" id="finish" class="go">Finish</button>
+  <button type="button" id="cancel">Cancel</button>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.js"></script>
+<script>
+{
+// ---------- settings ----------
+const COLORS = ['#1a73e8', '#d93025', '#188038', '#f9ab00', '#9334e6', '#12b5cb', '#e52592', '#3c4043'];
+const KEY = 'myMap', COLOR_KEY = 'myMapColor';   // same keys as before, so saved maps still load
+const inClaude = !!window.claude;
+const KIND = { Point: 'Point', LineString: 'Line', Polygon: 'Area' };
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[<>&'"]/g, c => ({ '<':'&lt;', '>':'&gt;', '&':'&amp;', "'":'&apos;', '"':'&quot;' }[c]));
+const okColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c.toLowerCase() : COLORS[0];
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
+};
+let toastT;
+function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+
+const dlg = $('dlg'), form = $('dlgForm');
+function openDialog(html, onOpen) {
+  form.innerHTML = html;
+  return new Promise(res => { dlg.onclose = () => res(dlg.returnValue); dlg.returnValue = ''; dlg.showModal(); onOpen && onOpen(); });
+}
+async function confirmBox(title, ok) {
+  return (await openDialog(`<h2>${esc(title)}</h2><div class="row"><button value="no">Cancel</button><button value="yes" class="bad">${esc(ok)}</button></div>`)) === 'yes';
+}
+const swatches = (sel, role) => COLORS.map(c => `<button type="button" class="sw" role="${role}" data-c="${c}" style="background:${c}" aria-label="Colour ${c}" aria-checked="${c === sel}"></button>`).join('');
+async function detailsBox(title, p) {
+  const r = await openDialog(`<h2>${esc(title)}</h2>
+    <label for="fName">Name</label><input type="text" id="fName" placeholder="Untitled" autocomplete="off" value="${esc(p.name === 'Untitled' ? '' : p.name || '')}">
+    <label for="fDesc">Notes</label><textarea id="fDesc">${esc(p.desc || '')}</textarea>
+    <label>Colour</label><div class="sws" id="fColors">${swatches(okColor(p.color), 'radio')}</div>
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
+    () => {
+      $('fName').focus();
+      const all = form.querySelectorAll('#fColors .sw');
+      all.forEach(b => b.onclick = () => all.forEach(x => x.setAttribute('aria-checked', x === b)));
+    });
+  if (r !== 'ok') return null;
+  return { name: $('fName').value.trim() || 'Untitled', desc: $('fDesc').value.trim(),
+           color: form.querySelector('#fColors .sw[aria-checked="true"]')?.dataset.c || okColor(p.color) };
+}
+
+// ---------- map ----------
+const map = L.map('map', { zoomControl: false }).setView([37.7749, -122.4194], 12);
+L.control.zoom({ position: 'topright' }).addTo(map);
+L.control.scale({ position: 'bottomleft', metric: true, imperial: true }).addTo(map);
+const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
+let tileErr = 0;
+tiles.on('tileerror', () => {
+  if (++tileErr !== 4) return;
+  const n = document.createElement('div'); n.id = 'note';
+  n.textContent = inClaude
+    ? 'The street map can\u2019t load inside Claude. Drawing, search and KML still work; the full map runs at your GitHub Pages address.'
+    : 'The street map didn\u2019t load. Check your connection; your places are still here.';
+  n.onclick = () => n.remove(); document.body.appendChild(n);
+});
+
+const pinIcon = c => L.divIcon({ className: 'pin', iconSize: [28, 40], iconAnchor: [14, 39], popupAnchor: [0, -34],
+  html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg"><path d="M14 1C6.8 1 1 6.7 1 13.8 1 23.5 14 39 14 39s13-15.5 13-25.2C27 6.7 21.2 1 14 1z" fill="${okColor(c)}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#fff"/></svg>` });
+const pathStyle = c => ({ color: okColor(c), fillColor: okColor(c), weight: 4, opacity: .9, fillOpacity: .22 });
+
+const drawn = L.featureGroup().addTo(map);
+let current = COLORS.includes(store.get(COLOR_KEY)) ? store.get(COLOR_KEY) : COLORS[0];
+function drawOptions() {
+  map.pm.setGlobalOptions({ layerGroup: drawn, continueDrawing: false, markerStyle: { icon: pinIcon(current) },
+    pathOptions: pathStyle(current), templineStyle: { color: current, weight: 4 }, hintlineStyle: { color: current, dashArray: [6, 6] } });
+}
+drawOptions();
+
+let warned = false;
+function save() {
+  if (!store.set(KEY, JSON.stringify(drawn.toGeoJSON())) && !warned) { warned = true; toast('This browser isn\u2019t saving the map. Export KML to keep your places.', 4000); }
+  refreshResults();
+}
+function paint(l) { const c = l.feature.properties.color; if (l instanceof L.Marker) l.setIcon(pinIcon(c)); else l.setStyle(pathStyle(c)); }
+function popupFor(l) {
+  const p = l.feature.properties, el = document.createElement('div'); el.className = 'pop';
+  el.innerHTML = `<b></b>${p.desc ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="edit">Edit</button><button type="button" data-a="del">Delete</button></div>`;
+  el.querySelector('b').textContent = p.name; if (p.desc) el.querySelector('p').textContent = p.desc;
+  el.querySelector('[data-a=edit]').onclick = () => { l.closePopup(); editLayer(l); };
+  el.querySelector('[data-a=del]').onclick = async () => { l.closePopup(); if (await confirmBox(`Delete \u201c${p.name}\u201d?`, 'Delete')) { drawn.removeLayer(l); save(); } };
+  return el;
+}
+function setup(l) {
+  const p = l.feature.properties; p.name = p.name || 'Untitled'; p.desc = p.desc || ''; p.color = okColor(p.color);
+  paint(l); l.bindPopup(() => popupFor(l)); l.on('pm:edit pm:dragend', save);
+}
+async function editLayer(l, isNew = false) {
+  const r = await detailsBox(isNew ? 'Name this place' : 'Edit place', l.feature.properties);
+  if (r) { Object.assign(l.feature.properties, r); paint(l); save(); }
+}
+function load(gj) {
+  L.geoJSON(gj, { pointToLayer: (f, ll) => L.marker(ll, { icon: pinIcon(f.properties?.color) }), style: f => pathStyle(f.properties?.color) })
+    .eachLayer(l => { l.feature.properties = l.feature.properties || {}; drawn.addLayer(l); setup(l); });
+}
+const fitAll = () => { if (drawn.getLayers().length) map.fitBounds(drawn.getBounds(), { maxZoom: 15, padding: [40, 40] }); };
+const focusLayer = l => { if (l.getBounds) map.fitBounds(l.getBounds(), { maxZoom: 16, padding: [40, 40] }); else map.setView(l.getLatLng(), Math.max(map.getZoom(), 16)); l.openPopup(); };
+
+try { const s = store.get(KEY); if (s) { load(JSON.parse(s)); fitAll(); } } catch { toast('Couldn\u2019t read the saved map'); }
+
+// ---------- drawing tools ----------
+const toolBtns = { Marker: $('tPoint'), Line: $('tLine'), Polygon: $('tArea') };
+const drawMsgs = { Marker: 'Tap the map to drop a point', Line: 'Tap to add points', Polygon: 'Tap to add corners' };
+function closePopups() { $('palette').hidden = $('menu').hidden = true; $('colorBtn').setAttribute('aria-expanded', false); $('moreBtn').setAttribute('aria-expanded', false); }
+function stopModes() { map.pm.disableDraw(); if (map.pm.globalEditModeEnabled()) map.pm.disableGlobalEditMode(); if (map.pm.globalRemovalModeEnabled()) map.pm.disableGlobalRemovalMode(); }
+Object.entries(toolBtns).forEach(([shape, b]) => b.onclick = () => {
+  closePopups();
+  const on = b.getAttribute('aria-pressed') === 'true'; stopModes();
+  if (!on) map.pm.enableDraw(shape);
+});
+map.on('pm:drawstart', e => {
+  Object.entries(toolBtns).forEach(([s, b]) => b.setAttribute('aria-pressed', s === e.shape));
+  $('drawMsg').textContent = drawMsgs[e.shape] || '';
+  const multi = e.shape !== 'Marker';
+  $('undo').hidden = $('finish').hidden = !multi;
+  $('drawbar').hidden = false;
+});
+map.on('pm:drawend', () => { Object.values(toolBtns).forEach(b => b.setAttribute('aria-pressed', false)); $('drawbar').hidden = true; });
+const activeDraw = () => ['Line', 'Polygon'].map(s => map.pm.Draw[s]).find(d => d.enabled());
+$('finish').onclick = () => { const d = activeDraw(); if (!d) return; try { d._finishShape(); } catch { } if (d.enabled()) toast(d === map.pm.Draw.Polygon ? 'An area needs at least 3 corners' : 'A line needs at least 2 points'); };
+$('undo').onclick = () => { const d = activeDraw(); if (d) try { d._removeLastVertex(); } catch { } };
+$('cancel').onclick = () => map.pm.disableDraw();
+
+$('tEdit').onclick = () => { closePopups(); const on = map.pm.globalEditModeEnabled(); stopModes(); if (!on) { map.pm.enableGlobalEditMode(); toast('Drag points and corners to change them. Tap Edit again when done.'); } };
+$('tDelete').onclick = () => { closePopups(); const on = map.pm.globalRemovalModeEnabled(); stopModes(); if (!on) { map.pm.enableGlobalRemovalMode(); toast('Tap a place to delete it. Tap Delete again when done.'); } };
+map.on('pm:globaleditmodetoggled', e => { $('tEdit').setAttribute('aria-pressed', e.enabled); if (!e.enabled) save(); });
+map.on('pm:globalremovalmodetoggled', e => $('tDelete').setAttribute('aria-pressed', e.enabled));
+
+map.on('pm:create', e => {
+  e.layer.feature = { type: 'Feature', properties: { name: 'Untitled', desc: '', color: current } };
+  setup(e.layer); save(); editLayer(e.layer, true);
+});
+map.on('pm:remove', save);
+
+// ---------- colour + menu ----------
+const pal = $('palette'), chip = document.querySelector('#colorBtn .chip');
+function renderPalette() { pal.innerHTML = swatches(current, 'radio'); chip.style.background = current; }
+renderPalette();
+pal.onclick = e => { const b = e.target.closest('.sw'); if (!b) return; current = b.dataset.c; store.set(COLOR_KEY, current); renderPalette(); drawOptions(); closePopups(); };
+$('colorBtn').onclick = () => { const open = pal.hidden; closePopups(); pal.hidden = !open; $('colorBtn').setAttribute('aria-expanded', open); };
+$('moreBtn').onclick = () => { const open = $('menu').hidden; closePopups(); $('menu').hidden = !open; $('moreBtn').setAttribute('aria-expanded', open); };
+map.on('click', closePopups);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closePopups(); hideResults(); map.pm.disableDraw(); } });
+
+// ---------- search saved places ----------
+const q = $('q'), list = $('results');
+const matches = text => {
+  const t = text.trim().toLocaleLowerCase();
+  return drawn.getLayers().filter(l => { const p = l.feature.properties; return !t || `${p.name} ${p.desc}`.toLocaleLowerCase().includes(t); })
+    .sort((a, b) => a.feature.properties.name.localeCompare(b.feature.properties.name));
+};
+function showResults() {
+  const found = matches(q.value);
+  if (!drawn.getLayers().length) { list.innerHTML = '<li class="empty">No saved places yet. Use Point, Line or Area to add one.</li>'; list.hidden = false; return; }
+  if (!found.length) { list.innerHTML = '<li class="empty">No saved places match.</li>'; list.hidden = false; return; }
+  list.innerHTML = found.slice(0, 60).map(l => {
+    const p = l.feature.properties;
+    return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`;
+  }).join('');
+  list.hidden = false;
+}
+const hideResults = () => { list.hidden = true; };
+function refreshResults() { if (!list.hidden) showResults(); }
+q.addEventListener('focus', showResults);
+q.addEventListener('input', showResults);
+list.addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]'); if (!b) return;
+  const l = drawn.getLayers().find(x => String(L.stamp(x)) === b.dataset.id);
+  if (l) { hideResults(); q.blur(); focusLayer(l); }
+});
+$('searchForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!q.value.trim()) { hideResults(); fitAll(); return; }
+  const first = matches(q.value)[0];
+  if (!first) { toast('No saved places match that search'); return; }
+  hideResults(); q.blur(); focusLayer(first);
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.top')) hideResults(); });
+
+// ---------- KML ----------
+const toKml = (hex, a = 'ff') => { const h = okColor(hex).slice(1); return a + h.slice(4, 6) + h.slice(2, 4) + h.slice(0, 2); };
+const fromKml = s => { const m = /^\s*([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})\s*$/i.exec(s || ''); return m ? ('#' + m[4] + m[3] + m[2]).toLowerCase() : null; };
+const cs = a => a.map(c => `${c[0]},${c[1]},0`).join(' ');
+function geomKml(g) {
+  if (g.type === 'Point') return `<Point><coordinates>${g.coordinates[0]},${g.coordinates[1]},0</coordinates></Point>`;
+  if (g.type === 'LineString') return `<LineString><tessellate>1</tessellate><coordinates>${cs(g.coordinates)}</coordinates></LineString>`;
+  if (g.type === 'Polygon') return `<Polygon><outerBoundaryIs><LinearRing><coordinates>${cs(g.coordinates[0])}</coordinates></LinearRing></outerBoundaryIs></Polygon>`;
+  return '';
+}
+function buildKml() {
+  const body = drawn.toGeoJSON().features.map(f => {
+    const p = f.properties || {}, c = okColor(p.color);
+    return `
+  <Placemark><name>${esc(p.name || 'Untitled')}</name><description>${esc(p.desc || '')}</description>
+    <Style><IconStyle><color>${toKml(c)}</color></IconStyle><LineStyle><color>${toKml(c)}</color><width>4</width></LineStyle><PolyStyle><color>${toKml(c, '40')}</color></PolyStyle></Style>
+    ${geomKml(f.geometry)}</Placemark>`;
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>MapTHis316</name>${body}
+</Document></kml>`;
+}
+function styleColor(xml, pm) {
+  const pick = st => { if (!st) return null; for (const s of ['LineStyle > color', 'PolyStyle > color', 'IconStyle > color']) { const c = fromKml(st.querySelector(s)?.textContent); if (c) return c; } return null; };
+  const byId = id => [...xml.querySelectorAll('Style, StyleMap')].find(s => s.getAttribute('id') === id);
+  const resolve = (url, d = 0) => {
+    if (!url || d > 3) return null;
+    const n = byId(url.trim().replace(/^.*#/, '')); if (!n) return null;
+    if (n.localName === 'StyleMap') {
+      const pair = [...n.querySelectorAll('Pair')].find(p => p.querySelector('key')?.textContent.trim() === 'normal');
+      const inner = pair?.querySelector('Style');
+      return inner ? pick(inner) : resolve(pair?.querySelector('styleUrl')?.textContent, d + 1);
+    }
+    return pick(n);
+  };
+  const kid = n => [...pm.children].find(c => c.localName === n);
+  return pick(kid('Style')) || resolve(kid('styleUrl')?.textContent) || COLORS[0];
+}
+function parseKml(text) {
+  const xml = new DOMParser().parseFromString(text, 'text/xml');
+  if (xml.querySelector('parsererror')) throw new Error('bad');
+  const parse = el => el.textContent.trim().split(/\s+/).map(t => t.split(',').slice(0, 2).map(Number)).filter(c => c.length === 2 && c.every(Number.isFinite));
+  const features = [];
+  xml.querySelectorAll('Placemark').forEach(pm => {
+    const kid = n => [...pm.children].find(c => c.localName === n);
+    const props = { name: kid('name')?.textContent.trim() || 'Untitled', desc: kid('description')?.textContent.trim() || '', color: styleColor(xml, pm) };
+    const add = g => features.push({ type: 'Feature', properties: { ...props }, geometry: g });
+    pm.querySelectorAll('Point coordinates').forEach(c => { const p = parse(c)[0]; if (p) add({ type: 'Point', coordinates: p }); });
+    pm.querySelectorAll('LineString coordinates').forEach(c => { const p = parse(c); if (p.length > 1) add({ type: 'LineString', coordinates: p }); });
+    pm.querySelectorAll('Polygon outerBoundaryIs coordinates').forEach(c => { const p = parse(c); if (p.length > 2) add({ type: 'Polygon', coordinates: [p] }); });
+  });
+  return { type: 'FeatureCollection', features };
+}
+$('export').onclick = async () => {
+  closePopups();
+  if (!drawn.getLayers().length) { toast('Nothing to export yet'); return; }
+  const kml = buildKml();
+  if (inClaude) {
+    await openDialog(`<h2>Copy your KML</h2><p>Files can\u2019t be saved from this view. Copy the KML and paste it into a file named mapthis316.kml.</p>
+      <textarea id="fKml" readonly style="min-height:150px;font-size:12px"></textarea>
+      <div class="row"><button value="close">Close</button><button type="button" id="fCopy" class="go">Copy</button></div>`, () => {
+      const ta = $('fKml'); ta.value = kml;
+      $('fCopy').onclick = async () => { try { await navigator.clipboard.writeText(kml); toast('KML copied'); } catch { ta.focus(); ta.select(); toast('Select all and copy'); } };
+    });
+    return;
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([kml], { type: 'application/vnd.google-earth.kml+xml' }));
+  a.download = 'mapthis316.kml'; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+$('import').onchange = async e => {
+  closePopups();
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    const gj = parseKml(await file.text());
+    if (!gj.features.length) toast('No points, lines or areas in that file');
+    else { load(gj); save(); fitAll(); toast(`Imported ${gj.features.length} place${gj.features.length > 1 ? 's' : ''}`); }
+  } catch { toast('That file couldn\u2019t be read as KML'); }
+  e.target.value = '';
+};
+$('clear').onclick = async () => {
+  closePopups();
+  if (!drawn.getLayers().length) { toast('The map is already empty'); return; }
+  if (await confirmBox('Delete every place on this map?', 'Delete all')) { drawn.clearLayers(); save(); }
+};
+
+// ---------- my location: one dot, replaced on each tap ----------
+const me = L.layerGroup().addTo(map);
+$('locate').onclick = () => {
+  if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
+  map.locate({ setView: true, maxZoom: 16, enableHighAccuracy: true });
+};
+map.on('locationfound', e => {
+  me.clearLayers();
+  L.circle(e.latlng, { radius: e.accuracy, color: '#1a73e8', weight: 1, fillOpacity: .1, interactive: false, pmIgnore: true }).addTo(me);
+  L.marker(e.latlng, { icon: L.divIcon({ className: 'me-dot', iconSize: [18, 18] }), interactive: false, keyboard: false, pmIgnore: true }).addTo(me);
+});
+map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
+}
+</script>
+</body>
+</html>
