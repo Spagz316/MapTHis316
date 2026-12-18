@@ -198,12 +198,12 @@
   const speedo = document.createElement('button');
   speedo.type = 'button'; speedo.id = 'speedo'; speedo.title = 'Speed and speed limit';
   speedo.innerHTML = '<span class="sp-now"><b>--</b><small>mph</small></span><span class="sp-lim" hidden><small>SPEED<br>LIMIT</small><b></b><i class="sp-hgv" hidden></i></span>';
-  // the speedometer and the weekly/monthly odometer sit side by side in one holder
+  // one box: speed and limit on the left, this week's and this month's miles on the right
   const spWrap = document.createElement('div'); spWrap.id = 'spWrap';
   const odoEl = document.createElement('button');
-  odoEl.type = 'button'; odoEl.id = 'odo'; odoEl.title = 'Weekly and monthly miles';
-  odoEl.innerHTML = '<span class="od-row"><small>WEEK</small><b class="od-wk">0.0</b></span><span class="od-row"><small>MONTH</small><b class="od-mo">0.0</b></span><span class="od-u">miles</span>';
-  spWrap.appendChild(odoEl); spWrap.appendChild(speedo);
+  odoEl.type = 'button'; odoEl.id = 'odo'; odoEl.title = 'Weekly, monthly and yearly miles';
+  odoEl.innerHTML = '<span class="od-row"><small>WEEK</small><b class="od-wk">0.0</b></span><span class="od-row"><small>MONTH</small><b class="od-mo">0.0</b></span><span class="od-row"><small>YEAR</small><b class="od-yr">0.0</b></span><span class="od-u">miles</span>';
+  spWrap.appendChild(speedo); spWrap.appendChild(odoEl);
   document.body.appendChild(spWrap);
   L.DomEvent.disableClickPropagation(spWrap);
   speedo.addEventListener('click', () => {
@@ -250,12 +250,14 @@
   // phone (myMapOdometer), so Back up / Restore includes it. Parked GPS drift and bad jumps aren't counted.
   const weekStart = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); };
   const monthStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), 1).getTime();
-  const odo = (() => { try { const o = JSON.parse(store.get(ODO_KEY) || 'null'); if (o && typeof o.wk === 'number' && typeof o.mo === 'number') return o; } catch { } return { wk: 0, mo: 0, wkStart: weekStart(), moStart: monthStart(), lastWk: null, lastMo: null }; })();
+  const yearStart = (d = new Date()) => new Date(d.getFullYear(), 0, 1).getTime();
+  const odo = (() => { try { const o = JSON.parse(store.get(ODO_KEY) || 'null'); if (o && typeof o.wk === 'number' && typeof o.mo === 'number') { if (typeof o.yr !== 'number') { o.yr = o.mo; o.yrStart = yearStart(); o.lastYr = null; } return o; } } catch { } return { wk: 0, mo: 0, yr: 0, wkStart: weekStart(), moStart: monthStart(), yrStart: yearStart(), lastWk: null, lastMo: null, lastYr: null }; })();   // a store from before the yearly row starts the year at this month's miles
   let odoLast = null, odoDirty = false;
   function odoRoll(now = new Date()) {
-    const ws = weekStart(now), ms = monthStart(now);
+    const ws = weekStart(now), ms = monthStart(now), ys = yearStart(now);
     if (odo.wkStart !== ws) { if (odo.wkStart < ws) odo.lastWk = odo.wk; odo.wk = 0; odo.wkStart = ws; odoDirty = true; }
     if (odo.moStart !== ms) { if (odo.moStart < ms) odo.lastMo = odo.mo; odo.mo = 0; odo.moStart = ms; odoDirty = true; }
+    if (odo.yrStart !== ys) { if (odo.yrStart < ys) odo.lastYr = odo.yr; odo.yr = 0; odo.yrStart = ys; odoDirty = true; }
   }
   function odoSave() { if (!odoDirty) return; odoDirty = false; store.set(ODO_KEY, JSON.stringify(odo)); }
   function odoAdd(ll, acc, at, v) {
@@ -267,7 +269,7 @@
     if (d / dt > 75) return;                                                        // impossible jump: a bad fix
     const moving = (v != null && v > 1.3) || d > Math.max(30, 2 * (acc || 15));
     if (!moving) return;                                                            // parked drift, wait for a real move
-    odo.wk += d; odo.mo += d; odoDirty = true; odoLast = { ll, at };
+    odo.wk += d; odo.mo += d; odo.yr += d; odoDirty = true; odoLast = { ll, at };
     if (at - (odo.savedAt || 0) > 15000) { odo.savedAt = at; odoSave(); }
   }
   const odoFmt = m => { const x = m / MI; return x < 1000 ? x.toFixed(1) : Math.round(x).toLocaleString(); };
@@ -275,22 +277,24 @@
     odoRoll();
     odoEl.querySelector('.od-wk').textContent = odoFmt(odo.wk);
     odoEl.querySelector('.od-mo').textContent = odoFmt(odo.mo);
-    odoEl.setAttribute('aria-label', `This week ${odoFmt(odo.wk)} miles, this month ${odoFmt(odo.mo)} miles. Tap for resets.`);
+    odoEl.querySelector('.od-yr').textContent = odoFmt(odo.yr);
+    odoEl.setAttribute('aria-label', `This week ${odoFmt(odo.wk)} miles, this month ${odoFmt(odo.mo)} miles, this year ${odoFmt(odo.yr)} miles. Tap for resets.`);
   }
   async function odoDialog() {
     const openDialog = app.openDialog, confirmBox = app.confirmBox;
     if (typeof openDialog !== 'function') return;
     odoRoll();
     const day = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-    const r = await openDialog(`<h2>Weekly and monthly miles</h2>
+    const r = await openDialog(`<h2>Weekly, monthly and yearly miles</h2>
       <p><b>This week:</b> ${odoFmt(odo.wk)} mi, since ${day(odo.wkStart)}${odo.lastWk != null ? `<br>Last week: ${odoFmt(odo.lastWk)} mi` : ''}</p>
       <p><b>This month:</b> ${odoFmt(odo.mo)} mi, since ${day(odo.moStart)}${odo.lastMo != null ? `<br>Last month: ${odoFmt(odo.lastMo)} mi` : ''}</p>
-      <p class="hint">The week starts again each Monday and the month on the 1st. Miles count from GPS while the map is open on screen, because phones don\u2019t give web pages GPS when they\u2019re locked or in the background.</p>
-      <div class="row"><button value="cancel">Close</button><button value="wk" class="bad">Reset week</button><button value="mo" class="bad">Reset month</button></div>`);
-    if (r !== 'wk' && r !== 'mo') return;
-    const which = r === 'wk' ? 'week' : 'month';
+      <p><b>This year:</b> ${odoFmt(odo.yr)} mi, since ${day(odo.yrStart)}${odo.lastYr != null ? `<br>Last year: ${odoFmt(odo.lastYr)} mi` : ''}</p>
+      <p class="hint">The week starts again each Monday, the month on the 1st and the year on January 1. Miles count from GPS while the map is open on screen, because phones don\u2019t give web pages GPS when they\u2019re locked or in the background.</p>
+      <div class="row"><button value="cancel">Close</button><button value="wk" class="bad">Reset week</button><button value="mo" class="bad">Reset month</button><button value="yr" class="bad">Reset year</button></div>`);
+    if (r !== 'wk' && r !== 'mo' && r !== 'yr') return;
+    const which = r === 'wk' ? 'week' : r === 'mo' ? 'month' : 'year';
     if (typeof confirmBox === 'function' && !(await confirmBox(`Reset this ${which}\u2019s miles to zero?`, `Reset ${which}`))) return;
-    if (r === 'wk') odo.wk = 0; else odo.mo = 0;
+    if (r === 'wk') odo.wk = 0; else if (r === 'mo') odo.mo = 0; else odo.yr = 0;
     odoDirty = true; odoSave(); renderOdo(); toast(`This ${which}\u2019s miles reset to zero`, 2500);
   }
   odoEl.addEventListener('click', e => { e.stopPropagation(); odoDialog(); });
@@ -308,7 +312,7 @@
     lim.hidden = sp.limit == null || !fresh; lim.querySelector('b').textContent = sp.limit != null ? sp.limit : '';
     hg.hidden = sp.hgv == null; hg.textContent = sp.hgv != null ? `Trucks ${sp.hgv}` : '';
     const over = mph != null && sp.limit != null && mph > sp.limit;
-    speedo.classList.toggle('over', over); speedo.classList.toggle('nogps', sp.watch == null);
+    speedo.classList.toggle('over', over); spWrap.classList.toggle('over', over); speedo.classList.toggle('nogps', sp.watch == null);
     speedo.setAttribute('aria-label', mph == null ? 'Speedometer: no GPS speed yet. Tap to use GPS.' : `Speed ${mph} mph${sp.limit != null ? `, limit ${sp.limit}` : ', limit not listed'}${over ? ', over the limit' : ''}`);
   }
   setInterval(renderSpeed, 5000);
@@ -343,22 +347,26 @@
   // ---------- styles ----------
   const css = document.createElement('style');
   css.textContent = `
-  #spWrap { position:absolute; z-index:999; right:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; align-items:stretch; gap:6px; }
+  #spWrap { position:absolute; z-index:999; right:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; align-items:stretch;
+    border-radius:14px; overflow:hidden; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
   #spWrap[hidden] { display:none; }
-  #odo { display:flex; flex-direction:column; justify-content:center; gap:1px; padding:4px 8px; border:0; border-radius:14px; background:var(--bg, #fff); color:var(--ink, #202124);
-    box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); cursor:pointer; font-variant-numeric:tabular-nums; text-align:right; }
+  #spWrap.over { box-shadow:0 0 0 3px #d50000, var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
+  #odo { display:flex; flex-direction:column; justify-content:center; gap:1px; padding:4px 9px 4px 8px; margin:5px 0; border:0; border-left:1px solid var(--line, #dadce0); border-radius:0;
+    background:var(--bg, #fff); color:inherit; cursor:pointer; font-variant-numeric:tabular-nums; text-align:right; }
   #odo[hidden] { display:none; }
   #odo .od-row { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
   #odo small { font:700 8.5px/1 system-ui, sans-serif; letter-spacing:.3px; color:var(--muted, #5f6368); }
-  #odo b { font:800 15px/1.1 system-ui, sans-serif; }
+  #odo b { font:800 13.5px/1.1 system-ui, sans-serif; }
   #odo .od-u { font:600 9px/1 system-ui, sans-serif; color:var(--muted, #5f6368); }
-  body.hivis #odo { border:2px solid #000; background:#fff; color:#000; }
+  body.hivis #spWrap { border:2px solid #000; background:#fff; color:#000; }
+  body.hivis #odo { background:#fff; border-left-color:#000; }
   body.hivis #odo small, body.hivis #odo .od-u { color:#000; }
-  body.dark.hivis #odo { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark #odo { border-left-color:#3c4043; }
+  body.dark.hivis #spWrap { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #odo { background:#000; border-left-color:#00e5ff; }
   body.dark.hivis #odo small, body.dark.hivis #odo .od-u { color:#b0bec5; }
   body.dark #odo small, body.dark #odo .od-u { color:#9aa0a6; }
-  #speedo { position:relative; display:flex; align-items:stretch; gap:6px; padding:5px 6px; border:0;
-    border-radius:14px; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); cursor:pointer; }
+  #speedo { position:relative; display:flex; align-items:stretch; gap:6px; padding:5px 6px; border:0; border-radius:0; box-shadow:none; background:var(--bg, #fff); color:inherit; cursor:pointer; }
   #speedo[hidden] { display:none; }
   #speedo .sp-now { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:46px; }
   #speedo .sp-now b { font:800 26px/1 system-ui, sans-serif; font-variant-numeric:tabular-nums; }
@@ -370,7 +378,6 @@
   #speedo .sp-hgv { font:700 8px/1 system-ui, sans-serif; font-style:normal; margin-top:1px; }
   #speedo.nogps .sp-now b { color:var(--muted, #5f6368); }
   #speedo.over .sp-now b { color:#d50000; }
-  #speedo.over { box-shadow:0 0 0 3px #d50000, var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
   .gdtag { display:inline-block; padding:2px 6px; border-radius:5px; background:#ffd600; color:#000; border:2px solid #000; font:800 12px/1.1 system-ui, sans-serif; white-space:nowrap; box-shadow:0 1px 3px rgba(0,0,0,.5); }
   #gradeBanner { position:absolute; z-index:1001; left:50%; transform:translateX(-50%); top:calc(66px + env(safe-area-inset-top)); max-width:calc(100% - 120px);
     padding:8px 14px; border-radius:12px; background:#ffd600; color:#000; border:2px solid #000; font:800 15px/1.25 system-ui, sans-serif; box-shadow:0 2px 8px rgba(0,0,0,.45); text-align:center; }
@@ -382,12 +389,12 @@
   #gradeBox li button { width:100%; text-align:left; border:0; border-bottom:1px solid var(--line, #dadce0); background:none; padding:6px 2px; font-size:13.5px; color:inherit; }
   body.mt3d .gdtag { display:inline-block; transform:rotate(var(--mt-h, 0deg)); }
   /* high-visibility */
-  body.hivis #speedo { border:2px solid #000; background:#fff; color:#000; }
+  body.hivis #speedo { background:#fff; color:#000; }
   body.hivis #speedo .sp-now b { font-size:30px; }
   body.dark #speedo .sp-lim { background:#fff; color:#000; }
-  body.dark.hivis #speedo { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #speedo { background:#000; color:#fff; }
   body.dark.hivis #speedo.over .sp-now b { color:#ff1744; }
-  body.dark.hivis #speedo.over { box-shadow:0 0 0 3px #ff1744, 0 0 12px rgba(255,23,68,.7); }
+  body.dark.hivis #spWrap.over { box-shadow:0 0 0 3px #ff1744, 0 0 12px rgba(255,23,68,.7); }
   body.dark.hivis .gdtag { background:#ffea00; box-shadow:0 0 0 1.5px #000, 0 0 9px rgba(255,255,255,.55); }
   body.dark.hivis path.gd-line { stroke:#ffea00; }
   body.dark #gradeBox li button { border-bottom-color:#3c4043; }
@@ -397,5 +404,5 @@
   map.on('zoomend', () => { if (gr.hills.length) drawHills(); });
   placeGradeBox(); placeSwitches();
   setGrades(gr.on, false); setSpeedo(sp.on, false);
-  app.driveAids = { odo, odoAdd, odoRoll, odoDialog, renderOdo, weekStart, monthStart, grades: gr, speed: sp, findHills, sample, cumDist, parseMax, setGrades, setSpeedo, onFix, newRoute };
+  app.driveAids = { odo, odoAdd, odoRoll, odoDialog, renderOdo, weekStart, monthStart, yearStart, grades: gr, speed: sp, findHills, sample, cumDist, parseMax, setGrades, setSpeedo, onFix, newRoute };
 })();
