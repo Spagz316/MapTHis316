@@ -97,7 +97,9 @@ function buildState(code) {
     let offset = 0, how = 'measured';
     const near = list => list.map(p => ({ p, o: nearestOn(chain, cum, p.ll) })).filter(x => x.o.d < 150).map(x => ({ ...x, diff: x.p.m - x.o.at / MI }));
     const pm = near(posted);
-    if (pm.length >= 2) { offset = median(pm.map(x => x.diff)); how = 'posted'; }
+    const fits = list => { if (!list.length) return null; const md = median(list.map(x => x.diff)), spread = median(list.map(x => Math.abs(x.diff - md))); return spread < 1.5 && Math.abs(md) < 15 ? md : null; };
+    const po = pm.length >= 2 ? fits(pm) : null;
+    if (po != null) { offset = po; how = 'posted'; }
     else {
       const ex = near(exits);
       if (ex.length >= 3) { const md = median(ex.map(x => x.diff)), spread = median(ex.map(x => Math.abs(x.diff - md))); if (spread < 1.5 && Math.abs(md) < 15) { offset = md; how = 'exits'; } }
