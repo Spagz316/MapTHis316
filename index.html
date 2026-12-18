@@ -543,7 +543,7 @@
 // ---------- settings ----------
 const COLORS = ['#1a73e8', '#d93025', '#188038', '#f9ab00', '#9334e6', '#12b5cb', '#e52592', '#3c4043'];
 const KEY = 'myMap', COLOR_KEY = 'myMapColor';   // same keys as before, so saved maps still load
-const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Land Nav & Trails', sup: 'Materials suppliers', trk: 'New England Trucking Map' };   // Trip Log Itinerary was folded into the trucking map (Dec 18); the Appalachian Trail map became Land Nav & Trails, same saved data (myMap@at), with the trail as layers (Dec 18)
+const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Land Nav & Trails Map', sup: 'Materials suppliers', trk: 'New England Trucking Map' };   // Trip Log Itinerary was folded into the trucking map (Dec 18); the Appalachian Trail map became the Land Nav & Trails Map, same saved data (myMap@at), with the trail as layers (Dec 18)
 const mapKey = id => id === 'main' ? KEY : KEY + '@' + id;
 const inClaude = !!window.claude;
 const KIND = { Point: 'Point', LineString: 'Line', Polygon: 'Area' };
@@ -3641,13 +3641,13 @@ $('tCorr').onclick = async () => {
   toolBtns.Line.click();
   toast('Draw your route line, then tap Finish', 3400);
 };
-// Land Nav & Trails map (was the Appalachian Trail map, MJ Dec 18): the trail and its stops are layers you switch on,
+// Land Nav & Trails Map (was the Appalachian Trail map, MJ Dec 18): the trail and its stops are layers you switch on,
 // in the Land Nav & Trails section of the layers menu, on this map only. MJ's rule: any trail added to this map goes in as a layer.
 var AT_SW = [
   { id: 'atLineBtn', key: 'myMapAtLine', def: '1', label: 'Appalachian Trail', icon: `<path d="M3 17c4-1 4-9 9-9s5 8 9 6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M3 17c4-1 4-9 9-9s5 8 9 6" fill="none" stroke="${AT_LINE}" stroke-width="3.5" stroke-linecap="round"/>` },
-  { id: 'atStopsBtn', key: 'myMapAtStops', def: '0', label: 'AT shelters and campsites', kinds: ['shelter', 'camp'] },
-  { id: 'atHeadsBtn', key: 'myMapAtHeads', def: '0', label: 'AT trailheads', kinds: ['trailhead'] },
-  { id: 'atWaterBtn', key: 'myMapAtWater', def: '0', label: 'AT water sources', kinds: ['water'] }];
+  { id: 'atStopsBtn', key: 'myMapAtStops', def: '0', label: 'AT Shelters And Campsites', kinds: ['shelter', 'camp'] },
+  { id: 'atHeadsBtn', key: 'myMapAtHeads', def: '0', label: 'AT Trailheads', kinds: ['trailhead'] },
+  { id: 'atWaterBtn', key: 'myMapAtWater', def: '0', label: 'AT Water Sources', kinds: ['water'] }];
 AT_SW.forEach(sw => {
   sw.on = (store.get(sw.key) ?? sw.def) === '1';
   const b = document.createElement('button'); b.type = 'button'; b.id = sw.id; b.hidden = true; b.setAttribute('aria-pressed', String(sw.on));
@@ -3704,7 +3704,7 @@ async function mapsBox() {
   closePopups();
   const pick = await openDialog(`<h2>Saved maps</h2><p>Each map keeps its own places. Imports and new shapes go into the one you\u2019re on.</p>
     <div class="mapchoice"><button value="main" aria-current="${curMap === 'main'}"><b>My map</b><small>Your places, store pins and routes</small></button>
-    <button value="at" aria-current="${curMap === 'at'}"><b>Land Nav &amp; Trails</b><small>Grid, coordinates, breadcrumbs, elevation and hiking trails, with the Appalachian Trail, its shelters, campsites, trailheads and water as layers you switch on</small></button>
+    <button value="at" aria-current="${curMap === 'at'}"><b>Land Nav &amp; Trails Map</b><small>Grid, coordinates, breadcrumbs, elevation and hiking trails, with the Appalachian Trail, its shelters, campsites, trailheads and water as layers you switch on</small></button>
     <button value="sup" aria-current="${curMap === 'sup'}"><b>Materials suppliers</b><small>Lumber, building supply, hardware, stone, concrete, quarries and asphalt</small></button>
     <button value="trk" aria-current="${curMap === 'trk'}"><b>New England Trucking Map</b><small>Truck stops, weigh stations, scales, rest areas, weight limits, and the trip log: each drive as business or personal, with monthly and yearly miles</small></button></div>
     <div class="row"><button value="cancel">Close</button></div>`);

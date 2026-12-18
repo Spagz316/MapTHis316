@@ -15,7 +15,7 @@
   const was = {};
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'liveTimerBtn';
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg></span>Live feeds off after 30 min';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg></span>Live Feeds Off After 30 Min';
   btn.title = 'Turns Live planes and Live ships off 30 minutes after you switch them on, to save battery';
   btn.addEventListener('click', e => { e.stopPropagation(); setTimer(!timerOn, true); });
   const legend = menu.querySelector('#legend');
