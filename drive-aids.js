@@ -459,8 +459,8 @@
   body.dark.hivis #speedo { background:#262626; color:#fff; }
   body.dark.hivis #speedo.over .sp-now b { color:#ff1744; }
   body.dark.hivis #spWrap.over { box-shadow:0 0 0 3px #ff1744, 0 0 12px rgba(255,23,68,.7); }
-  body.dark.hivis .gdtag { background:#ffea00; box-shadow:0 0 0 1.5px #000, 0 0 9px rgba(255,255,255,.55); }
-  body.dark.hivis path.gd-line { stroke:#ffea00; }
+  body.dark.hivis .gdtag { background:#ffab00; box-shadow:0 0 0 1.5px #000, 0 0 9px rgba(255,255,255,.55); }
+  body.dark.hivis path.gd-line { stroke:#ffab00; }
   body.dark #gradeBox li button { border-bottom-color:#3c4043; }
   `;
   document.head.appendChild(css);
