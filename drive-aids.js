@@ -14,7 +14,7 @@
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
-  const GRADE_KEY = 'myMapGrades', SPEED_KEY = 'myMapSpeedo', ODO_KEY = 'myMapOdometer';
+  const GRADE_KEY = 'myMapGrades', SPEED_KEY = 'myMapSpeedo', ODO_KEY = 'myMapOdometer', TRUCK_KEY = 'myMapTruckMiles';
   const ELEV_URL = 'https://api.open-meteo.com/v1/elevation';
   const OVERPASS = 'https://overpass-api.de/api/interpreter';
   const MI = 1609.344, MPH = 2.236936;
@@ -252,14 +252,27 @@
   const monthStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), 1).getTime();
   const yearStart = (d = new Date()) => new Date(d.getFullYear(), 0, 1).getTime();
   const odo = (() => { try { const o = JSON.parse(store.get(ODO_KEY) || 'null'); if (o && typeof o.wk === 'number' && typeof o.mo === 'number') { if (typeof o.yr !== 'number') { o.yr = o.mo; o.yrStart = yearStart(); o.lastYr = null; } return o; } } catch { } return { wk: 0, mo: 0, yr: 0, wkStart: weekStart(), moStart: monthStart(), yrStart: yearStart(), lastWk: null, lastMo: null, lastYr: null }; })();   // a store from before the yearly row starts the year at this month's miles
-  let odoLast = null, odoDirty = false;
-  function odoRoll(now = new Date()) {
-    const ws = weekStart(now), ms = monthStart(now), ys = yearStart(now);
-    if (odo.wkStart !== ws) { if (odo.wkStart < ws) odo.lastWk = odo.wk; odo.wk = 0; odo.wkStart = ws; odoDirty = true; }
-    if (odo.moStart !== ms) { if (odo.moStart < ms) odo.lastMo = odo.mo; odo.mo = 0; odo.moStart = ms; odoDirty = true; }
-    if (odo.yrStart !== ys) { if (odo.yrStart < ys) odo.lastYr = odo.yr; odo.yr = 0; odo.yrStart = ys; odoDirty = true; }
+  // truck miles: a separate tracker that only counts while the map is in Truck mode (myMapTruckMiles). The regular
+  // odometer above keeps counting every mile, truck or car.
+  const truck = (() => { try { const o = JSON.parse(store.get(TRUCK_KEY) || 'null'); if (o && typeof o.wk === 'number' && typeof o.mo === 'number' && typeof o.yr === 'number') return o; } catch { } return { wk: 0, mo: 0, yr: 0, wkStart: weekStart(), moStart: monthStart(), yrStart: yearStart(), lastWk: null, lastMo: null, lastYr: null }; })();
+  const truckMode = () => app.mode === 'truck';
+  let odoLast = null, odoDirty = false, truckDirty = false;
+  function rollOne(o, now) {
+    const ws = weekStart(now), ms = monthStart(now), ys = yearStart(now); let ch = false;
+    if (o.wkStart !== ws) { if (o.wkStart < ws) o.lastWk = o.wk; o.wk = 0; o.wkStart = ws; ch = true; }
+    if (o.moStart !== ms) { if (o.moStart < ms) o.lastMo = o.mo; o.mo = 0; o.moStart = ms; ch = true; }
+    if (o.yrStart !== ys) { if (o.yrStart < ys) o.lastYr = o.yr; o.yr = 0; o.yrStart = ys; ch = true; }
+    return ch;
   }
-  function odoSave() { if (!odoDirty) return; odoDirty = false; store.set(ODO_KEY, JSON.stringify(odo)); }
+  function odoRoll(now = new Date()) { if (rollOne(odo, now)) odoDirty = true; if (rollOne(truck, now)) truckDirty = true; }
+  function odoCount(d) {
+    odo.wk += d; odo.mo += d; odo.yr += d;
+    if (truckMode()) { truck.wk += d; truck.mo += d; truck.yr += d; truckDirty = true; }
+  }
+  function odoSave() {
+    if (odoDirty) { odoDirty = false; store.set(ODO_KEY, JSON.stringify(odo)); }
+    if (truckDirty) { truckDirty = false; store.set(TRUCK_KEY, JSON.stringify(truck)); }
+  }
   function odoAdd(ll, acc, at, v) {
     at = at || Date.now();
     if (acc != null && acc > 50) return;
@@ -269,34 +282,48 @@
     if (d / dt > 75) return;                                                        // impossible jump: a bad fix
     const moving = (v != null && v > 1.3) || d > Math.max(30, 2 * (acc || 15));
     if (!moving) return;                                                            // parked drift, wait for a real move
-    odo.wk += d; odo.mo += d; odo.yr += d; odoDirty = true; odoLast = { ll, at };
+    odoCount(d); odoDirty = true; odoLast = { ll, at };
     if (at - (odo.savedAt || 0) > 15000) { odo.savedAt = at; odoSave(); }
   }
   const odoFmt = m => { const x = m / MI; return x < 1000 ? x.toFixed(1) : Math.round(x).toLocaleString(); };
+  // the box shows truck miles while the map is in Truck mode and every mile otherwise, so nothing extra goes on screen
   function renderOdo() {
     odoRoll();
-    odoEl.querySelector('.od-wk').textContent = odoFmt(odo.wk);
-    odoEl.querySelector('.od-mo').textContent = odoFmt(odo.mo);
-    odoEl.querySelector('.od-yr').textContent = odoFmt(odo.yr);
-    odoEl.setAttribute('aria-label', `This week ${odoFmt(odo.wk)} miles, this month ${odoFmt(odo.mo)} miles, this year ${odoFmt(odo.yr)} miles. Tap for resets.`);
+    const tk = truckMode(), o = tk ? truck : odo;
+    odoEl.classList.toggle('truck', tk);
+    odoEl.querySelector('.od-wk').textContent = odoFmt(o.wk);
+    odoEl.querySelector('.od-mo').textContent = odoFmt(o.mo);
+    odoEl.querySelector('.od-yr').textContent = odoFmt(o.yr);
+    odoEl.querySelector('.od-u').textContent = tk ? 'truck miles' : 'miles';
+    odoEl.title = tk ? 'Weekly, monthly and yearly truck miles' : 'Weekly, monthly and yearly miles';
+    odoEl.setAttribute('aria-label', `${tk ? 'Truck miles: t' : 'T'}his week ${odoFmt(o.wk)} miles, this month ${odoFmt(o.mo)} miles, this year ${odoFmt(o.yr)} miles. Tap for resets.`);
   }
   async function odoDialog() {
     const openDialog = app.openDialog, confirmBox = app.confirmBox;
     if (typeof openDialog !== 'function') return;
     odoRoll();
     const day = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    const rows = o => `<p><b>This week:</b> ${odoFmt(o.wk)} mi, since ${day(o.wkStart)}${o.lastWk != null ? `<br>Last week: ${odoFmt(o.lastWk)} mi` : ''}</p>
+      <p><b>This month:</b> ${odoFmt(o.mo)} mi, since ${day(o.moStart)}${o.lastMo != null ? `<br>Last month: ${odoFmt(o.lastMo)} mi` : ''}</p>
+      <p><b>This year:</b> ${odoFmt(o.yr)} mi, since ${day(o.yrStart)}${o.lastYr != null ? `<br>Last year: ${odoFmt(o.lastYr)} mi` : ''}</p>`;
+    const tk = truckMode();
     const r = await openDialog(`<h2>Weekly, monthly and yearly miles</h2>
-      <p><b>This week:</b> ${odoFmt(odo.wk)} mi, since ${day(odo.wkStart)}${odo.lastWk != null ? `<br>Last week: ${odoFmt(odo.lastWk)} mi` : ''}</p>
-      <p><b>This month:</b> ${odoFmt(odo.mo)} mi, since ${day(odo.moStart)}${odo.lastMo != null ? `<br>Last month: ${odoFmt(odo.lastMo)} mi` : ''}</p>
-      <p><b>This year:</b> ${odoFmt(odo.yr)} mi, since ${day(odo.yrStart)}${odo.lastYr != null ? `<br>Last year: ${odoFmt(odo.lastYr)} mi` : ''}</p>
-      <p class="hint">The week starts again each Monday, the month on the 1st and the year on January 1. Miles count from GPS while the map is open on screen, because phones don\u2019t give web pages GPS when they\u2019re locked or in the background.</p>
-      <div class="row"><button value="cancel">Close</button><button value="wk" class="bad">Reset week</button><button value="mo" class="bad">Reset month</button><button value="yr" class="bad">Reset year</button></div>`);
-    if (r !== 'wk' && r !== 'mo' && r !== 'yr') return;
-    const which = r === 'wk' ? 'week' : r === 'mo' ? 'month' : 'year';
-    if (typeof confirmBox === 'function' && !(await confirmBox(`Reset this ${which}\u2019s miles to zero?`, `Reset ${which}`))) return;
-    if (r === 'wk') odo.wk = 0; else if (r === 'mo') odo.mo = 0; else odo.yr = 0;
-    odoDirty = true; odoSave(); renderOdo(); toast(`This ${which}\u2019s miles reset to zero`, 2500);
+      <h3>Truck miles${tk ? ' (counting now)' : ''}</h3>${rows(truck)}
+      <h3>All driving</h3>${rows(odo)}
+      <p class="hint">Truck miles count only while the map is set to Truck, and they stay separate. All driving counts every mile, truck or car. The week starts again each Monday, the month on the 1st and the year on January 1. Miles count from GPS while the map is open on screen, because phones don’t give web pages GPS when they’re locked or in the background.</p>
+      <div class="row"><button value="cancel">Close</button><button value="truck" class="bad">Reset truck miles</button><button value="all" class="bad">Reset all-driving miles</button></div>`);
+    if (r !== 'truck' && r !== 'all') return;
+    const o = r === 'truck' ? truck : odo, set = r === 'truck' ? 'truck miles' : 'all-driving miles';
+    const p = await openDialog(`<h2>Reset ${set}</h2><p>Which one goes back to zero?</p>
+      <div class="row"><button value="cancel">Cancel</button><button value="wk" class="bad">This week</button><button value="mo" class="bad">This month</button><button value="yr" class="bad">This year</button></div>`);
+    if (p !== 'wk' && p !== 'mo' && p !== 'yr') return;
+    const which = p === 'wk' ? 'week' : p === 'mo' ? 'month' : 'year';
+    if (typeof confirmBox === 'function' && !(await confirmBox(`Reset this ${which}\u2019s ${set} to zero?`, `Reset ${which}`))) return;
+    o[p] = 0;
+    if (o === truck) truckDirty = true; else odoDirty = true;
+    odoSave(); renderOdo(); toast(`This ${which}\u2019s ${set} reset to zero`, 2500);
   }
+  document.addEventListener('mapthis316:mode', () => { odoSave(); renderOdo(); });
   odoEl.addEventListener('click', e => { e.stopPropagation(); odoDialog(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') odoSave(); });
   window.addEventListener('pagehide', odoSave);
@@ -366,6 +393,8 @@
   body.dark.hivis #odo { background:#000; border-left-color:#00e5ff; }
   body.dark.hivis #odo small, body.dark.hivis #odo .od-u { color:#b0bec5; }
   body.dark #odo small, body.dark #odo .od-u { color:#9aa0a6; }
+  body #odo.truck .od-u { color:#e65100; font-weight:800; }
+  body.dark #odo.truck .od-u { color:#ffab40; }
   #speedo { position:relative; display:flex; align-items:stretch; gap:6px; padding:5px 6px; border:0; border-radius:0; box-shadow:none; background:var(--bg, #fff); color:inherit; cursor:pointer; }
   #speedo[hidden] { display:none; }
   #speedo .sp-now { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:46px; }
@@ -404,5 +433,5 @@
   map.on('zoomend', () => { if (gr.hills.length) drawHills(); });
   placeGradeBox(); placeSwitches();
   setGrades(gr.on, false); setSpeedo(sp.on, false);
-  app.driveAids = { odo, odoAdd, odoRoll, odoDialog, renderOdo, weekStart, monthStart, yearStart, grades: gr, speed: sp, findHills, sample, cumDist, parseMax, setGrades, setSpeedo, onFix, newRoute };
+  app.driveAids = { odo, truck, odoAdd, odoRoll, odoDialog, renderOdo, weekStart, monthStart, yearStart, grades: gr, speed: sp, findHills, sample, cumDist, parseMax, setGrades, setSpeedo, onFix, newRoute };
 })();

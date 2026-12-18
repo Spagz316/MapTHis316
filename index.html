@@ -1748,6 +1748,7 @@ $('dirPick').onclick = pickStart;
 document.querySelectorAll('#dirbar [data-mode]').forEach(b => b.onclick = () => {
   if (mode === b.dataset.mode) return;
   mode = b.dataset.mode; store.set(MODE_KEY, mode); modeUi();
+  document.dispatchEvent(new CustomEvent('mapthis316:mode', { detail: mode }));
   if (dir.from && dir.to) findRoutes();
 });
 $('vehBtn').onclick = vehicleBox;
