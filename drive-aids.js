@@ -263,7 +263,10 @@
   // odometer above keeps counting every mile, truck or car.
   const truck = (() => { try { const o = JSON.parse(store.get(TRUCK_KEY) || 'null'); if (o && typeof o.wk === 'number' && typeof o.mo === 'number' && typeof o.yr === 'number') return o; } catch { } return { wk: 0, mo: 0, yr: 0, wkStart: weekStart(), moStart: monthStart(), yrStart: yearStart(), lastWk: null, lastMo: null, lastYr: null }; })();
   const truckMode = () => app.mode === 'truck';
-  let odoLast = null, odoDirty = false, truckDirty = false;
+  // where the odometer last counted from, kept on the phone so a closed map or a GPS dropout doesn't lose the miles between
+  let odoLast = (() => { const l = odo.last; return l && typeof l.lat === 'number' && typeof l.at === 'number' ? { ll: L.latLng(l.lat, l.lng), at: l.at } : null; })(), odoDirty = false, truckDirty = false;
+  const BRIDGE_MS = 30 * 60000, BRIDGE_MAX_V = 40;   // a gap of up to 30 min at up to about 90 mph counts as driven
+  function odoMark(ll, at) { odoLast = { ll, at }; odo.last = { lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), at }; odoDirty = true; }
   function rollOne(o, now) {
     const ws = weekStart(now), ms = monthStart(now), ys = yearStart(now); let ch = false;
     if (o.wkStart !== ws) { if (o.wkStart < ws) o.lastWk = o.wk; o.wk = 0; o.wkStart = ws; ch = true; }
@@ -286,12 +289,19 @@
     at = at || Date.now();
     if (acc != null && acc > 50) return;
     odoRoll(new Date(at));
-    if (!odoLast || at - odoLast.at > 120000) { odoLast = { ll, at }; return; }     // first fix, or the map was closed: start fresh
-    const d = map.distance(odoLast.ll, ll), dt = Math.max(0.5, (at - odoLast.at) / 1000);
+    if (!odoLast) { odoMark(ll, at); return; }                                       // very first fix
+    if (at <= odoLast.at) return;                                                   // an older fix arriving late: already past it
+    const gap = at - odoLast.at, d = map.distance(odoLast.ll, ll), dt = Math.max(0.5, gap / 1000);
+    if (gap > 120000) {
+      // a gap: the GPS dropped out (tunnel, garage), the screen went off, or the map was closed. If it looks like a
+      // drive, count the straight line between, which is a little short of the road miles but far closer than nothing.
+      if (gap <= BRIDGE_MS && d / dt <= BRIDGE_MAX_V && d > Math.max(100, 2 * (acc || 15))) odoCount(d);
+      odoMark(ll, at); odo.savedAt = at; odoSave(); return;
+    }
     if (d / dt > 75) return;                                                        // impossible jump: a bad fix
     const moving = (v != null && v > 1.3) || d > Math.max(30, 2 * (acc || 15));
     if (!moving) return;                                                            // parked drift, wait for a real move
-    odoCount(d); odoDirty = true; odoLast = { ll, at };
+    odoCount(d); odoMark(ll, at);
     if (at - (odo.savedAt || 0) > 15000) { odo.savedAt = at; odoSave(); }
   }
   const odoFmt = m => U.odo(m);   // miles or km
