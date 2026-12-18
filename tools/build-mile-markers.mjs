@@ -28,19 +28,39 @@ function readOpl(file) {
 }
 const refNum = r => { const m = (r || '').match(/^(?:I[ -]?)?(\d+)/); return m ? +m[1] : null; };
 function chainUp(segs, northbound) {
-  // start at the south (or west) end, then keep joining the nearest piece
+  // start at the south (or west) end and keep joining the nearest piece; try a few starting pieces, keep the longest,
+  // then join anything that fits on before the start
   const key = p => northbound ? p[0] : p[1];
-  let start = null, flip = false, best = Infinity;
-  for (const s of segs) { const a = s.g[0], b = s.g[s.g.length - 1]; if (key(a) < best) { best = key(a); start = s; flip = false; } if (key(b) < best) { best = key(b); start = s; flip = true; } }
-  if (!start) return [];
-  const chain = [...(flip ? [...start.g].reverse() : start.g)]; start.used = true;
-  for (;;) {
-    const end = chain[chain.length - 1]; let bd = Infinity, bs = null, bf = false;
-    for (const s of segs) { if (s.used) continue; const a = dist(end, s.g[0]), b = dist(end, s.g[s.g.length - 1]); if (a < bd) { bd = a; bs = s; bf = false; } if (b < bd) { bd = b; bs = s; bf = true; } }
-    if (!bs || bd > 15000) break;
-    bs.used = true; const g = bf ? [...bs.g].reverse() : bs.g; chain.push(...(bd < 1 ? g.slice(1) : g));
+  const ends = []; segs.forEach(s => { ends.push({ s, flip: false, k: key(s.g[0]) }); ends.push({ s, flip: true, k: key(s.g[s.g.length - 1]) }); });
+  ends.sort((a, b) => a.k - b.k);
+  const grow = (chain, used, atEnd) => {
+    for (;;) {
+      const end = atEnd ? chain[chain.length - 1] : chain[0]; let bd = Infinity, bs = null, bf = false;
+      const fwd = (near, far) => atEnd ? key(far) >= key(near) - 0.002 : key(far) <= key(near) + 0.002;
+      for (const s of segs) {
+        if (used.has(s)) continue; const s0 = s.g[0], s1 = s.g[s.g.length - 1], a = dist(end, s0), b = dist(end, s1);
+        // a piece that touches the end always joins; across a gap it must carry on in the same direction
+        if (a < bd && (a < 300 || fwd(end, s1))) { bd = a; bs = s; bf = false; }
+        if (b < bd && (b < 300 || fwd(end, s0))) { bd = b; bs = s; bf = true; }
+      }
+      if (!bs || bd > 15000) return;
+      used.add(bs);
+      if (atEnd) { const g = bf ? [...bs.g].reverse() : bs.g; chain.push(...(bd < 1 ? g.slice(1) : g)); }
+      else { const g = bf ? bs.g : [...bs.g].reverse(); chain.unshift(...(bd < 1 ? g.slice(0, -1) : g)); }
+    }
+  };
+  let best = [], bestLen = -1;
+  const tried = new Set();
+  for (const e of ends) {
+    if (tried.has(e.s) || tried.size >= 6) continue; tried.add(e.s);
+    const used = new Set([e.s]), chain = [...(e.flip ? [...e.s.g].reverse() : e.s.g)];
+    grow(chain, used, true); grow(chain, used, false);
+    let len = 0; for (let i = 1; i < chain.length; i++) len += dist(chain[i - 1], chain[i]);
+    if (len > bestLen) { bestLen = len; best = chain; }
   }
-  return chain;
+  // the chain should run south to north (or west to east)
+  if (best.length > 1 && key(best[0]) > key(best[best.length - 1])) best.reverse();
+  return best;
 }
 function measure(chain) { const cum = [0]; for (let i = 1; i < chain.length; i++) cum.push(cum[i - 1] + dist(chain[i - 1], chain[i])); return cum; }
 function nearestOn(chain, cum, p) {
@@ -73,18 +93,20 @@ function buildState(code) {
     const t = r.t; if (t.type !== 'route' || t.route !== 'road' || t.network !== 'US:I' || !t.ref) continue;
     const ref = refNum(t.ref); if (ref == null) continue;
     const northbound = (ref % 100) % 2 === 1, up = northbound ? 'north' : 'east', down = northbound ? 'south' : 'west';
-    const dir = (t.direction || '').toLowerCase(); if (dir === down) continue;
+    const dir = (t.direction || '').toLowerCase(); if (dir === 'south' || dir === 'west') continue;
     const stTag = t['is_in:state'] || ((t.name || '').match(/\(([A-Z]{2})[^)]*\)\s*$/) || [])[1] || '';
     const sts = stTag.split(/[;,]\s*/).filter(Boolean); if (sts.length && !sts.includes(code)) continue;
     const wm = r.m.filter(m => m.type === 'w'); if (!wm.length) continue;
     let have = 0, all = 0; wm.forEach(m => { const w = ways.get(m.ref); if (w) w.nd.forEach(n => { all++; if (nodes.has(n)) have++; }); else all += 10; });
     if (!sts.length && have < all * 0.6) continue;
-    const score = (dir === up ? 4 : 0) + (sts.length ? 2 : 0) + Math.min(1, wm.length / 1000);
+    const score = (dir === 'north' || dir === 'east' ? 4 : 0) + (sts.length ? 2 : 0) + Math.min(1, wm.length / 1000);
     const prev = byRef.get(String(ref)); if (!prev || score > prev.score) byRef.set(String(ref), { ...r, score, dir });
   }
   const rows = [];
   for (const [ref, r] of byRef) {
-    const n = +ref, northbound = (n % 100) % 2 === 1, up = northbound ? 'north' : 'east', down = northbound ? 'south' : 'west';
+    const roles = new Set(r.m.map(m => m.role.toLowerCase())), rdir = (r.dir || '');
+    const n = +ref, northbound = roles.has('north') || roles.has('south') || rdir === 'north' ? true : roles.has('east') || roles.has('west') || rdir === 'east' ? false : (n % 100) % 2 === 1;
+    const up = northbound ? 'north' : 'east', down = northbound ? 'south' : 'west';
     let members = r.m.filter(m => m.type === 'w').map(m => ({ ...m, role: m.role.toLowerCase() }));
     if (r.dir === up) members = members.filter(m => m.role !== 'backward');
     else if (members.some(m => m.role === up)) members = members.filter(m => m.role !== down && m.role !== 'backward');
