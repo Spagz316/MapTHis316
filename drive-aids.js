@@ -218,9 +218,13 @@
     sp.busy = true; sp.qAt = Date.now(); sp.qLL = ll;
     try {
       const q = `[out:json][timeout:10];way(around:30,${ll.lat.toFixed(6)},${ll.lng.toFixed(6)})["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|living_street|service)$"];out tags geom;`;
-      const r = await fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      if (!r.ok) throw new Error('overpass ' + r.status);
-      const j = await r.json();
+      let j;
+      if (app.overpassJSON) j = await app.overpassJSON(q);   // the map's own helper, which tries backup servers when the main one is busy
+      else {
+        const r = await fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+        if (!r.ok) throw new Error('overpass ' + r.status);
+        j = await r.json();
+      }
       let best = null, bd = Infinity;
       (j.elements || []).forEach(w => {
         if (!w.geometry) return;

@@ -353,7 +353,6 @@
   .pop .acts button { padding:6px 13px; border-radius:15px; border:1px solid var(--line); background:#fff; font-size:14px; }
   .pin { background:none; border:0; }
   path.red-bold { filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px rgba(40,0,0,.9)); }
-  body.water-boost .base-street { filter:saturate(1.3) contrast(1.04); }
   .red-pin { filter:drop-shadow(0 0 2px rgba(255,255,255,.9)) drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
   .shared-pin { filter:drop-shadow(0 0 3px rgba(0,0,0,.35)); }
   .coord { display:flex; align-items:center; gap:8px; margin:2px 0 8px; font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
@@ -1871,7 +1870,7 @@ const AREA = {
   military: { label: 'Military land', color: '#b71c1c', fill: '#ef9a9a', dash: '3 4' },
   golf: { label: 'Golf courses', color: '#558b2f', fill: '#c5e1a5' },
   cemetery: { label: 'Cemeteries', color: '#455a64', fill: '#b0bec5' },
-  water: { label: 'Lakes, ponds and reservoirs', color: '#005f8f', fill: '#1e88c8' },
+  water: { label: 'Lakes, ponds and reservoirs', color: '#0091ea', fill: '#00b0ff' },
   industrial: { label: 'Industrial land and landfills', color: '#6a1b9a', fill: '#ce93d8' }
 };
 function drawArea(el, layer, kind, pane) {
@@ -1909,7 +1908,7 @@ const rail = { key: 'myMapRail', btn: 'railBtn', on: false, layer: L.layerGroup(
     L.polyline(ll, { pane: 'rail', color: '#000', weight: main ? 3.5 : 2.5, opacity: 1, interactive: false, pmIgnore: true }).addTo(layer);
   } };
 // oceans, lakes, rivers, streams and brooks in a clear sea blue
-const SEA = '#005f8f', SEA_FILL = '#1e88c8';
+const SEA = '#0091ea', SEA_FILL = '#00b0ff';   // neon blue, to match the street map's water
 const WATER_W = { coastline: 4.5, river: 5, canal: 4, stream: 2.8, brook: 2.4, ditch: 1.8, drain: 1.8 };
 map.createPane('water').style.zIndex = 336; map.getPane('water').classList.add('leaflet-bounds-pane');
 const water = { key: 'myMapWater', btn: 'waterBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 10, detail: 13,
@@ -2041,10 +2040,33 @@ function viewKey(minZoom) {
   const b = map.getBounds().pad(0.15), g = map.getZoom() >= 14 ? 0.05 : 0.1, f = v => Math.floor(v / g) * g;
   return { s: f(b.getSouth()), w: f(b.getWest()), n: f(b.getNorth()) + g, e: f(b.getEast()) + g, key: '' };
 }
-async function overpass(query, signalSeq, getSeq) {
-  const r = await fetch(OVERPASS_GET, { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-  if (!r.ok) throw new Error('http'); const j = await r.json(); return j.elements || [];
+// The free map-data servers. overpass-api.de is the main one but is often full; when it says it's busy (or doesn't answer),
+// the same question goes to the next one, and a busy server is left alone for a minute so the map doesn't keep knocking.
+const OVERPASS_SERVERS = [OVERPASS_GET, 'https://overpass.private.coffee/api/interpreter', 'https://maps.vk.com/osm/tools/overpass/api/interpreter'];
+const ovRest = new Map();   // server -> time it can be asked again
+let ovBest = 0;             // the server that answered last
+async function overpassJSON(query) {
+  const wait = Math.max(20, Math.min(200, +((query.match(/\[timeout:(\d+)\]/) || [])[1] || 25) + 15)) * 1000;
+  let why = 'offline';
+  for (let k = 0; k < OVERPASS_SERVERS.length; k++) {
+    const i = (ovBest + k) % OVERPASS_SERVERS.length, url = OVERPASS_SERVERS[i];
+    if ((ovRest.get(url) || 0) > Date.now()) { why = 'busy'; continue; }
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl && setTimeout(() => ctl.abort(), wait);
+    try {
+      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl ? ctl.signal : undefined });
+      if (r.status === 400) { const e = new Error('bad query'); e.kind = 'query'; throw e; }
+      if (!r.ok) throw new Error('http ' + r.status);
+      const j = await r.json();
+      if (j && /runtime error/i.test(j.remark || '') && !(j.elements || []).length) throw new Error('timed out');   // the server ran out of time
+      ovBest = i; return j;
+    } catch (e) {
+      if (e.kind === 'query') throw e;
+      ovRest.set(url, Date.now() + 60000); why = navigator.onLine === false ? 'offline' : 'busy';
+    } finally { if (t) clearTimeout(t); }
+  }
+  const e = new Error(why); e.kind = why; throw e;
 }
+async function overpass(query, signalSeq, getSeq) { const j = await overpassJSON(query); return j.elements || []; }
 function classify(t) {
   const lv = +t.admin_level, bt = `${t.border_type || ''} ${t.place || ''}`.toLowerCase();
   if (/city/.test(bt)) return 'city';
@@ -2232,9 +2254,12 @@ function brandMsg(t) { $('brandMsg').hidden = !t; $('brandMsg').textContent = t 
 async function fetchBrand(brand, state) {
   const re = brand.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['\u2019]/g, '.?').replace(/\s+/g, '.?');
   const qid = BRAND_QIDS[brandKey(brand)];
+  // A known chain (Dunkin', Starbucks, McDonald's) is found by its brand tag alone, which is a light question for the server.
+  // The heavy name search over every shop in the state is only used for other names.
   const q = `[out:json][timeout:90];area["ISO3166-2"="US-${state}"]["admin_level"="4"]->.a;(`
-    + (qid ? `nwr["brand:wikidata"="${qid}"](area.a);` : '')
-    + `nwr["brand"~"^${re}",i](area.a);nwr["name"~"^${re}",i]["amenity"](area.a);nwr["name"~"^${re}",i]["shop"](area.a););out center tags;`;
+    + (qid ? `nwr["brand:wikidata"="${qid}"](area.a);nwr["brand"~"^${re}",i](area.a);`
+      : `nwr["brand"~"^${re}",i](area.a);nwr["name"~"^${re}",i]["amenity"](area.a);nwr["name"~"^${re}",i]["shop"](area.a);`)
+    + `);out center tags;`;
   const els = await overpass(q);
   const seen = new Set(), out = [];
   for (const el of els) {
@@ -2251,7 +2276,13 @@ async function runBrand(brand, state, color, existing) {
   brandMsg(`Looking for every ${brand} in ${STATES[state]}\u2026 this can take up to a minute.`);
   let stores;
   try { stores = await fetchBrand(brand, state); }
-  catch { brandMsg(inClaude ? 'Store pins load at your GitHub Pages address.' : 'The store list isn\u2019t reachable right now. Try again in a moment.'); return null; }
+  catch (err) {
+    brandMsg(inClaude ? 'Store pins load at your GitHub Pages address.'
+      : err && err.kind === 'offline' ? 'Your phone looks offline, so the store list can\u2019t load. Try again when you have signal.'
+      : err && err.kind === 'query' ? `The store search for \u201c${brand}\u201d didn\u2019t work. Try the name as it appears on the sign.`
+      : 'The free store-list servers are busy right now. I tried three of them. Try again in a few minutes.');
+    return null;
+  }
   const set = existing || { id: 's' + Date.now().toString(36), brand, state, color, edits: {} };
   set.stores = stores; set.at = Date.now();
   if (!existing) brands.sets.push(set);
@@ -3565,7 +3596,6 @@ $('mapPill').onclick = mapsBox;
 if (curMap === 'at') enterAT(false); else if (curMap === 'sup') enterSup(); else if (curMap === 'trk') enterTrk(false);
 
 // ---------- nearby places from OpenStreetMap ----------
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const CATS = {
   gas: { label: 'Gas', q: 'nwr["amenity"="fuel"]', color: '#d93025' },
   food: { label: 'Food', q: 'nwr["amenity"~"^(restaurant|fast_food)$"]', color: '#e8710a' },
@@ -3593,9 +3623,8 @@ async function findNearby(cat) {
   const query = `[out:json][timeout:20];${c.q}(around:${radius},${at.lat.toFixed(5)},${at.lng.toFixed(5)});out center 60;`;
   let els = [];
   try {
-    const r = await fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-    if (!r.ok) throw new Error('http'); els = (await r.json()).elements || [];
-  } catch { if (seq === near.seq) nearMsg(inClaude ? 'Nearby places work at your GitHub Pages address.' : 'Nearby places aren\u2019t reachable right now. Try again in a moment.'); return; }
+    els = (await overpassJSON(query)).elements || [];
+  } catch { if (seq === near.seq) nearMsg(inClaude ? 'Nearby places work at your GitHub Pages address.' : 'The free map-data servers are busy right now. Try again in a few minutes.'); return; }
   if (seq !== near.seq) return;
   near.items = els.map(e => {
     const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon; if (lat == null) return null;
@@ -3762,7 +3791,7 @@ map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used insid
 openShared();
 // add-on layers that live in their own files (bridges.js: Low Clearance Bridges US) reach the map through this
 window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save,
-  openDialog, confirmBox, editLayer, get curMap() { return curMap; }, get mode() { return mode; } };
+  openDialog, confirmBox, editLayer, overpassJSON, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
 <script src="bridges.js"></script>
@@ -3776,5 +3805,6 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCl
 <script src="stop-cards.js"></script>
 <script src="planes.js"></script>
 <script src="ships.js"></script>
+<script src="backup.js"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
   const { map } = app;
   const store = app.store, toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
-  const KEY = 'myMapPlanes', EVERY = 12000, MIN_ZOOM = 7;
+  const KEY = 'myMapPlanes', EVERY = 12000, SLOW = 120000, MIN_ZOOM = 7;
   const SOURCES = [
     { name: 'adsb.lol', link: 'https://adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` },
     { name: 'adsb.fi', link: 'https://adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` }
@@ -31,28 +31,37 @@
     return Math.max(5, Math.min(250, Math.ceil(c.distanceTo(b.getNorthEast()) / 1852)));
   }
   async function get(i, c, nm) {
-    const r = await fetch(SOURCES[i].url(c.lat.toFixed(4), c.lng.toFixed(4), nm));
+    let r;
+    try { r = await fetch(SOURCES[i].url(c.lat.toFixed(4), c.lng.toFixed(4), nm)); }
+    catch (e) { e.blocked = true; throw e; }   // no answer the page may read: the feed refused this site (CORS) or there's no signal
     if (!r.ok) throw new Error('planes ' + r.status);
     const j = await r.json(); const ac = j && (j.ac || j.aircraft);
     if (!Array.isArray(ac)) throw new Error('bad planes');
     return ac;
   }
-  async function refresh() {
+  async function refresh(force) {
     if (!pl.on || pl.busy || document.visibilityState === 'hidden') return;
     if (map.getZoom() < MIN_ZOOM) { clearMarks(); updBtn('zoom in'); return; }
-    pl.busy = true;
+    // After a few failures in a row, only try every 2 minutes, so the feeds' daily limits aren't used up on refusals.
+    if (!force && pl.failed >= 3 && Date.now() - (pl.tried || 0) < SLOW) return;
+    pl.busy = true; pl.tried = Date.now();
     const c = map.getCenter(), nm = radiusNm(), bb = map.getBounds().pad(0.1);
-    let ac = null;
+    let ac = null, blocked = 0;
     for (let k = 0; k < SOURCES.length && !ac; k++) {
       const i = (pl.src + k) % SOURCES.length;
-      try { ac = await get(i, c, nm); if (i !== pl.src) { pl.src = i; setCredit(); } } catch { }
+      try { ac = await get(i, c, nm); if (i !== pl.src) { pl.src = i; setCredit(); } } catch (e) { if (e && e.blocked) blocked++; }
     }
     pl.busy = false;
     if (!pl.on) return;
     if (!ac) {
       pl.failed++;
-      if (pl.failed === 1) toast(app.inClaude ? 'Live planes work at your GitHub Pages address.' : 'Live planes couldn\u2019t load just now. Trying again shortly.', 3500);
-      updBtn('not loading'); return;
+      const offline = navigator.onLine === false, refused = !offline && blocked === SOURCES.length;
+      pl.why = offline ? 'offline' : refused ? 'blocked' : 'down';
+      if (pl.failed === 1) toast(app.inClaude ? 'Live planes work at your GitHub Pages address.'
+        : offline ? 'Live planes need a signal. Trying again when you\u2019re back online.'
+        : refused ? 'The free plane feeds aren\u2019t letting this map read them, so no planes can show. Ships and the rest of the map still work.'
+        : 'The free plane feeds aren\u2019t answering right now. Trying again every couple of minutes.', 6000);
+      updBtn(offline ? 'no signal' : refused ? 'feed blocked' : 'feed down'); return;
     }
     pl.failed = 0; pl.last = Date.now();
     const seen = new Set();
@@ -79,7 +88,7 @@
   }
   function setOn(on, say) {
     pl.on = on; store.set(KEY, on ? '1' : '0'); clearInterval(pl.timer); pl.timer = null; setCredit();
-    if (on) { pl.layer.addTo(map); refresh(); pl.timer = setInterval(refresh, EVERY); if (say && map.getZoom() < MIN_ZOOM) toast('Zoom in a bit to see planes', 2500); }
+    if (on) { pl.failed = 0; pl.layer.addTo(map); refresh(true); pl.timer = setInterval(refresh, EVERY); if (say && map.getZoom() < MIN_ZOOM) toast('Zoom in a bit to see planes', 2500); }
     else { clearMarks(); map.removeLayer(pl.layer); }
     updBtn();
     if (say) toast(on ? 'Live planes on, from adsb.lol' : 'Live planes off', 2000);

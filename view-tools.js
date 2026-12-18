@@ -312,6 +312,35 @@
   `;
   document.head.appendChild(css);
 
+  // ---- neon blue water on the street map ----
+  // An SVG filter finds the street map's light blue water (about #aad3df: bluer than it is red, and bright) and paints it a
+  // neon blue (it also has to be bluer than it is green, so sports pitches stay green), leaving land, roads and labels alone. Each mode gets its own starting colour, picked so that it comes out
+  // neon blue after that mode's own day or night colour change on the tile layer.
+  const WATER = { mtWaterA: '#00a8ff', mtWaterB: '#2da5f5', mtWaterC: '#0096ff' };
+  const wsvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  wsvg.setAttribute('aria-hidden', 'true'); wsvg.setAttribute('width', '0'); wsvg.setAttribute('height', '0');
+  wsvg.style.cssText = 'position:absolute; width:0; height:0; overflow:hidden;';
+  wsvg.innerHTML = '<defs>' + Object.entries(WATER).map(([id, c]) => `<filter id="${id}" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+    <feColorMatrix in="SourceGraphic" type="matrix" result="br" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -12 0 12 0 -1.4"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="gr" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 12 0 0 -8.9"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="bg" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -12 12 0 0.8"/>
+    <feComposite in="br" in2="gr" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="m1"/>
+    <feComposite in="m1" in2="bg" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="mask"/>
+    <feFlood flood-color="${c}" result="neon"/>
+    <feComposite in="neon" in2="mask" operator="in" result="water"/>
+    <feComposite in="water" in2="SourceGraphic" operator="in" result="wcut"/>
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="wcut"/></feMerge></filter>`).join('') + '</defs>';
+  document.body.appendChild(wsvg);
+  const wcss = document.createElement('style');
+  wcss.textContent = `
+  body:not(.base-satellite) .base-street { filter:url(#mtWaterA); }
+  body.hivis:not(.dark):not(.base-satellite) .base-street { filter:url(#mtWaterB); }
+  body.dark:not(.hivis):not(.base-satellite) .base-street { filter:url(#mtWaterC); }
+  body.dark.hivis:not(.base-satellite) .base-street { filter:url(#mtWaterA); }
+  body.mt-nowater .base-street { filter:none !important; }
+  `;
+  document.head.appendChild(wcss);
+
   // ---------- start ----------
   placeHiVis(); placeDriveBtn();
   setHiVis(store.get(HIVIS_KEY) !== '0', false);   // on unless switched off

@@ -130,13 +130,16 @@
   const css = document.createElement('style');
   css.textContent = `
   #liveLL { position:absolute; z-index:999; left:50%; transform:translateX(-50%); bottom:calc(124px + env(safe-area-inset-bottom));
+    width:max-content; max-width:calc(100vw - 16px); box-sizing:border-box;
     display:flex; align-items:stretch; background:var(--bg, #fff); color:var(--ink, #202124); border-radius:12px; box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); overflow:hidden; }
   #liveLL[hidden] { display:none; }
   #liveLL button { border:0; background:none; color:inherit; cursor:pointer; }
-  #liveLL .ll-nums { display:grid; grid-template-columns:auto auto; column-gap:10px; padding:5px 8px 4px; text-align:left; font:700 14px/1.25 ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric:tabular-nums; }
-  #liveLL .ll-src { grid-column:1 / -1; font:500 11px/1.3 system-ui, sans-serif; color:var(--muted, #5f6368); }
+  #liveLL .ll-nums { display:grid; grid-template-columns:auto auto; column-gap:10px; padding:5px 8px 4px; text-align:left; white-space:nowrap; min-width:0; font:700 14px/1.25 ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-variant-numeric:tabular-nums; }
+  #liveLL .ll-src { white-space:normal; grid-column:1 / -1; font:500 11px/1.3 system-ui, sans-serif; color:var(--muted, #5f6368); }
   #liveLL.centre .ll-nums { font-style:italic; }
-  #liveLL .ll-gps, #liveLL .ll-copy { width:38px; display:grid; place-items:center; }
+  #liveLL .ll-gps, #liveLL .ll-copy { width:38px; flex:none; display:grid; place-items:center; }
+  /* very narrow phones: put latitude above longitude so neither is cut off */
+  @media (max-width: 340px) { #liveLL .ll-nums { grid-template-columns:auto; } }
   #liveLL .ll-copy { border-left:1px solid var(--line, #dadce0); color:var(--muted, #5f6368); }
   #liveLL .ll-dot { width:12px; height:12px; border-radius:50%; background:#9aa0a6; box-shadow:0 0 0 3px rgba(154,160,166,.25); }
   #liveLL.live .ll-dot { background:#1a73e8; box-shadow:0 0 0 3px rgba(26,115,232,.25); animation:llpulse 2s infinite; }
