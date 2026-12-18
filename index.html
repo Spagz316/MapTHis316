@@ -3311,8 +3311,9 @@ function arriveUpd() {
   }
   el.innerHTML = h; el.hidden = false;
 }
-function hosWarn(c) {
-  const L = hos.lim, w = hos.warned, wm = L.warn * 60000; let msg = '';
+// What the hours clock would warn about now, if anything. Marks it in h.warned so each warning shows once.
+function hosAlertMsg(h, c) {
+  const L = h.lim, w = h.warned, wm = L.warn * 60000; let msg = '';
   if (c.sb === 0 && (w.b || w.B)) { w.b = w.B = false; }
   if (c.drvLeft <= 0 && !w.D) { w.D = w.d = true; msg = `You\u2019ve reached the ${hosHr(L.drive)} driving limit.`; }
   else if (c.drvLeft > 0 && c.drvLeft <= wm && !w.d) { w.d = true; msg = `Heads-up: about ${hosFmt(c.drvLeft)} of driving time left.`; }
@@ -3320,8 +3321,35 @@ function hosWarn(c) {
   else if (!msg && c.winLeft > 0 && c.winLeft <= wm && !w.w) { w.w = true; msg = `Heads-up: about ${hosFmt(c.winLeft)} left in your ${hosHr(L.win)} window.`; }
   if (!msg && c.st === 'drive' && c.brkLeft <= 0 && !w.B) { w.B = w.b = true; msg = `A ${L.brkMin}-minute break is due now.`; }
   else if (!msg && c.st === 'drive' && c.brkLeft > 0 && c.brkLeft <= wm && !w.b) { w.b = true; msg = `Heads-up: your ${L.brkMin}-minute break is due in ${hosFmt(c.brkLeft)}.`; }
+  return msg;
+}
+function hosWarn(c) {
+  const msg = hosAlertMsg(hos, c);
   if (msg) { toast(msg, 8000); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch { } hosSave(); }
   return msg;
+}
+// For the Android app with the screen off: the hours-clock warnings still to come in the next day, with their times,
+// so the phone can say them on time. Only while your shift is running on the trucking map.
+function hosPlan(now) {
+  now = now || +nowTime();
+  if (curMap !== 'trk' || !hosCalc(hos, now).active) return [];
+  const h = JSON.parse(JSON.stringify(hos)), out = [];
+  for (let t = now + HOS_M; t <= now + 24 * HOS_H && out.length < 12; t += HOS_M) {
+    const before = { ...h.warned }, c = hosCalc(h, t);
+    if (!c.active) break;
+    const msg = hosAlertMsg(h, c);
+    if (msg) {
+      const keys = Object.keys(h.warned).filter(k => h.warned[k] && !before[k]).join('');
+      out.push({ id: 'hos:' + keys + ':' + t, at: t, title: 'Hours of service', text: msg, say: msg.replace(/^Heads-up: /, '') });
+    }
+  }
+  return out;
+}
+// The phone already said these (ids from hosPlan): don't say them again when the map comes back.
+function hosMarkFired(ids) {
+  let n = 0;
+  (ids || []).forEach(id => { const m = /^hos:([dDwWbB]+):/.exec(id); if (m) m[1].split('').forEach(k => { if (!hos.warned[k]) { hos.warned[k] = true; n++; } }); });
+  if (n) hosSave();
 }
 function hosMeter(id, left, total, label, txt) {
   const el = $(id), pct = total > 0 ? Math.max(0, Math.min(100, 100 * left / total)) : 0, wm = hos.lim.warn * 60000;
@@ -3839,7 +3867,7 @@ map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used insid
 openShared();
 // add-on layers that live in their own files (bridges.js: Low Clearance Bridges US) reach the map through this
 window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
-  openDialog, confirmBox, editLayer, overpassJSON, get curMap() { return curMap; }, get mode() { return mode; } };
+  openDialog, confirmBox, editLayer, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
 <script src="saver.js"></script>

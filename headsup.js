@@ -28,7 +28,7 @@
   const MARGIN_IN = 3;            // same 3-inch margin as the clearance layer's red band
   const MIN_SPEED = 2.24;         // about 5 mph: slower than this there's no reliable direction
   const BOX_KM = 80, WEIGH_FRESH = 864e5, WEIGH_EDGE_KM = 30, OV_GAP = 5 * 60e3, BOXES = 8;
-  const BG_RADIUS = 150000, BG_CAP = 3000;
+  const BG_RADIUS = 400000, BG_CAP = 6000;   // what the phone watches with the screen off: about 250 miles around you
   const DEFAULT_H = 4.11;         // metres, the map's default 53 ft semi (13' 6")
 
   const s = {
