@@ -1,7 +1,7 @@
 // MapTHis316 add-on: breadcrumb trail.
 // A switch in the layers menu that can stay on. While it's on and the map is open, every place you drive is added to a
 // thin lasting line, so you can see where you've been and pick a different road next time. It shows on every map
-// (My map, New England trucking, Trip Log Itinerary and the rest).
+// (My map, New England Trucking, Trip Log Itinerary and the rest).
 // The trail is kept only on this phone (localStorage, key myMapCrumbTrail, so Back up / Restore includes it) and is never
 // sent anywhere. Points are thinned (about every 300 m on straight roads, closer on bends) and the oldest are dropped
 // past a limit, so the map stays quick. A web page can't use GPS while the phone is locked or the map is in the

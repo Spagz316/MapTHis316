@@ -1,7 +1,10 @@
-// MapTHis316 add-on: the Trip Log Itinerary map, the car-side counterpart to New England trucking.
+// MapTHis316 add-on: the Trip Log Itinerary map, the car-side counterpart to New England Trucking.
 // Start a trip, drive, stop it, and tag it business or personal with an optional note. Miles come from GPS. Totals by
 // month and year, and a CSV export through the phone's share sheet. Everything stays on this phone (localStorage) and
 // nothing is sent anywhere. It has no truck tools.
+// The New England Trucking map has it too (MJ, Dec 18: combine the two): a Start trip button in the trucking panel,
+// the live trip line on the map, and trips started there default to Business. Trips and totals open from the layers
+// menu (Trip planning > Trip Log). One log for both maps.
 (() => {
   const app = window.mapthis316;
   const openDialog = app.openDialog, confirmBox = app.confirmBox;
@@ -11,7 +14,7 @@
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const MI = 1609.344, KEY = 'myMapTrips', TAG_KEY = 'myMapTripTag';
-  const ID = 'trip', NAME = 'Trip Log Itinerary';
+  const ID = 'trip', TRK = 'trk', NAME = 'Trip Log Itinerary';
   const curMapNow = () => { return app.curMap || 'main'; };
   const mi = m => (m / MI).toFixed(1);
 
@@ -45,14 +48,14 @@
   // ---------- trips ----------
   function startTrip() {
     if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
-    db.active = { start: Date.now(), miles: 0, path: [], last: null, from: null, to: null }; save();
+    db.active = { start: Date.now(), miles: 0, path: [], last: null, from: null, to: null, map: curMapNow() }; save();
     watchOn(); render();
     toast('Trip started. Keep this page open while you drive.', 3500);
   }
   async function stopTrip() {
     const a = db.active; if (!a) return;
     watchOff();
-    const last = store.get(TAG_KEY) === 'business' ? 'business' : 'personal';
+    const last = a.map === TRK || store.get(TAG_KEY) === 'business' ? 'business' : 'personal';
     const r = typeof openDialog === 'function' ? await openDialog(`<h2>Save this trip</h2><p>${mi(a.miles)} mi, ${new Date(a.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} to now.</p>
       <label>This trip was</label><div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${last === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${last === 'personal' ? 'checked' : ''}> Personal</label></div>
       <label for="tlNote">Note (optional)</label><input type="text" id="tlNote" autocomplete="off" placeholder="e.g. client visit, Portland">
@@ -61,8 +64,8 @@
     if (r === 'discard') { if (typeof confirmBox !== 'function' || await confirmBox('Discard this trip?', 'Discard')) { db.active = null; save(); render(); toast('Trip discarded', 2000); } else { watchOn(); render(); } return; }
     const tagEl = document.querySelector('input[name="tlTag"]:checked'), tag = tagEl ? tagEl.value : last;
     const note = ((document.getElementById('tlNote') || {}).value || '').trim().slice(0, 200);
-    store.set(TAG_KEY, tag);
-    db.trips.unshift({ id: a.start, start: a.start, end: Date.now(), miles: a.miles, tag, note, from: a.from, to: a.to, path: a.path });
+    if (a.map !== TRK) store.set(TAG_KEY, tag);   // the trucking map always starts at Business; don't let it change the car default
+    db.trips.unshift({ id: a.start, start: a.start, end: Date.now(), miles: a.miles, tag, note, from: a.from, to: a.to, path: a.path, ...(a.map === TRK ? { map: TRK } : {}) });
     db.trips = db.trips.slice(0, 2000); db.active = null; save(); render();
     toast(`Saved: ${mi(db.trips[0].miles)} mi, ${tag}`, 2500);
   }
@@ -147,17 +150,30 @@
   L.DomEvent.disableClickPropagation(panel);
   panel.querySelector('#tlGo').addEventListener('click', () => db.active ? (t.watch == null ? (watchOn(), render(), toast('Trip resumed', 1800)) : stopTrip()) : startTrip());
   panel.querySelector('#tlList').addEventListener('click', listTrips);
+  // the same Start / Stop trip button, in the New England Trucking panel
+  const goTrk = document.createElement('button');
+  goTrk.type = 'button'; goTrk.id = 'tlGoTrk'; goTrk.hidden = true;
+  goTrk.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"></svg><span>Start trip</span>';
+  goTrk.addEventListener('click', () => panel.querySelector('#tlGo').click());
+  function placeTrk() {
+    const tp = document.getElementById('trkTools');
+    if (tp && !tp.contains(goTrk)) { const f = tp.querySelector('#ttFuel'); f ? f.before(goTrk) : tp.appendChild(goTrk); }
+  }
   function render() {
-    const on = curMapNow() === ID; panel.hidden = !on;
+    const cur = curMapNow(), on = cur === ID, trk = cur === TRK; panel.hidden = !on;
     const go = panel.querySelector('#tlGo'), a = db.active;
     go.querySelector('span').textContent = !a ? 'Start trip' : t.watch == null ? `Resume trip (${mi(a.miles)} mi)` : `Stop trip: ${mi(a.miles)} mi`;
     go.classList.toggle('live', !!a && t.watch != null); go.setAttribute('aria-pressed', !!a);
     go.querySelector('svg').innerHTML = a && t.watch != null ? '<circle cx="12" cy="12" r="9" fill="#d93025"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="#fff"/>' : '<circle cx="12" cy="12" r="9" fill="#1565c0"/><path d="M10 8l6 4-6 4Z" fill="#fff"/>';
-    if (on && a && a.path.length > 1) {
+    placeTrk(); goTrk.hidden = !trk;
+    goTrk.querySelector('span').textContent = go.querySelector('span').textContent;
+    goTrk.querySelector('svg').innerHTML = go.querySelector('svg').innerHTML;
+    goTrk.classList.toggle('live', go.classList.contains('live')); goTrk.setAttribute('aria-pressed', go.getAttribute('aria-pressed'));
+    if ((on || trk) && a && a.path.length > 1) {
       if (!t.line) t.line = L.polyline([], { color: '#1565c0', weight: 5, opacity: .9, interactive: false, pmIgnore: true, className: 'tl-path' });
       t.line.setLatLngs(a.path); if (!map.hasLayer(t.line)) t.line.addTo(map);
     } else if (t.line && map.hasLayer(t.line)) map.removeLayer(t.line);
-    if (!on && map.hasLayer(t.layer)) map.removeLayer(t.layer);
+    if (!on && !trk && map.hasLayer(t.layer)) map.removeLayer(t.layer);
   }
   let lastMap = null;
   setInterval(() => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; render(); } }, 1000);
@@ -171,7 +187,7 @@
   #tripTools[hidden] { display:none; }
   #tripTools .tt-h { margin:0 2px 2px; font:800 11px/1.2 system-ui, sans-serif; color:#1565c0; text-transform:uppercase; letter-spacing:.3px; }
   #tripTools button { display:flex; align-items:center; gap:6px; border:0; border-radius:9px; padding:6px 8px; background:transparent; color:inherit; font:600 13.5px/1.2 system-ui, sans-serif; text-align:left; cursor:pointer; }
-  #tripTools button.live { background:rgba(217,48,37,.12); font-weight:800; }
+  #tripTools button.live, #trkTools #tlGoTrk.live { background:rgba(217,48,37,.12); font-weight:800; }
   .tl-tags { display:flex; gap:16px; margin:4px 0 8px; } .tl-tags label { display:flex; align-items:center; gap:6px; font-weight:600; }
   .tl-list { display:flex; flex-direction:column; max-height:40vh; overflow:auto; }
   .tl-list button { text-align:left; border:0; border-bottom:1px solid var(--line, #dadce0); background:none; padding:7px 2px; font-size:14px; color:inherit; }
