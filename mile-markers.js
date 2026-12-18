@@ -4,6 +4,7 @@
 // where it starts in the state, lined up with the posted markers and mile-based exits OpenStreetMap has. Row:
 // [lat, lng, mile, interstate, 1 if a posted marker]. State outlines from the US Census Bureau. Nothing from Google. Off by default; remembered in myMapMileMarkers. On My map and the
 // New England Trucking Map. Every fifth mile from zoom 10, every mile from zoom 12. Tap one for the interstate, mile and state.
+// By day the trim, state outline and number are black; at night (map dark) they're white.
 (() => {
   const app = window.mapthis316;
   const menu = document.querySelector('.layers .lmenu');
@@ -89,9 +90,12 @@
   const css = document.createElement('style');
   css.textContent = `
   .mm-ic { background:none; border:0; }
-  .mm-sign { box-sizing:border-box; width:30px; height:42px; background:${GREEN}; border:2px solid #fff; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.5);
-    display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:3px 1px 2px; color:#fff; }
-  .mm-st { width:22px; height:17px; fill:#fff; }
+  .mm-sign { box-sizing:border-box; width:30px; height:42px; background:${GREEN}; border:2px solid #000; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.45);
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:3px 1px 2px; color:#000; }
+  .mm-st { width:22px; height:17px; fill:#000; }
+  /* MJ: black trim and numbers by day, white at night (when the map is dark) */
+  body.dark .mm-sign { border-color:#fff; color:#fff; box-shadow:0 1px 3px rgba(0,0,0,.6); }
+  body.dark .mm-st { fill:#fff; }
   .mm-cd { font:800 10px/17px system-ui, sans-serif; }
   .mm-n { font:800 13px/1 system-ui, sans-serif; letter-spacing:-.3px; }
   .mm-long .mm-n { font-size:10.5px; }`;
