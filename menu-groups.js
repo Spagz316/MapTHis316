@@ -14,7 +14,7 @@
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'crumbsBtn', 'crumbsSetBtn', 'liveLLBtn', 'ctrBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
     { id: 'traffic', name: 'Traffic and weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
-    { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn'] },
+    { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'geofBtn', 'wikiBtn', 'radioBtn'] },
     { id: 'lines', name: 'Lines and areas', ids: ['bndBtn', 'gridBtn', 'railBtn', 'powerBtn', 'grnBtn', 'areaBtn', 'waterBtn'] },
     { id: 'live', name: 'Live planes and ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn'] },
     { id: 'more', name: 'More', ids: [] }];

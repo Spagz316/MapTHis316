@@ -12,7 +12,7 @@
   const NAMES = {   // what the main stored items hold, in plain words, for the restore summary
     myMap: 'My map pins and shapes', myMapPinGroups: 'Place groups', myMapIfta: 'IFTA state miles log',
     myMapStops: 'Shipper and receiver stop cards', myMapTrips: 'Trip log', myMapBrands: 'Store pins', myMapHos: 'Driving hours', myMapOdometer: 'Weekly, monthly and yearly miles',
-    myMapCrumbTrail: 'Breadcrumb trail'
+    myMapCrumbTrail: 'Breadcrumb trail', myMapPlaces: 'Geofence places', myMapPlaceVisits: 'Place visits'
   };
   const MAPS = { at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England trucking', trip: 'Trip Log Itinerary' };
 
