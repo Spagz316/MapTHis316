@@ -1,0 +1,25 @@
+name: Build Appalachian Trail line
+on:
+  push:
+    branches: [at-data-build]
+    paths: [tools/build-at-trail.mjs, .github/workflows/at-data.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build at-trail.json from OpenStreetMap
+        run: node tools/build-at-trail.mjs at-trail.json
+      - name: Save it on this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add at-trail.json
+          git commit -m "Appalachian Trail line from OpenStreetMap" || exit 0
+          git push origin HEAD:at-data-build
