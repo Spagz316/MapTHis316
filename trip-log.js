@@ -1,0 +1,189 @@
+// MapTHis316 add-on: the Trip Log Itinerary map, the car-side counterpart to New England trucking.
+// Start a trip, drive, stop it, and tag it business or personal with an optional note. Miles come from GPS. Totals by
+// month and year, and a CSV export through the phone's share sheet. Everything stays on this phone (localStorage) and
+// nothing is sent anywhere. It has no truck tools.
+(() => {
+  const app = window.mapthis316;
+  const openDialog = app.openDialog, confirmBox = app.confirmBox;
+  if (!app || !app.map || !window.L) return;
+  const { map } = app;
+  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const toast = app.toast || (() => { });
+  const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
+  const MI = 1609.344, KEY = 'myMapTrips', TAG_KEY = 'myMapTripTag';
+  const ID = 'trip', NAME = 'Trip Log Itinerary';
+  const curMapNow = () => { return app.curMap || 'main'; };
+  const mi = m => (m / MI).toFixed(1);
+
+  const db = (() => { try { const o = JSON.parse(store.get(KEY) || 'null'); if (o && Array.isArray(o.trips)) return o; } catch { } return { active: null, trips: [] }; })();
+  const save = () => store.set(KEY, JSON.stringify(db));
+  const t = { watch: null, layer: L.layerGroup(), line: null };
+
+  // ---------- GPS ----------
+  function onFix(pos) {
+    const a = db.active; if (!a) return;
+    const c = pos.coords, now = pos.timestamp || Date.now();
+    if (c.accuracy && c.accuracy > 100) return;
+    const ll = [+c.latitude.toFixed(6), +c.longitude.toFixed(6)];
+    if (!a.from) a.from = ll;
+    const L0 = a.last;
+    if (!L0) { a.last = { ll, t: now }; a.path.push(ll); save(); render(); return; }
+    const d = map.distance(L0.ll, ll), dt = Math.max(0.001, (now - L0.t) / 1000);
+    if (d < 25) return;                                    // ignore GPS wobble while stopped
+    if (d / dt > 60) { a.last = { ll, t: now }; save(); return; }   // over about 130 mph means a bad fix: skip it
+    if (!(dt > 600 && d > 5 * MI)) a.miles += d;             // a long gap with a big jump isn't counted
+    a.last = { ll, t: now }; a.to = ll;
+    if (map.distance(a.path[a.path.length - 1] || ll, ll) >= 50) { a.path.push(ll); if (a.path.length > 4000) a.path = a.path.filter((_, i) => i % 2 === 0); }
+    save(); render();
+  }
+  function watchOn() {
+    if (t.watch != null || !navigator.geolocation) return;
+    try { t.watch = navigator.geolocation.watchPosition(onFix, e => { if (e && e.code === 1) { watchOff(); toast('Location isn\u2019t allowed, so the trip can\u2019t count miles', 4000); render(); } }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 }); } catch { t.watch = null; }
+  }
+  function watchOff() { if (t.watch != null) { try { navigator.geolocation.clearWatch(t.watch); } catch { } } t.watch = null; }
+
+  // ---------- trips ----------
+  function startTrip() {
+    if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
+    db.active = { start: Date.now(), miles: 0, path: [], last: null, from: null, to: null }; save();
+    watchOn(); render();
+    toast('Trip started. Keep this page open while you drive.', 3500);
+  }
+  async function stopTrip() {
+    const a = db.active; if (!a) return;
+    watchOff();
+    const last = store.get(TAG_KEY) === 'business' ? 'business' : 'personal';
+    const r = typeof openDialog === 'function' ? await openDialog(`<h2>Save this trip</h2><p>${mi(a.miles)} mi, ${new Date(a.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} to now.</p>
+      <label>This trip was</label><div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${last === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${last === 'personal' ? 'checked' : ''}> Personal</label></div>
+      <label for="tlNote">Note (optional)</label><input type="text" id="tlNote" autocomplete="off" placeholder="e.g. client visit, Portland">
+      <div class="row"><button value="discard" class="bad">Discard</button><button value="keep">Keep driving</button><button value="save" class="go">Save trip</button></div>`) : 'save';
+    if (r === 'keep' || r === '' || r == null) { watchOn(); render(); return; }
+    if (r === 'discard') { if (typeof confirmBox !== 'function' || await confirmBox('Discard this trip?', 'Discard')) { db.active = null; save(); render(); toast('Trip discarded', 2000); } else { watchOn(); render(); } return; }
+    const tagEl = document.querySelector('input[name="tlTag"]:checked'), tag = tagEl ? tagEl.value : last;
+    const note = ((document.getElementById('tlNote') || {}).value || '').trim().slice(0, 200);
+    store.set(TAG_KEY, tag);
+    db.trips.unshift({ id: a.start, start: a.start, end: Date.now(), miles: a.miles, tag, note, from: a.from, to: a.to, path: a.path });
+    db.trips = db.trips.slice(0, 2000); db.active = null; save(); render();
+    toast(`Saved: ${mi(db.trips[0].miles)} mi, ${tag}`, 2500);
+  }
+  const ym = (ts, year) => { const d = new Date(ts); return year ? String(d.getFullYear()) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+  const monthName = k => { const [y, m] = k.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString([], { month: 'long', year: 'numeric' }); };
+  function totals(year) {
+    const o = {};
+    db.trips.forEach(tr => { const k = ym(tr.start, year); o[k] = o[k] || { business: 0, personal: 0, n: 0 }; o[k][tr.tag] += tr.miles; o[k].n++; });
+    return Object.entries(o).sort((a, b) => b[0].localeCompare(a[0]));
+  }
+  const totTable = (rows, cap, year) => rows.length ? `<table class="ifta"><caption>${cap}</caption><tr><th>${year ? 'Year' : 'Month'}</th><th>Business</th><th>Personal</th></tr>${rows.map(([k, v]) => `<tr><td>${year ? k : esc(monthName(k))}</td><td>${mi(v.business)}</td><td>${mi(v.personal)}</td></tr>`).join('')}</table>` : '';
+  function csv() {
+    const q = s => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
+    const ll = p => p ? `${p[0].toFixed(5)} ${p[1].toFixed(5)}` : '';
+    const rows = ['Date,Start time,End time,Miles,Purpose,Note,Start (lat lng),End (lat lng)'];
+    [...db.trips].sort((a, b) => a.start - b.start).forEach(tr => {
+      const s = new Date(tr.start), e = new Date(tr.end);
+      rows.push([s.toLocaleDateString('en-CA'), s.toTimeString().slice(0, 5), e.toTimeString().slice(0, 5), mi(tr.miles), tr.tag === 'business' ? 'Business' : 'Personal', q(tr.note), ll(tr.from), ll(tr.to)].join(','));
+    });
+    rows.push('', 'Monthly totals', 'Month,Business miles,Personal miles,Trips');
+    totals(false).forEach(([k, v]) => rows.push(`${k},${mi(v.business)},${mi(v.personal)},${v.n}`));
+    rows.push('', 'Yearly totals', 'Year,Business miles,Personal miles,Trips');
+    totals(true).forEach(([k, v]) => rows.push(`${k},${mi(v.business)},${mi(v.personal)},${v.n}`));
+    rows.push('', 'GPS estimates from MapTHis316 Trip Log Itinerary. Check against your odometer before using them for taxes or reimbursement.');
+    return rows.join('\n');
+  }
+  async function exportCsv() {
+    if (!db.trips.length) { toast('No trips saved yet', 2000); return; }
+    const text = csv(), name = `trip-log-${new Date().toISOString().slice(0, 10)}.csv`;
+    try {
+      const file = new File([text], name, { type: 'text/csv' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Trip log' }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      toast('Trip log saved as ' + name, 3000);
+    } catch { if (app.copyText) app.copyText(text, 'Trip log copied as CSV'); }
+  }
+  async function editTrip(tr) {
+    const r = await openDialog(`<h2>Trip on ${esc(new Date(tr.start).toLocaleDateString([], { dateStyle: 'medium' }))}</h2><p>${mi(tr.miles)} mi, ${esc(new Date(tr.start).toLocaleTimeString([], { timeStyle: 'short' }))} to ${esc(new Date(tr.end).toLocaleTimeString([], { timeStyle: 'short' }))}</p>
+      <div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${tr.tag === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${tr.tag === 'personal' ? 'checked' : ''}> Personal</label></div>
+      <label for="tlNote">Note</label><input type="text" id="tlNote" autocomplete="off" value="${esc(tr.note || '')}">
+      <div class="row"><button value="del" class="bad">Delete</button><button value="show">Show on map</button><button value="ok" class="go">Save</button></div>`);
+    if (r === 'ok') { const tg = document.querySelector('input[name="tlTag"]:checked'); tr.tag = tg ? tg.value : tr.tag; tr.note = ((document.getElementById('tlNote') || {}).value || '').trim().slice(0, 200); save(); }
+    else if (r === 'del') { if (typeof confirmBox !== 'function' || await confirmBox('Delete this trip?', 'Delete')) { db.trips = db.trips.filter(x => x !== tr); save(); toast('Trip deleted', 2000); } }
+    else if (r === 'show') { showTrip(tr); return false; }
+    return true;
+  }
+  function showTrip(tr) {
+    t.layer.clearLayers();
+    if (tr.path && tr.path.length > 1) { const l = L.polyline(tr.path, { color: '#1565c0', weight: 5, opacity: .9, interactive: false, pmIgnore: true, className: 'tl-path' }).addTo(t.layer); map.fitBounds(l.getBounds(), { padding: [30, 30] }); }
+    else if (tr.from) map.setView(tr.from, 13);
+    if (tr.from) L.circleMarker(tr.from, { radius: 6, color: '#000', weight: 2, fillColor: '#00c853', fillOpacity: 1, interactive: false, pmIgnore: true }).addTo(t.layer);
+    if (tr.to) L.circleMarker(tr.to, { radius: 6, color: '#000', weight: 2, fillColor: '#d93025', fillOpacity: 1, interactive: false, pmIgnore: true }).addTo(t.layer);
+    if (!map.hasLayer(t.layer)) t.layer.addTo(map);
+  }
+  async function listTrips() {
+    if (typeof openDialog !== 'function') return;
+    for (;;) {
+      const recent = db.trips.slice(0, 30);
+      const r = await openDialog(`<h2>${NAME}</h2>
+        ${db.trips.length ? '' : '<p>No trips saved yet. Tap Start trip when you set off.</p>'}
+        ${totTable(totals(false).slice(0, 12), 'By month', false)}${totTable(totals(true), 'By year', true)}
+        ${recent.length ? `<p class="gh"><b>Recent trips</b></p><div class="tl-list">${recent.map((tr, i) => `<button type="button" value="t${i}"><b>${esc(new Date(tr.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</b> \u00b7 ${mi(tr.miles)} mi \u00b7 <span class="tl-${tr.tag}">${tr.tag === 'business' ? 'Business' : 'Personal'}</span>${tr.note ? ' \u00b7 ' + esc(tr.note) : ''}</button>`).join('')}</div>` : ''}
+        <p class="hint">Miles are GPS estimates, so check them against your odometer. Trips stay on this phone and aren\u2019t sent anywhere.</p>
+        <div class="row"><button value="csv">Export CSV</button><button value="close" class="go">Done</button></div>`,
+        () => { document.querySelectorAll('.tl-list button').forEach(b => b.onclick = () => { const d = document.getElementById('dlg'); d && d.close(b.value); }); });
+      if (r && r[0] === 't' && db.trips[+r.slice(1)]) { const again = await editTrip(db.trips[+r.slice(1)]); if (again) continue; break; }
+      if (r === 'csv') await exportCsv();
+      break;
+    }
+  }
+
+  // ---------- panel ----------
+  const panel = document.createElement('div');
+  panel.id = 'tripTools'; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', NAME); panel.hidden = true;
+  panel.innerHTML = `<p class="tt-h">${NAME}</p>
+    <button type="button" id="tlGo"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#1565c0"/><path d="M10 8l6 4-6 4Z" fill="#fff"/></svg><span>Start trip</span></button>
+    <button type="button" id="tlList"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#1565c0" stroke-width="1.8"/></svg><span>Trips and totals</span></button>`;
+  document.body.appendChild(panel);
+  L.DomEvent.disableClickPropagation(panel);
+  panel.querySelector('#tlGo').addEventListener('click', () => db.active ? (t.watch == null ? (watchOn(), render(), toast('Trip resumed', 1800)) : stopTrip()) : startTrip());
+  panel.querySelector('#tlList').addEventListener('click', listTrips);
+  function render() {
+    const on = curMapNow() === ID; panel.hidden = !on;
+    const go = panel.querySelector('#tlGo'), a = db.active;
+    go.querySelector('span').textContent = !a ? 'Start trip' : t.watch == null ? `Resume trip (${mi(a.miles)} mi)` : `Stop trip: ${mi(a.miles)} mi`;
+    go.classList.toggle('live', !!a && t.watch != null); go.setAttribute('aria-pressed', !!a);
+    go.querySelector('svg').innerHTML = a && t.watch != null ? '<circle cx="12" cy="12" r="9" fill="#d93025"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="#fff"/>' : '<circle cx="12" cy="12" r="9" fill="#1565c0"/><path d="M10 8l6 4-6 4Z" fill="#fff"/>';
+    if (on && a && a.path.length > 1) {
+      if (!t.line) t.line = L.polyline([], { color: '#1565c0', weight: 5, opacity: .9, interactive: false, pmIgnore: true, className: 'tl-path' });
+      t.line.setLatLngs(a.path); if (!map.hasLayer(t.line)) t.line.addTo(map);
+    } else if (t.line && map.hasLayer(t.line)) map.removeLayer(t.line);
+    if (!on && map.hasLayer(t.layer)) map.removeLayer(t.layer);
+  }
+  let lastMap = null;
+  setInterval(() => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; render(); } }, 1000);
+  // a trip left running keeps counting after a reload only if the phone already allows location; otherwise tap Resume
+  if (db.active) { db.active.last = null; (async () => { try { if (navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); } catch { } render(); })(); }
+
+  const css = document.createElement('style');
+  css.textContent = `
+  #tripTools { position:absolute; z-index:999; left:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:4px; padding:6px;
+    border-radius:14px; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); max-width:200px; }
+  #tripTools[hidden] { display:none; }
+  #tripTools .tt-h { margin:0 2px 2px; font:800 11px/1.2 system-ui, sans-serif; color:#1565c0; text-transform:uppercase; letter-spacing:.3px; }
+  #tripTools button { display:flex; align-items:center; gap:6px; border:0; border-radius:9px; padding:6px 8px; background:transparent; color:inherit; font:600 13.5px/1.2 system-ui, sans-serif; text-align:left; cursor:pointer; }
+  #tripTools button.live { background:rgba(217,48,37,.12); font-weight:800; }
+  .tl-tags { display:flex; gap:16px; margin:4px 0 8px; } .tl-tags label { display:flex; align-items:center; gap:6px; font-weight:600; }
+  .tl-list { display:flex; flex-direction:column; max-height:40vh; overflow:auto; }
+  .tl-list button { text-align:left; border:0; border-bottom:1px solid var(--line, #dadce0); background:none; padding:7px 2px; font-size:14px; color:inherit; }
+  .tl-business { color:#1565c0; font-weight:700; } .tl-personal { color:#2e7d32; font-weight:700; }
+  body.hivis #tripTools { border:2px solid #000; background:#fff; color:#000; }
+  body.dark.hivis #tripTools { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #tripTools .tt-h { color:#82b1ff; }
+  body.dark.hivis path.tl-path { stroke:#00e5ff; }
+  body.dark .tl-business { color:#82b1ff; } body.dark .tl-personal { color:#69f0ae; }
+  body.dark .tl-list button { border-bottom-color:#3c4043; }
+  `;
+  document.head.appendChild(css);
+  render();
+  app.tripLog = { db, startTrip, stopTrip, onFix, csv, totals, render, listTrips, exportCsv };
+})();

@@ -1,0 +1,324 @@
+// MapTHis316 add-on: steep downhill warnings and a speedometer with the speed limit.
+// No keys: elevation comes from Open-Meteo (Copernicus 90 m terrain model) and speed limits from OpenStreetMap
+// via the Overpass API.
+//
+// Steep downhills: when you pick a route, its height is looked up about every 200 m and long downhill stretches
+// are marked on the map and listed in the directions panel. While GPS is on, a banner warns you about 2 miles
+// before each one. The terrain model is coarse: short steep pitches can be missed, and a bridge high over a
+// valley can look like a dip. Signs on the road always win.
+// Speedometer: GPS speed in mph, with the posted limit of the nearest road from OpenStreetMap where it's listed.
+(() => {
+  const app = window.mapthis316;
+  if (!app || !app.map || !window.L) return;
+  const { map } = app;
+  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const toast = app.toast || (() => { });
+  const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
+  const GRADE_KEY = 'myMapGrades', SPEED_KEY = 'myMapSpeedo';
+  const ELEV_URL = 'https://api.open-meteo.com/v1/elevation';
+  const OVERPASS = 'https://overpass-api.de/api/interpreter';
+  const MI = 1609.344, MPH = 2.236936;
+  // a downhill counts when it drops at least 4% on average over a mile or more, or 6% over 0.4 mile or more
+  const RULES = [{ grade: 0.04, len: 1 * MI }, { grade: 0.06, len: 0.4 * MI }];
+  const WARN_AHEAD = 2 * MI;
+
+  const gr = { on: store.get(GRADE_KEY) !== '0', route: null, cum: null, hills: [], layer: L.layerGroup(), seq: 0, warned: new Set(), banner: null };
+  const sp = { on: store.get(SPEED_KEY) !== '0', limit: null, hgv: null, road: '', qAt: 0, qLL: null, busy: false, lastFix: null, fixAt: 0, watch: null, speed: null };
+
+  // ---------- shared GPS (only starts without a tap when the phone already allows location) ----------
+  function onFix(pos) {
+    const c = pos.coords, ll = L.latLng(c.latitude, c.longitude);
+    let v = typeof c.speed === 'number' && !isNaN(c.speed) ? c.speed : null;
+    if (v == null && sp.lastFix && pos.timestamp && sp.fixAt) { const dt = (pos.timestamp - sp.fixAt) / 1000; if (dt > 0.5 && dt < 10) v = map.distance(sp.lastFix, ll) / dt; }
+    sp.lastFix = ll; sp.fixAt = pos.timestamp || Date.now(); sp.speed = v;
+    renderSpeed(); limitFor(ll); checkAhead(ll);
+  }
+  function startGps() {
+    if (!navigator.geolocation || sp.watch != null) return;
+    try { sp.watch = navigator.geolocation.watchPosition(onFix, e => { if (e && e.code === 1) { stopGps(); renderSpeed(); } }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }); } catch { sp.watch = null; }
+  }
+  function stopGps() { if (sp.watch != null) { try { navigator.geolocation.clearWatch(sp.watch); } catch { } } sp.watch = null; }
+  const needGps = () => sp.on || (gr.on && gr.hills.length);
+  async function gpsIfAllowed() {
+    if (!needGps()) { stopGps(); return; }
+    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') startGps(); } catch { }
+  }
+  map.on('locationfound', e => onFix({ coords: { latitude: e.latlng.lat, longitude: e.latlng.lng, speed: e.speed, accuracy: e.accuracy }, timestamp: Date.now() }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { sp.resume = sp.watch != null; stopGps(); }
+    else if (sp.resume) { sp.resume = false; startGps(); }
+  });
+
+  // ---------- steep downhills along the picked route ----------
+  function cumDist(pts) { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + pts[i - 1].distanceTo(pts[i])); return c; }
+  // points about every `step` metres along the line (at most `max`), each with its index on the route
+  function sample(pts, cum, step, max) {
+    const total = cum[cum.length - 1]; step = Math.max(step, total / max);
+    const out = []; let j = 0;
+    for (let d = 0; d <= total; d += step) {
+      while (j < cum.length - 2 && cum[j + 1] < d) j++;
+      const seg = cum[j + 1] - cum[j] || 1, t = Math.min(1, Math.max(0, (d - cum[j]) / seg));
+      out.push({ ll: L.latLng(pts[j].lat + (pts[j + 1].lat - pts[j].lat) * t, pts[j].lng + (pts[j + 1].lng - pts[j].lng) * t), d, i: j });
+    }
+    return out;
+  }
+  async function heights(samples) {
+    const out = [];
+    for (let k = 0; k < samples.length; k += 100) {
+      const part = samples.slice(k, k + 100);
+      const r = await fetch(`${ELEV_URL}?latitude=${part.map(s => s.ll.lat.toFixed(5)).join(',')}&longitude=${part.map(s => s.ll.lng.toFixed(5)).join(',')}`);
+      if (!r.ok) throw new Error('elevation ' + r.status);
+      const j = await r.json(); if (!j || !Array.isArray(j.elevation) || j.elevation.length !== part.length) throw new Error('bad elevation');
+      out.push(...j.elevation);
+    }
+    return out;
+  }
+  // find long downhill stretches; heights are smoothed first so single odd points (bridges, cuttings) count less
+  function findHills(s, h) {
+    const z = h.map((_, i) => { const w = h.slice(Math.max(0, i - 1), i + 2).sort((a, b) => a - b); return w[Math.floor(w.length / 2)]; });
+    const hills = [];
+    let i = 0;
+    while (i < z.length - 1) {
+      if (z[i + 1] >= z[i]) { i++; continue; }
+      // walk downhill, allowing small rises (under 6 m) before the stretch ends
+      let j = i, low = i;
+      while (j < z.length - 1 && z[j + 1] <= z[low] + 6) { j++; if (z[j] < z[low]) low = j; }
+      const len = s[low].d - s[i].d, drop = z[i] - z[low];
+      if (len > 0) {
+        const g = drop / len;
+        if (RULES.some(r => g >= r.grade && len >= r.len)) {
+          // steepest 0.25 mile inside the stretch
+          let steep = g;
+          for (let a = i; a < low; a++) for (let b = a + 1; b <= low; b++) { const L2 = s[b].d - s[a].d; if (L2 >= 400) { steep = Math.max(steep, (z[a] - z[b]) / L2); break; } }
+          hills.push({ from: s[i], to: s[low], len, drop, grade: g, steep });
+        }
+      }
+      i = Math.max(low, i + 1);
+    }
+    return hills;
+  }
+  const pct = g => `${Math.round(g * 100)}%`;
+  const miles = m => (m / MI).toFixed(m < 10 * MI ? 1 : 0);
+  function drawHills() {
+    gr.layer.clearLayers();
+    if (!gr.on) return;
+    gr.hills.forEach(hl => {
+      const seg = gr.route.slice(hl.from.i, hl.to.i + 2);
+      if (seg.length > 1) {
+        L.polyline(seg, { color: '#000', weight: 12, opacity: .55, interactive: false, pmIgnore: true, className: 'gd-case' }).addTo(gr.layer);
+        L.polyline(seg, { color: '#ffd600', weight: 6, opacity: 1, dashArray: '10 8', interactive: false, pmIgnore: true, className: 'gd-line' }).addTo(gr.layer);
+      }
+      L.marker(hl.from.ll, { icon: L.divIcon({ className: '', iconSize: [64, 24], iconAnchor: [32, 26], html: `<span class="gdtag">\u2198 ${pct(hl.grade)}</span>` }), pmIgnore: true, keyboard: false, zIndexOffset: 500,
+        title: `Steep downhill: ${miles(hl.len)} mi at ${pct(hl.grade)}` })
+        .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b>Steep downhill</b><p>${miles(hl.len)} mi at about ${pct(hl.grade)} down, dropping ${Math.round(hl.drop * 3.28084).toLocaleString()} ft${hl.steep > hl.grade + 0.01 ? `, steepest part about ${pct(hl.steep)}` : ''}. Starts at mile ${miles(hl.from.d)} of the route.</p><p class="n">Worked out from a terrain model, so it\u2019s approximate. Posted signs always win.</p>`; return d; })
+        .addTo(gr.layer);
+    });
+    if (!map.hasLayer(gr.layer)) gr.layer.addTo(map);
+  }
+  function renderList(msg) {
+    const box = document.getElementById('gradeBox'); if (!box) return;
+    box.hidden = !gr.on || !gr.route;
+    const p = box.querySelector('.msg'), ol = box.querySelector('ol');
+    if (msg != null) { p.textContent = msg; p.hidden = !msg; ol.innerHTML = ''; return; }
+    if (!gr.hills.length) { p.textContent = 'No long steep downhills found on this route.'; p.hidden = false; ol.innerHTML = ''; return; }
+    p.textContent = `${gr.hills.length === 1 ? 'One steep downhill' : gr.hills.length + ' steep downhills'} on this route. Approximate, from a terrain model.`; p.hidden = false;
+    ol.innerHTML = gr.hills.map((hl, k) => `<li><button type="button" data-h="${k}"><b>Mile ${miles(hl.from.d)}</b> \u00b7 ${miles(hl.len)} mi at ${pct(hl.grade)} down${hl.steep > hl.grade + 0.01 ? ` (steepest ${pct(hl.steep)})` : ''}</button></li>`).join('');
+  }
+  async function newRoute(latlngs) {
+    const seq = ++gr.seq;
+    gr.route = latlngs.map(p => L.latLng(p)); gr.cum = cumDist(gr.route); gr.hills = []; gr.warned.clear(); hideBanner();
+    drawHills();
+    if (!gr.on || gr.route.length < 2) { renderList(); return; }
+    renderList('Checking this route for steep downhills\u2026');
+    try {
+      const s = sample(gr.route, gr.cum, 200, 1500);
+      const h = await heights(s);
+      if (seq !== gr.seq) return;
+      gr.hills = findHills(s, h);
+      drawHills(); renderList(); gpsIfAllowed();
+    } catch {
+      if (seq !== gr.seq) return;
+      renderList(app.inClaude ? 'Steep downhill warnings work at your GitHub Pages address.' : 'Couldn\u2019t check this route for steep downhills just now.');
+    }
+  }
+  function clearRoute() { gr.seq++; gr.route = null; gr.hills = []; gr.layer.clearLayers(); hideBanner(); renderList(); }
+  // the picked route line is drawn with the class mt-rt-sel (see drawRoutes in index.html)
+  map.on('layeradd', e => {
+    const l = e.layer;
+    if (l instanceof L.Polyline && l.options && /\bmt-rt-sel\b/.test(l.options.className || '')) {
+      const ll = l.getLatLngs(); const flat = Array.isArray(ll[0]) ? ll.flat() : ll;
+      if (!gr.route || flat.length !== gr.route.length || !flat[0].equals(gr.route[0]) || !flat[flat.length - 1].equals(gr.route[gr.route.length - 1])) newRoute(flat);
+    }
+  });
+  map.on('layerremove', e => {
+    const l = e.layer;
+    if (l instanceof L.Polyline && l.options && /\bmt-rt-sel\b/.test(l.options.className || '')) setTimeout(() => {
+      let still = false; map.eachLayer(x => { if (x instanceof L.Polyline && /\bmt-rt-sel\b/.test((x.options && x.options.className) || '')) still = true; });
+      if (!still) clearRoute();
+    }, 0);
+  });
+
+  // heads-up while driving
+  function nearestIndex(ll) {
+    let best = 0, bd = Infinity;
+    const step = Math.max(1, Math.floor(gr.route.length / 4000));
+    for (let i = 0; i < gr.route.length; i += step) { const d = gr.route[i].distanceTo(ll); if (d < bd) { bd = d; best = i; } }
+    return { i: best, off: bd };
+  }
+  function checkAhead(ll) {
+    if (!gr.on || !gr.route || !gr.hills.length) { hideBanner(); return; }
+    const { i, off } = nearestIndex(ll);
+    if (off > 300) { hideBanner(); return; }   // not on the route
+    const here = gr.cum[i];
+    const next = gr.hills.find(hl => gr.cum[hl.from.i] >= here - 50 && gr.cum[hl.from.i] - here <= WARN_AHEAD);
+    const inside = gr.hills.find(hl => here > gr.cum[hl.from.i] && here < gr.cum[Math.min(hl.to.i + 1, gr.cum.length - 1)]);
+    if (inside) { showBanner(`On a steep downhill: about ${pct(inside.grade)} for ${miles(gr.cum[Math.min(inside.to.i + 1, gr.cum.length - 1)] - here)} more mi`); return; }
+    if (!next) { hideBanner(); return; }
+    const away = Math.max(0, gr.cum[next.from.i] - here);
+    showBanner(`Steep downhill in ${miles(away)} mi: ${miles(next.len)} mi at ${pct(next.grade)}`);
+    const k = gr.hills.indexOf(next);
+    if (!gr.warned.has(k)) { gr.warned.add(k); toast(`Steep downhill ahead: ${miles(next.len)} mi at ${pct(next.grade)}. Gear down before the top.`, 5000); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch { } }
+  }
+  function showBanner(text) {
+    if (!gr.banner) { gr.banner = document.createElement('div'); gr.banner.id = 'gradeBanner'; gr.banner.setAttribute('role', 'status'); document.body.appendChild(gr.banner); }
+    gr.banner.textContent = '\u2198 ' + text; gr.banner.hidden = false;
+  }
+  function hideBanner() { if (gr.banner) gr.banner.hidden = true; }
+
+  // the list in the directions panel
+  function placeGradeBox() {
+    const after = document.getElementById('rchkBox'); if (!after || document.getElementById('gradeBox')) return;
+    const box = document.createElement('div'); box.id = 'gradeBox'; box.hidden = true;
+    box.innerHTML = '<p class="gh">Steep downhills</p><p class="msg" hidden></p><ol></ol>';
+    after.parentNode.insertBefore(box, after.nextSibling);
+    box.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; const hl = gr.hills[+b.dataset.h]; if (hl) map.setView(hl.from.ll, Math.max(map.getZoom(), 14)); });
+  }
+
+  // ---------- speedometer ----------
+  const speedo = document.createElement('button');
+  speedo.type = 'button'; speedo.id = 'speedo'; speedo.title = 'Speed and speed limit';
+  speedo.innerHTML = '<span class="sp-now"><b>--</b><small>mph</small></span><span class="sp-lim" hidden><small>SPEED<br>LIMIT</small><b></b><i class="sp-hgv" hidden></i></span>';
+  document.body.appendChild(speedo);
+  L.DomEvent.disableClickPropagation(speedo);
+  speedo.addEventListener('click', () => {
+    if (sp.watch == null) { if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; } startGps(); toast('Speedometer: using GPS', 1800); return; }
+    toast(sp.limit != null ? `Posted limit ${sp.limit} mph${sp.road ? ' on ' + sp.road : ''}, from OpenStreetMap. Signs always win.${sp.hgv != null ? ` Trucks: ${sp.hgv} mph.` : ''}` : 'No speed limit listed in OpenStreetMap for this road.', 3800);
+  });
+  function parseMax(v) {
+    if (!v) return null;
+    v = String(v).trim().toLowerCase().split(';')[0];
+    let m = v.match(/^(\d+(?:\.\d+)?)\s*mph$/); if (m) return Math.round(+m[1]);
+    m = v.match(/^(\d+(?:\.\d+)?)\s*(km\/h|kmh|kph)?$/); if (m) return Math.round(+m[1] / 1.609344 / 5) * 5;   // km/h, rounded to the nearest 5 mph
+    return null;
+  }
+  async function limitFor(ll) {
+    if (!sp.on || sp.busy) return;
+    if (sp.qLL && Date.now() - sp.qAt < 10000) return;                         // at most every 10 seconds
+    if (sp.qLL && map.distance(sp.qLL, ll) < 120 && Date.now() - sp.qAt < 60000) return;   // and only after moving
+    sp.busy = true; sp.qAt = Date.now(); sp.qLL = ll;
+    try {
+      const q = `[out:json][timeout:10];way(around:30,${ll.lat.toFixed(6)},${ll.lng.toFixed(6)})["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|living_street|service)$"];out tags geom;`;
+      const r = await fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      if (!r.ok) throw new Error('overpass ' + r.status);
+      const j = await r.json();
+      let best = null, bd = Infinity;
+      (j.elements || []).forEach(w => {
+        if (!w.geometry) return;
+        for (let k = 0; k < w.geometry.length - 1; k++) {
+          const a = map.latLngToLayerPoint([w.geometry[k].lat, w.geometry[k].lon]), b = map.latLngToLayerPoint([w.geometry[k + 1].lat, w.geometry[k + 1].lon]);
+          const d = L.LineUtil.pointToSegmentDistance(map.latLngToLayerPoint(ll), a, b);
+          if (d < bd) { bd = d; best = w; }
+        }
+      });
+      const t = (best && best.tags) || {};
+      sp.limit = parseMax(t.maxspeed); sp.hgv = parseMax(t['maxspeed:hgv']); sp.road = t.ref || t.name || '';
+    } catch { /* keep the last limit; try again after moving */ }
+    sp.busy = false; renderSpeed();
+  }
+  function renderSpeed() {
+    speedo.hidden = !sp.on;
+    if (!sp.on) return;
+    const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000;
+    const mph = fresh && sp.speed != null ? Math.max(0, Math.round(sp.speed * MPH)) : null;
+    speedo.querySelector('.sp-now b').textContent = mph == null ? '--' : mph;
+    const lim = speedo.querySelector('.sp-lim'), hg = speedo.querySelector('.sp-hgv');
+    lim.hidden = sp.limit == null || !fresh; lim.querySelector('b').textContent = sp.limit != null ? sp.limit : '';
+    hg.hidden = sp.hgv == null; hg.textContent = sp.hgv != null ? `Trucks ${sp.hgv}` : '';
+    const over = mph != null && sp.limit != null && mph > sp.limit;
+    speedo.classList.toggle('over', over); speedo.classList.toggle('nogps', sp.watch == null);
+    speedo.setAttribute('aria-label', mph == null ? 'Speedometer: no GPS speed yet. Tap to use GPS.' : `Speed ${mph} mph${sp.limit != null ? `, limit ${sp.limit}` : ', limit not listed'}${over ? ', over the limit' : ''}`);
+  }
+  setInterval(renderSpeed, 5000);
+
+  // ---------- switches in the layers menu ----------
+  function sw(id, label, icon, onClick) {
+    const b = document.createElement('button'); b.type = 'button'; b.id = id; b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = `<span class="aa" aria-hidden="true">${icon}</span>${label}`;
+    b.addEventListener('click', e => { e.stopPropagation(); onClick(); });
+    return b;
+  }
+  const gBtn = sw('gradeBtn', 'Steep downhill warnings', '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 6 22 18H2Z" fill="#ffd600" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 13h5" stroke="#000" stroke-width="1.6"/></svg>', () => setGrades(!gr.on, true));
+  const sBtn = sw('speedoBtn', 'Speedometer', '<svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M3.5 17a9 9 0 1 1 17 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m12 15 4.5-5.5" stroke="#d93025" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="15" r="1.8" fill="currentColor"/></svg>', () => setSpeedo(!sp.on, true));
+  function placeSwitches() {
+    const menu = document.querySelector('.layers .lmenu'); if (!menu) return;
+    const anchor = menu.querySelector('#liveLLBtn') || menu.querySelector('#ctrBtn');
+    if (anchor) { anchor.parentNode.insertBefore(sBtn, anchor.nextSibling); anchor.parentNode.insertBefore(gBtn, anchor.nextSibling); }
+    else { menu.appendChild(gBtn); menu.appendChild(sBtn); }
+  }
+  function setGrades(on, say) {
+    gr.on = on; store.set(GRADE_KEY, on ? '1' : '0'); gBtn.setAttribute('aria-pressed', on);
+    if (!on) { gr.layer.clearLayers(); hideBanner(); renderList(); gpsIfAllowed(); }
+    else if (gr.route) newRoute(gr.route); else renderList();
+    if (say) toast(on ? 'Steep downhill warnings on. Pick a route to see them.' : 'Steep downhill warnings off', 2600);
+  }
+  function setSpeedo(on, say) {
+    sp.on = on; store.set(SPEED_KEY, on ? '1' : '0'); sBtn.setAttribute('aria-pressed', on); document.body.classList.toggle('speedo', on);
+    renderSpeed(); gpsIfAllowed();
+    if (say) toast(on ? 'Speedometer on. Speed limits come from OpenStreetMap and many roads have none listed.' : 'Speedometer off', 3200);
+  }
+
+  // ---------- styles ----------
+  const css = document.createElement('style');
+  css.textContent = `
+  #speedo { position:absolute; z-index:999; right:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; align-items:stretch; gap:6px; padding:5px 6px; border:0;
+    border-radius:14px; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); cursor:pointer; }
+  #speedo[hidden] { display:none; }
+  #speedo .sp-now { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:46px; }
+  #speedo .sp-now b { font:800 26px/1 system-ui, sans-serif; font-variant-numeric:tabular-nums; }
+  #speedo .sp-now small { font:600 10px/1.2 system-ui, sans-serif; color:var(--muted, #5f6368); }
+  #speedo .sp-lim { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:42px; padding:3px 4px; border:2.5px solid #000; border-radius:6px; background:#fff; color:#000; }
+  #speedo .sp-lim[hidden] { display:none; }
+  #speedo .sp-lim small { font:700 7.5px/1 system-ui, sans-serif; text-align:center; letter-spacing:.2px; }
+  #speedo .sp-lim b { font:800 20px/1.05 system-ui, sans-serif; }
+  #speedo .sp-hgv { font:700 8px/1 system-ui, sans-serif; font-style:normal; margin-top:1px; }
+  #speedo.nogps .sp-now b { color:var(--muted, #5f6368); }
+  #speedo.over .sp-now b { color:#d50000; }
+  #speedo.over { box-shadow:0 0 0 3px #d50000, var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
+  .gdtag { display:inline-block; padding:2px 6px; border-radius:5px; background:#ffd600; color:#000; border:2px solid #000; font:800 12px/1.1 system-ui, sans-serif; white-space:nowrap; box-shadow:0 1px 3px rgba(0,0,0,.5); }
+  #gradeBanner { position:absolute; z-index:1001; left:50%; transform:translateX(-50%); top:calc(66px + env(safe-area-inset-top)); max-width:calc(100% - 120px);
+    padding:8px 14px; border-radius:12px; background:#ffd600; color:#000; border:2px solid #000; font:800 15px/1.25 system-ui, sans-serif; box-shadow:0 2px 8px rgba(0,0,0,.45); text-align:center; }
+  #gradeBanner[hidden] { display:none; }
+  #gradeBox { margin:8px 0; } #gradeBox[hidden] { display:none; }
+  #gradeBox .gh { margin:0 0 2px; font-weight:700; font-size:14px; }
+  #gradeBox .msg { font-size:13px; color:var(--muted, #5f6368); margin:2px 0; }
+  #gradeBox ol { margin:4px 0 0; padding:0; list-style:none; }
+  #gradeBox li button { width:100%; text-align:left; border:0; border-bottom:1px solid var(--line, #dadce0); background:none; padding:6px 2px; font-size:13.5px; color:inherit; }
+  body.mt3d .gdtag { display:inline-block; transform:rotate(var(--mt-h, 0deg)); }
+  /* high-visibility */
+  body.hivis #speedo { border:2px solid #000; background:#fff; color:#000; }
+  body.hivis #speedo .sp-now b { font-size:30px; }
+  body.dark #speedo .sp-lim { background:#fff; color:#000; }
+  body.dark.hivis #speedo { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #speedo.over .sp-now b { color:#ff1744; }
+  body.dark.hivis #speedo.over { box-shadow:0 0 0 3px #ff1744, 0 0 12px rgba(255,23,68,.7); }
+  body.dark.hivis .gdtag { background:#ffea00; box-shadow:0 0 0 1.5px #000, 0 0 9px rgba(255,255,255,.55); }
+  body.dark.hivis path.gd-line { stroke:#ffea00; }
+  body.dark #gradeBox li button { border-bottom-color:#3c4043; }
+  `;
+  document.head.appendChild(css);
+
+  map.on('zoomend', () => { if (gr.hills.length) drawHills(); });
+  placeGradeBox(); placeSwitches();
+  setGrades(gr.on, false); setSpeedo(sp.on, false);
+  app.driveAids = { grades: gr, speed: sp, findHills, sample, cumDist, parseMax, setGrades, setSpeedo, onFix, newRoute };
+})();

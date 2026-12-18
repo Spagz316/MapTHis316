@@ -542,7 +542,7 @@
 // ---------- settings ----------
 const COLORS = ['#1a73e8', '#d93025', '#188038', '#f9ab00', '#9334e6', '#12b5cb', '#e52592', '#3c4043'];
 const KEY = 'myMap', COLOR_KEY = 'myMapColor';   // same keys as before, so saved maps still load
-const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England trucking' };
+const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England trucking', trip: 'Trip Log Itinerary' };
 const mapKey = id => id === 'main' ? KEY : KEY + '@' + id;
 const inClaude = !!window.claude;
 const KIND = { Point: 'Point', LineString: 'Line', Polygon: 'Area' };
@@ -629,17 +629,21 @@ const swatches = (sel, role) => COLORS.map(c => `<button type="button" class="sw
 async function detailsBox(title, p) {
   const r = await openDialog(`<h2>${esc(title)}</h2>
     <label for="fName">Name</label><input type="text" id="fName" placeholder="Untitled" autocomplete="off" value="${esc(p.name === 'Untitled' ? '' : p.name || '')}">
-    <label for="fDesc">Notes</label><textarea id="fDesc">${esc(p.desc || '')}</textarea>
+    <label for="fDesc">Notes</label><textarea id="fDesc" placeholder="e.g. tight lot, back in from the left">${esc(p.desc || '')}</textarea>
+    ${window.mapthis316?.pinGroups ? `<label for="fGroup">Group</label>${window.mapthis316.pinGroups.field(p.group)}` : ''}
     <label>Colour</label><div class="sws" id="fColors">${swatches(okColor(p.color), 'radio')}</div>
     <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
     () => {
       $('fName').focus();
       const all = form.querySelectorAll('#fColors .sw');
       all.forEach(b => b.onclick = () => all.forEach(x => x.setAttribute('aria-checked', x === b)));
+      window.mapthis316?.pinGroups?.wire();
     });
   if (r !== 'ok') return null;
-  return { name: $('fName').value.trim() || 'Untitled', desc: $('fDesc').value.trim(),
+  const out = { name: $('fName').value.trim() || 'Untitled', desc: $('fDesc').value.trim(),
            color: form.querySelector('#fColors .sw[aria-checked="true"]')?.dataset.c || okColor(p.color) };
+  if (window.mapthis316?.pinGroups) out.group = window.mapthis316.pinGroups.read();
+  return out;
 }
 
 // ---------- opening hours (OpenStreetMap opening_hours, the common forms) ----------
@@ -1030,7 +1034,8 @@ function popupFor(l) {
   const p = l.feature.properties, el = document.createElement('div'); el.className = 'pop';
   const circ = isCircle(l), pt = l instanceof L.Marker || circ;
   el.innerHTML = `<b></b>${p.desc ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="edit">Edit</button>${circ ? '<button type="button" data-a="rad">Change radius</button>' : ''}<button type="button" data-a="dir">Directions</button>${l instanceof L.Marker ? '<button type="button" data-a="ring">Radius</button>' : ''}<button type="button" data-a="share">Share</button><button type="button" data-a="del">Delete</button></div>`;
-  el.querySelector('b').textContent = p.name; if (p.desc) el.querySelector('p').textContent = p.desc;
+  el.querySelector('b').textContent = p.name; if (p.desc) { el.querySelector('p').textContent = p.desc; el.querySelector('p').className = 'pnotes'; }
+  window.mapthis316?.pinGroups?.chip(el, p);
   if (pt) el.insertBefore(coordRow(l.getLatLng(), circ ? 'Centre' : ''), el.querySelector('.acts'));
   if (circ) el.querySelector('[data-a=rad]').onclick = async () => { l.closePopup(); const r = await radiusBox(l.getRadius(), p.unit); if (r) { l.setRadius(r.m); p.unit = r.unit; if (/ radius$/.test(p.name)) p.name = `${fmtRadius(r.m, r.unit)} radius`; save(); } };
   if (l instanceof L.Marker) el.querySelector('[data-a=ring]').onclick = () => { l.closePopup(); addCircleAt(l.getLatLng()); };
@@ -1042,11 +1047,11 @@ function popupFor(l) {
 }
 function setup(l) {
   const p = l.feature.properties; p.name = p.name || 'Untitled'; p.desc = p.desc || ''; p.color = okColor(p.color);
-  paint(l); l.on('add', () => paint(l)); l.bindPopup(() => popupFor(l)); l.on('pm:edit pm:dragend', save);
+  paint(l); l.on('add', () => { paint(l); window.mapthis316?.pinGroups?.apply(l); }); l.bindPopup(() => popupFor(l)); l.on('pm:edit pm:dragend', save);
 }
 async function editLayer(l, isNew = false) {
   const r = await detailsBox(isNew ? 'Name this place' : 'Edit place', l.feature.properties);
-  if (r) { Object.assign(l.feature.properties, r); paint(l); save(); }
+  if (r) { Object.assign(l.feature.properties, r); if (!r.group) delete l.feature.properties.group; paint(l); window.mapthis316?.pinGroups?.apply(l); save(); }
 }
 function load(gj) {
   L.geoJSON(gj, { pointToLayer: (f, ll) => f.properties?.radius > 0 ? L.circle(ll, { radius: +f.properties.radius }) : L.marker(ll, { icon: pinIcon(f.properties?.color) }), style: f => pathStyle(f.properties?.color) })
@@ -2474,7 +2479,7 @@ function supKml() {
 function setPill(id) {
   setTimeout(() => typeof dieselChip === 'function' && dieselChip(), 0);
   const p = $('mapPill'); p.hidden = id === 'main';
-  if (id !== 'main') { $('mapPillText').textContent = MAP_NAMES[id] + ' map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : '#1b5e20'; }
+  if (id !== 'main') { $('mapPillText').textContent = MAP_NAMES[id] + ' map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : id === 'trip' ? '#1565c0' : '#1b5e20'; }
   document.body.classList.toggle('onmap-at', id !== 'main');
 }
 function enterSup() {
@@ -3550,7 +3555,8 @@ async function mapsBox() {
     <div class="mapchoice"><button value="main" aria-current="${curMap === 'main'}"><b>My map</b><small>Your places, store pins and routes</small></button>
     <button value="at" aria-current="${curMap === 'at'}"><b>Appalachian Trail</b><small>Georgia to Maine, with shelters, campsites, trailheads and water</small></button>
     <button value="sup" aria-current="${curMap === 'sup'}"><b>Materials suppliers</b><small>Lumber, building supply, hardware, stone, concrete, quarries and asphalt</small></button>
-    <button value="trk" aria-current="${curMap === 'trk'}"><b>New England trucking</b><small>Truck stops, weigh stations, scales, rest areas and weight limits</small></button></div>
+    <button value="trk" aria-current="${curMap === 'trk'}"><b>New England trucking</b><small>Truck stops, weigh stations, scales, rest areas and weight limits</small></button>
+    <button value="trip" aria-current="${curMap === 'trip'}"><b>Trip Log Itinerary</b><small>Log each drive as business or personal, with monthly and yearly miles</small></button></div>
     <div class="row"><button value="cancel">Close</button></div>`);
   if (MAP_NAMES[pick]) switchMap(pick);
 }
@@ -3755,11 +3761,20 @@ try {
 map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
 openShared();
 // add-on layers that live in their own files (bridges.js: Low Clearance Bridges US) reach the map through this
-window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCluster, inClaude, showMe, stopModes };
+window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save,
+  openDialog, confirmBox, editLayer, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
 <script src="bridges.js"></script>
 <script src="view-tools.js"></script>
+<script src="coords.js"></script>
+<script src="drive-aids.js"></script>
+<script src="trucking-tools.js"></script>
+<script src="state-lines.js"></script>
+<script src="trip-log.js"></script>
+<script src="pin-groups.js"></script>
+<script src="stop-cards.js"></script>
 <script src="planes.js"></script>
+<script src="ships.js"></script>
 </body>
 </html>
