@@ -127,6 +127,13 @@
 .layers .lmenu .lcb-legend svg{width:34px;height:10px}`;
   document.head.appendChild(css);
 
-  if (placeSwitch()) { if (store.get(KEY) === '1') setOn(true); }
+  // MJ (Dec 18): on the New England Trucking Map only; the switch is remembered for that map
+  const onTrk = () => (app.curMap || 'main') === 'trk';
+  function scope() {
+    if (onTrk()) { if (store.get(KEY) === '1' && !s.on) setOn(true); }
+    else if (s.on) { s.on = false; btn.setAttribute('aria-pressed', 'false'); legend.hidden = true; if (s.group) map.removeLayer(s.group); }
+  }
+  document.addEventListener('mapthis316:map', scope);
+  if (placeSwitch()) scope();
   app.bridges = { label: LABEL, load: loadRows, setOn, isOn: () => s.on };
 })();

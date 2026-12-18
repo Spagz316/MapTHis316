@@ -50,7 +50,7 @@
     setH(route, !ok); setH(trips, !ok || !app.tripLog);
     twins.forEach(([b, srcId]) => {
       const src = document.getElementById(srcId), panel = document.getElementById('trkTools');
-      const show = ok && !!src && !src.hidden && !(panel && panel.hidden);
+      const show = (srcId === 'ttFuel' ? curMapNow() !== 'at' : ok) && !!src && !src.hidden && !(panel && panel.hidden);
       setH(b, !show);
       if (!src) return;
       const t = (src.querySelector('span') || src).textContent, l = b.querySelector('.tp-l');

@@ -79,7 +79,7 @@
   }
   function renderRing(fit) {
     fr.layer.clearLayers();
-    if (!fr.center || !['main', 'trk'].includes(curMapNow())) { if (map.hasLayer(fr.layer)) map.removeLayer(fr.layer); updButtons(); return; }
+    if (!fr.center || curMapNow() === 'at') { if (map.hasLayer(fr.layer)) map.removeLayer(fr.layer); updButtons(); return; }
     const r = fr.miles * MI;
     L.circle(fr.center, { radius: r, color: '#000', weight: 7, opacity: .45, fill: false, interactive: false, pmIgnore: true, className: 'fr-case' }).addTo(fr.layer);
     const ring = L.circle(fr.center, { radius: r, color: '#00c853', weight: 4, opacity: 1, fillColor: '#00c853', fillOpacity: .06, pmIgnore: true, className: 'fr-ring' }).addTo(fr.layer);
@@ -257,7 +257,7 @@
   panel.querySelector('#ttExit').addEventListener('click', exitSettings);
   function updButtons() {
     const m = curMapNow(), trk = m === 'trk';
-    panel.hidden = !(trk || m === 'main');
+    panel.hidden = m === 'at';   // MJ (Dec 18): Fuel range on every map but the Land Nav & Trails Map
     panel.classList.toggle('mainmap', !trk);
     panel.querySelector('.tt-h').hidden = !trk;
     panel.querySelector('#ttShare').hidden = !trk;
