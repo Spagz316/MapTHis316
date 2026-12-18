@@ -1,5 +1,5 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
-const SHELL = 'mapthis316-shell-v7', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v8', TILES = 'mapthis316-tiles';
 const LIBS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
@@ -12,7 +12,7 @@ const TILE_HOSTS = /(^|\.)(tile\.openstreetmap\.org|tile\.opentopomap\.org)$/;
 const tileKey = url => url.replace(/\/\/[a-c]\./, '//');
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', './index.html', './bridges.js', './view-tools.js', './coords.js', './drive-aids.js', './trucking-tools.js', './state-lines.js', './trip-log.js', './pin-groups.js', './stop-cards.js', './planes.js', './ships.js', './backup.js', './us-states.json', ...LIBS]).catch(() => { })).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', './index.html', './bridges.js', './view-tools.js', './coords.js', './drive-aids.js', './trucking-tools.js', './state-lines.js', './trip-log.js', './pin-groups.js', './stop-cards.js', './planes.js', './ships.js', './backup.js', './crumbs.js', './us-states.json', ...LIBS]).catch(() => { })).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('mapthis316-shell-') && k !== SHELL).map(k => caches.delete(k))))
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   // add-on files (Low Clearance Bridges US; compass, 2D/3D view and high-visibility colours; live coordinates): newest copy when online, kept copy when not
-  if (url.origin === location.origin && /\/(bridges\.js|view-tools\.js|coords\.js|drive-aids\.js|trucking-tools\.js|state-lines\.js|trip-log\.js|pin-groups\.js|stop-cards\.js|planes\.js|ships\.js|backup\.js|us-states\.json|low-clearance-bridges\.json)$/.test(url.pathname)) {
+  if (url.origin === location.origin && /\/(bridges\.js|view-tools\.js|coords\.js|drive-aids\.js|trucking-tools\.js|state-lines\.js|trip-log\.js|pin-groups\.js|stop-cards\.js|planes\.js|ships\.js|backup\.js|crumbs\.js|us-states\.json|low-clearance-bridges\.json)$/.test(url.pathname)) {
     e.respondWith(fetch(req).then(r => { if (r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); } return r; })
       .catch(() => caches.match(req).then(r => r || Response.error())));
     return;
