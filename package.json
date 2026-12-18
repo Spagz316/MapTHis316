@@ -1,0 +1,25 @@
+{
+  "name": "mapthis316-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MapTHis316 as an Android app (Capacitor). The website itself needs none of this.",
+  "scripts": {
+    "www": "node app/build-www.mjs",
+    "test": "node app/test-android-app.js",
+    "sync": "npm run www && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "leaflet": "1.9.4",
+    "@geoman-io/leaflet-geoman-free": "2.20.9",
+    "leaflet.markercluster": "1.5.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "jsdom": "^31.3.0"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,228 @@
+// MapTHis316 Android app add-on. Only the Android app loads this file; the website never does.
+// It makes the map feel at home on the phone:
+// - Trip tracking with the screen off: one switch in the layers menu. While it's on, the app's own GPS service
+//   (Android's GPS, no Google Play services) feeds every feature that follows your location, and keeps going with the
+//   screen off, with a notification the whole time. When you look at the map again, the breadcrumb trail, odometers
+//   and state miles catch up on the drive you made meanwhile. The choice is kept on this phone (myMapBgTrack).
+// - Live planes come straight from the free feeds (the app isn't a website, so the feeds' website block doesn't apply).
+// - Files the map makes (Back up, CSVs, exports) go to the phone's Downloads folder; Share opens Android's share sheet.
+// - No service worker: the map's files are already inside the app.
+// This file must load before the map's own script and before saver.js.
+(() => {
+  const C = window.Capacitor;
+  if (!C || !(typeof C.isNativePlatform === 'function' && C.isNativePlatform())) return;
+  const P = C.Plugins || {};
+  const Nat = P.MapApp, Http = P.CapacitorHttp;
+  document.documentElement.classList.add('in-android-app');
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const say = (msg, ms) => { const app = window.mapthis316; if (app && app.toast) app.toast(msg, ms); };
+
+  // ---------- no service worker in the app ----------
+  try {
+    if (navigator.serviceWorker) {
+      navigator.serviceWorker.register = () => Promise.reject(new Error('Not used in the Android app'));
+      // in case an older copy ever registered one, let it go
+      if (navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
+    }
+  } catch { }
+
+  // ---------- live plane feeds through the phone, not the web page ----------
+  const NATIVE_HOSTS = /^(api\.adsb\.lol|opendata\.adsb\.fi|api\.adsb\.fi|api\.airplanes\.live)$/;
+  const webFetch = window.fetch ? window.fetch.bind(window) : null;
+  if (webFetch && Http) {
+    window.fetch = function (input, init) {
+      try {
+        const url = typeof input === 'string' ? input : input && input.url;
+        const method = ((init && init.method) || (input && typeof input === 'object' && input.method) || 'GET').toUpperCase();
+        const u = new URL(url, location.href);
+        if (u.protocol === 'https:' && NATIVE_HOSTS.test(u.hostname) && method === 'GET') {
+          return Http.get({ url: u.href, headers: { Accept: 'application/json' } }).then(r => {
+            const body = typeof r.data === 'string' ? r.data : JSON.stringify(r.data == null ? null : r.data);
+            return new Response(body, { status: r.status >= 200 && r.status <= 599 ? r.status : 502, headers: { 'Content-Type': 'application/json' } });
+          }, e => { throw new TypeError('Failed to fetch' + (e && e.message ? ': ' + e.message : '')); });
+        }
+      } catch { }
+      return webFetch(input, init);
+    };
+  }
+
+  // ---------- downloads go to the phone's Downloads folder ----------
+  const toB64 = buf => { const b = new Uint8Array(buf); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+  async function saveLink(a) {
+    const name = a.download || 'mapthis316-file';
+    try {
+      const blob = await (await webFetch(a.href)).blob();
+      const r = await Nat.saveFile({ name, mime: blob.type || 'application/octet-stream', data: toB64(await blob.arrayBuffer()) });
+      say(`Saved to Downloads: ${(r && r.name) || name}`, 3000);
+    } catch { say(`Couldn\u2019t save ${name} to Downloads`, 4000); }
+  }
+  if (Nat && window.HTMLAnchorElement) {
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.hasAttribute('download') && /^(blob|data):/.test(this.href || '')) { saveLink(this); return; }
+      return click.call(this);
+    };
+  }
+
+  // ---------- share text with Android's share sheet (files go to Downloads instead) ----------
+  if (Nat && !navigator.share) {
+    try {
+      navigator.share = d => {
+        if (d && d.files && d.files.length) return Promise.reject(new DOMException('Sharing files isn\u2019t supported here', 'NotAllowedError'));
+        const text = [d && d.text, d && d.url].filter(Boolean).join('\n');
+        return Nat.shareText({ title: (d && d.title) || '', text }).then(() => undefined);
+      };
+      navigator.canShare = d => !(d && d.files && d.files.length);
+    } catch { }
+  }
+
+  // ---------- location permission, as Android sees it ----------
+  if (Nat && navigator.permissions && navigator.permissions.query) {
+    const query = navigator.permissions.query.bind(navigator.permissions);
+    navigator.permissions.query = d => {
+      if (!d || d.name !== 'geolocation') return query(d);
+      return Nat.status().then(s => ({ name: 'geolocation', state: s.location === 'granted' ? 'granted' : s.location === 'denied' ? 'denied' : 'prompt', onchange: null, addEventListener() { }, removeEventListener() { } }), () => query(d));
+    };
+  }
+
+  // ---------- one GPS for everything, and trip tracking with the screen off ----------
+  const geo = navigator.geolocation;
+  if (!Nat || !geo || typeof geo.watchPosition !== 'function') return;
+  const KEY = 'myMapBgTrack', ASKED = 'myMapBgBatteryAsked';
+  const bg = { want: ls.get(KEY) === '1', running: false, lastSeq: 0, last: null, busy: false, listeners: new Set() };
+  const orig = { watch: geo.watchPosition.bind(geo), clear: geo.clearWatch.bind(geo), get: geo.getCurrentPosition.bind(geo) };
+  const subs = new Map(); let nextId = 700001;
+  const R = Math.PI / 180;
+  const metres = (a, b) => { const x = (b.lng - a.lng) * R * Math.cos((a.lat + b.lat) / 2 * R), y = (b.lat - a.lat) * R; return Math.sqrt(x * x + y * y) * 6371000; };
+  const posOf = f => {
+    const coords = { latitude: f.lat, longitude: f.lng, accuracy: f.acc != null ? f.acc : 30, altitude: f.alt != null ? f.alt : null, altitudeAccuracy: null, heading: f.heading != null ? f.heading : null, speed: f.speed != null ? f.speed : null };
+    coords.toJSON = () => ({ ...coords, toJSON: undefined });
+    return { coords, timestamp: f.time, toJSON: () => ({ coords: coords.toJSON(), timestamp: f.time }) };
+  };
+  const fan = p => subs.forEach(s => { if (s.real == null) { try { s.ok && s.ok(p); } catch { } } });
+  const direct = s => { try { s.real = orig.watch(p => s.ok && s.ok(p), e => s.err && s.err(e), s.opts); } catch { s.real = null; } };
+
+  geo.watchPosition = function (ok, err, opts) {
+    const id = nextId++, s = { ok, err, opts: opts || {}, real: null };
+    subs.set(id, s);
+    if (bg.running) { if (bg.last && Date.now() - bg.last.timestamp < 5000) setTimeout(() => { if (subs.get(id) === s && s.real == null) try { ok && ok(bg.last); } catch { } }, 0); }
+    else direct(s);
+    return id;
+  };
+  geo.clearWatch = function (id) {
+    const s = subs.get(id);
+    if (!s) { try { orig.clear(id); } catch { } return; }
+    subs.delete(id);
+    if (s.real != null) { try { orig.clear(s.real); } catch { } s.real = null; }
+  };
+  geo.getCurrentPosition = function (ok, err, opts) {
+    const age = Math.max((opts && opts.maximumAge) || 0, 3000);
+    if (bg.running && bg.last && Date.now() - bg.last.timestamp <= age) { setTimeout(() => { try { ok && ok(bg.last); } catch { } }, 0); return; }
+    return orig.get(ok, err, opts);
+  };
+  const toNative = () => subs.forEach(s => { if (s.real != null) { try { orig.clear(s.real); } catch { } s.real = null; } });
+  const toWeb = () => subs.forEach(s => { if (s.real == null) direct(s); });
+
+  // live fixes while the map is on screen
+  Nat.addListener('fix', f => {
+    if (!bg.running || bg.busy || document.visibilityState !== 'visible' || f.seq <= bg.lastSeq) return;
+    bg.lastSeq = f.seq; bg.last = posOf(f); fan(bg.last);
+  });
+  // tracking ended outside the map (Stop tracking in the notification, or Android stopped it): catch up first,
+  // but only while the map is on screen, because its features don't listen while the screen is off
+  Nat.addListener('stopped', () => { if (bg.running && document.visibilityState === 'visible') catchUp().then(() => finish(true)); });
+  function finish(sayIt) {
+    if (!bg.running) return;
+    bg.running = false; bg.want = false; ls.set(KEY, '0'); toWeb(); tell();
+    if (sayIt) say('Trip tracking stopped. Turn it back on in the layers menu.', 3500);
+  }
+
+  // catching up on the drive made while the screen was off: every fix 10 s or 100 m apart, oldest first, in small
+  // batches so the map stays smooth. The trail, odometers and state miles count it as if they'd been watching.
+  const pause = () => new Promise(r => setTimeout(r, 0));
+  async function catchUp() {
+    if (bg.busy || !bg.running) return 0;
+    bg.busy = true; let fed = 0;
+    try {
+      for (let round = 0; round < 50; round++) {
+        const r = await Nat.drain({ after: bg.lastSeq, limit: 2000 });
+        const pts = (r && r.points) || [];
+        if (!pts.length) break;
+        let kept = null, n = 0;
+        for (let i = 0; i < pts.length; i++) {
+          const f = pts[i], end = i === pts.length - 1;
+          if (end || !kept || f.time - kept.time >= 10000 || metres(kept, f) >= 100) {
+            kept = f; const p = posOf(f); bg.last = p; fan(p); fed++;
+            if (++n % 100 === 0) await pause();
+          }
+          bg.lastSeq = f.seq;
+        }
+        if (pts.length < 2000) break;
+      }
+    } catch { }
+    bg.busy = false;
+    return fed;
+  }
+  // the map's features stop their GPS when the screen goes off and start it again when it comes back; let them
+  // start first, then hand them what they missed
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    setTimeout(async () => {
+      if (!bg.running) return;
+      await catchUp();
+      let alive = true; try { alive = !!(await Nat.status()).running; } catch { }
+      if (!alive) finish(true);
+    }, 400);
+  });
+
+  async function start(sayIt) {
+    let s;
+    try { s = await Nat.startTracking(); }
+    catch (e) {
+      bg.want = false; ls.set(KEY, '0'); tell();
+      say(e && e.code === 'NO_LOCATION' ? 'Location isn\u2019t allowed, so trip tracking can\u2019t start. You can allow it in the app\u2019s settings.' : 'Android wouldn\u2019t start trip tracking', 5000);
+      return;
+    }
+    bg.running = !!(s && s.running);
+    if (!bg.running) { tell(); return; }
+    if (s.lastSeq > bg.lastSeq) bg.lastSeq = s.lastSeq;   // fixes from before this start were already counted
+    toNative(); tell();
+    if (sayIt) say('Trip tracking on: your trail and odometers keep counting with the screen off', 3500);
+    if (!s.gpsOn) say('Location is turned off on the phone. Turn it on in quick settings so tracking can count.', 5000);
+    else if (!s.batteryUnrestricted && ls.get(ASKED) !== '1') { ls.set(ASKED, '1'); try { await Nat.requestBatteryUnrestricted(); } catch { } }
+  }
+  async function stop(sayIt) {
+    try { await Nat.stopTracking(); } catch { }
+    if (bg.running) await catchUp();
+    bg.running = false; toWeb(); tell();
+    if (sayIt) say('Trip tracking off', 2000);
+  }
+  function setOn(on, sayIt) { bg.want = on; ls.set(KEY, on ? '1' : '0'); tell(); return on ? start(sayIt) : stop(sayIt); }
+
+  // ---------- the switch (layers menu, under Battery saver) ----------
+  let btn = null;
+  function tell() {
+    bg.listeners.forEach(f => { try { f(bg); } catch { } });
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', String(bg.want));
+    btn.querySelector('.bgl').textContent = !bg.want ? 'Keep tracking with screen off' : bg.running ? 'Keep tracking with screen off: on' : 'Keep tracking with screen off: starting';
+  }
+  function ui() {
+    btn = document.createElement('button');
+    btn.type = 'button'; btn.id = 'bgTrackBtn'; btn.setAttribute('aria-pressed', 'false');
+    btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 2C8.1 2 5 5.1 5 9c0 5.2 7 13 7 13s7-7.8 7-13c0-3.9-3.1-7-7-7Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9" r="2.5" fill="#1e88e5"/></svg></span><span class="bgl">Keep tracking with screen off</span>';
+    btn.addEventListener('click', e => { e.stopPropagation(); setOn(!bg.want, true); });
+    const after = document.getElementById('saverBtn') || document.getElementById('nightBtn');
+    if (after) after.after(btn); else { const menu = document.querySelector('.layers .lmenu'); if (menu) menu.appendChild(btn); }
+    tell();
+    // pick up where things were: tracking may still be running (the page reloaded), or it was left on last time
+    Nat.status().then(s => {
+      if (s && s.running) { bg.running = true; bg.want = true; ls.set(KEY, '1'); toNative(); tell(); catchUp(); }
+      else if (bg.want) start(false);
+    }).catch(() => { });
+    const app = window.mapthis316; if (app) app.androidApp = api;
+  }
+  const api = { bg, setOn, catchUp, isOn: () => bg.running, subs };
+  window.mapthis316AndroidApp = api;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui); else ui();
+})();

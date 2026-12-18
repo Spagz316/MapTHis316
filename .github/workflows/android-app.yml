@@ -1,0 +1,131 @@
+# Builds MapTHis316 as an Android app (APK) and publishes it as a GitHub release that ObtainX / Obtainium can follow.
+# Runs on every push to the android-app branch. The website (GitHub Pages from main) is not touched.
+name: Android app
+
+on:
+  push:
+    branches: [android-app]
+
+permissions:
+  contents: write   # to publish the release
+
+concurrency:
+  group: android-app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install npm packages
+        run: npm ci
+
+      - name: Check the app add-on in the real map page
+        run: npm test
+
+      - name: Put the map files into the app
+        run: |
+          node app/build-www.mjs
+          npx cap sync android
+
+      # The signing key never goes in the repo. It comes from repository secrets if they exist; otherwise one is made
+      # on the first build and kept in this repo's Actions cache, so every later build is signed the same way and
+      # installs over the last one.
+      - name: Signing key (look in the cache)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.mapthis316-key
+          key: mapthis316-signing-v1
+
+      - name: Signing key (use or make)
+        id: key
+        env:
+          KEY_B64: ${{ secrets.MAPTHIS316_KEYSTORE_B64 }}
+          KEY_PASS: ${{ secrets.MAPTHIS316_KEYSTORE_PASSWORD }}
+        run: |
+          mkdir -p ~/.mapthis316-key
+          if [ -n "$KEY_B64" ] && [ -n "$KEY_PASS" ]; then
+            echo "$KEY_B64" | base64 -d > ~/.mapthis316-key/release.jks
+            printf '%s' "$KEY_PASS" > ~/.mapthis316-key/pass
+            echo "Signing with the key from repository secrets"
+          elif [ ! -s ~/.mapthis316-key/release.jks ]; then
+            PASS=$(openssl rand -hex 24)
+            echo "::add-mask::$PASS"
+            keytool -genkeypair -keystore ~/.mapthis316-key/release.jks -alias mapthis316 -keyalg RSA -keysize 4096 \
+              -validity 36500 -storepass "$PASS" -keypass "$PASS" -dname "CN=MapTHis316" >/dev/null
+            printf '%s' "$PASS" > ~/.mapthis316-key/pass
+            echo "made=1" >> "$GITHUB_OUTPUT"
+            echo "Made a new signing key (first build)"
+          else
+            echo "Signing with the key kept from earlier builds"
+          fi
+          PASS=$(cat ~/.mapthis316-key/pass)
+          echo "::add-mask::$PASS"
+          echo "MAPTHIS316_KEYSTORE=$HOME/.mapthis316-key/release.jks" >> "$GITHUB_ENV"
+          echo "MAPTHIS316_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+
+      - name: Signing key (keep for next time)
+        if: steps.key.outputs.made == '1'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.mapthis316-key
+          key: mapthis316-signing-v1
+
+      - name: Build the app
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleRelease -PbuildNumber=${{ github.run_number }}
+
+      - name: Name and check the app file
+        run: |
+          V=1.0.${{ github.run_number }}
+          F=MapTHis316-$V.apk
+          cp android/app/build/outputs/apk/release/app-release.apk "$F"
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          "$APKSIGNER" verify --print-certs "$F" | tee cert.txt
+          CERT=$(grep -m1 'SHA-256 digest' cert.txt | sed 's/.*: //')
+          SUM=$(sha256sum "$F" | cut -d' ' -f1)
+          echo "$SUM  $F" > "$F.sha256"
+          {
+            echo "MapTHis316 for Android, version $V."
+            echo
+            echo "Built from commit ${GITHUB_SHA::7} on the android-app branch. Made for GrapheneOS: no Google Play services, no ads, no tracking."
+            echo
+            echo "- App file SHA-256: \`$SUM\`"
+            echo "- Signing certificate SHA-256: \`$CERT\`"
+            echo "- App id: \`io.github.spagz316.mapthis316\`"
+            echo
+            echo "Install steps are in ANDROID.md on the android-app branch."
+          } > notes.md
+          echo "V=$V" >> "$GITHUB_ENV"
+          echo "F=$F" >> "$GITHUB_ENV"
+
+      - name: Publish as a GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "app-v$V" "$F" "$F.sha256" --target "$GITHUB_SHA" --title "MapTHis316 app $V" --notes-file notes.md --latest
+          # keep only the newest 3 app releases
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^app-v' | sort -V -r | tail -n +4 \
+            | xargs -r -I{} gh release delete {} --cleanup-tag -y
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MapTHis316-${{ env.V }}
+          path: ${{ env.F }}

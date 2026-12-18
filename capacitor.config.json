@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.spagz316.mapthis316",
+  "appName": "MapTHis316",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "CapacitorHttp": { "enabled": false },
+    "SystemBars": { "insetsHandling": "native" }
+  }
+}
