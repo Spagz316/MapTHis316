@@ -1,7 +1,7 @@
 // MapTHis316 add-on: state line alert and a state mileage log for IFTA.
-// - State line alert (main map and New England trucking map, switchable): a short sound, a buzz and a banner when your
+// - State line alert (main map and New England Trucking map, switchable): a short sound, a buzz and a banner when your
 //   GPS position crosses into another state, with a reminder that truck rules can change there.
-// - State miles (New England trucking map): counts GPS miles in each state while it's running, by trip and by quarter,
+// - State miles (New England Trucking map): counts GPS miles in each state while it's running, by trip and by quarter,
 //   and exports a CSV through the phone's share sheet. It stays on this phone and sends nothing anywhere.
 // State shapes are bundled (us-states.json, the 48 states and DC from the US Census 1:10m outlines via us-atlas), so
 // this works offline. Near a border the outline can be off by a few hundred metres.

@@ -1,9 +1,9 @@
 // MapTHis316 add-on: New England Trucking tools.
-// - Fuel range ring (on the New England trucking map and the main map): enter fuel left and miles per gallon, and a
+// - Fuel range ring (on the New England Trucking map and the main map): enter fuel left and miles per gallon, and a
 //   circle shows how far that reaches from where you are. Straight-line distance, not road distance.
-// - Share my spot (New England trucking map): one tap opens the phone's share sheet with your GPS coordinates and a
+// - Share my spot (New England Trucking map): one tap opens the phone's share sheet with your GPS coordinates and a
 //   map link. Nothing is sent until you pick who gets it.
-// - Last good exit (New England trucking map): warns before the last truck stop or service plaza ahead of a long
+// - Last good exit (New England Trucking map): warns before the last truck stop or service plaza ahead of a long
 //   stretch with none. Uses the truck stops and plazas the trucking map already loads from OpenStreetMap. No keys.
 (() => {
   const app = window.mapthis316;
@@ -267,7 +267,7 @@
     panel.querySelector('#ttFuel span').textContent = fr.center ? `Fuel range: ${Math.round(fr.miles)} mi` : 'Fuel range';
     panel.querySelector('#ttFuel').setAttribute('aria-pressed', !!fr.center);
   }
-  // follow map switches (main, New England trucking, and the others)
+  // follow map switches (main, New England Trucking, and the others)
   let lastMap = null, lastPois = -1;
   function tick() {
     const m = curMapNow(), n = fuelPois().length;

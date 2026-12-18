@@ -1,5 +1,5 @@
 // MapTHis316 add-on: heads-up alerts for a low bridge or a weigh station about 2 miles ahead.
-// - Where it works: the New England trucking map, and the main map while it's set to Truck (the bridge list covers the
+// - Where it works: the New England Trucking map, and the main map while it's set to Truck (the bridge list covers the
 //   whole US, and a low bridge is just as low on the main map). Other maps, and the main map in Car mode, stay quiet.
 // - Low bridges: from the Low Clearance Bridges list (low-clearance-bridges.json, loaded only once alerts are on). Only
 //   bridges lower than your vehicle height plus 3 inches (the same red band as the clearance layer) alert. A bridge with
