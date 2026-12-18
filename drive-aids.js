@@ -276,6 +276,8 @@
   function odoCount(d) {
     odo.wk += d; odo.mo += d; odo.yr += d;
     if (truckMode()) { truck.wk += d; truck.mo += d; truck.yr += d; truckDirty = true; }
+    // other add-ons (fuel economy) count the same miles
+    (app.mileHooks || []).forEach(f => { try { f(d, truckMode()); } catch { } });
   }
   function odoSave() {
     if (odoDirty) { odoDirty = false; store.set(ODO_KEY, JSON.stringify(odo)); }

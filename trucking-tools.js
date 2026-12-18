@@ -53,13 +53,13 @@
   // ---------- fuel range ring ----------
   const fr = { layer: L.layerGroup(), center: null, miles: 0, fromGps: false };
   async function fuelDialog() {
-    const g0 = store.get(K.gal) || '', m0 = store.get(K.mpg) || (truckMode() ? '6.5' : '25');
+    const g0 = store.get(K.gal) || '', fe = app.fuelEco && app.fuelEco.avg(truckMode() ? 'truck' : 'car'), m0 = fe ? fe.toFixed(1) : store.get(K.mpg) || (truckMode() ? '6.5' : '25');
     let r;
     if (typeof openDialog === 'function') {
       r = await openDialog(`<h2>Fuel range</h2><p>Draws a circle of how far your fuel reaches from where you are. It\u2019s straight-line distance, not road miles, so plan to fuel well inside it.</p>
         <label for="frGal">Fuel left (gallons)</label><input type="number" id="frGal" inputmode="decimal" min="0" step="any" value="${esc(g0)}" placeholder="e.g. 60">
         <label for="frMpg">Miles per gallon</label><input type="number" id="frMpg" inputmode="decimal" min="0" step="any" value="${esc(m0)}">
-        <p class="hint">Miles per gallon is saved on this phone.</p>
+        <p class="hint">${fe ? 'Miles per gallon is your average from the fill-ups you logged.' : 'Miles per gallon is saved on this phone.'}</p>
         <div class="row">${fr.center ? '<button value="clear">Remove ring</button>' : '<button value="cancel">Cancel</button>'}<button value="ok" class="go">Show range</button></div>`, () => { const i = document.getElementById('frGal'); i && i.focus(); });
     } else r = 'ok';
     if (r === 'clear') { clearRing(); return; }
