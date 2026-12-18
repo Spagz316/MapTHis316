@@ -11,10 +11,10 @@
   const PREFIX = 'myMap', APP = 'MapTHis316', VERSION = 1;
   const NAMES = {   // what the main stored items hold, in plain words, for the restore summary
     myMap: 'My map pins and shapes', myMapPinGroups: 'Place groups', myMapIfta: 'IFTA state miles log',
-    myMapStops: 'Shipper and receiver stop cards', myMapTrips: 'Trip log', myMapBrands: 'Store pins', myMapHos: 'Driving hours', myMapOdometer: 'Weekly, monthly and yearly miles', myMapFuelLog: 'Fuel economy fill-ups', myMapFuelOn: 'Fuel economy switch', myMapTrails: 'Hiking trails switch', myMapHospitals: 'Hospitals switch', myMapElev: 'Elevation switch', myMapMileMarkers: 'Interstate mile markers switch', myMapZoomBtns: 'Zoom buttons switch',
+    myMapStops: 'Shipper and receiver stop cards', myMapTrips: 'Trip log', myMapBrands: 'Store pins', myMapHos: 'Driving hours', myMapOdometer: 'Weekly, monthly and yearly miles', myMapFuelLog: 'Fuel economy fill-ups', myMapFuelOn: 'Fuel economy switch', myMapTrails: 'Hiking trails switch', myMapHospitals: 'Hospitals switch', myMapElev: 'Elevation switch', myMapMileMarkers: 'Interstate mile markers switch', myMapZoomBtns: 'Zoom buttons switch', myMapLiveTimer: 'Live feeds auto-off switch', myMapAtLine: 'Appalachian Trail layer', myMapAtStops: 'AT shelters and campsites layer', myMapAtHeads: 'AT trailheads layer', myMapAtWater: 'AT water sources layer',
     myMapCrumbTrail: 'Breadcrumb trail', myMapPlaces: 'Geofence places', myMapPlaceVisits: 'Place visits'
   };
-  const MAPS = { at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
+  const MAPS = { at: 'Land Nav & Trails Map (was Appalachian Trail)', sup: 'Materials suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
 
   const ls = () => { try { return window.localStorage; } catch { return null; } };
   function ours() {

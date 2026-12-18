@@ -431,7 +431,7 @@
   body.hivis #headsBanner { background:#ffea00; color:#000; border-width:3px; }
   body.hivis #headsBanner b { font-size:20px; }
   body.hivis:not(.dark) #headsBanner.hu-bridge { border-color:#d50000; box-shadow:0 0 0 2px #000, 0 3px 12px rgba(0,0,0,.5); }
-  body.dark.hivis #headsBanner { background:#000; color:#fff; border-color:#ffea00; box-shadow:0 0 0 2px #ffea00, 0 0 14px rgba(255,234,0,.6); }
+  body.dark.hivis #headsBanner { background:#262626; color:#fff; border-color:#ffea00; box-shadow:0 0 0 2px #ffea00, 0 0 14px rgba(255,234,0,.6); }
   body.dark.hivis #headsBanner.hu-bridge { border-color:#ff5252; box-shadow:0 0 0 2px #ff5252, 0 0 14px rgba(255,82,82,.6); }
   body.dark:not(.hivis) #headsBanner { box-shadow:0 0 0 1px rgba(255,255,255,.35), 0 3px 12px rgba(0,0,0,.7); }
   `;

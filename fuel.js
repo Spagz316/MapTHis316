@@ -183,7 +183,7 @@
   body.dark #mpgRow.truck .mp-u { color:#ffab40; }
   body.hivis #mpgRow { background:#fff; border-left-color:#000; }
   body.hivis #mpgRow small, body.hivis #mpgRow .mp-u { color:#000; }
-  body.dark.hivis #mpgRow { background:#000; border-left-color:#00e5ff; }
+  body.dark.hivis #mpgRow { background:#262626; border-left-color:#00e5ff; }
   body.dark.hivis #mpgRow small, body.dark.hivis #mpgRow .mp-u { color:#b0bec5; }
   .fu-list { margin:4px 0 8px; padding-left:18px; font-size:14px; }
   .fu-list li { margin:2px 0; }`;
