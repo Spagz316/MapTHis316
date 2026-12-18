@@ -11,10 +11,11 @@
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const GROUPS = [
     { id: 'screen', name: 'Screen and battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn'] },
-    { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'fuelEcoBtn', 'gradeBtn', 'stateAlertBtn', 'crumbsBtn', 'crumbsSetBtn', 'liveLLBtn', 'ctrBtn'] },
+    { id: 'trip', name: 'Trip planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn'] },
+    { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'crumbsBtn', 'crumbsSetBtn', 'liveLLBtn', 'ctrBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
     { id: 'traffic', name: 'Traffic and weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
-    { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'geofBtn', 'wikiBtn', 'radioBtn'] },
+    { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn'] },
     { id: 'lines', name: 'Lines and areas', ids: ['bndBtn', 'gridBtn', 'railBtn', 'powerBtn', 'grnBtn', 'areaBtn', 'waterBtn'] },
     { id: 'live', name: 'Live planes and ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn'] },
     { id: 'more', name: 'More', ids: [] }];
