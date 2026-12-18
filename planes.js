@@ -1,0 +1,113 @@
+// MapTHis316 add-on: live planes overlay.
+// Plane positions from adsb.lol (free, no key or account; community ADS-B feed, open data). If adsb.lol can't be reached
+// from the browser, it tries adsb.fi's open data feed instead. Fetches only while the layer is on, only for the area in
+// view, about every 12 seconds, and pauses while the page is hidden.
+(() => {
+  const app = window.mapthis316;
+  if (!app || !app.map || !window.L) return;
+  const { map } = app;
+  const store = app.store, toast = app.toast || (() => { });
+  const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
+  const KEY = 'myMapPlanes', EVERY = 12000, MIN_ZOOM = 7;
+  const SOURCES = [
+    { name: 'adsb.lol', link: 'https://adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` },
+    { name: 'adsb.fi', link: 'https://adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` }
+  ];
+  const pl = { on: store.get(KEY) === '1', layer: L.layerGroup(), marks: new Map(), timer: null, busy: false, src: 0, credit: null, failed: 0, last: null, count: 0 };
+
+  const ftOf = a => typeof a === 'number' ? a : null;
+  const planeIcon = (deg, ground) => L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -10],
+    html: `<span class="plane${ground ? ' gnd' : ''}" style="transform:rotate(${Math.round(deg || 0)}deg)"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2c.8 0 1.3.9 1.3 2v5.2l7.7 4.4v2l-7.7-2.2v4.8l2.4 1.8V22L12 21l-3.7 1v-2l2.4-1.8v-4.8L3 15.6v-2l7.7-4.4V4c0-1.1.5-2 1.3-2Z"/></svg></span>` });
+  function popupHtml(a) {
+    const cs = (a.flight || '').trim(), alt = a.alt_baro === 'ground' ? 'On the ground' : ftOf(a.alt_baro) != null ? `${Math.round(a.alt_baro).toLocaleString()} ft` : ftOf(a.alt_geom) != null ? `${Math.round(a.alt_geom).toLocaleString()} ft` : 'not reported';
+    const spd = typeof a.gs === 'number' ? `${Math.round(a.gs * 1.15078)} mph (${Math.round(a.gs)} knots)` : 'not reported';
+    const src = SOURCES[pl.src];
+    return `<div class="pop"><b>${esc(cs || a.r || a.hex || 'Aircraft')}</b><p>${[a.t, a.r && cs ? a.r : ''].filter(Boolean).map(esc).join(' \u00b7 ')}</p>
+      <p>Altitude: ${alt}<br>Speed: ${spd}${typeof a.track === 'number' ? `<br>Heading: ${Math.round(a.track)}\u00b0` : ''}</p>
+      <p class="n">Live from <a href="${src.link}" target="_blank" rel="noopener">${src.name}</a>. Positions can be a few seconds old.</p></div>`;
+  }
+  function radiusNm() {
+    const c = map.getCenter(), b = map.getBounds();
+    return Math.max(5, Math.min(250, Math.ceil(c.distanceTo(b.getNorthEast()) / 1852)));
+  }
+  async function get(i, c, nm) {
+    const r = await fetch(SOURCES[i].url(c.lat.toFixed(4), c.lng.toFixed(4), nm));
+    if (!r.ok) throw new Error('planes ' + r.status);
+    const j = await r.json(); const ac = j && (j.ac || j.aircraft);
+    if (!Array.isArray(ac)) throw new Error('bad planes');
+    return ac;
+  }
+  async function refresh() {
+    if (!pl.on || pl.busy || document.visibilityState === 'hidden') return;
+    if (map.getZoom() < MIN_ZOOM) { clearMarks(); updBtn('zoom in'); return; }
+    pl.busy = true;
+    const c = map.getCenter(), nm = radiusNm(), bb = map.getBounds().pad(0.1);
+    let ac = null;
+    for (let k = 0; k < SOURCES.length && !ac; k++) {
+      const i = (pl.src + k) % SOURCES.length;
+      try { ac = await get(i, c, nm); if (i !== pl.src) { pl.src = i; setCredit(); } } catch { }
+    }
+    pl.busy = false;
+    if (!pl.on) return;
+    if (!ac) {
+      pl.failed++;
+      if (pl.failed === 1) toast(app.inClaude ? 'Live planes work at your GitHub Pages address.' : 'Live planes couldn\u2019t load just now. Trying again shortly.', 3500);
+      updBtn('not loading'); return;
+    }
+    pl.failed = 0; pl.last = Date.now();
+    const seen = new Set();
+    ac.forEach(a => {
+      if (typeof a.lat !== 'number' || typeof a.lon !== 'number' || !a.hex) return;
+      if (!bb.contains([a.lat, a.lon])) return;
+      seen.add(a.hex);
+      const ground = a.alt_baro === 'ground', deg = typeof a.track === 'number' ? a.track : (typeof a.true_heading === 'number' ? a.true_heading : 0);
+      let m = pl.marks.get(a.hex);
+      if (!m) { m = L.marker([a.lat, a.lon], { icon: planeIcon(deg, ground), pmIgnore: true, keyboard: false, zIndexOffset: 300, title: (a.flight || a.r || a.hex).trim() }).addTo(pl.layer); pl.marks.set(a.hex, m); }
+      else { m.setLatLng([a.lat, a.lon]); if (m._deg !== Math.round(deg) || m._gnd !== ground) m.setIcon(planeIcon(deg, ground)); }
+      m._deg = Math.round(deg); m._gnd = ground; m._a = a;
+      m.unbindPopup(); m.bindPopup(() => popupHtml(m._a));
+    });
+    pl.marks.forEach((m, hex) => { if (!seen.has(hex)) { if (m.isPopupOpen && m.isPopupOpen()) return; pl.layer.removeLayer(m); pl.marks.delete(hex); } });
+    pl.count = pl.marks.size; updBtn();
+  }
+  function clearMarks() { pl.layer.clearLayers(); pl.marks.clear(); pl.count = 0; }
+  function setCredit() {
+    if (!map.attributionControl) return;
+    if (pl.credit) map.attributionControl.removeAttribution(pl.credit);
+    pl.credit = pl.on ? `Planes: <a href="${SOURCES[pl.src].link}" target="_blank" rel="noopener">${SOURCES[pl.src].name}</a>` : null;
+    if (pl.credit) map.attributionControl.addAttribution(pl.credit);
+  }
+  function setOn(on, say) {
+    pl.on = on; store.set(KEY, on ? '1' : '0'); clearInterval(pl.timer); pl.timer = null; setCredit();
+    if (on) { pl.layer.addTo(map); refresh(); pl.timer = setInterval(refresh, EVERY); if (say && map.getZoom() < MIN_ZOOM) toast('Zoom in a bit to see planes', 2500); }
+    else { clearMarks(); map.removeLayer(pl.layer); }
+    updBtn();
+    if (say) toast(on ? 'Live planes on, from adsb.lol' : 'Live planes off', 2000);
+  }
+  let moveT = null;
+  map.on('moveend', () => { if (!pl.on) return; clearTimeout(moveT); moveT = setTimeout(refresh, 600); });
+  document.addEventListener('visibilitychange', () => { if (pl.on && document.visibilityState === 'visible') refresh(); });
+
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'planesBtn'; btn.setAttribute('aria-pressed', 'false');
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#1a73e8" d="M12 2c.8 0 1.3.9 1.3 2v5.2l7.7 4.4v2l-7.7-2.2v4.8l2.4 1.8V22L12 21l-3.7 1v-2l2.4-1.8v-4.8L3 15.6v-2l7.7-4.4V4c0-1.1.5-2 1.3-2Z"/></svg></span><span class="pll">Live planes</span>';
+  btn.addEventListener('click', e => { e.stopPropagation(); setOn(!pl.on, true); });
+  function updBtn(note) {
+    btn.setAttribute('aria-pressed', pl.on);
+    btn.querySelector('.pll').textContent = !pl.on ? 'Live planes' : note ? `Live planes: ${note}` : `Live planes: ${pl.count}`;
+  }
+  const menu = document.querySelector('.layers .lmenu');
+  if (menu) { const a = menu.querySelector('#pinGroupsBtn') || menu.querySelector('#ctrBtn'); a ? a.after(btn) : menu.appendChild(btn); }
+
+  const css = document.createElement('style');
+  css.textContent = `
+  .plane { display:block; width:26px; height:26px; transform-origin:50% 50%; }
+  .plane svg { display:block; margin:1px; fill:#1a73e8; stroke:#fff; stroke-width:1.3; filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.5)); }
+  .plane.gnd svg { fill:#757575; }
+  body.hivis .plane svg { fill:#ffd600; stroke:#000; stroke-width:1.6; }
+  body.dark.hivis .plane svg { fill:#00e5ff; stroke:#000; filter:drop-shadow(0 0 3px rgba(0,229,255,.8)); }
+  `;
+  document.head.appendChild(css);
+  if (pl.on) setOn(true, false); else updBtn();
+  app.planes = { pl, refresh, setOn, SOURCES, radiusNm };
+})();
