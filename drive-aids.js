@@ -38,7 +38,7 @@
     try { sp.watch = navigator.geolocation.watchPosition(onFix, e => { if (e && e.code === 1) { stopGps(); renderSpeed(); } }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }); } catch { sp.watch = null; }
   }
   function stopGps() { if (sp.watch != null) { try { navigator.geolocation.clearWatch(sp.watch); } catch { } } sp.watch = null; }
-  const needGps = () => sp.on || (gr.on && gr.hills.length);
+  const needGps = () => sp.on || !!gr.route || (gr.on && gr.hills.length);
   async function gpsIfAllowed() {
     if (!needGps()) { stopGps(); return; }
     try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') startGps(); else if (app.whenLocationAllowed) app.whenLocationAllowed(gpsIfAllowed); } catch { }
@@ -126,7 +126,7 @@
   }
   async function newRoute(latlngs) {
     const seq = ++gr.seq;
-    gr.route = latlngs.map(p => L.latLng(p)); gr.cum = cumDist(gr.route); gr.hills = []; gr.warned.clear(); hideBanner();
+    gr.route = latlngs.map(p => L.latLng(p)); gr.cum = cumDist(gr.route); gr.hills = []; gr.warned.clear(); hideBanner(); renderSpeed(); gpsIfAllowed();
     drawHills();
     if (!gr.on || gr.route.length < 2) { renderList(); return; }
     renderList('Checking this route for steep downhills\u2026');
@@ -141,7 +141,7 @@
       renderList(app.inClaude ? 'Steep downhill warnings work at your GitHub Pages address.' : 'Couldn\u2019t check this route for steep downhills just now.');
     }
   }
-  function clearRoute() { gr.seq++; gr.route = null; gr.hills = []; gr.layer.clearLayers(); hideBanner(); renderList(); }
+  function clearRoute() { gr.seq++; gr.route = null; gr.hills = []; gr.layer.clearLayers(); hideBanner(); renderList(); renderSpeed(); gpsIfAllowed(); }
   // the picked route line is drawn with the class mt-rt-sel (see drawRoutes in index.html)
   map.on('layeradd', e => {
     const l = e.layer;
@@ -205,6 +205,12 @@
   odoEl.innerHTML = '<span class="od-row"><small>WEEK</small><b class="od-wk">0.0</b></span><span class="od-row"><small>MONTH</small><b class="od-mo">0.0</b></span><span class="od-row"><small>YEAR</small><b class="od-yr">0.0</b></span><span class="od-u">miles</span>';
   spWrap.appendChild(speedo); spWrap.appendChild(odoEl);
   document.body.appendChild(spWrap);
+  // while you're following a route: its own speed limit sign for the road you're on, above the speedometer
+  const navLim = document.createElement('div');
+  navLim.id = 'navLim'; navLim.hidden = true; navLim.setAttribute('role', 'status');
+  navLim.innerHTML = '<small>SPEED<br>LIMIT</small><b>--</b><i class="nl-hgv" hidden></i>';
+  document.body.appendChild(navLim);
+  navLim.addEventListener('click', e => { e.stopPropagation(); toast(sp.limit != null ? `Posted limit ${sp.limit} mph${sp.road ? ' on ' + sp.road : ''}, from OpenStreetMap. It updates as you drive. Signs always win.` : 'No speed limit is listed in OpenStreetMap for this road yet. Signs always win.', 3800); });
   L.DomEvent.disableClickPropagation(spWrap);
   speedo.addEventListener('click', () => {
     if (sp.watch == null) { if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; } startGps(); toast('Speedometer: using GPS', 1800); return; }
@@ -218,7 +224,7 @@
     return null;
   }
   async function limitFor(ll) {
-    if (!sp.on || sp.busy) return;
+    if ((!sp.on && !gr.route) || sp.busy) return;
     if (sp.qLL && Date.now() - sp.qAt < 10000) return;                         // at most every 10 seconds
     if (sp.qLL && map.distance(sp.qLL, ll) < 120 && Date.now() - sp.qAt < 60000) return;   // and only after moving
     sp.busy = true; sp.qAt = Date.now(); sp.qLL = ll;
@@ -328,7 +334,22 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') odoSave(); });
   window.addEventListener('pagehide', odoSave);
 
+  function renderNavLim() {
+    const show = !!gr.route && sp.watch != null;
+    navLim.hidden = !show; document.body.classList.toggle('navlim', show);
+    if (!show) return;
+    const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000;
+    const lim = fresh ? sp.limit : null, tk = app.mode === 'truck' && fresh && sp.hgv != null;
+    navLim.querySelector('b').textContent = lim != null ? lim : '--';
+    const h = navLim.querySelector('.nl-hgv'); h.hidden = !tk; h.textContent = tk ? `Trucks ${sp.hgv}` : '';
+    const mph = fresh && sp.speed != null ? Math.round(sp.speed * MPH) : null;
+    const top = tk ? sp.hgv : lim;
+    navLim.classList.toggle('over', mph != null && top != null && mph > top);
+    navLim.classList.toggle('none', lim == null);
+    navLim.setAttribute('aria-label', lim != null ? `Speed limit ${lim} mph${tk ? `, trucks ${sp.hgv}` : ''}${sp.road ? ' on ' + sp.road : ''}` : 'Speed limit not listed for this road');
+  }
   function renderSpeed() {
+    renderNavLim();
     speedo.hidden = !sp.on; odoEl.hidden = !sp.on; spWrap.hidden = !sp.on;
     if (sp.on) renderOdo();
     if (!sp.on) return;
@@ -377,6 +398,18 @@
   #spWrap { position:absolute; z-index:999; right:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; align-items:stretch;
     border-radius:14px; overflow:hidden; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
   #spWrap[hidden] { display:none; }
+  #navLim { position:absolute; z-index:999; right:10px; bottom:calc(178px + 92px + env(safe-area-inset-bottom)); width:64px; padding:5px 4px 6px;
+    display:flex; flex-direction:column; align-items:center; gap:2px; background:#fff; color:#000; border:3px solid #000; border-radius:8px;
+    box-shadow:0 0 0 2px #fff, var(--shadow, 0 1px 4px rgba(0,0,0,.3)); cursor:pointer; text-align:center; }
+  #navLim[hidden] { display:none; }
+  #navLim small { font:800 9.5px/1.05 system-ui, sans-serif; letter-spacing:.3px; }
+  #navLim b { font:800 30px/1 system-ui, sans-serif; font-variant-numeric:tabular-nums; }
+  #navLim.none b { color:#5f6368; }
+  #navLim .nl-hgv { font:800 9.5px/1 system-ui, sans-serif; font-style:normal; background:#000; color:#fff; border-radius:3px; padding:2px 4px; }
+  #navLim .nl-hgv[hidden] { display:none; }
+  #navLim.over { border-color:#d50000; box-shadow:0 0 0 3px #d50000, var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
+  body.navlim #speedo .sp-lim { display:none; }
+  body:has(.layers .lmenu:not([hidden])) #navLim { visibility:hidden; }
   #spWrap.over { box-shadow:0 0 0 3px #d50000, var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
   #odo { display:flex; flex-direction:column; justify-content:center; gap:1px; padding:4px 9px 4px 8px; margin:5px 0; border:0; border-left:1px solid var(--line, #dadce0); border-radius:0;
     background:var(--bg, #fff); color:inherit; cursor:pointer; font-variant-numeric:tabular-nums; text-align:right; }
