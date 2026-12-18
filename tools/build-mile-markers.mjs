@@ -1,51 +1,117 @@
-// Builds mm/: interstate mile markers for each US state from OpenStreetMap (highway=milestone near Interstate
-// motorways), plus each state's outline shape for the marker picture (US Census Bureau state boundaries, public domain).
-// Output: mm/index.json {states:{CT:{name,n,bbox:[s,w,n,e],shape,ratio}}, source, built} and mm/CT.json [[lat,lng,mile,"95"],...]
-// (c) OpenStreetMap contributors, ODbL.
+// Builds mm/: a mile marker every mile along each Interstate, per US state, plus each state's outline for the marker picture.
+// OpenStreetMap has few posted mile markers mapped in the US, so each Interstate's miles are measured along the road from
+// where it starts in that state (the south or west end, which is how states number them), then lined up with the posted
+// markers or mile-based exit numbers that OpenStreetMap does have. Input: one filtered .opl file per state (made with
+// osmium from the Geofabrik state extract). Road data (c) OpenStreetMap contributors, ODbL; outlines US Census Bureau.
+// Output: mm/index.json {states:{CT:{name,n,bbox,shape,ratio}}} and mm/CT.json [[lat,lng,mile,"95",posted?1:0],...]
+// usage: node build-mile-markers.mjs <opl dir> <out dir> [outlines.json]
 import fs from 'node:fs';
-const OUT = process.argv[2] || 'mm';
+const [IN, OUT, OUTL] = process.argv.slice(2);
 fs.mkdirSync(OUT, { recursive: true });
-const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.vk.com/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming' };
-const ONLY = (process.env.MM_ONLY || '').split(',').filter(Boolean);
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-async function overpass(q) {
-  for (let round = 0; round < 3; round++) {
-    for (const u of SERVERS) {
-      try {
-        const r = await fetch(u, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'MapTHis316-build' } });
-        if (!r.ok) { console.log(' ', u, r.status); continue; }
-        const j = await r.json(); if (j.remark && /runtime error|timed out/i.test(j.remark)) { console.log(' ', u, j.remark.slice(0, 80)); continue; }
-        return j.elements || [];
-      } catch (e) { console.log(' ', u, e.message); }
-    }
-    await sleep(20000);
+const MI = 1609.344, rad = d => d * Math.PI / 180;
+const dist = (a, b) => { const dl = rad(b[0] - a[0]), dn = rad(b[1] - a[1]); const h = Math.sin(dl / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dn / 2) ** 2; return 2 * 6371008.8 * Math.asin(Math.sqrt(h)); };
+const unesc = s => s.replace(/%([0-9a-fA-F]+)%/g, (_, h) => String.fromCodePoint(parseInt(h, 16)));
+const tagsOf = s => { const t = {}; if (!s) return t; for (const kv of s.split(',')) { const i = kv.indexOf('='); if (i > 0) t[unesc(kv.slice(0, i))] = unesc(kv.slice(i + 1)); } return t; };
+
+function readOpl(file) {
+  const nodes = new Map(), ways = new Map(), rels = [];
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line) continue;
+    const f = {}; for (const p of line.split(' ').slice(1)) f[p[0]] = p.slice(1);
+    const id = +line.slice(1).split(' ')[0];
+    if (line[0] === 'n') { if (f.x && f.y) nodes.set(id, { ll: [+f.y, +f.x], t: f.T ? tagsOf(f.T) : null }); }
+    else if (line[0] === 'w') ways.set(id, { nd: f.N ? f.N.split(',').map(x => +x.slice(1)) : [], t: tagsOf(f.T) });
+    else if (line[0] === 'r') rels.push({ id, t: tagsOf(f.T), m: f.M ? f.M.split(',').map(x => { const at = x.indexOf('@'); return { type: x[0], ref: +x.slice(1, at), role: unesc(x.slice(at + 1)) }; }) : [] });
   }
-  return null;
+  return { nodes, ways, rels };
 }
-const isI = ref => /(^|;)\s*I[ -]?\d/.test(ref || '');
-const iRef = ref => { const m = (ref || '').split(';').map(s => s.trim()).find(s => /^I[ -]?\d/.test(s)); return m ? m.replace(/^I[ -]?/, '').replace(/\s+/g, ' ') : ''; };
-const num = t => { for (const k of ['distance', 'name', 'ref', 'pk']) { const v = (t[k] || '').replace(',', '.').match(/^\s*(?:mile\s*|mm\s*)?(\d{1,3}(?:\.\d+)?)\s*(?:mi)?\s*$/i); if (v) return +v[1]; } return null; };
-function nearestRef(p, ways) {
-  const k = Math.cos(p[0] * Math.PI / 180); let best = Infinity, ref = '';
-  for (const w of ways) {
-    const b = w.bounds; if (b && (p[0] < b.minlat - .01 || p[0] > b.maxlat + .01 || p[1] < b.minlon - .01 || p[1] > b.maxlon + .01)) continue;
-    const g = w.geometry || [];
-    for (let i = 1; i < g.length; i++) {
-      const a = g[i - 1], c = g[i]; if (!a || !c) continue;
-      const ax = a.lon * k, ay = a.lat, cx = c.lon * k, cy = c.lat, px = p[1] * k, py = p[0], dx = cx - ax, dy = cy - ay, L2 = dx * dx + dy * dy || 1e-12;
-      const f = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)), ex = ax + f * dx - px, ey = ay + f * dy - py, d = ex * ex + ey * ey;
-      if (d < best) { best = d; ref = iRef(w.tags && w.tags.ref); }
-    }
+const refNum = r => { const m = (r || '').match(/^(?:I[ -]?)?(\d+)/); return m ? +m[1] : null; };
+function chainUp(segs, northbound) {
+  // start at the south (or west) end, then keep joining the nearest piece
+  const key = p => northbound ? p[0] : p[1];
+  let start = null, flip = false, best = Infinity;
+  for (const s of segs) { const a = s.g[0], b = s.g[s.g.length - 1]; if (key(a) < best) { best = key(a); start = s; flip = false; } if (key(b) < best) { best = key(b); start = s; flip = true; } }
+  if (!start) return [];
+  const chain = [...(flip ? [...start.g].reverse() : start.g)]; start.used = true;
+  for (;;) {
+    const end = chain[chain.length - 1]; let bd = Infinity, bs = null, bf = false;
+    for (const s of segs) { if (s.used) continue; const a = dist(end, s.g[0]), b = dist(end, s.g[s.g.length - 1]); if (a < bd) { bd = a; bs = s; bf = false; } if (b < bd) { bd = b; bs = s; bf = true; } }
+    if (!bs || bd > 15000) break;
+    bs.used = true; const g = bf ? [...bs.g].reverse() : bs.g; chain.push(...(bd < 1 ? g.slice(1) : g));
   }
-  return Math.sqrt(best) * 111320 < 80 ? ref : '';
+  return chain;
 }
+function measure(chain) { const cum = [0]; for (let i = 1; i < chain.length; i++) cum.push(cum[i - 1] + dist(chain[i - 1], chain[i])); return cum; }
+function nearestOn(chain, cum, p) {
+  const k = Math.cos(rad(p[0])); let bd = Infinity, at = 0;
+  for (let i = 1; i < chain.length; i++) {
+    const a = chain[i - 1], b = chain[i], ax = a[1] * k, ay = a[0], bx = b[1] * k, by = b[0], px = p[1] * k, py = p[0], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-14;
+    const f = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)), ex = ax + f * dx - px, ey = ay + f * dy - py, d = ex * ex + ey * ey;
+    if (d < bd) { bd = d; at = cum[i - 1] + f * (cum[i] - cum[i - 1]); }
+  }
+  return { d: Math.sqrt(bd) * 111320, at };
+}
+function pointAt(chain, cum, m) {
+  let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] < m) lo = mid; else hi = mid; }
+  const f = (m - cum[lo]) / ((cum[hi] - cum[lo]) || 1), a = chain[lo], b = chain[hi];
+  return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])];
+}
+const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+
+function buildState(code) {
+  const file = `${IN}/${code}.opl`; if (!fs.existsSync(file)) return null;
+  const { nodes, ways, rels } = readOpl(file);
+  const posted = [], exits = [];
+  for (const [, n] of nodes) if (n.t) {
+    if (n.t.highway === 'milestone') { const v = (n.t.distance || n.t.name || n.t.ref || '').replace(',', '.').match(/^\s*(?:mile\s*|mm\s*)?(\d{1,3}(?:\.\d+)?)\s*(?:mi)?\s*$/i); if (v) posted.push({ ll: n.ll, m: +v[1] }); }
+    else if (n.t.highway === 'motorway_junction' && n.t.ref) { const v = n.t.ref.match(/^(\d{1,3})[A-Za-z]?(?:[-\/ ].*)?$/); if (v) exits.push({ ll: n.ll, m: +v[1] }); }
+  }
+  // one route relation per Interstate in this state (OpenStreetMap splits them by state)
+  const byRef = new Map();
+  for (const r of rels) {
+    const t = r.t; if (t.type !== 'route' || t.route !== 'road' || t.network !== 'US:I' || !t.ref) continue;
+    const st = t['is_in:state'] || ((t.name || '').match(/\(([A-Z]{2})\)\s*$/) || [])[1]; if (st && st !== code) continue;
+    const wm = r.m.filter(m => m.type === 'w'); if (!wm.length) continue;
+    let have = 0, all = 0; wm.forEach(m => { const w = ways.get(m.ref); if (w) w.nd.forEach(n => { all++; if (nodes.has(n)) have++; }); else all += 10; });
+    if (!st && have < all * 0.6) continue;
+    const ref = String(refNum(t.ref)); if (ref === 'null') continue;
+    const prev = byRef.get(ref); if (!prev || wm.length > prev.m.filter(m => m.type === 'w').length) byRef.set(ref, r);
+  }
+  const rows = [];
+  for (const [ref, r] of byRef) {
+    const n = +ref, northbound = (n % 100) % 2 === 1, up = northbound ? 'north' : 'east', down = northbound ? 'south' : 'west';
+    let members = r.m.filter(m => m.type === 'w');
+    if (members.some(m => m.role === up)) members = members.filter(m => m.role !== down && m.role !== 'backward');
+    const goesUp = w => { const a = nodes.get(w.nd[0]), z = nodes.get(w.nd[w.nd.length - 1]); if (!a || !z) return true; return northbound ? z.ll[0] - a.ll[0] >= 0 : z.ll[1] - a.ll[1] >= 0; };
+    const segs = members.filter(m => { const w = ways.get(m.ref); return !w || m.role === up || !(w.t.oneway === 'yes' || w.t.oneway === '1') || goesUp(w); }).map(m => ways.get(m.ref)).filter(Boolean).map(w => ({ g: w.nd.map(x => nodes.get(x)).filter(Boolean).map(x => x.ll) })).filter(s => s.g.length > 1);
+    if (!segs.length) continue;
+    const chain = chainUp(segs, northbound); if (chain.length < 2) continue;
+    const cum = measure(chain), total = cum[cum.length - 1] / MI; if (total < 1) continue;
+    // line up with posted markers, then mile-based exit numbers
+    let offset = 0, how = 'measured';
+    const near = list => list.map(p => ({ p, o: nearestOn(chain, cum, p.ll) })).filter(x => x.o.d < 150).map(x => ({ ...x, diff: x.p.m - x.o.at / MI }));
+    const pm = near(posted);
+    if (pm.length >= 2) { offset = median(pm.map(x => x.diff)); how = 'posted'; }
+    else {
+      const ex = near(exits);
+      if (ex.length >= 3) { const md = median(ex.map(x => x.diff)), spread = median(ex.map(x => Math.abs(x.diff - md))); if (spread < 1.5 && Math.abs(md) < 15) { offset = md; how = 'exits'; } }
+    }
+    if (Math.abs(offset) < 0.3) offset = 0;
+    const first = Math.ceil(offset > 0 ? offset : 0), last = Math.floor(total + offset);
+    const postedBy = new Map(); pm.forEach(x => postedBy.set(Math.round(x.p.m * 10) / 10, x.p.ll));
+    for (let m = Math.max(first, 0); m <= last; m++) {
+      const at = (m - offset) * MI; if (at < 0 || at > cum[cum.length - 1]) continue;
+      const real = postedBy.get(m), ll = real || pointAt(chain, cum, at);
+      rows.push([+ll[0].toFixed(5), +ll[1].toFixed(5), m, ref, real ? 1 : 0]);
+    }
+    console.log(`  I-${ref}: ${total.toFixed(1)} mi, ${how}${offset ? ' ' + offset.toFixed(1) : ''}, posted ${pm.length}`);
+  }
+  rows.sort((a, b) => a[3].localeCompare(b[3], 'en', { numeric: true }) || a[2] - b[2]);
+  return rows;
+}
+
 // ---- state outlines ----
-async function outlines() {
-  const urls = ['https://eric.clst.org/assets/wiki/uploads/Stuff/gz_2010_us_040_00_20m.json', 'https://raw.githubusercontent.com/PublicaMundi/MappingAPI/master/data/geojson/us-states.json'];
-  for (const u of urls) { try { const r = await fetch(u); if (r.ok) { const j = JSON.parse(Buffer.from(await r.arrayBuffer()).toString('latin1')); if (j.features && j.features.length > 40) { console.log('outlines from', u); return j; } } } catch (e) { console.log(u, e.message); } }
-  return null;
-}
 function rdp(pts, tol) {
   if (pts.length < 4) return pts;
   const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1; const st = [[0, pts.length - 1]];
@@ -59,7 +125,7 @@ function shapeOf(geom) {
   const polys = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
   let rings = polys.map(p => p[0].map(([x, y]) => [x > 0 ? x - 360 : x, y]));
   const big = Math.max(...rings.map(area)); rings = rings.filter(r => area(r) > big * 0.04);
-  const all = rings.flat(), midLat = (Math.min(...all.map(p => p[1])) + Math.max(...all.map(p => p[1]))) / 2, k = Math.cos(midLat * Math.PI / 180);
+  const all = rings.flat(), midLat = (Math.min(...all.map(p => p[1])) + Math.max(...all.map(p => p[1]))) / 2, k = Math.cos(rad(midLat));
   rings = rings.map(r => r.map(([x, y]) => [x * k, -y]));
   const xs = rings.flat().map(p => p[0]), ys = rings.flat().map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0, h = Math.max(...ys) - y0, s = 100 / Math.max(w, h);
   const ox = (100 - w * s) / 2, oy = (100 - h * s) / 2;
@@ -67,37 +133,21 @@ function shapeOf(geom) {
     .map(r => 'M' + r.map(p => p[0].toFixed(0) + ' ' + p[1].toFixed(0)).join('L') + 'Z').join('');
   return { shape: d, ratio: +(w / h).toFixed(2) };
 }
-// ---- main ----
-const index = { states: {}, source: 'Mile markers (c) OpenStreetMap contributors, ODbL; state outlines US Census Bureau', built: new Date().toISOString().slice(0, 10) };
-try { Object.assign(index.states, JSON.parse(fs.readFileSync(OUT + '/index.json', 'utf8')).states || {}); } catch { }
-const gj = await outlines();
-if (gj) for (const f of gj.features) {
-  const nm = f.properties.NAME || f.properties.name; const code = Object.keys(STATES).find(c => STATES[c] === nm);
-  if (code && f.geometry) index.states[code] = Object.assign(index.states[code] || {}, { name: nm }, shapeOf(f.geometry));
+
+const index = { states: {}, source: 'Interstate miles measured along OpenStreetMap roads (c) OpenStreetMap contributors, ODbL, lined up with posted markers and exits; state outlines US Census Bureau', built: new Date().toISOString().slice(0, 10) };
+if (OUTL && fs.existsSync(OUTL)) {
+  const gj = JSON.parse(fs.readFileSync(OUTL, 'latin1'));
+  for (const f of gj.features) { const nm = f.properties.NAME || f.properties.name; const code = Object.keys(STATES).find(c => STATES[c] === nm); if (code && f.geometry) index.states[code] = Object.assign({ name: nm }, shapeOf(f.geometry)); }
 }
-let total = 0, failed = [];
+let total = 0;
 for (const code of Object.keys(STATES)) {
-  if (ONLY.length && !ONLY.includes(code)) continue;
   console.log(code);
-  const q = `[out:json][timeout:600][maxsize:1073741824];area["ISO3166-2"="US-${code}"]["boundary"="administrative"]->.a;way(area.a)["highway"~"^motorway(_link)?$"]["ref"~"(^|;) *I[ -]?[0-9]"]->.w;node(around.w:60)["highway"="milestone"]->.m;.m out;way.w["highway"="motorway"];out geom tags qt;`;
-  const els = await overpass(q);
-  if (!els) { failed.push(code); console.log('  failed'); continue; }
-  const ways = els.filter(e => e.type === 'way' && isI(e.tags && e.tags.ref));
-  const rows = [], seen = new Set();
-  for (const e of els) {
-    if (e.type !== 'node') continue; const m = num(e.tags || {}); if (m == null || m > 900) continue;
-    const ref = (e.tags['highway:ref'] && iRef(e.tags['highway:ref'])) || nearestRef([e.lat, e.lon], ways);
-    if (!ref) continue;
-    const key = ref + '|' + m + '|' + e.lat.toFixed(3) + e.lon.toFixed(3); if (seen.has(key)) continue; seen.add(key);
-    rows.push([+e.lat.toFixed(5), +e.lon.toFixed(5), m, ref]);
-  }
-  rows.sort((a, b) => a[3].localeCompare(b[3], 'en', { numeric: true }) || a[2] - b[2]);
+  const rows = buildState(code); if (!rows) { console.log('  no data'); continue; }
   fs.writeFileSync(`${OUT}/${code}.json`, JSON.stringify(rows));
   const lat = rows.map(r => r[0]), lng = rows.map(r => r[1]);
   index.states[code] = Object.assign(index.states[code] || { name: STATES[code] }, { n: rows.length, bbox: rows.length ? [Math.min(...lat), Math.min(...lng), Math.max(...lat), Math.max(...lng)].map(v => +v.toFixed(3)) : null });
-  total += rows.length; console.log(' ', rows.length, 'markers on', new Set(rows.map(r => r[3])).size, 'interstates');
-  await sleep(4000);
+  total += rows.length;
 }
 fs.writeFileSync(`${OUT}/index.json`, JSON.stringify(index));
-console.log('total', total, 'failed', failed.join(',') || 'none', 'outlines', Object.values(index.states).filter(s => s.shape).length);
-if (total < 100) process.exit(1);
+console.log('total', total, 'outlines', Object.values(index.states).filter(s => s.shape).length);
+if (total < 1000) process.exit(1);
