@@ -1,0 +1,29 @@
+name: Build interstate mile markers
+on:
+  push:
+    branches: [mm-data-build]
+    paths: [tools/build-mile-markers.mjs, .github/workflows/mm-data.yml]
+  workflow_dispatch:
+    inputs:
+      only: { description: 'State codes to redo, comma separated (blank = all)', required: false, default: '' }
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Build mm/ from OpenStreetMap
+        env: { MM_ONLY: '${{ github.event.inputs.only }}' }
+        run: node tools/build-mile-markers.mjs mm
+      - name: Save it on this branch
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898+github-actions[bot]@users.noreply.github.com"
+          git add mm
+          git commit -m "Interstate mile markers from OpenStreetMap" || exit 0
+          git push origin HEAD:mm-data-build
