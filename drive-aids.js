@@ -14,7 +14,7 @@
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
-  const GRADE_KEY = 'myMapGrades', SPEED_KEY = 'myMapSpeedo';
+  const GRADE_KEY = 'myMapGrades', SPEED_KEY = 'myMapSpeedo', ODO_KEY = 'myMapOdometer';
   const ELEV_URL = 'https://api.open-meteo.com/v1/elevation';
   const OVERPASS = 'https://overpass-api.de/api/interpreter';
   const MI = 1609.344, MPH = 2.236936;
@@ -31,7 +31,7 @@
     let v = typeof c.speed === 'number' && !isNaN(c.speed) ? c.speed : null;
     if (v == null && sp.lastFix && pos.timestamp && sp.fixAt) { const dt = (pos.timestamp - sp.fixAt) / 1000; if (dt > 0.5 && dt < 10) v = map.distance(sp.lastFix, ll) / dt; }
     sp.lastFix = ll; sp.fixAt = pos.timestamp || Date.now(); sp.speed = v;
-    renderSpeed(); limitFor(ll); checkAhead(ll);
+    odoAdd(ll, c.accuracy, sp.fixAt, v); renderSpeed(); limitFor(ll); checkAhead(ll);
   }
   function startGps() {
     if (!navigator.geolocation || sp.watch != null) return;
@@ -198,8 +198,14 @@
   const speedo = document.createElement('button');
   speedo.type = 'button'; speedo.id = 'speedo'; speedo.title = 'Speed and speed limit';
   speedo.innerHTML = '<span class="sp-now"><b>--</b><small>mph</small></span><span class="sp-lim" hidden><small>SPEED<br>LIMIT</small><b></b><i class="sp-hgv" hidden></i></span>';
-  document.body.appendChild(speedo);
-  L.DomEvent.disableClickPropagation(speedo);
+  // the speedometer and the weekly/monthly odometer sit side by side in one holder
+  const spWrap = document.createElement('div'); spWrap.id = 'spWrap';
+  const odoEl = document.createElement('button');
+  odoEl.type = 'button'; odoEl.id = 'odo'; odoEl.title = 'Weekly and monthly miles';
+  odoEl.innerHTML = '<span class="od-row"><small>WEEK</small><b class="od-wk">0.0</b></span><span class="od-row"><small>MONTH</small><b class="od-mo">0.0</b></span><span class="od-u">miles</span>';
+  spWrap.appendChild(odoEl); spWrap.appendChild(speedo);
+  document.body.appendChild(spWrap);
+  L.DomEvent.disableClickPropagation(spWrap);
   speedo.addEventListener('click', () => {
     if (sp.watch == null) { if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; } startGps(); toast('Speedometer: using GPS', 1800); return; }
     toast(sp.limit != null ? `Posted limit ${sp.limit} mph${sp.road ? ' on ' + sp.road : ''}, from OpenStreetMap. Signs always win.${sp.hgv != null ? ` Trucks: ${sp.hgv} mph.` : ''}` : 'No speed limit listed in OpenStreetMap for this road.', 3800);
@@ -239,8 +245,61 @@
     } catch { /* keep the last limit; try again after moving */ }
     sp.busy = false; renderSpeed();
   }
+  // ---------- weekly and monthly odometer ----------
+  // Counts GPS miles while the map is open. Week starts Monday 00:00, month on the 1st (phone's own time). Kept on this
+  // phone (myMapOdometer), so Back up / Restore includes it. Parked GPS drift and bad jumps aren't counted.
+  const weekStart = (d = new Date()) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); };
+  const monthStart = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  const odo = (() => { try { const o = JSON.parse(store.get(ODO_KEY) || 'null'); if (o && typeof o.wk === 'number' && typeof o.mo === 'number') return o; } catch { } return { wk: 0, mo: 0, wkStart: weekStart(), moStart: monthStart(), lastWk: null, lastMo: null }; })();
+  let odoLast = null, odoDirty = false;
+  function odoRoll(now = new Date()) {
+    const ws = weekStart(now), ms = monthStart(now);
+    if (odo.wkStart !== ws) { if (odo.wkStart < ws) odo.lastWk = odo.wk; odo.wk = 0; odo.wkStart = ws; odoDirty = true; }
+    if (odo.moStart !== ms) { if (odo.moStart < ms) odo.lastMo = odo.mo; odo.mo = 0; odo.moStart = ms; odoDirty = true; }
+  }
+  function odoSave() { if (!odoDirty) return; odoDirty = false; store.set(ODO_KEY, JSON.stringify(odo)); }
+  function odoAdd(ll, acc, at, v) {
+    at = at || Date.now();
+    if (acc != null && acc > 50) return;
+    odoRoll(new Date(at));
+    if (!odoLast || at - odoLast.at > 120000) { odoLast = { ll, at }; return; }     // first fix, or the map was closed: start fresh
+    const d = map.distance(odoLast.ll, ll), dt = Math.max(0.5, (at - odoLast.at) / 1000);
+    if (d / dt > 75) return;                                                        // impossible jump: a bad fix
+    const moving = (v != null && v > 1.3) || d > Math.max(30, 2 * (acc || 15));
+    if (!moving) return;                                                            // parked drift, wait for a real move
+    odo.wk += d; odo.mo += d; odoDirty = true; odoLast = { ll, at };
+    if (at - (odo.savedAt || 0) > 15000) { odo.savedAt = at; odoSave(); }
+  }
+  const odoFmt = m => { const x = m / MI; return x < 1000 ? x.toFixed(1) : Math.round(x).toLocaleString(); };
+  function renderOdo() {
+    odoRoll();
+    odoEl.querySelector('.od-wk').textContent = odoFmt(odo.wk);
+    odoEl.querySelector('.od-mo').textContent = odoFmt(odo.mo);
+    odoEl.setAttribute('aria-label', `This week ${odoFmt(odo.wk)} miles, this month ${odoFmt(odo.mo)} miles. Tap for resets.`);
+  }
+  async function odoDialog() {
+    const openDialog = app.openDialog, confirmBox = app.confirmBox;
+    if (typeof openDialog !== 'function') return;
+    odoRoll();
+    const day = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    const r = await openDialog(`<h2>Weekly and monthly miles</h2>
+      <p><b>This week:</b> ${odoFmt(odo.wk)} mi, since ${day(odo.wkStart)}${odo.lastWk != null ? `<br>Last week: ${odoFmt(odo.lastWk)} mi` : ''}</p>
+      <p><b>This month:</b> ${odoFmt(odo.mo)} mi, since ${day(odo.moStart)}${odo.lastMo != null ? `<br>Last month: ${odoFmt(odo.lastMo)} mi` : ''}</p>
+      <p class="hint">The week starts again each Monday and the month on the 1st. Miles count from GPS while the map is open on screen, because phones don\u2019t give web pages GPS when they\u2019re locked or in the background.</p>
+      <div class="row"><button value="cancel">Close</button><button value="wk" class="bad">Reset week</button><button value="mo" class="bad">Reset month</button></div>`);
+    if (r !== 'wk' && r !== 'mo') return;
+    const which = r === 'wk' ? 'week' : 'month';
+    if (typeof confirmBox === 'function' && !(await confirmBox(`Reset this ${which}\u2019s miles to zero?`, `Reset ${which}`))) return;
+    if (r === 'wk') odo.wk = 0; else odo.mo = 0;
+    odoDirty = true; odoSave(); renderOdo(); toast(`This ${which}\u2019s miles reset to zero`, 2500);
+  }
+  odoEl.addEventListener('click', e => { e.stopPropagation(); odoDialog(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') odoSave(); });
+  window.addEventListener('pagehide', odoSave);
+
   function renderSpeed() {
-    speedo.hidden = !sp.on;
+    speedo.hidden = !sp.on; odoEl.hidden = !sp.on; spWrap.hidden = !sp.on;
+    if (sp.on) renderOdo();
     if (!sp.on) return;
     const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000;
     const mph = fresh && sp.speed != null ? Math.max(0, Math.round(sp.speed * MPH)) : null;
@@ -284,7 +343,21 @@
   // ---------- styles ----------
   const css = document.createElement('style');
   css.textContent = `
-  #speedo { position:absolute; z-index:999; right:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; align-items:stretch; gap:6px; padding:5px 6px; border:0;
+  #spWrap { position:absolute; z-index:999; right:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; align-items:stretch; gap:6px; }
+  #spWrap[hidden] { display:none; }
+  #odo { display:flex; flex-direction:column; justify-content:center; gap:1px; padding:4px 8px; border:0; border-radius:14px; background:var(--bg, #fff); color:var(--ink, #202124);
+    box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); cursor:pointer; font-variant-numeric:tabular-nums; text-align:right; }
+  #odo[hidden] { display:none; }
+  #odo .od-row { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
+  #odo small { font:700 8.5px/1 system-ui, sans-serif; letter-spacing:.3px; color:var(--muted, #5f6368); }
+  #odo b { font:800 15px/1.1 system-ui, sans-serif; }
+  #odo .od-u { font:600 9px/1 system-ui, sans-serif; color:var(--muted, #5f6368); }
+  body.hivis #odo { border:2px solid #000; background:#fff; color:#000; }
+  body.hivis #odo small, body.hivis #odo .od-u { color:#000; }
+  body.dark.hivis #odo { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #odo small, body.dark.hivis #odo .od-u { color:#b0bec5; }
+  body.dark #odo small, body.dark #odo .od-u { color:#9aa0a6; }
+  #speedo { position:relative; display:flex; align-items:stretch; gap:6px; padding:5px 6px; border:0;
     border-radius:14px; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); cursor:pointer; }
   #speedo[hidden] { display:none; }
   #speedo .sp-now { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:46px; }
@@ -324,5 +397,5 @@
   map.on('zoomend', () => { if (gr.hills.length) drawHills(); });
   placeGradeBox(); placeSwitches();
   setGrades(gr.on, false); setSpeedo(sp.on, false);
-  app.driveAids = { grades: gr, speed: sp, findHills, sample, cumDist, parseMax, setGrades, setSpeedo, onFix, newRoute };
+  app.driveAids = { odo, odoAdd, odoRoll, odoDialog, renderOdo, weekStart, monthStart, grades: gr, speed: sp, findHills, sample, cumDist, parseMax, setGrades, setSpeedo, onFix, newRoute };
 })();
