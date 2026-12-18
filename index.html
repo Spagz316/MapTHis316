@@ -2989,7 +2989,7 @@ function trafBuild() {
 }
 function setTraf(on) {
   traf.on = on && !!traf.cfg.key; store.set(TRAF_ON, traf.on ? '1' : '0'); clearInterval(traf.timer);
-  if (traf.on) { trafBuild(); traf.layer.addTo(map); traf.timer = setInterval(() => { if (!traf.on) return; if (traf.dark !== document.body.classList.contains('dark')) trafBuild(); else traf.layer.eachLayer(l => l.redraw()); }, 5 * 60e3); }
+  if (traf.on) { trafBuild(); traf.layer.addTo(map); traf.timer = setInterval(() => { if (!traf.on) return; if (saverOn() && (traf.skip = (traf.skip || 0) + 1) % 3) return; if (traf.dark !== document.body.classList.contains('dark')) trafBuild(); else traf.layer.eachLayer(l => l.redraw()); }, 5 * 60e3); }
   else map.removeLayer(traf.layer);
   $('trafBtn')?.setAttribute('aria-pressed', traf.on); updLegend();
 }
@@ -3044,12 +3044,12 @@ function radarLoop(on) {
   radar.play = on; clearInterval(radar.timer);
   radarBuild().then(() => {
     if (!radar.play) return; radar.idx = 0; radarShow();
-    let hold = 0; radar.timer = setInterval(() => { if (radar.idx === radar.frames.length - 1 && hold++ < 2) return; hold = 0; radar.idx = (radar.idx + 1) % radar.frames.length; radarShow(); }, 700);
+    const began = Date.now(); let hold = 0; radar.timer = setInterval(() => { if (saverOn() && Date.now() - began > 30000) { radarLoop(false); return; } if (radar.idx === radar.frames.length - 1 && hold++ < 2) return; hold = 0; radar.idx = (radar.idx + 1) % radar.frames.length; radarShow(); }, 700);
   });
 }
 function setRadar(on) {
   radar.on = on; store.set('myMapRadar', on ? '1' : '0'); clearInterval(radar.timer); clearInterval(radar.refresh); radar.play = false;
-  if (on) { radar.layer.addTo(map); radarBuild(); radar.refresh = setInterval(() => radar.on && !radar.play && radarBuild(), 5 * 60e3); }
+  if (on) { radar.layer.addTo(map); radarBuild(); radar.refresh = setInterval(() => { if (!radar.on || radar.play) return; if (saverOn() && (radar.skip = (radar.skip || 0) + 1) % 3) return; radarBuild(); }, 5 * 60e3); }
   else { map.removeLayer(radar.layer); radar.layer.clearLayers(); $('radarChip').hidden = true; }
   $('radarBtn')?.setAttribute('aria-pressed', on); updLegend();
 }
@@ -3221,14 +3221,16 @@ setTimeout(dieselChip, 0);
 
 
 // ---------- night mode: dark after sunset, worked out on the phone ----------
+function saverOn() { return !!(window.mapthis316 && window.mapthis316.saver && window.mapthis316.saver.on); }
 function nightNow() {
-  if (nightMode !== 'auto') return nightMode === 'dark';
+  // battery saver goes dark after sunset even when Night mode is set to always light
+  if (nightMode !== 'auto' && !(nightMode === 'light' && saverOn())) return nightMode === 'dark';
   const c = map.getCenter();
   return isNight(nowTime(), c.lat, c.lng);
 }
 function applyNight() {
   const dark = nightNow(); document.body.classList.toggle('dark', dark);
-  $('nightLbl').textContent = 'Night mode: ' + { auto: dark ? 'auto (dark now)' : 'auto (light now)', dark: 'always dark', light: 'always light' }[nightMode];
+  $('nightLbl').textContent = 'Night mode: ' + { auto: dark ? 'auto (dark now)' : 'auto (light now)', dark: 'always dark', light: saverOn() ? 'light, dark at night (battery saver)' : 'always light' }[nightMode];
 }
 function setNight(m, say) {
   nightMode = m; store.set(NIGHT_KEY, m); applyNight();
@@ -3794,6 +3796,7 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCl
   openDialog, confirmBox, editLayer, overpassJSON, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
+<script src="saver.js"></script>
 <script src="bridges.js"></script>
 <script src="view-tools.js"></script>
 <script src="coords.js"></script>

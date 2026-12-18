@@ -50,6 +50,9 @@
     if (map.getZoom() < MIN_ZOOM) { clearMarks(); updBtn('zoom in'); return; }
     // After a few failures in a row, only try every 2 minutes, so the feeds' daily limits aren't used up on refusals.
     if (!force && pl.failed >= 3 && Date.now() - (pl.tried || 0) < SLOW) return;
+    // battery saver: every 36 seconds instead of 12 (moving the map still updates straight away)
+    if (!force && !pl.moved && app.saver && app.saver.on && Date.now() - (pl.tried || 0) < EVERY * 3 - 500) return;
+    pl.moved = false;
     pl.busy = true; pl.tried = Date.now();
     const c = map.getCenter(), nm = radiusNm(), bb = map.getBounds().pad(0.1);
     let ac = null, blocked = 0;
@@ -103,7 +106,7 @@
     if (say) toast(on ? (relayUrl() ? 'Live planes on, through your relay' : 'Live planes on, from adsb.lol') : 'Live planes off', 2000);
   }
   let moveT = null;
-  map.on('moveend', () => { if (!pl.on) return; clearTimeout(moveT); moveT = setTimeout(refresh, 600); });
+  map.on('moveend', () => { if (!pl.on) return; clearTimeout(moveT); moveT = setTimeout(() => { pl.moved = true; refresh(); }, 600); });
   document.addEventListener('visibilitychange', () => { if (pl.on && document.visibilityState === 'visible') refresh(); });
 
   const btn = document.createElement('button');
