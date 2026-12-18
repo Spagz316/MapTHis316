@@ -1,0 +1,100 @@
+// MapTHis316 add-on: Interstate mile markers (MJ, Dec 18). A switchable layer that looks like the green mile marker
+// signs, with the state's outline shape on top of the mile number. Data: OpenStreetMap mile markers (highway=milestone)
+// next to Interstate highways, built once into mm/ (one file per state, see tools/build-mile-markers.mjs); state outlines
+// from the US Census Bureau. Nothing from Google. Off by default; remembered in myMapMileMarkers. On My map and the
+// New England Trucking Map. Every fifth mile from zoom 10, every mile from zoom 12. Tap one for the interstate, mile and state.
+(() => {
+  const app = window.mapthis316;
+  const menu = document.querySelector('.layers .lmenu');
+  if (!app || !app.map || !menu || !window.L) return;
+  const map = app.map, store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const KEY = 'myMapMileMarkers', MIN_Z = 10, ALL_Z = 12, MAX_SHOWN = 400, GREEN = '#00703c';
+  const st = { on: store.get(KEY) === '1', index: null, rows: {}, loading: new Set(), failed: false, shown: new Map() };
+  if (!map.getPane('mm')) { const p = map.createPane('mm'); p.style.zIndex = 590; }
+  const layer = L.layerGroup();
+
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'mmBtn'; btn.setAttribute('aria-pressed', 'false');
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="6" y="2" width="12" height="20" rx="2" fill="' + GREEN + '" stroke="#fff" stroke-width="1.5"/><path d="M9 5h6l-1 4h-5z" fill="#fff"/><path d="M9.5 13h5M9.5 17h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>Interstate mile markers';
+  btn.title = 'Interstate mile markers from OpenStreetMap, shown like the green signs with the state\u2019s shape';
+  btn.addEventListener('click', e => { e.stopPropagation(); setOn(!st.on, true); });
+  const legend = menu.querySelector('#legend');
+  legend ? menu.insertBefore(btn, legend) : menu.appendChild(btn);
+
+  const allowed = () => ['main', 'trk'].includes(app.curMap || 'main');
+  const milesText = m => (Math.round(m * 10) / 10).toString();
+  const iconCache = new Map();
+  function icon(code, mile) {
+    const k = code + '|' + mile; if (iconCache.has(k)) return iconCache.get(k);
+    const s = st.index && st.index.states[code], shape = s && s.shape ? `<svg class="mm-st" viewBox="0 0 100 100" aria-hidden="true"><path d="${s.shape}"/></svg>` : `<b class="mm-cd">${esc(code)}</b>`;
+    const t = milesText(mile), ic = L.divIcon({ className: 'mm-ic', html: `<div class="mm-sign${t.length > 3 ? ' mm-long' : ''}">${shape}<b class="mm-n">${esc(t)}</b></div>`, iconSize: [30, 42], iconAnchor: [15, 42], popupAnchor: [0, -40] });
+    iconCache.set(k, ic); return ic;
+  }
+  function popup(r, code) {
+    const name = (st.index && st.index.states[code] && st.index.states[code].name) || code;
+    return `<div class="pop"><b>I-${esc(r[3])} \u00b7 Mile ${esc(milesText(r[2]))}</b><br>${esc(name)}<br><small>${r[0].toFixed(5)}, ${r[1].toFixed(5)}</small><br><small>Mile markers from OpenStreetMap; some may be missing.</small></div>`;
+  }
+  const hit = (bb, b) => bb && !(bb[2] < b.getSouth() || bb[0] > b.getNorth() || bb[3] < b.getWest() || bb[1] > b.getEast());
+  async function getIndex() {
+    if (st.index) return st.index;
+    const r = await fetch('mm/index.json'); if (!r.ok) throw new Error('index ' + r.status);
+    st.index = await r.json(); return st.index;
+  }
+  async function loadState(code) {
+    if (st.rows[code] || st.loading.has(code)) return;
+    st.loading.add(code);
+    try { const r = await fetch('mm/' + code + '.json'); if (!r.ok) throw new Error(code + ' ' + r.status); st.rows[code] = await r.json(); }
+    finally { st.loading.delete(code); }
+  }
+  async function load() {
+    if (!st.on || !allowed() || map.getZoom() < MIN_Z) return;
+    try {
+      const idx = await getIndex(), b = map.getBounds().pad(0.2);
+      const want = Object.keys(idx.states).filter(c => idx.states[c].n && hit(idx.states[c].bbox, b) && !st.rows[c]);
+      await Promise.all(want.map(loadState));
+      st.failed = false;
+    } catch { if (!st.failed) toast('Mile markers couldn\u2019t load just now. Move the map to try again.', 3000); st.failed = true; }
+    draw();
+  }
+  function draw() {
+    const show = st.on && allowed() && map.getZoom() >= MIN_Z;
+    if (!show) { layer.clearLayers(); st.shown.clear(); map.removeLayer(layer); return; }
+    if (!map.hasLayer(layer)) layer.addTo(map);
+    const b = map.getBounds().pad(0.1), every = map.getZoom() >= ALL_Z ? 0 : 5, keep = new Set();
+    let count = 0;
+    for (const code of Object.keys(st.rows)) {
+      const bb = st.index && st.index.states[code] && st.index.states[code].bbox; if (!hit(bb, b)) continue;
+      for (const r of st.rows[code]) {
+        if (count >= MAX_SHOWN) break;
+        if (every && (r[2] % every !== 0)) continue;
+        if (!b.contains([r[0], r[1]])) continue;
+        const k = code + r.join('|'); keep.add(k); count++;
+        if (!st.shown.has(k)) st.shown.set(k, L.marker([r[0], r[1]], { icon: icon(code, r[2]), pane: 'mm', keyboard: false, title: `I-${r[3]} mile ${milesText(r[2])}` }).bindPopup(popup(r, code)).addTo(layer));
+      }
+    }
+    for (const [k, m] of st.shown) if (!keep.has(k)) { layer.removeLayer(m); st.shown.delete(k); }
+  }
+  function apply() {
+    btn.hidden = !allowed(); btn.setAttribute('aria-pressed', String(st.on));
+    draw(); if (st.on) load();
+  }
+  function setOn(on, say) {
+    st.on = on; store.set(KEY, on ? '1' : '0'); apply();
+    if (say) toast(on ? (map.getZoom() < MIN_Z ? 'Interstate mile markers on. Zoom in on an interstate to see them.' : 'Interstate mile markers on.') : 'Interstate mile markers off', 2800);
+  }
+  map.on('moveend', apply);
+  let lastMap = null;
+  setInterval(() => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } }, 1000);
+  const css = document.createElement('style');
+  css.textContent = `
+  .mm-ic { background:none; border:0; }
+  .mm-sign { box-sizing:border-box; width:30px; height:42px; background:${GREEN}; border:2px solid #fff; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.5);
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:3px 1px 2px; color:#fff; }
+  .mm-st { width:22px; height:17px; fill:#fff; }
+  .mm-cd { font:800 10px/17px system-ui, sans-serif; }
+  .mm-n { font:800 13px/1 system-ui, sans-serif; letter-spacing:-.3px; }
+  .mm-long .mm-n { font-size:10.5px; }`;
+  document.head.appendChild(css);
+  apply();
+  app.mileMarkers = { setOn, load, layer, get on() { return st.on; }, get index() { return st.index; }, get rows() { return st.rows; } };
+})();
