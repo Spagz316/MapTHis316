@@ -77,11 +77,26 @@
   }
 
   // ---------- location permission, as Android sees it ----------
+  // One status object that tells the map when it changes, so features waiting for location (speedometer, trail,
+  // odometers) start the moment it's allowed, not the next time the app opens.
+  const perm = { name: 'geolocation', state: 'prompt', onchange: null, _ls: new Set(),
+    addEventListener(t, f) { if (t === 'change' && f) this._ls.add(f); }, removeEventListener(t, f) { this._ls.delete(f); } };
+  const permOf = s => s && s.location === 'granted' ? 'granted' : s && s.location === 'denied' ? 'denied' : 'prompt';
+  function setPerm(state) {
+    if (state === perm.state) { if (state === 'granted') nudge(); return; }
+    perm.state = state;
+    const ev = { type: 'change', target: perm };
+    perm._ls.forEach(f => { try { f.call(perm, ev); } catch { } });
+    try { perm.onchange && perm.onchange(ev); } catch { }
+    if (state === 'granted') nudge();
+  }
+  function nudge() { const app = window.mapthis316; if (app && app.locationAllowed) { try { app.locationAllowed(); } catch { } } }
+  async function refreshPerm() { try { setPerm(permOf(await Nat.status())); } catch { } }
   if (Nat && navigator.permissions && navigator.permissions.query) {
     const query = navigator.permissions.query.bind(navigator.permissions);
     navigator.permissions.query = d => {
       if (!d || d.name !== 'geolocation') return query(d);
-      return Nat.status().then(s => ({ name: 'geolocation', state: s.location === 'granted' ? 'granted' : s.location === 'denied' ? 'denied' : 'prompt', onchange: null, addEventListener() { }, removeEventListener() { } }), () => query(d));
+      return Nat.status().then(s => { const st = permOf(s); if (st !== perm.state) setPerm(st); return perm; }, () => query(d));
     };
   }
 
@@ -89,7 +104,7 @@
   const geo = navigator.geolocation;
   if (!Nat || !geo || typeof geo.watchPosition !== 'function') return;
   const KEY = 'myMapBgTrack', ASKED = 'myMapBgBatteryAsked';
-  const bg = { want: ls.get(KEY) === '1', running: false, lastSeq: 0, last: null, busy: false, listeners: new Set() };
+  const bg = { want: ls.get(KEY) === '1', running: false, lastSeq: 0, last: null, busy: false, listeners: new Set(), lastFixAt: 0, fallback: false, quietMs: 20000 };
   const orig = { watch: geo.watchPosition.bind(geo), clear: geo.clearWatch.bind(geo), get: geo.getCurrentPosition.bind(geo) };
   const subs = new Map(); let nextId = 700001;
   const R = Math.PI / 180;
@@ -126,14 +141,25 @@
   // live fixes while the map is on screen
   Nat.addListener('fix', f => {
     if (!bg.running || bg.busy || document.visibilityState !== 'visible' || f.seq <= bg.lastSeq) return;
+    bg.lastFixAt = Date.now();
+    if (bg.fallback) { bg.fallback = false; toNative(); }   // the service is talking again: back to one GPS
     bg.lastSeq = f.seq; bg.last = posOf(f); fan(bg.last);
   });
+  // safety net: tracking is on and the map is on screen, but the service has sent nothing for a while. Rather than
+  // leave the dot and speedometer frozen, let the features use the phone's normal GPS until the service speaks up.
+  function checkQuiet() {
+    if (!bg.running || bg.fallback || bg.busy || document.visibilityState !== 'visible') return false;
+    if (Date.now() - bg.lastFixAt < bg.quietMs) return false;
+    bg.fallback = true; toWeb();
+    return true;
+  }
+  setInterval(checkQuiet, 5000);
   // tracking ended outside the map (Stop tracking in the notification, or Android stopped it): catch up first,
   // but only while the map is on screen, because its features don't listen while the screen is off
   Nat.addListener('stopped', () => { if (bg.running && document.visibilityState === 'visible') catchUp().then(() => finish(true)); });
   function finish(sayIt) {
     if (!bg.running) return;
-    bg.running = false; bg.want = false; ls.set(KEY, '0'); toWeb(); tell();
+    bg.running = false; bg.want = false; bg.fallback = false; ls.set(KEY, '0'); toWeb(); tell();
     if (sayIt) say('Trip tracking stopped. Turn it back on in the layers menu.', 3500);
   }
 
@@ -167,6 +193,8 @@
   // start first, then hand them what they missed
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    bg.lastFixAt = Date.now();   // the service doesn't send live fixes while the screen is off; give it a moment
+    refreshPerm();
     setTimeout(async () => {
       if (!bg.running) return;
       await catchUp();
@@ -184,7 +212,9 @@
       return;
     }
     bg.running = !!(s && s.running);
+    setPerm(permOf(s));   // starting tracking may have just asked for location: tell the waiting features
     if (!bg.running) { tell(); return; }
+    bg.lastFixAt = Date.now(); bg.fallback = false;
     if (s.lastSeq > bg.lastSeq) bg.lastSeq = s.lastSeq;   // fixes from before this start were already counted
     toNative(); tell();
     if (sayIt) say('Trip tracking on: your trail and odometers keep counting with the screen off', 3500);
@@ -194,7 +224,7 @@
   async function stop(sayIt) {
     try { await Nat.stopTracking(); } catch { }
     if (bg.running) await catchUp();
-    bg.running = false; toWeb(); tell();
+    bg.running = false; bg.fallback = false; toWeb(); tell();
     if (sayIt) say('Trip tracking off', 2000);
   }
   function setOn(on, sayIt) { bg.want = on; ls.set(KEY, on ? '1' : '0'); tell(); return on ? start(sayIt) : stop(sayIt); }
@@ -217,12 +247,14 @@
     tell();
     // pick up where things were: tracking may still be running (the page reloaded), or it was left on last time
     Nat.status().then(s => {
-      if (s && s.running) { bg.running = true; bg.want = true; ls.set(KEY, '1'); toNative(); tell(); catchUp(); }
+      setPerm(permOf(s));
+      // the map's features subscribe a moment after the page loads, so hand them the kept fixes once they're listening
+      if (s && s.running) { bg.running = true; bg.want = true; bg.lastFixAt = Date.now(); ls.set(KEY, '1'); toNative(); tell(); setTimeout(catchUp, 1500); }
       else if (bg.want) start(false);
     }).catch(() => { });
     const app = window.mapthis316; if (app) app.androidApp = api;
   }
-  const api = { bg, setOn, catchUp, isOn: () => bg.running, subs };
+  const api = { bg, setOn, catchUp, checkQuiet, refreshPerm, isOn: () => bg.running, subs };
   window.mapthis316AndroidApp = api;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui); else ui();
 })();

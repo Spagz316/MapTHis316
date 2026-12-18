@@ -40,6 +40,7 @@ public class TrackerService extends Service implements LocationListener {
     private static final float PARK_M = 40f;
 
     private LocationManager lm;
+    private boolean listening = false; // this service has asked Android for GPS (the map's "running" flag can be set before the service starts)
     private boolean resting = false;
     private double[] still = null; // where and when you stopped moving
 
@@ -86,8 +87,9 @@ public class TrackerService extends Service implements LocationListener {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (!running) {
-            running = true;
+        running = true;
+        if (!listening) {
+            listening = true;
             resting = false;
             still = null;
             request(FAST_MS);
@@ -158,6 +160,7 @@ public class TrackerService extends Service implements LocationListener {
     @Override
     public void onDestroy() {
         running = false;
+        listening = false;
         if (lm != null) {
             try {
                 lm.removeUpdates(this);

@@ -70,7 +70,7 @@ function run(prefs) {
         MapApp: {
           addListener(ev, f) { (nat.ls[ev] = nat.ls[ev] || []).push(f); return Promise.resolve({ remove() { } }); },
           status: async () => st(),
-          startTracking: async () => { nat.calls.push('start'); if (nat.perm !== 'granted') { const e = new Error('no'); e.code = 'NO_LOCATION'; throw e; } nat.running = true; return st(); },
+          startTracking: async () => { nat.calls.push('start'); if (nat.perm === 'prompt' && nat.grantOnStart) nat.perm = 'granted'; if (nat.perm !== 'granted') { const e = new Error('no'); e.code = 'NO_LOCATION'; throw e; } nat.running = true; return st(); },
           stopTracking: async () => { nat.calls.push('stop'); nat.running = false; return st(); },
           drain: async ({ after, limit }) => ({ points: nat.kept.filter(p => p.seq > after).slice(0, limit), lastSeq: nat.seq }),
           requestBatteryUnrestricted: async () => { nat.calls.push('battery'); return st(); },
@@ -187,6 +187,41 @@ function run(prefs) {
   await new Promise(r => dom3.window.addEventListener('load', r)); await wait(300);
   ok(dom3.window.localStorage.getItem('myMapBgTrack') === '0' && !dom3.window.__nat.running, 'location refused: switch turns itself off');
   dom3.window.close();
+
+  // ---------- fresh install: location not allowed yet when the map opens, then allowed by turning tracking on ----------
+  // (this is what happened on the first test drive: the speedometer, odometers and trail never started)
+  const dom4 = run({ myMapCrumbs: '1', myMapSpeedo: '1' });
+  const w4 = dom4.window, nat4 = w4.__nat; nat4.perm = 'prompt'; nat4.grantOnStart = true;
+  await new Promise(r => w4.addEventListener('load', r)); await wait(400);
+  const api4 = w4.mapthis316AndroidApp;
+  ok(api4.subs.size === 0 && w4.__webWatch.size === 0, 'before location is allowed, nothing asks for GPS');
+  w4.document.getElementById('bgTrackBtn').click(); await wait(300);
+  ok(nat4.running && api4.bg.running, 'turning tracking on asks for location and starts the service');
+  ok(api4.subs.size >= 2, 'the speedometer and trail start listening right away, no reopen needed (' + api4.subs.size + ')');
+  const da4 = w4.mapthis316.driveAids; let lat4 = 42.0, t4 = Date.now();
+  for (let i = 0; i < 20; i++) { lat4 += 25 / 111320; t4 += 1000; nat4.push({ time: t4, lat: lat4, lng: -71.0, acc: 8, speed: 25, heading: 0 }, true); }
+  await wait(50);
+  ok(da4.odo.wk > 300 && da4.speed.speed === 25, 'then the odometer and speedometer count the drive (' + (da4.odo.wk / 1609.344).toFixed(2) + ' mi)');
+  // the service goes quiet: features fall back to the normal GPS, and go back to the service when it speaks up
+  api4.bg.lastFixAt = Date.now() - 60000;
+  ok(api4.checkQuiet() && w4.__webWatch.size >= 2, 'tracking on but no fixes coming: features use the normal GPS meanwhile');
+  const before4 = da4.odo.wk;
+  w4.__webWatch.forEach(f => f({ coords: { latitude: lat4 + 0.002, longitude: -71.0, accuracy: 8, speed: 20, heading: 0 }, timestamp: t4 + 10000 }));
+  await wait(20);
+  ok(da4.odo.wk > before4, 'the odometer keeps counting from the normal GPS');
+  nat4.push({ time: t4 + 11000, lat: lat4 + 0.0022, lng: -71.0, acc: 8, speed: 20, heading: 0 }, true); await wait(20);
+  ok(!api4.bg.fallback && w4.__webWatch.size === 0, 'service sends a fix again: back to one GPS');
+  w4.close();
+
+  // ---------- app reopened while tracking runs: kept fixes reach features that subscribe a moment late ----------
+  const dom5 = run({ myMapSpeedo: '1', myMapBgTrack: '1' });
+  const n5 = dom5.window.__nat; n5.running = true;
+  let lat5 = 42.0, t5 = Date.now() - 600000;
+  for (let i = 0; i < 300; i++) { lat5 += 25 / 111320 * 2; t5 += 2000; n5.push({ time: t5, lat: lat5, lng: -71.0, acc: 8, speed: 25, heading: 0 }, false); }
+  await new Promise(r => dom5.window.addEventListener('load', r)); await wait(2200);
+  const mi5 = dom5.window.mapthis316.driveAids.odo.wk / 1609.344;
+  ok(mi5 > 8.5 && mi5 < 9.8, 'reopening the app counts the drive made while it was closed (' + mi5.toFixed(2) + ' mi for about 9.3 mi)');
+  dom5.window.close();
 
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   w.close();
