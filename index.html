@@ -1171,12 +1171,16 @@ function showResults() {
   if (cc) html += `<li class="hd">Coordinates</li><li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}</small></span></button></li>`;
   if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places yet. Use Point, Line or Area to add one, or search for an address.</li>'; }
   else if (found.length) {
-    html += '<li class="hd">Your places</li>';
-    html += found.slice(0, 60).map(l => {
+    // MJ (Dec 18): saved places sorted into their groups (Home, Work, Camping, Truck Stops and your own), groups A to Z
+    const pg = window.mapthis316 && window.mapthis316.pinGroups, gname = l => { const g = l.feature.properties.group; return g && pg ? (pg.nameOf(g) || g) : ''; };
+    const byGroup = new Map(); found.slice(0, 60).forEach(l => { const k = gname(l); if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(l); });
+    const keys = [...byGroup.keys()].sort((a, b) => !a ? 1 : !b ? -1 : a.localeCompare(b));
+    html += keys.map(k => `<li class="hd">${k ? 'Your places \u00b7 ' + esc(k) : (keys.length > 1 ? 'Your places \u00b7 No Group' : 'Your places')}</li>` + byGroup.get(k).map(l => {
       const p = l.feature.properties;
       return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${isCircle(l) ? 'Circle' : KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`;
-    }).join('');
+    }).join('')).join('');
   } else html += '<li class="empty">No saved places match.</li>';
+  if (!text) { const rec = recentList(); if (rec.length) html += '<li class="hd">Recent</li>' + rec.map((r, i) => `<li><button type="button" data-rec="${i}"><span class="dot geo"></span><span class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></button></li>`).join(''); }
   if (text.length >= 3 && !cc) {
     html += '<li class="hd">Addresses and places</li>';
     if (geoFor !== text) { html += '<li class="empty">Searching\u2026</li>'; queueGeo(text); }
@@ -1187,6 +1191,10 @@ function showResults() {
   }
   list.innerHTML = html; list.hidden = false;
 }
+// recent places picked from the search bar, kept on this phone only (last 8)
+const RECENT_KEY = 'myMapRecent';
+function recentList() { try { const r = JSON.parse(store.get(RECENT_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch { return []; } }
+function addRecent(ll, name, sub) { ll = L.latLng(ll); const r = recentList().filter(x => !(Math.abs(x.ll[0] - ll.lat) < 1e-4 && Math.abs(x.ll[1] - ll.lng) < 1e-4)); r.unshift({ ll: [+ll.lat.toFixed(6), +ll.lng.toFixed(6)], name, sub: sub || '' }); store.set(RECENT_KEY, JSON.stringify(r.slice(0, 8))); }
 const hideResults = () => { list.hidden = true; };
 function refreshResults() { if (!list.hidden) showResults(); }
 q.addEventListener('focus', showResults);
@@ -1195,7 +1203,9 @@ list.addEventListener('click', e => {
   const c = e.target.closest('button[data-ll]');
   if (c) { const [a, b] = c.dataset.ll.split(',').map(Number); hideResults(); q.blur(); tempPin([a, b], 'Coordinates', '', 16, fmtLL(L.latLng(a, b))); return; }
   const g = e.target.closest('button[data-geo]');
-  if (g) { const h = geoHits[+g.dataset.geo]; if (h) { hideResults(); q.blur(); tempPin(h.ll, h.title, h.sub, 16, h.sub); } return; }
+  if (g) { const h = geoHits[+g.dataset.geo]; if (h) { hideResults(); q.blur(); addRecent(h.ll, h.title, h.sub); tempPin(h.ll, h.title, h.sub, 16, h.sub); } return; }
+  const rb = e.target.closest('button[data-rec]');
+  if (rb) { const r = recentList()[+rb.dataset.rec]; if (r) { hideResults(); q.blur(); tempPin(r.ll, r.name, r.sub, 16, r.sub); } return; }
   const b = e.target.closest('button[data-id]'); if (!b) return;
   const l = drawn.getLayers().find(x => String(L.stamp(x)) === b.dataset.id);
   if (l) { hideResults(); q.blur(); focusLayer(l); }
@@ -1208,7 +1218,7 @@ $('searchForm').addEventListener('submit', e => {
   const first = matches(q.value)[0];
   if (!first) {
     const h = geoFor === q.value.trim() && geoHits[0];
-    if (h) { hideResults(); q.blur(); tempPin(h.ll, h.title, h.sub, 16, h.sub); return; }
+    if (h) { hideResults(); q.blur(); addRecent(h.ll, h.title, h.sub); tempPin(h.ll, h.title, h.sub, 16, h.sub); return; }
     toast('No saved places match that search'); return;
   }
   hideResults(); q.blur(); focusLayer(first);
@@ -1477,8 +1487,15 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
   el.querySelector('b').textContent = name; if (sub) el.querySelector('p').textContent = sub;
   el.insertBefore(coordRow(ll), el.querySelector('.acts'));
   el.querySelector('[data-a=ring]').onclick = () => { tempMarker.closePopup(); addCircleAt(ll); };
-  el.querySelector('[data-a=save]').onclick = () => {
-    const l = L.marker(ll); l.feature = { type: 'Feature', properties: { name, desc: saveDesc, color: current } };
+  el.querySelector('[data-a=save]').onclick = async () => {
+    // MJ (Dec 18): pick a group as you save, so the place shows under it in the search bar
+    const pg = window.mapthis316 && window.mapthis316.pinGroups; let group = '';
+    if (pg && typeof openDialog === 'function') {
+      const r = await openDialog(`<h2>Save place</h2><p>${esc(name)}</p><label for="fGroup">Group</label>${pg.field('')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
+      if (r !== 'ok') return; group = pg.read();
+    }
+    if (!tempMarker) return;
+    const l = L.marker(ll); l.feature = { type: 'Feature', properties: Object.assign({ name, desc: saveDesc, color: current }, group ? { group } : {}) };
     drawn.addLayer(l); setup(l); save(); map.removeLayer(tempMarker); tempMarker = null; toast('Saved to your places');
   };
   el.querySelector('[data-a=share]').onclick = () => sharePoint(ll, name);

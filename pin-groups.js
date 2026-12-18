@@ -9,8 +9,11 @@
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const KEY = 'myMapPinGroups', NONE = '_none';
   const DEFAULTS = [{ id: 'customers', name: 'Customers' }, { id: 'fuel', name: 'Fuel' }, { id: 'parking', name: 'Parking' }];
+  // MJ (Dec 18): starter groups for sorting places in the search bar; added once to everyone's list
+  const STARTERS = [{ id: 'home', name: 'Home' }, { id: 'work', name: 'Work' }, { id: 'camping', name: 'Camping' }, { id: 'truck-stops', name: 'Truck Stops' }];
   const cfg = (() => { try { const o = JSON.parse(store.get(KEY) || 'null'); if (o && Array.isArray(o.groups)) return o; } catch { } return { groups: DEFAULTS.slice(), hidden: [] }; })();
   const saveCfg = () => store.set(KEY, JSON.stringify(cfg));
+  if (!cfg.starters) { STARTERS.forEach(g => { if (!cfg.groups.some(x => x.id === g.id || x.name.toLowerCase() === g.name.toLowerCase())) cfg.groups.push(g); }); cfg.starters = 1; saveCfg(); }
   const nameOf = id => (cfg.groups.find(g => g.id === id) || {}).name;
   function add(name) {
     name = String(name || '').trim().slice(0, 40); if (!name) return '';
@@ -20,7 +23,7 @@
   }
   function field(sel) {
     const known = !sel || cfg.groups.some(g => g.id === sel);
-    return `<select id="fGroup"><option value="">No group</option>${cfg.groups.map(g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${known ? '' : `<option value="${esc(sel)}" selected>${esc(sel)}</option>`}<option value="__new">New group\u2026</option></select>
+    return `<select id="fGroup"><option value="">No group</option>${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${known ? '' : `<option value="${esc(sel)}" selected>${esc(sel)}</option>`}<option value="__new">New group\u2026</option></select>
       <input type="text" id="fGroupNew" placeholder="New group name" autocomplete="off" hidden>`;
   }
   function wire() {
@@ -54,7 +57,7 @@
     const c = counts(), hs = hiddenSet();
     const row = (id, name, del) => `<label class="pgrow"><input type="checkbox" data-g="${esc(id)}" ${hs.has(id) ? '' : 'checked'}> <span>${esc(name)}</span> <small>${c[id] || 0}</small>${del ? `<button type="button" class="pgdel" data-del="${esc(id)}" aria-label="Delete group ${esc(name)}">Delete</button>` : ''}</label>`;
     const r = await openDialog(`<h2>Place groups</h2><p>Untick a group to hide its places. Put a place in a group with Edit on its pin.</p>
-      <div id="pgList">${cfg.groups.map(g => row(g.id, g.name, true)).join('')}${row(NONE, 'No group', false)}</div>
+      <div id="pgList">${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => row(g.id, g.name, true)).join('')}${row(NONE, 'No group', false)}</div>
       <label for="pgNew">Add a group</label><input type="text" id="pgNew" placeholder="e.g. Shippers" autocomplete="off">
       <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => {
       document.querySelectorAll('#pgList .pgdel').forEach(b => b.onclick = e => { e.preventDefault(); const lab = b.closest('.pgrow'); lab.classList.toggle('pggone'); b.textContent = lab.classList.contains('pggone') ? 'Undo' : 'Delete'; });
@@ -97,5 +100,5 @@
   updBtn(); applyAll();
   // saved maps reload their places when you switch maps; keep hidden groups hidden
   setInterval(() => { if (app.drawn && cfg.hidden.length) applyAll(); }, 1500);
-  app.pinGroups = { field, wire, read, chip, apply, applyAll, add, cfg, groupsBox, NONE };
+  app.pinGroups = { field, wire, read, chip, apply, applyAll, add, cfg, groupsBox, NONE, nameOf };
 })();
