@@ -36,7 +36,9 @@ function chainUp(segs, northbound) {
   const grow = (chain, used, atEnd) => {
     for (;;) {
       const end = atEnd ? chain[chain.length - 1] : chain[0]; let bd = Infinity, bs = null, bf = false;
-      const fwd = (near, far) => atEnd ? key(far) >= key(near) - 0.002 : key(far) <= key(near) + 0.002;
+      // across a gap: carry on in the same direction, and move away from the other end of the chain, never back toward it
+      const other = atEnd ? chain[0] : chain[chain.length - 1];
+      const fwd = (near, far) => (atEnd ? key(far) >= key(near) - 0.002 : key(far) <= key(near) + 0.002) && dist(other, far) > dist(other, near) + 200;
       for (const s of segs) {
         if (used.has(s)) continue; const s0 = s.g[0], s1 = s.g[s.g.length - 1], a = dist(end, s0), b = dist(end, s1);
         // a piece that touches the end always joins; across a gap it must carry on in the same direction
@@ -143,10 +145,13 @@ function buildState(code) {
       const real = postedBy.get(m), ll = real || pointAt(chain, cum, at);
       rows.push([+ll[0].toFixed(5), +ll[1].toFixed(5), m, ref, real ? 1 : 0]);
     }
-    console.log(`  I-${ref}: ${total.toFixed(1)} mi, ${how}${offset ? ' ' + offset.toFixed(1) : ''}, posted ${pm.length}`);
+    console.log(`  I-${ref}: ${total.toFixed(1)} mi, ${how}${offset ? ' ' + offset.toFixed(1) : ''}, posted ${pm.length}, ends ${(dist(chain[0], chain[chain.length - 1]) / MI).toFixed(1)} mi apart`);
   }
   rows.sort((a, b) => a[3].localeCompare(b[3], 'en', { numeric: true }) || a[2] - b[2]);
-  return rows;
+  // drop markers that land back on an earlier mile of the same Interstate (the other carriageway doubling back)
+  const kept = [], seen = {};
+  for (const r of rows) { const prev = seen[r[3]] || (seen[r[3]] = []); if (prev.some(p => r[2] - p[2] >= 2 && dist(p, r) < 480)) continue; prev.push(r); kept.push(r); }
+  return kept;
 }
 
 // ---- state outlines ----
