@@ -218,7 +218,7 @@
     btn.querySelector('.shl').textContent = !sh.on ? 'Live ships' : note ? `Live ships: ${note}` : !sh.ws ? 'Live ships: offline' : `Live ships: ${n}`;
   }
   const menu = document.querySelector('.layers .lmenu');
-  if (menu) { const a = menu.querySelector('#planesBtn') || menu.querySelector('#ctrBtn'); a ? a.after(btn) : menu.appendChild(btn); btn.after(set); }
+  if (menu) { const a = menu.querySelector('#planesSetBtn') || menu.querySelector('#planesBtn') || menu.querySelector('#ctrBtn'); a ? a.after(btn) : menu.appendChild(btn); btn.after(set); }
 
   const css = document.createElement('style');
   css.textContent = `

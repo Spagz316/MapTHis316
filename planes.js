@@ -8,7 +8,7 @@
   const { map } = app;
   const store = app.store, toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
-  const KEY = 'myMapPlanes', EVERY = 12000, SLOW = 120000, MIN_ZOOM = 7;
+  const KEY = 'myMapPlanes', RELAY_KEY = 'myMapPlanesRelay', EVERY = 12000, SLOW = 120000, MIN_ZOOM = 7;
   const SOURCES = [
     { name: 'adsb.lol', link: 'https://adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` },
     { name: 'adsb.fi', link: 'https://adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` }
@@ -21,7 +21,7 @@
   function popupHtml(a) {
     const cs = (a.flight || '').trim(), alt = a.alt_baro === 'ground' ? 'On the ground' : ftOf(a.alt_baro) != null ? `${Math.round(a.alt_baro).toLocaleString()} ft` : ftOf(a.alt_geom) != null ? `${Math.round(a.alt_geom).toLocaleString()} ft` : 'not reported';
     const spd = typeof a.gs === 'number' ? `${Math.round(a.gs * 1.15078)} mph (${Math.round(a.gs)} knots)` : 'not reported';
-    const src = SOURCES[pl.src];
+    const src = relayUrl() ? (SOURCES.find(x => x.name === pl.via) || SOURCES[0]) : SOURCES[pl.src] || SOURCES[0];
     return `<div class="pop"><b>${esc(cs || a.r || a.hex || 'Aircraft')}</b><p>${[a.t, a.r && cs ? a.r : ''].filter(Boolean).map(esc).join(' \u00b7 ')}</p>
       <p>Altitude: ${alt}<br>Speed: ${spd}${typeof a.track === 'number' ? `<br>Heading: ${Math.round(a.track)}\u00b0` : ''}</p>
       <p class="n">Live from <a href="${src.link}" target="_blank" rel="noopener">${src.name}</a>. Positions can be a few seconds old.</p></div>`;
@@ -30,13 +30,19 @@
     const c = map.getCenter(), b = map.getBounds();
     return Math.max(5, Math.min(250, Math.ceil(c.distanceTo(b.getNorthEast()) / 1852)));
   }
+  // MJ's own relay (a small Cloudflare Worker, see relay/planes-worker.js), if its address is saved on this phone.
+  // The free feeds refuse web pages on other sites, so with a relay the map asks it instead, and it asks the feeds.
+  const relayUrl = () => { const v = (store.get(RELAY_KEY) || '').trim().replace(/\/+$/, ''); return /^https:\/\/[a-z0-9.-]+(\/[\w.-]*)*$/i.test(v) ? v : ''; };
+  const sources = () => relayUrl() ? [{ name: 'your relay', link: 'https://adsb.lol', relay: true, url: (lat, lon, nm) => `${relayUrl()}/point/${lat}/${lon}/${nm}` }] : SOURCES;
   async function get(i, c, nm) {
+    const src = sources()[i];
     let r;
-    try { r = await fetch(SOURCES[i].url(c.lat.toFixed(4), c.lng.toFixed(4), nm)); }
+    try { r = await fetch(src.url(c.lat.toFixed(4), c.lng.toFixed(4), nm)); }
     catch (e) { e.blocked = true; throw e; }   // no answer the page may read: the feed refused this site (CORS) or there's no signal
     if (!r.ok) throw new Error('planes ' + r.status);
     const j = await r.json(); const ac = j && (j.ac || j.aircraft);
     if (!Array.isArray(ac)) throw new Error('bad planes');
+    if (src.relay) { const via = SOURCES.find(x => x.name === j.src) || SOURCES[0]; if (pl.via !== via.name) { pl.via = via.name; setCredit(); } }
     return ac;
   }
   async function refresh(force) {
@@ -47,21 +53,23 @@
     pl.busy = true; pl.tried = Date.now();
     const c = map.getCenter(), nm = radiusNm(), bb = map.getBounds().pad(0.1);
     let ac = null, blocked = 0;
-    for (let k = 0; k < SOURCES.length && !ac; k++) {
-      const i = (pl.src + k) % SOURCES.length;
+    const list = sources(); if (pl.src >= list.length) pl.src = 0;
+    for (let k = 0; k < list.length && !ac; k++) {
+      const i = (pl.src + k) % list.length;
       try { ac = await get(i, c, nm); if (i !== pl.src) { pl.src = i; setCredit(); } } catch (e) { if (e && e.blocked) blocked++; }
     }
     pl.busy = false;
     if (!pl.on) return;
     if (!ac) {
       pl.failed++;
-      const offline = navigator.onLine === false, refused = !offline && blocked === SOURCES.length;
+      const offline = navigator.onLine === false, refused = !offline && blocked === list.length, viaRelay = !!relayUrl();
       pl.why = offline ? 'offline' : refused ? 'blocked' : 'down';
       if (pl.failed === 1) toast(app.inClaude ? 'Live planes work at your GitHub Pages address.'
         : offline ? 'Live planes need a signal. Trying again when you\u2019re back online.'
+        : viaRelay ? 'Your planes relay isn\u2019t answering. Check its address under Planes relay address in the layers menu.'
         : refused ? 'The free plane feeds aren\u2019t letting this map read them, so no planes can show. Ships and the rest of the map still work.'
         : 'The free plane feeds aren\u2019t answering right now. Trying again every couple of minutes.', 6000);
-      updBtn(offline ? 'no signal' : refused ? 'feed blocked' : 'feed down'); return;
+      updBtn(offline ? 'no signal' : viaRelay ? 'relay not answering' : refused ? 'feed blocked' : 'feed down'); return;
     }
     pl.failed = 0; pl.last = Date.now();
     const seen = new Set();
@@ -83,7 +91,8 @@
   function setCredit() {
     if (!map.attributionControl) return;
     if (pl.credit) map.attributionControl.removeAttribution(pl.credit);
-    pl.credit = pl.on ? `Planes: <a href="${SOURCES[pl.src].link}" target="_blank" rel="noopener">${SOURCES[pl.src].name}</a>` : null;
+    const cs = relayUrl() ? (SOURCES.find(x => x.name === pl.via) || SOURCES[0]) : SOURCES[pl.src] || SOURCES[0];
+    pl.credit = pl.on ? `Planes: <a href="${cs.link}" target="_blank" rel="noopener">${cs.name}</a>` : null;
     if (pl.credit) map.attributionControl.addAttribution(pl.credit);
   }
   function setOn(on, say) {
@@ -91,7 +100,7 @@
     if (on) { pl.failed = 0; pl.layer.addTo(map); refresh(true); pl.timer = setInterval(refresh, EVERY); if (say && map.getZoom() < MIN_ZOOM) toast('Zoom in a bit to see planes', 2500); }
     else { clearMarks(); map.removeLayer(pl.layer); }
     updBtn();
-    if (say) toast(on ? 'Live planes on, from adsb.lol' : 'Live planes off', 2000);
+    if (say) toast(on ? (relayUrl() ? 'Live planes on, through your relay' : 'Live planes on, from adsb.lol') : 'Live planes off', 2000);
   }
   let moveT = null;
   map.on('moveend', () => { if (!pl.on) return; clearTimeout(moveT); moveT = setTimeout(refresh, 600); });
@@ -101,12 +110,34 @@
   btn.type = 'button'; btn.id = 'planesBtn'; btn.setAttribute('aria-pressed', 'false');
   btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#1a73e8" d="M12 2c.8 0 1.3.9 1.3 2v5.2l7.7 4.4v2l-7.7-2.2v4.8l2.4 1.8V22L12 21l-3.7 1v-2l2.4-1.8v-4.8L3 15.6v-2l7.7-4.4V4c0-1.1.5-2 1.3-2Z"/></svg></span><span class="pll">Live planes</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!pl.on, true); });
+  async function relayDialog() {
+    if (typeof app.openDialog !== 'function') return;
+    const cur = relayUrl();
+    const r = await app.openDialog(`<h2>Planes relay address</h2>
+      <p>The free plane feeds block maps on other websites. A small relay on your own free Cloudflare account fixes that. Paste its address here, for example https://planes.yourname.workers.dev</p>
+      <label for="plRelay">Relay address</label><input id="plRelay" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://\u2026workers.dev" value="${esc(cur)}">
+      <p class="n">Saved on this phone only. The map sends it nothing but the area you\u2019re looking at.</p>
+      <div class="row">${cur ? '<button value="clear">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
+      () => { const i = document.getElementById('plRelay'); i && i.focus(); });
+    if (r === 'clear') { try { localStorage.removeItem(RELAY_KEY); } catch { } store.set(RELAY_KEY, ''); toast('Relay removed', 2000); }
+    else if (r === 'ok') {
+      const v = ((document.getElementById('plRelay') || {}).value || '').trim().replace(/\/+$/, '');
+      if (!/^https:\/\/[a-z0-9.-]+(\/[\w.-]*)*$/i.test(v)) { toast('That address should start with https://', 3000); return; }
+      store.set(RELAY_KEY, v); toast('Relay saved on this phone', 2000);
+    } else return;
+    pl.src = 0; pl.failed = 0; pl.via = null; setCredit(); if (pl.on) refresh(true);
+  }
+  const set = document.createElement('button');
+  set.type = 'button'; set.id = 'planesSetBtn'; set.className = 'shset';
+  set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Planes relay address</span>';
+  set.addEventListener('click', e => { e.stopPropagation(); relayDialog(); });
   function updBtn(note) {
+    set.hidden = !pl.on;
     btn.setAttribute('aria-pressed', pl.on);
     btn.querySelector('.pll').textContent = !pl.on ? 'Live planes' : note ? `Live planes: ${note}` : `Live planes: ${pl.count}`;
   }
   const menu = document.querySelector('.layers .lmenu');
-  if (menu) { const a = menu.querySelector('#pinGroupsBtn') || menu.querySelector('#ctrBtn'); a ? a.after(btn) : menu.appendChild(btn); }
+  if (menu) { const a = menu.querySelector('#pinGroupsBtn') || menu.querySelector('#ctrBtn'); a ? a.after(btn) : menu.appendChild(btn); btn.after(set); }
 
   const css = document.createElement('style');
   css.textContent = `
@@ -118,5 +149,5 @@
   `;
   document.head.appendChild(css);
   if (pl.on) setOn(true, false); else updBtn();
-  app.planes = { pl, refresh, setOn, SOURCES, radiusNm };
+  app.planes = { pl, refresh, setOn, SOURCES, radiusNm, relayUrl, relayDialog };
 })();
