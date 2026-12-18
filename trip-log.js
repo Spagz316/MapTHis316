@@ -162,7 +162,7 @@
   let lastMap = null;
   setInterval(() => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; render(); } }, 1000);
   // a trip left running keeps counting after a reload only if the phone already allows location; otherwise tap Resume
-  if (db.active) { db.active.last = null; (async () => { try { if (navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); } catch { } render(); })(); }
+  if (db.active) { db.active.last = null; (async () => { try { if (navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (db.active) { watchOn(); render(); } }); } catch { } render(); })(); }
 
   const css = document.createElement('style');
   css.textContent = `

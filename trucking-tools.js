@@ -46,7 +46,7 @@
   function watchOff() { if (gps.watch != null) { try { navigator.geolocation.clearWatch(gps.watch); } catch { } } gps.watch = null; }
   async function watchIfAllowed() {
     if (!(ex.on && curMapNow() === 'trk')) { watchOff(); return; }
-    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); } catch { }
+    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(watchIfAllowed); } catch { }
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { gps.resume = gps.watch != null; watchOff(); } else if (gps.resume) { gps.resume = false; watchOn(); } });
 

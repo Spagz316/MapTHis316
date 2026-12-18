@@ -3687,7 +3687,7 @@ if ('serviceWorker' in navigator && /^https:$/.test(location.protocol) && !inCla
   navigator.serviceWorker.register('sw.js').catch(() => { });
 }
 
-// ---------- my location: one dot, replaced on each tap ----------
+// ---------- my location: the dot (follow-me.js makes it follow you live) ----------
 const me = L.layerGroup().addTo(map);
 $('locate').onclick = () => {
   if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
@@ -3710,6 +3710,24 @@ function showMe(latlng, accuracy) {
   } else { meCircle.setLatLng(latlng).setRadius(accuracy || 0); meMk.setLatLng(latlng); }
 }
 map.on('locationfound', e => showMe(e.latlng, e.accuracy));
+// ---------- location allowed: features that use GPS only once location is allowed start as soon as it is ----------
+// (before this, the speedometer, trail and the rest waited for the next time the map opened)
+const locWait = new Set(); let locOk = false;
+function locationAllowed() {
+  if (locOk) return; locOk = true;
+  locWait.forEach(f => { try { f(); } catch { } }); locWait.clear();
+}
+function whenLocationAllowed(f) { if (locOk) { try { f(); } catch { } } else locWait.add(f); }
+map.on('locationfound', locationAllowed);
+(async () => {
+  try {
+    if (!navigator.permissions || !navigator.permissions.query) return;
+    const p = await navigator.permissions.query({ name: 'geolocation' });
+    const upd = () => { if (p.state === 'granted') locationAllowed(); };
+    if (p.state === 'granted') locOk = true;
+    if (p.addEventListener) p.addEventListener('change', upd); else p.onchange = upd;
+  } catch { }
+})();
 
 // ---------- track recording ----------
 const TRACK_KEY = 'myMapTrack';
@@ -3804,7 +3822,7 @@ try {
 map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
 openShared();
 // add-on layers that live in their own files (bridges.js: Low Clearance Bridges US) reach the map through this
-window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save,
+window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   openDialog, confirmBox, editLayer, overpassJSON, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
@@ -3823,5 +3841,6 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCl
 <script src="backup.js"></script>
 <script src="crumbs.js"></script>
 <script src="clean-screen.js"></script>
+<script src="follow-me.js"></script>
 </body>
 </html>

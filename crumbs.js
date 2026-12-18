@@ -120,7 +120,7 @@
   function gpsOff() { if (cr.watch != null) { try { navigator.geolocation.clearWatch(cr.watch); } catch { } } cr.watch = null; }
   // when the trail was left on, start again on open only if the phone already allows location (no surprise prompt)
   async function gpsIfAllowed() {
-    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') gpsOn(); } catch { }
+    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') gpsOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (cr.on) gpsIfAllowed(); }); } catch { }
   }
   map.on('locationfound', e => { if (cr.on && addFix(e.latlng.lat, e.latlng.lng, e.accuracy, Date.now())) redraw(); });
   document.addEventListener('visibilitychange', () => {
