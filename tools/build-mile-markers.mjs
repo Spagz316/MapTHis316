@@ -40,8 +40,8 @@ function chainUp(segs, northbound) {
       for (const s of segs) {
         if (used.has(s)) continue; const s0 = s.g[0], s1 = s.g[s.g.length - 1], a = dist(end, s0), b = dist(end, s1);
         // a piece that touches the end always joins; across a gap it must carry on in the same direction
-        if (a < bd && (a < 300 || fwd(end, s1))) { bd = a; bs = s; bf = false; }
-        if (b < bd && (b < 300 || fwd(end, s0))) { bd = b; bs = s; bf = true; }
+        if (a < bd && (a < 1 || fwd(end, s1))) { bd = a; bs = s; bf = false; }
+        if (b < bd && (b < 1 || fwd(end, s0))) { bd = b; bs = s; bf = true; }
       }
       if (!bs || bd > 15000) return;
       used.add(bs);
