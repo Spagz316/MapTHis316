@@ -1,7 +1,7 @@
 // MapTHis316 add-on: fuel economy (miles per gallon) from your fill-ups.
 // A phone can't see how much fuel the engine burns, so this works the way a paper log does: at the pump you enter the
 // gallons (and the price, if you like), and the map divides the miles it tracked since the last fill-up by them.
-// - One switch in the layers menu (Driving, "Fuel economy"), off until you turn it on. When it's on, one small MPG row
+// - One switch in the layers menu (Trip planning, "Fuel economy (MPG)"), off until you turn it on. When it's on, one small MPG row
 //   sits in the speedometer box, under the week, month and year miles: nothing new floats on the map.
 // - Tap the MPG row to log a fill-up, see your last tank and your average, and the log.
 // - The truck and the car each keep their own log and their own MPG: in Truck mode it's the truck's, otherwise the
@@ -146,7 +146,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 
-  // ---------- the switch (layers menu, Driving) ----------
+  // ---------- the switch (layers menu; menu-groups.js files it under Trip planning) ----------
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'fuelEcoBtn'; btn.setAttribute('aria-pressed', 'false');
   btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 20V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v15M3.5 20h12M7 7h5v4H7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 9h2l2 2v6.5a1.5 1.5 0 0 0 3 0V9l-2.5-2.5" fill="none" stroke="#00c853" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Fuel economy (MPG)';
