@@ -190,6 +190,32 @@ public class MapAppPlugin extends Plugin implements TrackStore.Sink {
         call.resolve(o);
     }
 
+    // ---------- alerts with the screen off ----------
+    /**
+     * {active: true, ahead, rings, states, timed}: the map is going to the background, watch these.
+     * {active: false}: the map is back; answers {fired: [ids]} so it doesn't say them again.
+     */
+    @PluginMethod
+    public void setBackground(PluginCall call) {
+        JSObject o = new JSObject();
+        if (call.getBoolean("active", false)) {
+            BgAlerts.configure(getContext(), call.getData());
+            o.put("watching", true);
+        } else {
+            JSArray ids = new JSArray();
+            for (String id : BgAlerts.stop(getContext())) ids.put(id);
+            o.put("fired", ids);
+        }
+        call.resolve(o);
+    }
+
+    /** Says something out loud with the phone's own voice (the web page has none inside the app). */
+    @PluginMethod
+    public void speak(PluginCall call) {
+        Speaker.say(getContext(), call.getString("text", ""));
+        call.resolve();
+    }
+
     // ---------- battery and settings ----------
     @PluginMethod
     public void requestBatteryUnrestricted(PluginCall call) {

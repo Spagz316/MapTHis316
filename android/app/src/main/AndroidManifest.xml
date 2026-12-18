@@ -17,6 +17,13 @@
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
+    <!-- lets the app find the phone's text-to-speech engine to say alerts out loud -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -46,6 +53,11 @@
             android:name=".TrackerService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- wakes up for an hours-of-service warning that's due while the screen is off -->
+        <receiver
+            android:name=".AlertReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

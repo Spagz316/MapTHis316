@@ -1,0 +1,41 @@
+# Checks that an app change builds, before it goes to the android-app branch. Runs on pushes to branches named app-*.
+# Builds a test copy only: nothing is signed or published, and no release is made.
+name: Android app check
+
+on:
+  push:
+    branches: ['app-*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - name: Check the app add-on in the real map page
+        run: npm test
+      - name: Put the map files into the app
+        run: |
+          node app/build-www.mjs
+          npx cap sync android
+      - name: Build a test copy (not signed, not published)
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+      - name: Android lint (report only)
+        continue-on-error: true
+        working-directory: android
+        run: ./gradlew --no-daemon lintDebug

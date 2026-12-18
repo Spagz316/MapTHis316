@@ -76,7 +76,9 @@ function run(prefs) {
           requestBatteryUnrestricted: async () => { nat.calls.push('battery'); return st(); },
           keepScreenOn: async ({ on }) => { nat.calls.push('screen:' + on); return { on }; },
           saveFile: async d => { nat.saved.push(d); return { name: d.name }; },
-          shareText: async d => { nat.shared.push(d); }
+          shareText: async d => { nat.shared.push(d); },
+          setBackground: async d => { nat.calls.push('bg:' + !!d.active); if (d.active) { nat.bgCfg = JSON.parse(JSON.stringify(d)); return { watching: true }; } const f = nat.fired || []; nat.fired = []; return { fired: f }; },
+          speak: async ({ text }) => { (nat.spoken = nat.spoken || []).push(text); }
         },
         CapacitorHttp: { get: async ({ url }) => { nat.http.push(url); return { status: 200, data: { ac: [] }, headers: {} }; } }
       } };
@@ -93,7 +95,7 @@ function run(prefs) {
   ok(!fs.existsSync(path.join(WWW, 'sw.js')), 'no service worker file in the app');
 
   // ---------- page boots in app mode ----------
-  const dom = run({ myMapCrumbs: '1', myMapSpeedo: '1' });
+  const dom = run({ myMapCrumbs: '1', myMapSpeedo: '1', myMapBgTrack: '0' });   // you'd turned tracking off
   const w = dom.window, nat = w.__nat, d = w.document;
   await new Promise(r => w.addEventListener('load', r)); await wait(300);
   ok(w.mapthis316 && w.mapthis316.map, 'map starts');
@@ -102,8 +104,8 @@ function run(prefs) {
   const btn = d.getElementById('bgTrackBtn');
   ok(!!btn, 'Keep tracking with screen off switch is in the layers menu');
   ok(btn && btn.previousElementSibling && btn.previousElementSibling.id === 'saverBtn', 'switch sits right under Battery saver');
-  ok(btn && btn.getAttribute('aria-pressed') === 'false', 'tracking is off until you turn it on');
-  ok(!nat.calls.includes('start'), 'nothing starts on its own the first time');
+  ok(btn && btn.getAttribute('aria-pressed') === 'false', 'turned off by you: tracking stays off');
+  ok(!nat.calls.includes('start'), 'turned off by you: it doesn\u2019t start on its own');
 
   // ---------- location comes on by itself, like a navigation app ----------
   ok(w.mapthis316.followMe && w.mapthis316.followMe.on, 'your location comes on by itself when the app opens, no Locate tap needed');
@@ -171,13 +173,30 @@ function run(prefs) {
   for (let i = 0; i < 600; i++) { lat += step; t += 1000; nat.push({ time: t, lat, lng: -71.0 + Math.sin(i / 60) * 0.002, acc: 8, speed: 25, heading: 0 }, true); }
   await wait(50);
   ok(da.odo.wk === odoHidden, 'nothing is counted twice while the screen is off');
-  // screen on again: catch up
-  w.__vis = 'visible'; d.dispatchEvent(new w.Event('visibilitychange')); await wait(1500);
+  // what the phone was handed for while the screen is off
+  const cfg = nat.bgCfg || {};
+  ok(nat.calls.includes('bg:true') && cfg.active && Array.isArray(cfg.ahead) && Array.isArray(cfg.rings) && Array.isArray(cfg.timed), 'screen off: the phone is handed what to watch for');
+  ok(cfg.states === true, 'state line alerts handed over on My map');
+  // a feature listening in, to see which fixes come as catch-up
+  const seen = []; w.navigator.geolocation.watchPosition(p => seen.push({ t: p.timestamp, replay: w.mapthis316.replaying === true }));
+  // screen on again: catch up, even if a live fix arrives straight away
+  nat.fired = ['hos:b:1', 'bridge:x', 'place:p1:in'];
+  const firedSeen = []; d.addEventListener('mapthis316:bgfired', e => firedSeen.push(...e.detail.ids));
+  w.__vis = 'visible'; d.dispatchEvent(new w.Event('visibilitychange'));
+  await wait(20); lat += step; t += 1000; nat.push({ time: t, lat, lng: -71.0, acc: 8, speed: 25, heading: 0 }, true);
+  await wait(1500);
+  ok(nat.calls[nat.calls.lastIndexOf('bg:false')] && firedSeen.join() === 'hos:b:1,bridge:x,place:p1:in', 'screen on: the phone says which alerts it gave, and the map hears it');
+  ok(w.mapthis316.hosMarkFired && JSON.parse(w.localStorage.getItem('myMapHos') || '{"warned":{}}').warned.b === true, 'an hours warning the phone gave is not repeated');
+  const fromScreenOn = seen.slice(seen.findIndex(x => x.replay));   // (the first one is the last fix, handed over when it subscribed)
+  ok(fromScreenOn.filter(x => x.replay).length > 100 && fromScreenOn.filter(x => !x.replay).every(x => x.t >= fromScreenOn.filter(y => y.replay).slice(-1)[0].t), 'catch-up fixes come first and are marked as catch-up, so no alerts for the past');
+  ok(w.mapthis316.replaying === false, 'and back to normal after');
   const caught = (da.odo.wk - odoHidden) / 1609.344;
   ok(caught > 8.5 && caught < 9.8, 'odometer caught up on the 10 minutes with the screen off (' + caught.toFixed(2) + ' mi for about 9.3 mi)');
   if (trailHidden != null) { const tm = (crumbs.trailMiles() - trailHidden) / 1609.344; ok(tm > 8.5 && tm < 9.8, 'breadcrumb trail caught up too (' + tm.toFixed(2) + ' mi)'); }
   const api = w.mapthis316AndroidApp;
   ok(api.bg.lastSeq === nat.seq, 'caught up to the newest fix');
+  w.mapthis316.speak('Low bridge in 2 miles'); await wait(10);
+  ok((nat.spoken || []).includes('Low bridge in 2 miles'), 'the map speaks with the phone\u2019s own voice');
   const again = da.odo.wk; d.dispatchEvent(new w.Event('visibilitychange')); await wait(600);
   ok(da.odo.wk === again, 'a second look adds nothing');
 
@@ -201,8 +220,22 @@ function run(prefs) {
   const dom3 = run({ myMapBgTrack: '1' });
   dom3.window.__nat.perm = 'denied';
   await new Promise(r => dom3.window.addEventListener('load', r)); await wait(300);
-  ok(dom3.window.localStorage.getItem('myMapBgTrack') === '0' && !dom3.window.__nat.running, 'location refused: switch turns itself off');
+  ok(dom3.window.localStorage.getItem('myMapBgTrack') === '1' && !dom3.window.__nat.running, 'location refused: not running, and your choice is kept');
+  dom3.window.__nat.perm = 'granted'; await dom3.window.navigator.permissions.query({ name: 'geolocation' }); await wait(100);
+  ok(dom3.window.__nat.running, 'once location is allowed, tracking starts by itself');
   dom3.window.close();
+
+  // ---------- defaults in the app: tracking and breadcrumb trail on, unless you turned them off ----------
+  const dom6 = run({});
+  await new Promise(r => dom6.window.addEventListener('load', r)); await wait(400);
+  ok(dom6.window.__nat.running && dom6.window.localStorage.getItem('myMapBgTrack') !== '0', 'fresh install: trip tracking is on');
+  ok(dom6.window.localStorage.getItem('myMapCrumbs') === '1' && dom6.window.mapthis316.crumbs && dom6.window.mapthis316.crumbs.cr.on, 'fresh install: breadcrumb trail is on');
+  ok(dom6.window.document.getElementById('bgTrackBtn').getAttribute('aria-pressed') === 'true', 'the tracking switch shows on');
+  dom6.window.close();
+  const dom7 = run({ myMapCrumbs: '0', myMapBgTrack: '0' });
+  await new Promise(r => dom7.window.addEventListener('load', r)); await wait(400);
+  ok(!dom7.window.__nat.running && dom7.window.localStorage.getItem('myMapCrumbs') === '0' && !(dom7.window.mapthis316.crumbs && dom7.window.mapthis316.crumbs.cr.on), 'turned off by you before: both stay off');
+  dom7.window.close();
 
   // ---------- fresh install: location not allowed yet when the map opens, then allowed by turning tracking on ----------
   // (this is what happened on the first test drive: the speedometer, odometers and trail never started)
@@ -210,9 +243,9 @@ function run(prefs) {
   const w4 = dom4.window, nat4 = w4.__nat; nat4.perm = 'prompt'; nat4.grantOnStart = true;
   await new Promise(r => w4.addEventListener('load', r)); await wait(400);
   const api4 = w4.mapthis316AndroidApp;
-  ok(api4.subs.size === 1 && w4.__webWatch.size === 1 && w4.mapthis316.followMe.on, 'fresh install: the location dot asks for GPS as soon as the app opens, which brings up Android\u2019s location question');
-  w4.document.getElementById('bgTrackBtn').click(); await wait(300);
-  ok(nat4.running && api4.bg.running, 'turning tracking on asks for location and starts the service');
+  ok(nat4.calls.indexOf('start') >= 0 && nat4.calls.indexOf('start') < nat4.calls.indexOf('battery') && nat4.running && api4.bg.running, 'fresh install: tracking asks for location first (then notifications, then battery) and starts the service');
+  ok(w4.mapthis316.followMe.on && w4.__webWatch.size === 0, 'then your location dot comes on, fed by the same GPS');
+  ok(nat4.calls.filter(c => c === 'battery').length === 1, 'asks about running in the background once');
   ok(api4.subs.size >= 2, 'the speedometer and trail start listening right away, no reopen needed (' + api4.subs.size + ')');
   const da4 = w4.mapthis316.driveAids; let lat4 = 42.0, t4 = Date.now();
   for (let i = 0; i < 20; i++) { lat4 += 25 / 111320; t4 += 1000; nat4.push({ time: t4, lat: lat4, lng: -71.0, acc: 8, speed: 25, heading: 0 }, true); }

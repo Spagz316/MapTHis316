@@ -137,6 +137,10 @@ public class TrackerService extends Service implements LocationListener {
                 s.onFix(p);
             } catch (Exception ignored) {}
         }
+        // alerts the map handed over for while the screen is off (low bridges, places, state lines, hours clock)
+        try {
+            BgAlerts.onFix(this, l);
+        } catch (Exception ignored) {}
         // parked or driving?
         boolean fast = l.hasSpeed() && l.getSpeed() > 2f;
         if (still == null || fast || TrackStore.metres(still, p) > (resting ? 60 : PARK_M)) {

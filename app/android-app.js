@@ -3,7 +3,10 @@
 // - Trip tracking with the screen off: one switch in the layers menu. While it's on, the app's own GPS service
 //   (Android's GPS, no Google Play services) feeds every feature that follows your location, and keeps going with the
 //   screen off, with a notification the whole time. When you look at the map again, the breadcrumb trail, odometers
-//   and state miles catch up on the drive you made meanwhile. The choice is kept on this phone (myMapBgTrack).
+//   and state miles catch up on the drive you made meanwhile. On unless you turn it off; the choice is kept on this
+//   phone (myMapBgTrack). The breadcrumb trail is on by default in the app too (myMapCrumbs), with its own switch.
+// - Alerts with the screen off: heads-up alerts (low bridges, weigh stations), arriving at and leaving your places,
+//   state lines and the hours-of-service clock keep working, as a notification and, where the map speaks, out loud.
 // - Live planes come straight from the free feeds (the app isn't a website, so the feeds' website block doesn't apply).
 // - Files the map makes (Back up, CSVs, exports) go to the phone's Downloads folder; Share opens Android's share sheet.
 // - No service worker: the map's files are already inside the app.
@@ -16,6 +19,8 @@
   document.documentElement.classList.add('in-android-app');
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const say = (msg, ms) => { const app = window.mapthis316; if (app && app.toast) app.toast(msg, ms); };
+  // In the app the breadcrumb trail is on unless you've turned it off (set before crumbs.js reads it)
+  if (ls.get('myMapCrumbs') == null) ls.set('myMapCrumbs', '1');
 
   // ---------- no service worker in the app ----------
   try {
@@ -88,8 +93,9 @@
     const ev = { type: 'change', target: perm };
     perm._ls.forEach(f => { try { f.call(perm, ev); } catch { } });
     try { perm.onchange && perm.onchange(ev); } catch { }
-    if (state === 'granted') nudge();
+    if (state === 'granted') { nudge(); retryTracking(); }
   }
+  let retryTracking = () => { };
   function nudge() { const app = window.mapthis316; if (app && app.locationAllowed) { try { app.locationAllowed(); } catch { } } }
   async function refreshPerm() { try { setPerm(permOf(await Nat.status())); } catch { } }
   if (Nat && navigator.permissions && navigator.permissions.query) {
@@ -104,7 +110,7 @@
   const geo = navigator.geolocation;
   if (!Nat || !geo || typeof geo.watchPosition !== 'function') return;
   const KEY = 'myMapBgTrack', ASKED = 'myMapBgBatteryAsked';
-  const bg = { want: ls.get(KEY) === '1', running: false, lastSeq: 0, last: null, busy: false, listeners: new Set(), lastFixAt: 0, fallback: false, quietMs: 20000 };
+  const bg = { want: ls.get(KEY) !== '0', pending: false, running: false, lastSeq: 0, last: null, busy: false, listeners: new Set(), lastFixAt: 0, fallback: false, quietMs: 20000 };
   const orig = { watch: geo.watchPosition.bind(geo), clear: geo.clearWatch.bind(geo), get: geo.getCurrentPosition.bind(geo) };
   const subs = new Map(); let nextId = 700001;
   const R = Math.PI / 180;
@@ -140,7 +146,7 @@
 
   // live fixes while the map is on screen
   Nat.addListener('fix', f => {
-    if (!bg.running || bg.busy || document.visibilityState !== 'visible' || f.seq <= bg.lastSeq) return;
+    if (!bg.running || bg.busy || bg.pending || document.visibilityState !== 'visible' || f.seq <= bg.lastSeq) return;
     bg.lastFixAt = Date.now();
     if (bg.fallback) { bg.fallback = false; toNative(); }   // the service is talking again: back to one GPS
     bg.lastSeq = f.seq; bg.last = posOf(f); fan(bg.last);
@@ -148,7 +154,7 @@
   // safety net: tracking is on and the map is on screen, but the service has sent nothing for a while. Rather than
   // leave the dot and speedometer frozen, let the features use the phone's normal GPS until the service speaks up.
   function checkQuiet() {
-    if (!bg.running || bg.fallback || bg.busy || document.visibilityState !== 'visible') return false;
+    if (!bg.running || bg.fallback || bg.busy || bg.pending || document.visibilityState !== 'visible') return false;
     if (Date.now() - bg.lastFixAt < bg.quietMs) return false;
     bg.fallback = true; toWeb();
     return true;
@@ -169,6 +175,7 @@
   async function catchUp() {
     if (bg.busy || !bg.running) return 0;
     bg.busy = true; let fed = 0;
+    const app = window.mapthis316; if (app) app.replaying = true;   // the map's features record these quietly: no alerts for the past
     try {
       for (let round = 0; round < 50; round++) {
         const r = await Nat.drain({ after: bg.lastSeq, limit: 2000 });
@@ -186,29 +193,78 @@
         if (pts.length < 2000) break;
       }
     } catch { }
+    if (app) app.replaying = false;
     bg.busy = false;
     return fed;
   }
   // the map's features stop their GPS when the screen goes off and start it again when it comes back; let them
   // start first, then hand them what they missed
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') { toBackground(); return; }
     bg.lastFixAt = Date.now();   // the service doesn't send live fixes while the screen is off; give it a moment
+    // hold live fixes until the catch-up has run, or a new fix would jump ahead and the screen-off drive would be skipped
+    if (bg.running) bg.pending = true;
     refreshPerm();
+    const back = fromBackground();
     setTimeout(async () => {
-      if (!bg.running) return;
-      await catchUp();
-      let alive = true; try { alive = !!(await Nat.status()).running; } catch { }
-      if (!alive) finish(true);
+      try {
+        await back;
+        if (!bg.running) return;
+        await catchUp();
+        let alive = true; try { alive = !!(await Nat.status()).running; } catch { }
+        if (!alive) finish(true);
+      } finally { bg.pending = false; }
     }, 400);
   });
 
-  async function start(sayIt) {
+  // ---------- alerts while the screen is off ----------
+  // The map's own features go quiet when it's in the background, so it hands the phone what they'd watch for: points
+  // ahead (heads-up alerts), place rings, state lines and the hours clock's coming warnings. The phone says them as a
+  // notification (and out loud where the map would), then tells the map which ones it gave, so they're not repeated.
+  function bgConfig() {
+    const app = window.mapthis316; if (!app) return null;
+    const cfg = { active: true, ahead: [], rings: [], states: false, timed: [] };
+    (app.bgSources || []).forEach(src => {
+      try {
+        if (typeof src.ahead === 'function') {
+          const voice = typeof src.voice === 'function' ? !!src.voice() : true;
+          (src.ahead() || []).forEach(p => cfg.ahead.push({ ...p, reach: src.reach, cone: src.cone, rearm: src.rearm, voice }));
+        }
+        if (typeof src.rings === 'function') (src.rings() || []).forEach(r => cfg.rings.push(r));
+      } catch { }
+    });
+    try { cfg.states = ls.get('myMapStateAlert') !== '0' && ['main', 'trk'].includes(app.curMap); } catch { }
+    try { if (typeof app.hosPlan === 'function') cfg.timed = app.hosPlan(Date.now()); } catch { }
+    return cfg;
+  }
+  async function toBackground() {
+    if (!Nat.setBackground) return;
+    const cfg = bgConfig();
+    if (!cfg || (!cfg.ahead.length && !cfg.rings.length && !cfg.states && !cfg.timed.length)) return;
+    try { await Nat.setBackground(cfg); } catch { }
+  }
+  async function fromBackground() {
+    if (!Nat.setBackground) return;
+    let ids = [];
+    try { const r = await Nat.setBackground({ active: false }); ids = (r && r.fired) || []; } catch { }
+    if (!ids.length) return;
+    const app = window.mapthis316;
+    try { if (app && app.hosMarkFired) app.hosMarkFired(ids.filter(i => /^hos:/.test(i))); } catch { }
+    try { document.dispatchEvent(new CustomEvent('mapthis316:bgfired', { detail: { ids } })); } catch { }
+  }
+
+  function start(sayIt) {
+    if (bg.starting) return bg.starting;   // already asking: wait for that one
+    bg.starting = startNow(sayIt).finally(() => { bg.starting = null; });
+    return bg.starting;
+  }
+  async function startNow(sayIt) {
     let s;
     try { s = await Nat.startTracking(); }
     catch (e) {
-      bg.want = false; ls.set(KEY, '0'); tell();
-      say(e && e.code === 'NO_LOCATION' ? 'Location isn\u2019t allowed, so trip tracking can\u2019t start. You can allow it in the app\u2019s settings.' : 'Android wouldn\u2019t start trip tracking', 5000);
+      // not switched off for good: it starts by itself once location is allowed. Only say so if you tapped the switch.
+      bg.want = false; tell();
+      if (sayIt) say(e && e.code === 'NO_LOCATION' ? 'Location isn\u2019t allowed, so trip tracking can\u2019t start. You can allow it in the app\u2019s settings.' : 'Android wouldn\u2019t start trip tracking', 5000);
       return;
     }
     bg.running = !!(s && s.running);
@@ -217,7 +273,7 @@
     bg.lastFixAt = Date.now(); bg.fallback = false;
     if (s.lastSeq > bg.lastSeq) bg.lastSeq = s.lastSeq;   // fixes from before this start were already counted
     toNative(); tell();
-    if (sayIt) say('Trip tracking on: your trail and odometers keep counting with the screen off', 3500);
+    if (sayIt) say('Trip tracking on: your trail, odometers and alerts keep going with the screen off', 3500);
     if (!s.gpsOn) say('Location is turned off on the phone. Turn it on in quick settings so tracking can count.', 5000);
     else if (!s.batteryUnrestricted && ls.get(ASKED) !== '1') { ls.set(ASKED, '1'); try { await Nat.requestBatteryUnrestricted(); } catch { } }
   }
@@ -266,18 +322,22 @@
     scr.btn.addEventListener('click', e => { e.stopPropagation(); screenSet(!scr.on, true); });
     btn.after(scr.btn);
     screenSet(scr.on, false);
+    const app = window.mapthis316;
+    if (app) { app.androidApp = api; if (Nat.speak) app.speak = text => { try { Nat.speak({ text: String(text || '') }); } catch { } }; }
     // Like a navigation app, your location comes on by itself whenever the app opens and stays on while you use it:
     // no Locate tap needed. Tapping Locate while it follows still turns it off, until the next time the app opens.
-    const fm = window.mapthis316 && window.mapthis316.followMe;
-    if (fm && !fm.on) fm.start(true);
-    // pick up where things were: tracking may still be running (the page reloaded), or it was left on last time
-    Nat.status().then(s => {
+    const follow = () => { const fm = window.mapthis316 && window.mapthis316.followMe; if (fm && !fm.on) fm.start(true); };
+    // tracking that's on (the default) but couldn't start, because location wasn't allowed yet: start it once it is
+    retryTracking = () => { if (ls.get(KEY) !== '0' && !bg.running && !bg.starting) { bg.want = true; start(false); } };
+    // pick up where things were: tracking may still be running (the page reloaded), or it's on (by default or by you).
+    // On a first run this asks once, in order: location, then notifications, then running in the background.
+    Nat.status().then(async s => {
       setPerm(permOf(s));
       // the map's features subscribe a moment after the page loads, so hand them the kept fixes once they're listening
       if (s && s.running) { bg.running = true; bg.want = true; bg.lastFixAt = Date.now(); ls.set(KEY, '1'); toNative(); tell(); setTimeout(catchUp, 1500); }
-      else if (bg.want) start(false);
-    }).catch(() => { });
-    const app = window.mapthis316; if (app) app.androidApp = api;
+      else if (bg.want) await start(false);
+      follow();
+    }).catch(follow);
   }
   const api = { bg, setOn, catchUp, checkQuiet, refreshPerm, isOn: () => bg.running, subs, screen: scr, screenSet };
   window.mapthis316AndroidApp = api;
