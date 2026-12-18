@@ -543,7 +543,7 @@
 // ---------- settings ----------
 const COLORS = ['#1a73e8', '#d93025', '#188038', '#f9ab00', '#9334e6', '#12b5cb', '#e52592', '#3c4043'];
 const KEY = 'myMap', COLOR_KEY = 'myMapColor';   // same keys as before, so saved maps still load
-const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England Trucking Map' };   // Trip Log Itinerary was folded into the trucking map (Dec 18)
+const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Land Nav & Trails', sup: 'Materials suppliers', trk: 'New England Trucking Map' };   // Trip Log Itinerary was folded into the trucking map (Dec 18); the Appalachian Trail map became Land Nav & Trails, same saved data (myMap@at), with the trail as layers (Dec 18)
 const mapKey = id => id === 'main' ? KEY : KEY + '@' + id;
 const inClaude = !!window.claude;
 const KIND = { Point: 'Point', LineString: 'Line', Polygon: 'Area' };
@@ -2016,7 +2016,7 @@ function legendHtml() {
   if (grn.on) h += [AREA.forest, AREA.conservation, AREA.reservation].map(box).join('');
   if (areas.on) h += [AREA.military, AREA.golf, AREA.cemetery, AREA.water, AREA.industrial].map(box).join('');
   if (rail.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#000" stroke-width="8" stroke-dasharray="1.5 4"/><path d="M2 5h30" stroke="#000" stroke-width="2.5"/></svg>Railroad tracks</div>`;
-  if (curMap === 'at' && typeof AT_KINDS !== 'undefined') h += row('#fff', '', 4, 'Appalachian Trail', AT_COLOR) + Object.values(AT_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
+  if (curMap === 'at' && typeof AT_KINDS !== 'undefined') h += (atSw('atLineBtn').on ? row('#fff', '', 4, 'Appalachian Trail', AT_COLOR) : '') + Object.entries(AT_KINDS).filter(([kk]) => (typeof AT_SW !== 'undefined' && AT_SW || []).some(sw => sw.on && sw.kinds && sw.kinds.includes(kk))).map(([, k]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
   if (curMap === 'sup' && typeof SUP_KINDS !== 'undefined') h += Object.values(SUP_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}</div>`).join('');
   if (curMap === 'trk' && typeof TRK_KINDS !== 'undefined') h += Object.values(TRK_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
   if (typeof wt !== 'undefined' && wt.on) h += row('#d50000', '', 5, 'Weight-limited road or bridge', '#fff') + row('#4a148c', '6 4', 4, 'No trucks', '#fff');
@@ -2377,7 +2377,7 @@ const atPois = { key: null, on: false, layer: L.layerGroup(), cache: new Map(), 
     if (!near || near.off > (kind === 'water' || kind === 'trailhead' ? 0.3 : 0.5)) return;   // only what's on or right by the trail
     const k = AT_KINDS[kind], po = { lat, lng, kind, name: t.name || k.label, mi: near.mi };
     at.pois.push(po);
-    L.marker(ll, { icon: L.divIcon({ className: '', iconSize: [22, 22], html: `<span class="atpin" style="background:${k.color}">${k.letter}</span>` }), pmIgnore: true, title: po.name, keyboard: false })
+    L.marker(ll, { icon: L.divIcon({ className: 'at-k-' + kind, iconSize: [22, 22], html: `<span class="atpin" style="background:${k.color}">${k.letter}</span>` }), pmIgnore: true, title: po.name, keyboard: false })
       .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b></b><p>${esc(k.label)}</p><div class="acts"><button type="button" data-a="dir">Directions</button></div>`; d.querySelector('b').textContent = po.name; d.insertBefore(coordRow(ll), d.querySelector('.acts')); d.querySelector('[data-a=dir]').onclick = () => { map.closePopup(); openDirections(ll, po.name); }; return d; })
       .addTo(layer);
   } };
@@ -2547,7 +2547,7 @@ function supKml() {
 function setPill(id) {
   setTimeout(() => typeof dieselChip === 'function' && dieselChip(), 0);
   const p = $('mapPill'); p.hidden = id === 'main';
-  if (id !== 'main') { $('mapPillText').textContent = /map$/i.test(MAP_NAMES[id]) ? MAP_NAMES[id] : MAP_NAMES[id] + ' map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : id === 'trip' ? '#1565c0' : '#1b5e20'; }
+  if (id !== 'main') { $('mapPillText').textContent = /(map|trails)$/i.test(MAP_NAMES[id]) ? MAP_NAMES[id] : MAP_NAMES[id] + ' map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : id === 'trip' ? '#1565c0' : '#1b5e20'; }
   document.body.classList.toggle('onmap-at', id !== 'main');
 }
 function enterSup() {
@@ -3632,23 +3632,53 @@ $('tCorr').onclick = async () => {
   toolBtns.Line.click();
   toast('Draw your route line, then tap Finish', 3400);
 };
-async function enterAT(fit) {
-  at.layer.addTo(map); setPill('at'); updLegend();
-  if (fit && !at.chain) fitAT(AT_BOUNDS);   // show the whole trail's area straight away
+// Land Nav & Trails map (was the Appalachian Trail map, MJ Dec 18): the trail and its stops are layers you switch on,
+// in the Land Nav & Trails section of the layers menu, on this map only. MJ's rule: any trail added to this map goes in as a layer.
+var AT_SW = [
+  { id: 'atLineBtn', key: 'myMapAtLine', def: '1', label: 'Appalachian Trail', icon: `<path d="M3 17c4-1 4-9 9-9s5 8 9 6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M3 17c4-1 4-9 9-9s5 8 9 6" fill="none" stroke="${AT_LINE}" stroke-width="3.5" stroke-linecap="round"/>` },
+  { id: 'atStopsBtn', key: 'myMapAtStops', def: '0', label: 'AT shelters and campsites', kinds: ['shelter', 'camp'] },
+  { id: 'atHeadsBtn', key: 'myMapAtHeads', def: '0', label: 'AT trailheads', kinds: ['trailhead'] },
+  { id: 'atWaterBtn', key: 'myMapAtWater', def: '0', label: 'AT water sources', kinds: ['water'] }];
+AT_SW.forEach(sw => {
+  sw.on = (store.get(sw.key) ?? sw.def) === '1';
+  const b = document.createElement('button'); b.type = 'button'; b.id = sw.id; b.hidden = true; b.setAttribute('aria-pressed', String(sw.on));
+  const k = sw.kinds && AT_KINDS[sw.kinds[0]];
+  b.innerHTML = `<span class="aa" aria-hidden="true">${sw.icon ? `<svg viewBox="0 0 24 24" width="22" height="22">${sw.icon}</svg>` : `<span class="atpin" style="background:${k.color}">${k.letter}</span>`}</span>${esc(sw.label)}`;
+  b.addEventListener('click', e => { e.stopPropagation(); sw.on = !sw.on; store.set(sw.key, sw.on ? '1' : '0'); atApply(sw.id === 'atLineBtn' && sw.on && !drawn.getLayers().length);
+    toast(sw.on ? (sw.kinds && map.getZoom() < atPois.minZoom ? sw.label + ' on. Zoom in on the trail to see them.' : sw.label + ' on') : sw.label + ' off', 2400); });
+  sw.btn = b;
+  const menuEl = document.querySelector('.layers .lmenu'), lg = menuEl && menuEl.querySelector('#legend');
+  if (menuEl) lg ? menuEl.insertBefore(b, lg) : menuEl.appendChild(b);
+});
+{ const c = document.createElement('style'); c.textContent = AT_SW.filter(sw => sw.kinds).map(sw => sw.kinds.map(k => `body:not(.at-show-${k}) .at-k-${k}`).join(', ') + ' { display:none !important; }').join('\n'); document.head.appendChild(c); }
+function atSw(id) { return (typeof AT_SW !== 'undefined' && AT_SW || []).find(sw => sw.id === id) || {}; }
+async function atApply(fit) {
+  const here = curMap === 'at';
+  AT_SW.forEach(sw => { sw.btn.hidden = !here; sw.btn.setAttribute('aria-pressed', String(sw.on)); (sw.kinds || []).forEach(k => document.body.classList.toggle('at-show-' + k, here && sw.on)); });
+  const lineOn = here && atSw('atLineBtn').on, poisOn = here && AT_SW.some(sw => sw.kinds && sw.on);
+  if (!lineOn) map.removeLayer(at.layer);
+  if (!poisOn) { atPois.on = false; map.removeLayer(atPois.layer); }
+  updLegend();
+  if (!lineOn && !poisOn) return;
+  if (fit && lineOn && !at.chain) fitAT(AT_BOUNDS);   // show the whole trail's area straight away
   if (!at.chain) {
     if (!at.loading) at.loading = (async () => {
       if (inClaude) throw new Error('claude');
-      
       const d = await atData(); Object.assign(at, d); return d;
     })().catch(e => { at.loading = null; throw e; });
-    try { await at.loading; } catch (e) { if (curMap === 'at') toast(e.message === 'claude' ? 'The trail loads at your GitHub Pages address.' : 'The trail couldn\u2019t load just now. Switch maps again to retry.', 4500); updLegend(); return; }
+    try { await at.loading; } catch (e) { if (curMap === 'at') toast(e.message === 'claude' ? 'The trail loads at your GitHub Pages address.' : 'The trail couldn\u2019t load just now. Switch it off and on to retry.', 4500); updLegend(); return; }
     if (curMap !== 'at') return;
-    drawTrail(); fit = fit || !drawn.getLayers().length;
-  } else if (!at.layer.getLayers().length) drawTrail();
-  if (fit) fitAT(L.latLngBounds(at.chain.map(p => [p[0], p[1]])));
-  atPois.on = true; refreshExtra(atPois); updLegend();
+  }
+  if (atSw('atLineBtn').on && curMap === 'at') {
+    if (!at.layer.getLayers().length) drawTrail();
+    at.layer.addTo(map);
+    if (fit) fitAT(L.latLngBounds(at.chain.map(p => [p[0], p[1]])));
+  }
+  if (AT_SW.some(sw => sw.kinds && sw.on) && curMap === 'at') { atPois.on = true; refreshExtra(atPois); }
+  updLegend();
 }
-function leaveAT() { map.removeLayer(at.layer); atPois.on = false; map.removeLayer(atPois.layer); setPill(curMap); updLegend(); }
+async function enterAT(fit) { setPill('at'); return atApply(fit); }
+function leaveAT() { map.removeLayer(at.layer); atPois.on = false; map.removeLayer(atPois.layer); AT_SW.forEach(sw => { sw.btn.hidden = true; (sw.kinds || []).forEach(k => document.body.classList.remove('at-show-' + k)); }); setPill(curMap); updLegend(); }
 function switchMap(id) {
   if (id === curMap || !MAP_NAMES[id]) return;
   save(); stopModes(); closePopups(); map.closePopup();
@@ -3665,7 +3695,7 @@ async function mapsBox() {
   closePopups();
   const pick = await openDialog(`<h2>Saved maps</h2><p>Each map keeps its own places. Imports and new shapes go into the one you\u2019re on.</p>
     <div class="mapchoice"><button value="main" aria-current="${curMap === 'main'}"><b>My map</b><small>Your places, store pins and routes</small></button>
-    <button value="at" aria-current="${curMap === 'at'}"><b>Appalachian Trail</b><small>Georgia to Maine, with shelters, campsites, trailheads and water</small></button>
+    <button value="at" aria-current="${curMap === 'at'}"><b>Land Nav &amp; Trails</b><small>Grid, coordinates, breadcrumbs, elevation and hiking trails, with the Appalachian Trail, its shelters, campsites, trailheads and water as layers you switch on</small></button>
     <button value="sup" aria-current="${curMap === 'sup'}"><b>Materials suppliers</b><small>Lumber, building supply, hardware, stone, concrete, quarries and asphalt</small></button>
     <button value="trk" aria-current="${curMap === 'trk'}"><b>New England Trucking Map</b><small>Truck stops, weigh stations, scales, rest areas, weight limits, and the trip log: each drive as business or personal, with monthly and yearly miles</small></button></div>
     <div class="row"><button value="cancel">Close</button></div>`);
