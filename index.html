@@ -543,7 +543,7 @@
 // ---------- settings ----------
 const COLORS = ['#1a73e8', '#d93025', '#188038', '#f9ab00', '#9334e6', '#12b5cb', '#e52592', '#3c4043'];
 const KEY = 'myMap', COLOR_KEY = 'myMapColor';   // same keys as before, so saved maps still load
-const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary' };
+const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England Trucking Map' };   // Trip Log Itinerary was folded into the trucking map (Dec 18)
 const mapKey = id => id === 'main' ? KEY : KEY + '@' + id;
 const inClaude = !!window.claude;
 const KIND = { Point: 'Point', LineString: 'Line', Polygon: 'Area' };
@@ -614,6 +614,18 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
 };
+// Trip Log Itinerary is now part of New England Trucking Map (MJ, Dec 18): move anything saved on it across, once.
+(() => {
+  const tk = mapKey('trip'), s = store.get(tk);
+  if (s) {
+    try {
+      const a = JSON.parse(s), b = JSON.parse(store.get(mapKey('trk')) || 'null') || { type: 'FeatureCollection', features: [] };
+      const ok = !(a && Array.isArray(a.features) && a.features.length) || store.set(mapKey('trk'), JSON.stringify({ ...b, features: (b.features || []).concat(a.features) }));
+      if (ok) localStorage.removeItem(tk);
+    } catch { }
+  }
+  if (store.get(MAPS_KEY) === 'trip') store.set(MAPS_KEY, 'trk');
+})();
 let curMap = MAP_NAMES[store.get(MAPS_KEY)] ? store.get(MAPS_KEY) : 'main';
 let toastT;
 function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
@@ -2524,7 +2536,7 @@ function supKml() {
 function setPill(id) {
   setTimeout(() => typeof dieselChip === 'function' && dieselChip(), 0);
   const p = $('mapPill'); p.hidden = id === 'main';
-  if (id !== 'main') { $('mapPillText').textContent = MAP_NAMES[id] + ' map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : id === 'trip' ? '#1565c0' : '#1b5e20'; }
+  if (id !== 'main') { $('mapPillText').textContent = /map$/i.test(MAP_NAMES[id]) ? MAP_NAMES[id] : MAP_NAMES[id] + ' map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : id === 'trip' ? '#1565c0' : '#1b5e20'; }
   document.body.classList.toggle('onmap-at', id !== 'main');
 }
 function enterSup() {
@@ -3644,8 +3656,7 @@ async function mapsBox() {
     <div class="mapchoice"><button value="main" aria-current="${curMap === 'main'}"><b>My map</b><small>Your places, store pins and routes</small></button>
     <button value="at" aria-current="${curMap === 'at'}"><b>Appalachian Trail</b><small>Georgia to Maine, with shelters, campsites, trailheads and water</small></button>
     <button value="sup" aria-current="${curMap === 'sup'}"><b>Materials suppliers</b><small>Lumber, building supply, hardware, stone, concrete, quarries and asphalt</small></button>
-    <button value="trk" aria-current="${curMap === 'trk'}"><b>New England Trucking Map</b><small>Truck stops, weigh stations, scales, rest areas and weight limits</small></button>
-    <button value="trip" aria-current="${curMap === 'trip'}"><b>Trip Log Itinerary</b><small>Log each drive as business or personal, with monthly and yearly miles</small></button></div>
+    <button value="trk" aria-current="${curMap === 'trk'}"><b>New England Trucking Map</b><small>Truck stops, weigh stations, scales, rest areas, weight limits, and the trip log: each drive as business or personal, with monthly and yearly miles</small></button></div>
     <div class="row"><button value="cancel">Close</button></div>`);
   if (MAP_NAMES[pick]) switchMap(pick);
 }

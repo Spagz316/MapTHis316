@@ -1,4 +1,5 @@
-// MapTHis316 add-on: the Trip Log Itinerary map, the car-side counterpart to New England Trucking Map.
+// MapTHis316 add-on: the trip log (it was the Trip Log Itinerary map; since Dec 18 it lives on New England Trucking Map).
+// The old Trip Log map's own panel (#tripTools) stays in the code but never shows, because that map is gone.
 // Start a trip, drive, stop it, and tag it business or personal with an optional note. Miles come from GPS. Totals by
 // month and year, and a CSV export through the phone's share sheet. Everything stays on this phone (localStorage) and
 // nothing is sent anywhere. It has no truck tools.
@@ -14,7 +15,7 @@
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const MI = 1609.344, KEY = 'myMapTrips', TAG_KEY = 'myMapTripTag';
-  const ID = 'trip', TRK = 'trk', NAME = 'Trip Log Itinerary';
+  const ID = 'trip', TRK = 'trk', NAME = 'Trip Log';
   const curMapNow = () => { return app.curMap || 'main'; };
   const mi = m => (m / MI).toFixed(1);
 
@@ -55,7 +56,7 @@
   async function stopTrip() {
     const a = db.active; if (!a) return;
     watchOff();
-    const last = a.map === TRK || store.get(TAG_KEY) === 'business' ? 'business' : 'personal';
+    const last = store.get(TAG_KEY) === 'personal' ? 'personal' : 'business';   // starts at Business, then remembers the last pick
     const r = typeof openDialog === 'function' ? await openDialog(`<h2>Save this trip</h2><p>${mi(a.miles)} mi, ${new Date(a.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} to now.</p>
       <label>This trip was</label><div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${last === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${last === 'personal' ? 'checked' : ''}> Personal</label></div>
       <label for="tlNote">Note (optional)</label><input type="text" id="tlNote" autocomplete="off" placeholder="e.g. client visit, Portland">
@@ -64,7 +65,7 @@
     if (r === 'discard') { if (typeof confirmBox !== 'function' || await confirmBox('Discard this trip?', 'Discard')) { db.active = null; save(); render(); toast('Trip discarded', 2000); } else { watchOn(); render(); } return; }
     const tagEl = document.querySelector('input[name="tlTag"]:checked'), tag = tagEl ? tagEl.value : last;
     const note = ((document.getElementById('tlNote') || {}).value || '').trim().slice(0, 200);
-    if (a.map !== TRK) store.set(TAG_KEY, tag);   // the trucking map always starts at Business; don't let it change the car default
+    store.set(TAG_KEY, tag);
     db.trips.unshift({ id: a.start, start: a.start, end: Date.now(), miles: a.miles, tag, note, from: a.from, to: a.to, path: a.path, ...(a.map === TRK ? { map: TRK } : {}) });
     db.trips = db.trips.slice(0, 2000); db.active = null; save(); render();
     toast(`Saved: ${mi(db.trips[0].miles)} mi, ${tag}`, 2500);
@@ -89,7 +90,7 @@
     totals(false).forEach(([k, v]) => rows.push(`${k},${mi(v.business)},${mi(v.personal)},${v.n}`));
     rows.push('', 'Yearly totals', 'Year,Business miles,Personal miles,Trips');
     totals(true).forEach(([k, v]) => rows.push(`${k},${mi(v.business)},${mi(v.personal)},${v.n}`));
-    rows.push('', 'GPS estimates from MapTHis316 Trip Log Itinerary. Check against your odometer before using them for taxes or reimbursement.');
+    rows.push('', 'GPS estimates from the MapTHis316 trip log. Check against your odometer before using them for taxes or reimbursement.');
     return rows.join('\n');
   }
   async function exportCsv() {
