@@ -323,7 +323,19 @@
   // An SVG filter finds the street map's light blue water (about #aad3df: bluer than it is red, and bright) and paints it a
   // neon blue (it also has to be bluer than it is green, so sports pitches stay green), leaving land, roads and labels alone. Each mode gets its own starting colour, picked so that it comes out
   // neon blue after that mode's own day or night colour change on the tile layer.
-  const WATER = { mtWaterA: '#00a8ff', mtWaterB: '#2da5f5', mtWaterC: '#0096ff' };
+  const WATER = { mtWaterA: '#00a8ff', mtWaterB: '#2da5f5', mtWaterC: '#0096ff', mtWaterNA: '#00a8ff', mtWaterNC: '#0096ff' };
+  // Night only (MJ, Dec 18): the street map's blue water labels (lake, pond, river and stream names, about #4d80b3) are
+  // painted so they come out white with a thin dark edge round every letter after the night colour change, which turns
+  // black into white and white into near black. Day labels are left as they are.
+  const NIGHT_LABELS = `
+    <feColorMatrix in="SourceGraphic" type="matrix" result="lb" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -14 0 14 0 -3.2"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="lg" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -14 0 0 9"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="lh" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 14 0 0 -3.6"/>
+    <feComposite in="lb" in2="lg" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="l1"/>
+    <feComposite in="l1" in2="lh" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="lmask"/>
+    <feMorphology in="lmask" operator="dilate" radius="1.3" result="lhalo"/>
+    <feFlood flood-color="#fff" result="white"/><feComposite in="white" in2="lhalo" operator="in" result="halo"/>
+    <feFlood flood-color="#000" result="black"/><feComposite in="black" in2="lmask" operator="in" result="ltext"/>`;
   const wsvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   wsvg.setAttribute('aria-hidden', 'true'); wsvg.setAttribute('width', '0'); wsvg.setAttribute('height', '0');
   wsvg.style.cssText = 'position:absolute; width:0; height:0; overflow:hidden;';
@@ -335,15 +347,15 @@
     <feComposite in="m1" in2="bg" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="mask"/>
     <feFlood flood-color="${c}" result="neon"/>
     <feComposite in="neon" in2="mask" operator="in" result="water"/>
-    <feComposite in="water" in2="SourceGraphic" operator="in" result="wcut"/>
-    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="wcut"/></feMerge></filter>`).join('') + '</defs>';
+    <feComposite in="water" in2="SourceGraphic" operator="in" result="wcut"/>${id.startsWith('mtWaterN') ? NIGHT_LABELS : ''}
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="wcut"/>${id.startsWith('mtWaterN') ? '<feMergeNode in="halo"/><feMergeNode in="ltext"/>' : ''}</feMerge></filter>`).join('') + '</defs>';
   document.body.appendChild(wsvg);
   const wcss = document.createElement('style');
   wcss.textContent = `
   body:not(.base-satellite) .base-street { filter:url(#mtWaterA); }
   body.hivis:not(.dark):not(.base-satellite) .base-street { filter:url(#mtWaterB); }
-  body.dark:not(.hivis):not(.base-satellite) .base-street { filter:url(#mtWaterC); }
-  body.dark.hivis:not(.base-satellite) .base-street { filter:url(#mtWaterA); }
+  body.dark:not(.hivis):not(.base-satellite) .base-street { filter:url(#mtWaterNC); }
+  body.dark.hivis:not(.base-satellite) .base-street { filter:url(#mtWaterNA); }
   body.mt-nowater .base-street { filter:none !important; }
   `;
   document.head.appendChild(wcss);
