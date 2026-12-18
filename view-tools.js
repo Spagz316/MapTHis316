@@ -335,7 +335,17 @@
     <feComposite in="l1" in2="lh" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="lmask"/>
     <feMorphology in="lmask" operator="dilate" radius="1.3" result="lhalo"/>
     <feFlood flood-color="#fff" result="white"/><feComposite in="white" in2="lhalo" operator="in" result="halo"/>
-    <feFlood flood-color="#000" result="black"/><feComposite in="black" in2="lmask" operator="in" result="ltext"/>`;
+    <feFlood flood-color="#000" result="black"/><feComposite in="black" in2="lmask" operator="in" result="ltext"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="gr1" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -14 14 0 0 -2.1"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="gb1" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 14 -14 0 -2.1"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" result="gd1" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -14 0 0 9.1"/>
+    <feComposite in="gr1" in2="gb1" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="g1"/>
+    <feComposite in="g1" in2="gd1" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="gmask"/>
+    <feMorphology in="gmask" operator="dilate" radius="0.8" result="ghalo0"/>
+    <feComposite in="black" in2="ghalo0" operator="in" result="ghalo"/>
+    <feComposite in="SourceGraphic" in2="gmask" operator="in" result="gtext"/>`;
+  // ...and the green labels of wildlife refuges, conservation land, parks and nature reserves (about #008000) keep their
+  // colour but get a white edge round every letter, at night only (painted black here, which the night change turns white)
   const wsvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   wsvg.setAttribute('aria-hidden', 'true'); wsvg.setAttribute('width', '0'); wsvg.setAttribute('height', '0');
   wsvg.style.cssText = 'position:absolute; width:0; height:0; overflow:hidden;';
@@ -348,7 +358,7 @@
     <feFlood flood-color="${c}" result="neon"/>
     <feComposite in="neon" in2="mask" operator="in" result="water"/>
     <feComposite in="water" in2="SourceGraphic" operator="in" result="wcut"/>${id.startsWith('mtWaterN') ? NIGHT_LABELS : ''}
-    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="wcut"/>${id.startsWith('mtWaterN') ? '<feMergeNode in="halo"/><feMergeNode in="ltext"/>' : ''}</feMerge></filter>`).join('') + '</defs>';
+    <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="wcut"/>${id.startsWith('mtWaterN') ? '<feMergeNode in="halo"/><feMergeNode in="ltext"/><feMergeNode in="ghalo"/><feMergeNode in="gtext"/>' : ''}</feMerge></filter>`).join('') + '</defs>';
   document.body.appendChild(wsvg);
   const wcss = document.createElement('style');
   wcss.textContent = `
