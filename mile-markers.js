@@ -1,7 +1,8 @@
 // MapTHis316 add-on: Interstate mile markers (MJ, Dec 18). A switchable layer that looks like the green mile marker
-// signs, with the state's outline shape on top of the mile number. Data: OpenStreetMap mile markers (highway=milestone)
-// next to Interstate highways, built once into mm/ (one file per state, see tools/build-mile-markers.mjs); state outlines
-// from the US Census Bureau. Nothing from Google. Off by default; remembered in myMapMileMarkers. On My map and the
+// signs, with the state's outline shape on top of the mile number. Data: built once into mm/ (one file per state, see
+// tools/build-mile-markers.mjs on branch mm-data-build): each Interstate's miles measured along OpenStreetMap roads from
+// where it starts in the state, lined up with the posted markers and mile-based exits OpenStreetMap has. Row:
+// [lat, lng, mile, interstate, 1 if a posted marker]. State outlines from the US Census Bureau. Nothing from Google. Off by default; remembered in myMapMileMarkers. On My map and the
 // New England Trucking Map. Every fifth mile from zoom 10, every mile from zoom 12. Tap one for the interstate, mile and state.
 (() => {
   const app = window.mapthis316;
@@ -16,7 +17,7 @@
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'mmBtn'; btn.setAttribute('aria-pressed', 'false');
   btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="6" y="2" width="12" height="20" rx="2" fill="' + GREEN + '" stroke="#fff" stroke-width="1.5"/><path d="M9 5h6l-1 4h-5z" fill="#fff"/><path d="M9.5 13h5M9.5 17h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>Interstate mile markers';
-  btn.title = 'Interstate mile markers from OpenStreetMap, shown like the green signs with the state\u2019s shape';
+  btn.title = 'A mile marker every mile along each Interstate, shown like the green signs with the state\u2019s shape';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!st.on, true); });
   const legend = menu.querySelector('#legend');
   legend ? menu.insertBefore(btn, legend) : menu.appendChild(btn);
@@ -32,7 +33,7 @@
   }
   function popup(r, code) {
     const name = (st.index && st.index.states[code] && st.index.states[code].name) || code;
-    return `<div class="pop"><b>I-${esc(r[3])} \u00b7 Mile ${esc(milesText(r[2]))}</b><br>${esc(name)}<br><small>${r[0].toFixed(5)}, ${r[1].toFixed(5)}</small><br><small>Mile markers from OpenStreetMap; some may be missing.</small></div>`;
+    return `<div class="pop"><b>I-${esc(r[3])} \u00b7 Mile ${esc(milesText(r[2]))}</b><br>${esc(name)}<br><small>${r[0].toFixed(5)}, ${r[1].toFixed(5)}</small><br><small>${r[4] ? 'Posted marker mapped in OpenStreetMap.' : 'Worked out along the road from OpenStreetMap, so it can be off a little from the posted sign.'}</small></div>`;
   }
   const hit = (bb, b) => bb && !(bb[2] < b.getSouth() || bb[0] > b.getNorth() || bb[3] < b.getWest() || bb[1] > b.getEast());
   async function getIndex() {
