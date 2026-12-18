@@ -1,0 +1,84 @@
+// MapTHis316 add-on: the location dot follows you live on the regular map.
+// - Tap the locate button: your dot appears and keeps moving with you, and the map keeps you in view (the button turns blue).
+// - Drag the map to look around: the dot keeps moving, the map stops chasing it. Tap the button again to follow again.
+// - Tap it while it's following to turn live location off.
+// - It pauses while the map is off screen, and comes back on next time if you left it on (only if location is already allowed).
+// The 3D drive view keeps its own following; this one stands back while 3D is on. Nothing leaves the phone.
+(() => {
+  const app = window.mapthis316;
+  if (!app || !app.map) return;
+  const map = app.map, btn = document.getElementById('locate');
+  const geo = navigator.geolocation;
+  if (!btn || !geo) return;
+  const KEY = 'myMapFollowMe';
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const st = { on: false, follow: false, watch: null, first: true, moving: false, lastErr: 0 };
+
+  function paint() {
+    btn.setAttribute('aria-pressed', String(st.on));
+    btn.classList.toggle('fm-on', st.on);
+    btn.classList.toggle('fm-follow', st.on && st.follow);
+    const t = !st.on ? 'Show my location' : st.follow ? 'Following you: tap to turn live location off' : 'Tap to follow you again';
+    btn.title = t; btn.setAttribute('aria-label', t);
+  }
+  function onFix(p) {
+    const c = p && p.coords; if (!c) return;
+    const ll = L.latLng(c.latitude, c.longitude);
+    try { app.showMe(ll, c.accuracy); } catch { }
+    if (app.locationAllowed) { try { app.locationAllowed(); } catch { } }
+    if (!st.follow || document.body.classList.contains('mt3d')) return;
+    st.moving = true;
+    if (st.first) { st.first = false; map.setView(ll, Math.max(map.getZoom(), 16), { animate: true }); }
+    else if (!map.getBounds().pad(-0.25).contains(ll) || map.getCenter().distanceTo(ll) > 8) map.panTo(ll, { animate: true, duration: 0.6 });
+    setTimeout(() => { st.moving = false; }, 900);
+  }
+  function onErr(e) {
+    if (e && e.code === 1) { stop(true); app.toast && app.toast('Location isn\u2019t allowed for this map, so your dot can\u2019t follow you', 4000); return; }
+    if (Date.now() - st.lastErr > 60000) { st.lastErr = Date.now(); app.toast && app.toast('Waiting for a GPS fix\u2026', 2500); }
+  }
+  function watchOn() {
+    if (st.watch != null) return;
+    try { st.watch = geo.watchPosition(onFix, onErr, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 }); } catch { st.watch = null; }
+    // put the dot up right away from the phone's latest fix; the live watch takes over from there
+    try { geo.getCurrentPosition(p => { if (st.watch != null) onFix(p); }, () => { }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 15000 }); } catch { }
+  }
+  function watchOff() { if (st.watch != null) { try { geo.clearWatch(st.watch); } catch { } } st.watch = null; }
+  function start(follow) {
+    st.on = true; st.follow = follow; st.first = true; ls.set(KEY, '1');
+    watchOn(); paint();
+  }
+  function stop(quiet) {
+    st.on = false; st.follow = false; watchOff(); ls.set(KEY, '0'); paint();
+    if (!quiet && app.toast) app.toast('Live location off', 1800);
+  }
+  btn.onclick = () => {
+    if (!st.on) { start(true); return; }
+    if (!st.follow) {
+      st.follow = true; paint();
+      // jump back to the dot right away if we have one
+      map.eachLayer(l => { if (l instanceof L.Marker && l.options && l.options.title === 'My location') map.panTo(l.getLatLng(), { animate: true }); });
+      return;
+    }
+    stop(false);
+  };
+  // you moved the map yourself: keep the dot live but stop chasing it
+  map.on('dragstart', () => { if (st.on && st.follow && !st.moving) { st.follow = false; paint(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') watchOff();
+    else if (st.on) watchOn();
+  });
+  // left on last time: pick it back up, but only if location is already allowed (no surprise permission prompt)
+  if (ls.get(KEY) === '1') {
+    (async () => {
+      try {
+        if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') start(true);
+        else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (!st.on && ls.get(KEY) === '1') start(true); });
+      } catch { }
+    })();
+  }
+  const css = document.createElement('style');
+  css.textContent = '#locate.fm-on { color:var(--blue, #1a73e8); } #locate.fm-follow { background:var(--blue, #1a73e8); color:#fff; }';
+  document.head.appendChild(css);
+  paint();
+  app.followMe = { start, stop, get on() { return st.on; }, get following() { return st.follow; } };
+})();

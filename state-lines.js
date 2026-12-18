@@ -77,7 +77,7 @@
   async function watchIfAllowed() {
     if (!needWatch()) { watchOff(); return; }
     if (log.running) { watchOn(); return; }
-    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); } catch { }
+    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(watchIfAllowed); } catch { }
   }
   map.on('locationfound', e => onFix({ coords: { latitude: e.latlng.lat, longitude: e.latlng.lng, accuracy: e.accuracy, speed: e.speed }, timestamp: Date.now() }));
   // keep counting while the page is open in the background only as far as the phone allows; nothing runs once it's closed

@@ -84,6 +84,7 @@
       if (navigator.permissions && navigator.permissions.query) {
         const p = await navigator.permissions.query({ name: 'geolocation' });
         if (p.state === 'granted') startGps();
+        else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (st.on) gpsIfAllowed(); });
       }
     } catch { }
   }

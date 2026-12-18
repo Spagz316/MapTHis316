@@ -41,7 +41,7 @@
   const needGps = () => sp.on || (gr.on && gr.hills.length);
   async function gpsIfAllowed() {
     if (!needGps()) { stopGps(); return; }
-    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') startGps(); } catch { }
+    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') startGps(); else if (app.whenLocationAllowed) app.whenLocationAllowed(gpsIfAllowed); } catch { }
   }
   map.on('locationfound', e => onFix({ coords: { latitude: e.latlng.lat, longitude: e.latlng.lng, speed: e.speed, accuracy: e.accuracy }, timestamp: Date.now() }));
   document.addEventListener('visibilitychange', () => {
