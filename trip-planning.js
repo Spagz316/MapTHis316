@@ -1,4 +1,4 @@
-// MapTHis316 add-on: a "Trip planning" section in the layers menu, on My map and the New England Trucking map.
+// MapTHis316 add-on: a "Trip planning" section in the layers menu, on My map and the New England Trucking Map.
 // It gathers the trip tools in one place, so nothing new sits on the map itself:
 // - Route to a place: closes the menu and puts you in the search box; pick the place, then tap Directions.
 // - Trip Log: your logged trips and monthly and yearly totals.

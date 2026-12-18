@@ -5,7 +5,7 @@
 //   sits in the speedometer box, under the week, month and year miles: nothing new floats on the map.
 // - Tap the MPG row to log a fill-up, see your last tank and your average, and the log.
 // - The truck and the car each keep their own log and their own MPG: in Truck mode it's the truck's, otherwise the
-//   car's. The same display shows on My map and on the New England Trucking map.
+//   car's. The same display shows on My map and on the New England Trucking Map.
 // - Miles come from the odometer (the speedometer's GPS), which only counts while the map is open (or, in the Android
 //   app, while trip tracking runs). The miles box on the fill-up form can be corrected from the dash if they're short.
 // - "Filled to the top" (on by default) gives a true tank-to-tank MPG. A part fill is carried into the next full one.

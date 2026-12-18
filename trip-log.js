@@ -1,8 +1,8 @@
-// MapTHis316 add-on: the Trip Log Itinerary map, the car-side counterpart to New England Trucking.
+// MapTHis316 add-on: the Trip Log Itinerary map, the car-side counterpart to New England Trucking Map.
 // Start a trip, drive, stop it, and tag it business or personal with an optional note. Miles come from GPS. Totals by
 // month and year, and a CSV export through the phone's share sheet. Everything stays on this phone (localStorage) and
 // nothing is sent anywhere. It has no truck tools.
-// The New England Trucking map has it too (MJ, Dec 18: combine the two): a Start trip button in the trucking panel,
+// The New England Trucking Map has it too (MJ, Dec 18: combine the two): a Start trip button in the trucking panel,
 // the live trip line on the map, and trips started there default to Business. Trips and totals open from the layers
 // menu (Trip planning > Trip Log). One log for both maps.
 (() => {
@@ -150,7 +150,7 @@
   L.DomEvent.disableClickPropagation(panel);
   panel.querySelector('#tlGo').addEventListener('click', () => db.active ? (t.watch == null ? (watchOn(), render(), toast('Trip resumed', 1800)) : stopTrip()) : startTrip());
   panel.querySelector('#tlList').addEventListener('click', listTrips);
-  // the same Start / Stop trip button, in the New England Trucking panel
+  // the same Start / Stop trip button, in the New England Trucking Map panel
   const goTrk = document.createElement('button');
   goTrk.type = 'button'; goTrk.id = 'tlGoTrk'; goTrk.hidden = true;
   goTrk.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"></svg><span>Start trip</span>';

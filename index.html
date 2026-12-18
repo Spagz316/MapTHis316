@@ -543,7 +543,7 @@
 // ---------- settings ----------
 const COLORS = ['#1a73e8', '#d93025', '#188038', '#f9ab00', '#9334e6', '#12b5cb', '#e52592', '#3c4043'];
 const KEY = 'myMap', COLOR_KEY = 'myMapColor';   // same keys as before, so saved maps still load
-const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England Trucking', trip: 'Trip Log Itinerary' };
+const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary' };
 const mapKey = id => id === 'main' ? KEY : KEY + '@' + id;
 const inClaude = !!window.claude;
 const KIND = { Point: 'Point', LineString: 'Line', Polygon: 'Area' };
@@ -2534,7 +2534,7 @@ function enterSup() {
 }
 function leaveSup() { supPois.on = false; map.removeLayer(supPois.layer); }
 
-// ---------- New England Trucking map ----------
+// ---------- New England Trucking Map ----------
 var TRK_COLOR = '#e65100', TRK_KEY = 'myMapTrkData', TRK_DAYS = 30;
 var TRK_KINDS = {
   stop: { label: 'Truck stop', letter: 'T', color: '#e65100' },
@@ -2598,7 +2598,7 @@ function drawTrk() {
 function trkKml() {
   if (curMap !== 'trk' || !tkm.pois.length) return '';
   return `
-  <Folder><name>New England Trucking</name><description>From OpenStreetMap. Coverage varies; check posted signs and state lists.</description>${tkm.pois.map(po => `
+  <Folder><name>New England Trucking Map</name><description>From OpenStreetMap. Coverage varies; check posted signs and state lists.</description>${tkm.pois.map(po => `
     <Placemark><name>${esc(po.name)}</name><description>${esc([TRK_KINDS[po.kind].label, po.addr, po.info, po.phone].filter(Boolean).join(' \u00b7 '))}</description><Style><IconStyle><color>${toKml(TRK_KINDS[po.kind].color)}</color></IconStyle></Style><Point><coordinates>${po.lng},${po.lat},0</coordinates></Point></Placemark>`).join('')}
   </Folder>`;
 }
@@ -2615,7 +2615,7 @@ async function enterTrk(fit) {
     try { await tkm.loading; } catch (e) { if (curMap === 'trk') toast(e.message === 'claude' ? 'The trucking map loads at your GitHub Pages address.' : 'The trucking map couldn\u2019t load just now. Switch maps again to retry.', 4500); updLegend(); return; }
     if (curMap !== 'trk') return;
     const c = {}; tkm.pois.forEach(p => c[p.kind] = (c[p.kind] || 0) + 1);
-    toast(`New England Trucking: ${tkm.pois.length.toLocaleString()} places loaded`, 4000);
+    toast(`New England Trucking Map: ${tkm.pois.length.toLocaleString()} places loaded`, 4000);
     fit = fit || !drawn.getLayers().length;
   }
   if (!tkm.layer.getLayers().length) drawTrk();
@@ -3417,7 +3417,7 @@ $('hosLim').onclick = async () => {
 setInterval(() => { hosUi(); if (!$('dirbar').hidden) arriveUpd(); }, 1000 * 15);
 hosUi();
 
-// ---------- trucking-only tools: Driving hours and Truck parking show on the New England Trucking map only ----------
+// ---------- trucking-only tools: Driving hours and Truck parking show on the New England Trucking Map only ----------
 // On other maps the hours clock keeps counting quietly (so it's right when you come back) but shows nothing and gives
 // no warnings, and truck parking comes off the map. Your truck parking switch is remembered for the trucking map.
 function trkOnly() {
@@ -3644,7 +3644,7 @@ async function mapsBox() {
     <div class="mapchoice"><button value="main" aria-current="${curMap === 'main'}"><b>My map</b><small>Your places, store pins and routes</small></button>
     <button value="at" aria-current="${curMap === 'at'}"><b>Appalachian Trail</b><small>Georgia to Maine, with shelters, campsites, trailheads and water</small></button>
     <button value="sup" aria-current="${curMap === 'sup'}"><b>Materials suppliers</b><small>Lumber, building supply, hardware, stone, concrete, quarries and asphalt</small></button>
-    <button value="trk" aria-current="${curMap === 'trk'}"><b>New England Trucking</b><small>Truck stops, weigh stations, scales, rest areas and weight limits</small></button>
+    <button value="trk" aria-current="${curMap === 'trk'}"><b>New England Trucking Map</b><small>Truck stops, weigh stations, scales, rest areas and weight limits</small></button>
     <button value="trip" aria-current="${curMap === 'trip'}"><b>Trip Log Itinerary</b><small>Log each drive as business or personal, with monthly and yearly miles</small></button></div>
     <div class="row"><button value="cancel">Close</button></div>`);
   if (MAP_NAMES[pick]) switchMap(pick);

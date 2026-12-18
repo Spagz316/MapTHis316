@@ -1,9 +1,9 @@
-// MapTHis316 add-on: New England Trucking tools.
-// - Fuel range ring (on the New England Trucking map and the main map): enter fuel left and miles per gallon, and a
+// MapTHis316 add-on: New England Trucking Map tools.
+// - Fuel range ring (on the New England Trucking Map and the main map): enter fuel left and miles per gallon, and a
 //   circle shows how far that reaches from where you are. Straight-line distance, not road distance.
-// - Share my spot (New England Trucking map): one tap opens the phone's share sheet with your GPS coordinates and a
+// - Share my spot (New England Trucking Map): one tap opens the phone's share sheet with your GPS coordinates and a
 //   map link. Nothing is sent until you pick who gets it.
-// - Last good exit (New England Trucking map): warns before the last truck stop or service plaza ahead of a long
+// - Last good exit (New England Trucking Map): warns before the last truck stop or service plaza ahead of a long
 //   stretch with none. Uses the truck stops and plazas the trucking map already loads from OpenStreetMap. No keys.
 (() => {
   const app = window.mapthis316;
@@ -243,10 +243,10 @@
     toast(ex.on ? `Last good exit on: warns before gaps of ${ex.gap} mi or more` : 'Last good exit off', 3000);
   }
 
-  // ---------- the New England Trucking panel ----------
+  // ---------- the New England Trucking Map panel ----------
   const panel = document.createElement('div');
-  panel.id = 'trkTools'; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'New England Trucking');
-  panel.innerHTML = `<p class="tt-h">New England Trucking</p>
+  panel.id = 'trkTools'; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'New England Trucking Map');
+  panel.innerHTML = `<p class="tt-h">New England Trucking Map</p>
     <button type="button" id="ttFuel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#00c853" stroke-width="2.6"/><path d="M9 16V8h4v8M9 11h4M13 9l2 1.5V15" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Fuel range</span></button>
     <button type="button" id="ttShare"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 22s7-7.2 7-12.5A7 7 0 0 0 5 9.5C5 14.8 12 22 12 22Z" fill="#d93025"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/></svg><span>Share my spot</span></button>
     <button type="button" id="ttExit" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="#1b5e20"/><path d="M8 14V8h4M8 11h3M14 8l3 3-3 3" fill="none" stroke="#fff" stroke-width="1.7"/><path d="M12 17v4" stroke="currentColor" stroke-width="2"/></svg><span>Last good exit</span></button>`;
@@ -267,7 +267,7 @@
     panel.querySelector('#ttFuel span').textContent = fr.center ? `Fuel range: ${Math.round(fr.miles)} mi` : 'Fuel range';
     panel.querySelector('#ttFuel').setAttribute('aria-pressed', !!fr.center);
   }
-  // follow map switches (main, New England Trucking, and the others)
+  // follow map switches (main, New England Trucking Map, and the others)
   let lastMap = null, lastPois = -1;
   function tick() {
     const m = curMapNow(), n = fuelPois().length;

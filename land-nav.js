@@ -3,7 +3,7 @@
 // and one new switch made here: Hiking trails.
 // - Hiking trails: marked walking and hiking routes from OpenStreetMap, drawn over the map by Waymarked Trails
 //   (free, no key, nothing from Google). Off by default; remembered in myMapTrails. Shown on every map except the
-//   New England Trucking map, where it isn't useful (MJ's rule: trucking map gets only what helps trucking).
+//   New England Trucking Map, where it isn't useful (MJ's rule: trucking map gets only what helps trucking).
 // The compass stays where it is, on the map.
 (() => {
   const app = window.mapthis316;
