@@ -543,7 +543,7 @@
 // ---------- settings ----------
 const COLORS = ['#1a73e8', '#d93025', '#188038', '#f9ab00', '#9334e6', '#12b5cb', '#e52592', '#3c4043'];
 const KEY = 'myMap', COLOR_KEY = 'myMapColor';   // same keys as before, so saved maps still load
-const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England Trucking', trip: 'Trip Log Itinerary' };
+const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Appalachian Trail', sup: 'Materials suppliers', trk: 'New England Trucking Map' };   // Trip Log Itinerary was folded into the trucking map (Dec 18)
 const mapKey = id => id === 'main' ? KEY : KEY + '@' + id;
 const inClaude = !!window.claude;
 const KIND = { Point: 'Point', LineString: 'Line', Polygon: 'Area' };
@@ -614,6 +614,18 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
 };
+// Trip Log Itinerary is now part of New England Trucking Map (MJ, Dec 18): move anything saved on it across, once.
+(() => {
+  const tk = mapKey('trip'), s = store.get(tk);
+  if (s) {
+    try {
+      const a = JSON.parse(s), b = JSON.parse(store.get(mapKey('trk')) || 'null') || { type: 'FeatureCollection', features: [] };
+      const ok = !(a && Array.isArray(a.features) && a.features.length) || store.set(mapKey('trk'), JSON.stringify({ ...b, features: (b.features || []).concat(a.features) }));
+      if (ok) localStorage.removeItem(tk);
+    } catch { }
+  }
+  if (store.get(MAPS_KEY) === 'trip') store.set(MAPS_KEY, 'trk');
+})();
 let curMap = MAP_NAMES[store.get(MAPS_KEY)] ? store.get(MAPS_KEY) : 'main';
 let toastT;
 function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
@@ -2345,7 +2357,7 @@ brands.sets.forEach(renderSet);
 if (!store.get(BRAND_KEY) && !inClaude) { brandSave(); runBrand("Dunkin'", 'MA', '#f57c00').then(set => { if (set) toast(`${storesOf(set).length.toLocaleString()} Dunkin' pins added in Massachusetts`, 4000); }); }
 
 // ---------- saved maps, and the Appalachian Trail map ----------
-var AT_COLOR = '#1b5e20', AT_CACHE = 'mapthis316-data', AT_URL = 'https://mapthis316.local/at-v1.json';
+var AT_COLOR = '#1b5e20', AT_LINE = '#0a7a2f', AT_CACHE = 'mapthis316-data', AT_URL = 'https://mapthis316.local/at-v1.json';
 var AT_KINDS = {
   shelter: { label: 'Shelter', letter: 'S', color: '#6d4c41' },
   camp: { label: 'Campsite', letter: 'C', color: '#2e7d32' },
@@ -2439,8 +2451,18 @@ function buildTrail(els) {
   const r5 = v => Math.round(v * 1e5) / 1e5;
   return { chain: simplify(withMi).map(p => [r5(p[0]), r5(p[1]), Math.round(p[2] * 100) / 100]), extra: segs.filter(x => !x.used).map(x => simplify(x.g).map(p => [r5(p[0]), r5(p[1])])), total: cum * M2MI };
 }
+// the whole trail, Springer Mountain GA to Katahdin ME, so the map can show it all at once even before the line loads
+const AT_BOUNDS = [[34.55, -84.35], [45.95, -68.85]];
+function fitAT(b) {   // as close as the whole trail fits, between whole zoom steps too, so it fills a phone screen
+  const snap = map.options.zoomSnap; map.options.zoomSnap = 0.1;
+  try { map.fitBounds(b, { padding: [8, 8] }); } finally { map.options.zoomSnap = snap; }
+}
 async function atData() {
+  // 1. the line built into the site and app (at-trail.json, from OpenStreetMap): no download from the map servers
+  try { const r = await fetch('at-trail.json', { cache: 'no-cache' }); if (r.ok) { const d = await r.json(); if (d && Array.isArray(d.chain) && d.chain.length > 100) return d; } } catch { }
+  // 2. a copy saved on this phone earlier
   try { const c = await caches.open(AT_CACHE), r = await c.match(AT_URL); if (r) return await r.json(); } catch { }
+  // 3. last resort: build it from OpenStreetMap (slow, and the map servers can refuse)
   const q1 = `[out:json][timeout:180];rel["route"="hiking"]["name"="Appalachian Trail"]->.a;(rel(r.a);.a;)->.all;.all out geom;`;
   let els = await overpass(q1), data = buildTrail(els);
   if (!data) { els = await overpass(`[out:json][timeout:180];rel["route"~"^(hiking|foot)$"]["name"~"^Appalachian (National Scenic )?Trail"]->.a;(rel(r.a);.a;)->.all;.all out geom;`); data = buildTrail(els); }
@@ -2452,12 +2474,13 @@ function drawTrail() {
   at.layer.clearLayers();
   const tip = l => l.bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = '<b>Appalachian Trail</b>'; d.appendChild(coordRow(l._tapAt || map.getCenter())); return d; })
     .on('click', e => { l._tapAt = e.latlng; });
+  // a bold green line with a white edge, so it stands out from roads at every zoom (MJ, Dec 18)
   const draw = (pts, w) => {
-    L.polyline(pts, { pane: 'trail', color: AT_COLOR, weight: w + 4, opacity: 1, lineJoin: 'round', interactive: false, pmIgnore: true }).addTo(at.layer);
-    tip(L.polyline(pts, { pane: 'trail', color: '#fff', weight: w, opacity: 1, lineJoin: 'round', pmIgnore: true, bubblingMouseEvents: false })).addTo(at.layer);
+    L.polyline(pts, { pane: 'trail', color: '#fff', weight: w + 5, opacity: .95, lineJoin: 'round', lineCap: 'round', interactive: false, pmIgnore: true }).addTo(at.layer);
+    tip(L.polyline(pts, { pane: 'trail', color: AT_LINE, weight: w, opacity: 1, lineJoin: 'round', lineCap: 'round', pmIgnore: true, bubblingMouseEvents: false, className: 'at-line' })).addTo(at.layer);
   };
-  draw(at.chain.map(p => [p[0], p[1]]), 5);
   at.extra.forEach(g => draw(g, 2));
+  draw(at.chain.map(p => [p[0], p[1]]), 6);
 }
 
 // ---------- materials suppliers map ----------
@@ -2524,7 +2547,7 @@ function supKml() {
 function setPill(id) {
   setTimeout(() => typeof dieselChip === 'function' && dieselChip(), 0);
   const p = $('mapPill'); p.hidden = id === 'main';
-  if (id !== 'main') { $('mapPillText').textContent = MAP_NAMES[id] + ' map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : id === 'trip' ? '#1565c0' : '#1b5e20'; }
+  if (id !== 'main') { $('mapPillText').textContent = /map$/i.test(MAP_NAMES[id]) ? MAP_NAMES[id] : MAP_NAMES[id] + ' map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : id === 'trip' ? '#1565c0' : '#1b5e20'; }
   document.body.classList.toggle('onmap-at', id !== 'main');
 }
 function enterSup() {
@@ -2534,7 +2557,7 @@ function enterSup() {
 }
 function leaveSup() { supPois.on = false; map.removeLayer(supPois.layer); }
 
-// ---------- New England Trucking map ----------
+// ---------- New England Trucking Map ----------
 var TRK_COLOR = '#e65100', TRK_KEY = 'myMapTrkData', TRK_DAYS = 30;
 var TRK_KINDS = {
   stop: { label: 'Truck stop', letter: 'T', color: '#e65100' },
@@ -2598,7 +2621,7 @@ function drawTrk() {
 function trkKml() {
   if (curMap !== 'trk' || !tkm.pois.length) return '';
   return `
-  <Folder><name>New England Trucking</name><description>From OpenStreetMap. Coverage varies; check posted signs and state lists.</description>${tkm.pois.map(po => `
+  <Folder><name>New England Trucking Map</name><description>From OpenStreetMap. Coverage varies; check posted signs and state lists.</description>${tkm.pois.map(po => `
     <Placemark><name>${esc(po.name)}</name><description>${esc([TRK_KINDS[po.kind].label, po.addr, po.info, po.phone].filter(Boolean).join(' \u00b7 '))}</description><Style><IconStyle><color>${toKml(TRK_KINDS[po.kind].color)}</color></IconStyle></Style><Point><coordinates>${po.lng},${po.lat},0</coordinates></Point></Placemark>`).join('')}
   </Folder>`;
 }
@@ -2615,7 +2638,7 @@ async function enterTrk(fit) {
     try { await tkm.loading; } catch (e) { if (curMap === 'trk') toast(e.message === 'claude' ? 'The trucking map loads at your GitHub Pages address.' : 'The trucking map couldn\u2019t load just now. Switch maps again to retry.', 4500); updLegend(); return; }
     if (curMap !== 'trk') return;
     const c = {}; tkm.pois.forEach(p => c[p.kind] = (c[p.kind] || 0) + 1);
-    toast(`New England Trucking: ${tkm.pois.length.toLocaleString()} places loaded`, 4000);
+    toast(`New England Trucking Map: ${tkm.pois.length.toLocaleString()} places loaded`, 4000);
     fit = fit || !drawn.getLayers().length;
   }
   if (!tkm.layer.getLayers().length) drawTrk();
@@ -3417,7 +3440,7 @@ $('hosLim').onclick = async () => {
 setInterval(() => { hosUi(); if (!$('dirbar').hidden) arriveUpd(); }, 1000 * 15);
 hosUi();
 
-// ---------- trucking-only tools: Driving hours and Truck parking show on the New England Trucking map only ----------
+// ---------- trucking-only tools: Driving hours and Truck parking show on the New England Trucking Map only ----------
 // On other maps the hours clock keeps counting quietly (so it's right when you come back) but shows nothing and gives
 // no warnings, and truck parking comes off the map. Your truck parking switch is remembered for the trucking map.
 function trkOnly() {
@@ -3611,18 +3634,18 @@ $('tCorr').onclick = async () => {
 };
 async function enterAT(fit) {
   at.layer.addTo(map); setPill('at'); updLegend();
+  if (fit && !at.chain) fitAT(AT_BOUNDS);   // show the whole trail's area straight away
   if (!at.chain) {
     if (!at.loading) at.loading = (async () => {
       if (inClaude) throw new Error('claude');
-      toast('Loading the Appalachian Trail. The first time can take a minute.', 6000);
+      
       const d = await atData(); Object.assign(at, d); return d;
     })().catch(e => { at.loading = null; throw e; });
     try { await at.loading; } catch (e) { if (curMap === 'at') toast(e.message === 'claude' ? 'The trail loads at your GitHub Pages address.' : 'The trail couldn\u2019t load just now. Switch maps again to retry.', 4500); updLegend(); return; }
     if (curMap !== 'at') return;
     drawTrail(); fit = fit || !drawn.getLayers().length;
-    toast(`Appalachian Trail loaded: about ${Math.round(at.total).toLocaleString()} miles`, 4000);
   } else if (!at.layer.getLayers().length) drawTrail();
-  if (fit) map.fitBounds(L.latLngBounds(at.chain.map(p => [p[0], p[1]])), { padding: [30, 30] });
+  if (fit) fitAT(L.latLngBounds(at.chain.map(p => [p[0], p[1]])));
   atPois.on = true; refreshExtra(atPois); updLegend();
 }
 function leaveAT() { map.removeLayer(at.layer); atPois.on = false; map.removeLayer(atPois.layer); setPill(curMap); updLegend(); }
@@ -3644,14 +3667,13 @@ async function mapsBox() {
     <div class="mapchoice"><button value="main" aria-current="${curMap === 'main'}"><b>My map</b><small>Your places, store pins and routes</small></button>
     <button value="at" aria-current="${curMap === 'at'}"><b>Appalachian Trail</b><small>Georgia to Maine, with shelters, campsites, trailheads and water</small></button>
     <button value="sup" aria-current="${curMap === 'sup'}"><b>Materials suppliers</b><small>Lumber, building supply, hardware, stone, concrete, quarries and asphalt</small></button>
-    <button value="trk" aria-current="${curMap === 'trk'}"><b>New England Trucking</b><small>Truck stops, weigh stations, scales, rest areas and weight limits</small></button>
-    <button value="trip" aria-current="${curMap === 'trip'}"><b>Trip Log Itinerary</b><small>Log each drive as business or personal, with monthly and yearly miles</small></button></div>
+    <button value="trk" aria-current="${curMap === 'trk'}"><b>New England Trucking Map</b><small>Truck stops, weigh stations, scales, rest areas, weight limits, and the trip log: each drive as business or personal, with monthly and yearly miles</small></button></div>
     <div class="row"><button value="cancel">Close</button></div>`);
   if (MAP_NAMES[pick]) switchMap(pick);
 }
 $('mapsBtn').onclick = mapsBox;
 $('mapPill').onclick = mapsBox;
-if (curMap === 'at') enterAT(false); else if (curMap === 'sup') enterSup(); else if (curMap === 'trk') enterTrk(false);
+if (curMap === 'at') enterAT(!drawn.getLayers().length); else if (curMap === 'sup') enterSup(); else if (curMap === 'trk') enterTrk(false);
 
 // ---------- nearby places from OpenStreetMap ----------
 const CATS = {
@@ -3891,6 +3913,8 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCl
 <script src="follow-me.js"></script>
 <script src="grid.js"></script>
 <script src="land-nav.js"></script>
+<script src="elevation.js"></script>
+<script src="hospitals.js"></script>
 <script src="headsup.js"></script>
 <script src="menu-groups.js"></script>
 </body>

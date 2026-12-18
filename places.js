@@ -1,7 +1,7 @@
 // MapTHis316 add-on: geofence places. You put a ring around a spot you go to (a shipper's dock, a yard, home) and the
 // map notices when you roll in and out.
 // - One list of places for the whole app (myMapPlaces). Each place is tagged Trucking, Personal or Both: Trucking places
-//   show and are watched only on the New England Trucking map, Personal ones only on My map, Both on both, so a spot
+//   show and are watched only on the New England Trucking Map, Personal ones only on My map, Both on both, so a spot
 //   like home is marked once.
 // - Add one with the Geofence button on a pin's pop-up (saved pins, dropped pins, search results, My location, a
 //   Radius circle), or from "Geofence places" in the layers menu (Places group). Edit or delete it from its ring.
@@ -196,7 +196,7 @@
       <label for="plName">Name</label><input type="text" id="plName" autocomplete="off" placeholder="e.g. Acme dock" value="${esc(p.name || '')}">
       <label for="plR">Ring size: <span id="plRv">${esc(ringTxt(p.r))}</span></label><input type="range" id="plR" min="${R_MIN}" max="${R_MAX}" step="25" value="${p.r}">
       <label>Show and watch it on</label><div class="tl-tags pl-tags">${Object.entries(TAGS).map(([k, v]) => `<label><input type="radio" name="plTag" value="${k}" ${p.tag === k ? 'checked' : ''}> ${v}</label>`).join('')}</div>
-      <p class="hint">Trucking: the New England Trucking map. Personal: My map. Both: both maps.</p>
+      <p class="hint">Trucking: the New England Trucking Map. Personal: My map. Both: both maps.</p>
       <div id="plDetBox" ${p.tag === 'personal' ? 'hidden' : ''}><label class="pgrow"><input type="checkbox" id="plDet" ${det ? 'checked' : ''}> <span>Detention clock on the trucking map</span></label>
       <label for="plFree">Free time before detention (hours)</label><input type="number" id="plFree" min="0" max="24" step="0.25" value="${+(p.free / 60).toFixed(2)}"></div>
       <div class="row">${isNew ? '<button value="cancel">Cancel</button>' : '<button value="del" class="bad">Delete</button><button value="here">Move to map centre</button>'}<button value="ok" class="go">Save</button></div>`, () => {
@@ -216,7 +216,7 @@
     if (r === 'here') { const c = map.getCenter(); p.lat = +c.lat.toFixed(6); p.lng = +c.lng.toFixed(6); }
     if (isNew) db.places.push(p);
     save(); render(); pill(); watchIfAllowed();
-    const where = onMapFor(p) ? '' : p.tag === 'trucking' ? ' It shows on the New England Trucking map.' : ' It shows on My map.';
+    const where = onMapFor(p) ? '' : p.tag === 'trucking' ? ' It shows on the New England Trucking Map.' : ' It shows on My map.';
     toast((isNew ? `Place saved. The map will note when you roll in and out.` : 'Place updated.') + where, 3500);
     return p;
   }
@@ -227,7 +227,7 @@
     return true;
   }
   async function addPlace(o = {}) {
-    if (!['main', 'trk'].includes(curMapNow())) { toast('Geofence places work on My map and the New England Trucking map', 3000); return null; }
+    if (!['main', 'trk'].includes(curMapNow())) { toast('Geofence places work on My map and the New England Trucking Map', 3000); return null; }
     const ll = L.latLng(o.lat, o.lng);
     const p = { id: newId(), name: String(o.name || '').trim().slice(0, 80), lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), r: clampR(o.r || R_DEF),
       tag: o.tag || (curMapNow() === 'trk' ? 'trucking' : 'personal'), det: true, free: FREE_DEF, created: Date.now() };

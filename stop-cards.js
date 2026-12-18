@@ -1,4 +1,4 @@
-// MapTHis316 add-on: shipper and receiver stop cards on the New England Trucking map.
+// MapTHis316 add-on: shipper and receiver stop cards on the New England Trucking Map.
 // Your own private notebook for each stop: business name and type, parking lot type, where to park, dock hours,
 // check-in steps, gate code, loading method, notes and a log of visit dates. Shown as a switchable layer.
 // Everything stays on this phone (localStorage). Nothing is sent anywhere. Gate codes are hidden until you tap to show
