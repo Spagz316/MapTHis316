@@ -74,6 +74,7 @@ function run(prefs) {
           stopTracking: async () => { nat.calls.push('stop'); nat.running = false; return st(); },
           drain: async ({ after, limit }) => ({ points: nat.kept.filter(p => p.seq > after).slice(0, limit), lastSeq: nat.seq }),
           requestBatteryUnrestricted: async () => { nat.calls.push('battery'); return st(); },
+          keepScreenOn: async ({ on }) => { nat.calls.push('screen:' + on); return { on }; },
           saveFile: async d => { nat.saved.push(d); return { name: d.name }; },
           shareText: async d => { nat.shared.push(d); }
         },
@@ -103,6 +104,17 @@ function run(prefs) {
   ok(btn && btn.previousElementSibling && btn.previousElementSibling.id === 'saverBtn', 'switch sits right under Battery saver');
   ok(btn && btn.getAttribute('aria-pressed') === 'false', 'tracking is off until you turn it on');
   ok(!nat.calls.includes('start'), 'nothing starts on its own the first time');
+
+  // ---------- keep the screen on, like a navigation app ----------
+  const scr = d.getElementById('screenOnBtn');
+  ok(!!scr && scr.previousElementSibling === btn, 'Keep screen on switch sits right under the tracking switch');
+  ok(scr && scr.getAttribute('aria-pressed') === 'true', 'the screen stays on by default');
+  ok(nat.calls.includes('screen:true'), 'the app asks the phone to keep the screen on at start');
+  scr.click(); await wait(50);
+  ok(scr.getAttribute('aria-pressed') === 'false' && nat.calls[nat.calls.length - 1] === 'screen:false', 'tapping it lets the screen sleep as usual');
+  ok(w.localStorage.getItem('myMapScreenOn') === '0', 'the choice is kept on the phone');
+  scr.click(); await wait(50);
+  ok(scr.getAttribute('aria-pressed') === 'true' && nat.calls[nat.calls.length - 1] === 'screen:true', 'tapping again keeps it on');
 
   // permissions as Android sees them
   ok((await w.navigator.permissions.query({ name: 'geolocation' })).state === 'granted', 'location permission read from Android');

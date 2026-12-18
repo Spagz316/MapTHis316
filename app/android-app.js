@@ -163,7 +163,7 @@
     if (sayIt) say('Trip tracking stopped. Turn it back on in the layers menu.', 3500);
   }
 
-  // catching up on the drive made while the screen was off: every fix 10 s or 100 m apart, oldest first, in small
+  // catching up on the drive made while the screen was off: every fix 5 s or 40 m apart, oldest first, in small
   // batches so the map stays smooth. The trail, odometers and state miles count it as if they'd been watching.
   const pause = () => new Promise(r => setTimeout(r, 0));
   async function catchUp() {
@@ -177,7 +177,7 @@
         let kept = null, n = 0;
         for (let i = 0; i < pts.length; i++) {
           const f = pts[i], end = i === pts.length - 1;
-          if (end || !kept || f.time - kept.time >= 10000 || metres(kept, f) >= 100) {
+          if (end || !kept || f.time - kept.time >= 5000 || metres(kept, f) >= 40) {
             kept = f; const p = posOf(f); bg.last = p; fan(p); fed++;
             if (++n % 100 === 0) await pause();
           }
@@ -229,6 +229,20 @@
   }
   function setOn(on, sayIt) { bg.want = on; ls.set(KEY, on ? '1' : '0'); tell(); return on ? start(sayIt) : stop(sayIt); }
 
+  // ---------- keep the screen on while the map is open, like a navigation app (on unless you turn it off) ----------
+  const SCREEN = 'myMapScreenOn';
+  const scr = { on: ls.get(SCREEN) !== '0', btn: null };
+  function screenTell() {
+    if (!scr.btn) return;
+    scr.btn.setAttribute('aria-pressed', String(scr.on));
+    scr.btn.querySelector('.bgl').textContent = scr.on ? 'Keep screen on: on' : 'Keep screen on';
+  }
+  function screenSet(on, sayIt) {
+    scr.on = on; ls.set(SCREEN, on ? '1' : '0'); screenTell();
+    Promise.resolve(Nat.keepScreenOn ? Nat.keepScreenOn({ on }) : null).catch(() => { });
+    if (sayIt) say(on ? 'The screen stays on while the map is open' : 'The screen goes to sleep as usual', 2500);
+  }
+
   // ---------- the switch (layers menu, under Battery saver) ----------
   let btn = null;
   function tell() {
@@ -245,6 +259,13 @@
     const after = document.getElementById('saverBtn') || document.getElementById('nightBtn');
     if (after) after.after(btn); else { const menu = document.querySelector('.layers .lmenu'); if (menu) menu.appendChild(btn); }
     tell();
+    // Keep screen on, right under the tracking switch
+    scr.btn = document.createElement('button');
+    scr.btn.type = 'button'; scr.btn.id = 'screenOnBtn';
+    scr.btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="6" y="2" width="12" height="20" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="11" r="3" fill="#f9a825"/></svg></span><span class="bgl">Keep screen on</span>';
+    scr.btn.addEventListener('click', e => { e.stopPropagation(); screenSet(!scr.on, true); });
+    btn.after(scr.btn);
+    screenSet(scr.on, false);
     // pick up where things were: tracking may still be running (the page reloaded), or it was left on last time
     Nat.status().then(s => {
       setPerm(permOf(s));
@@ -254,7 +275,7 @@
     }).catch(() => { });
     const app = window.mapthis316; if (app) app.androidApp = api;
   }
-  const api = { bg, setOn, catchUp, checkQuiet, refreshPerm, isOn: () => bg.running, subs };
+  const api = { bg, setOn, catchUp, checkQuiet, refreshPerm, isOn: () => bg.running, subs, screen: scr, screenSet };
   window.mapthis316AndroidApp = api;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui); else ui();
 })();

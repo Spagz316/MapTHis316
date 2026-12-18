@@ -1,6 +1,7 @@
 package io.github.spagz316.mapthis316;
 
 import android.os.Bundle;
+import android.view.WindowManager;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 
@@ -12,5 +13,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MapAppPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        // Like a navigation app, the screen stays on while the map is open and in front. Android drops this by itself
+        // when you leave the app or lock the phone. The map's "Keep screen on" switch can turn it off.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 }

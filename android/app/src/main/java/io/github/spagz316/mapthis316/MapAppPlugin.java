@@ -13,6 +13,7 @@ import android.os.PowerManager;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
+import android.view.WindowManager;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -160,6 +161,19 @@ public class MapAppPlugin extends Plugin implements TrackStore.Sink {
         TrackerService.stop(getContext());
         TrackerService.running = false;
         call.resolve(statusJson());
+    }
+
+    /** Keeps the screen on while the map is open and in front (like a navigation app), or lets it sleep as usual. */
+    @PluginMethod
+    public void keepScreenOn(PluginCall call) {
+        final boolean on = call.getBoolean("on", true);
+        getActivity().runOnUiThread(() -> {
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            JSObject o = new JSObject();
+            o.put("on", on);
+            call.resolve(o);
+        });
     }
 
     /** Fixes kept since `after`, oldest first. */
