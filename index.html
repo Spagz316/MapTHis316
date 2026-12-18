@@ -369,7 +369,10 @@
   .rlabel { background:none; border:0; }
   .rlabel span { position:absolute; transform:translate(-50%,-50%); white-space:nowrap; background:#fff; border:2px solid; border-radius:11px; padding:1px 7px; font-size:12px; font-weight:700; }
   .wxmk { background:none; border:0; }
-  .wxmk span { position:absolute; transform:translate(-50%,-50%); white-space:nowrap; background:#fff; border-radius:14px; padding:3px 8px; font-size:13px; font-weight:600; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+  .wxmk span.wxwarn { background:#fff3cd; outline:2px solid #e65100; }
+  .wxpop .wxbig { font-size:17px; font-weight:600; margin:4px 0; } .wxpop .wxal { color:#b71c1c; font-weight:600; margin:4px 0; } .wxpop .wxok { color:var(--muted, #666); }
+  body.dark .wxmk span.wxwarn { background:#4a3300; }
+  .wxmk span { cursor:pointer; position:absolute; transform:translate(-50%,-50%); white-space:nowrap; background:#fff; border-radius:14px; padding:3px 8px; font-size:13px; font-weight:600; box-shadow:0 1px 4px rgba(0,0,0,.35); }
   #wxBox { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; }
   #wxBox[hidden] { display:none; }
   #wxBox .wxh { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; font-size:14px; }
@@ -486,7 +489,7 @@
 </div>
 <div id="dirbar" hidden aria-label="Directions">
   <div class="dh"><b id="dirTo">Directions</b><button type="button" class="x" id="dirClose" aria-label="Close directions">&times;</button></div>
-  <div class="mode" role="radiogroup" aria-label="Vehicle"><button type="button" role="radio" data-mode="car" aria-checked="true">Car</button><button type="button" role="radio" data-mode="truck" aria-checked="false">Truck</button><button type="button" id="vehBtn" hidden>Vehicle size</button></div>
+  <div class="mode" role="radiogroup" aria-label="Vehicle"><button type="button" role="radio" data-mode="car" aria-checked="true">Car</button><button type="button" role="radio" data-mode="truck" aria-checked="false">Truck</button><button type="button" role="radio" data-mode="foot" aria-checked="false" class="nontrk">Walk</button><button type="button" role="radio" data-mode="bike" aria-checked="false" class="nontrk">Bike</button><button type="button" id="vehBtn" hidden>Vehicle size</button></div>
   <p class="tnote" id="truckNote" hidden></p>
   <div class="from">From <span id="dirFromLabel">your location</span> &middot; <button type="button" id="dirPick">Pick a start on the map</button></div>
   <div class="avoid"><label><input type="checkbox" id="avTolls"> Avoid tolls</label><label><input type="checkbox" id="avHwy"> Avoid highways</label></div>
@@ -1172,7 +1175,7 @@ function showResults() {
   if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places yet. Use Point, Line or Area to add one, or search for an address.</li>'; }
   else if (found.length) {
     // MJ (Dec 18): saved places sorted into their groups (Home, Work, Camping, Truck Stops and your own), groups A to Z
-    const pg = window.mapthis316 && window.mapthis316.pinGroups, gname = l => { const g = l.feature.properties.group; return g && pg ? (pg.nameOf(g) || g) : ''; };
+    const pg = window.mapthis316 && window.mapthis316.pinGroups, gname = l => { const p = l.feature.properties, g = p.group; return g && pg ? (pg.nameOf(g) || g) : p.route ? 'Saved Routes' : ''; };
     const byGroup = new Map(); found.slice(0, 60).forEach(l => { const k = gname(l); if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(l); });
     const keys = [...byGroup.keys()].sort((a, b) => !a ? 1 : !b ? -1 : a.localeCompare(b));
     html += keys.map(k => `<li class="hd">${k ? 'Your places \u00b7 ' + esc(k) : (keys.length > 1 ? 'Your places \u00b7 No Group' : 'Your places')}</li>` + byGroup.get(k).map(l => {
@@ -1506,6 +1509,7 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
 }
 function openShared() {
   const q = new URLSearchParams(location.hash.replace(/^#/, ''));
+  if (q.get('r') && typeof openSharedRoute === 'function' && openSharedRoute(q)) return;
   const m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(q.get('p') || '');
   if (!m) return;
   const lat = +m[1], lng = +m[2]; if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return;
@@ -1519,17 +1523,20 @@ map.on('contextmenu', e => {
 
 // ---------- directions: up to five driving routes ----------
 const ROUTE_URL = 'https://routing.openstreetmap.de/routed-car/route/v1/driving/';
+const FOOT_URL = 'https://routing.openstreetmap.de/routed-foot/route/v1/driving/', BIKE_URL = 'https://routing.openstreetmap.de/routed-bike/route/v1/driving/';
 const ROUTE_URL2 = 'https://router.project-osrm.org/route/v1/driving/';   // used only when avoiding tolls or highways fails on the first
 const AVOID_KEY = 'myMapAvoid';
 const avoidSaved = (store.get(AVOID_KEY) || '').split(',');
 $('avTolls').checked = avoidSaved.includes('toll'); $('avHwy').checked = avoidSaved.includes('motorway');
-const avoidList = () => [$('avTolls').checked && 'toll', $('avHwy').checked && 'motorway'].filter(Boolean);
+const avoidList = () => (mode === 'foot' || mode === 'bike') ? [] : [$('avTolls').checked && 'toll', $('avHwy').checked && 'motorway'].filter(Boolean);
 let avoidFailed = false;
 // truck mode: routes from Valhalla's truck profile, using the vehicle's size
 const VAL_URL = 'https://valhalla1.openstreetmap.de/route';
 const MODE_KEY = 'myMapMode', VEH_KEY = 'myMapVehicle';
 const VEH_DEFAULT = { h: 4.11, w: 2.59, l: 21.3, wt: 36.29, ax: 9.07, hz: false, metric: false };   // a typical 53 ft semi
-let mode = store.get(MODE_KEY) === 'truck' ? 'truck' : 'car';
+const MODES = ['car', 'truck', 'foot', 'bike'];   // MJ (Dec 18): Walk and Bike beside Car and Truck
+let mode = MODES.includes(store.get(MODE_KEY)) ? store.get(MODE_KEY) : 'car';
+const MODE_WORD = { car: 'Drive', truck: 'Truck route', foot: 'Walk', bike: 'Bike ride' };
 function veh() { try { return { ...VEH_DEFAULT, ...JSON.parse(store.get(VEH_KEY) || '{}') }; } catch { return { ...VEH_DEFAULT }; } }
 const M_FT = 3.28084, T_LB = 2204.62;
 const ftIn = m => { let i = Math.round(m * 39.3701); return `${Math.floor(i / 12)} ft ${i % 12} in`; };
@@ -1540,9 +1547,11 @@ function vehSummary(v) {
 function modeUi() {
   document.querySelectorAll('#dirbar [data-mode]').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === mode));
   const truck = mode === 'truck';
-  $('vehBtn').hidden = !truck; $('truckNote').hidden = !truck; $('dirOpen').hidden = truck;
+  const slow = mode === 'foot' || mode === 'bike';
+  $('vehBtn').hidden = !truck; $('truckNote').hidden = !truck; $('dirOpen').hidden = mode !== 'car';
+  document.querySelector('#dirbar .avoid').hidden = slow;
   if (truck) $('truckNote').textContent = `Truck routes for ${vehSummary(veh())}. They use the height, weight and hazmat limits in OpenStreetMap, which are incomplete, so this doesn\u2019t replace certified truck GPS or posted signs.`;
-  $('dirAttr').innerHTML = truck ? 'Truck routes by Valhalla on FOSSGIS servers &middot; &copy; OpenStreetMap contributors' : 'Driving routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors';
+  $('dirAttr').innerHTML = truck ? 'Truck routes by Valhalla on FOSSGIS servers &middot; &copy; OpenStreetMap contributors' : `${mode === 'foot' ? 'Walking' : mode === 'bike' ? 'Biking' : 'Driving'} routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors`;
 }
 function decode6(str) {
   const out = []; let i = 0, lat = 0, lng = 0;
@@ -1632,6 +1641,7 @@ async function osrmAt(base, coords, avoid) {
   });
 }
 async function osrm(coords) {
+  if (mode === 'foot' || mode === 'bike') return osrmAt(mode === 'foot' ? FOOT_URL : BIKE_URL, coords, []);
   const avoid = avoidList();
   if (!avoid.length) return osrmAt(ROUTE_URL, coords, []);
   try { return await osrmAt(ROUTE_URL, coords, avoid); }
@@ -1718,6 +1728,11 @@ async function findRoutes() {
   dirMsg(avoidFailed ? 'The free route service couldn\u2019t avoid tolls or highways for this trip, so these routes may use them. ' + note : note);
   drawRoutes(true);
 }
+function dirRefit() {
+  if (!dir.routes.length) return;
+  const pad = (window.mapthis316 && window.mapthis316.dirFitPad && window.mapthis316.dirFitPad()) || { paddingTopLeft: [20, 240], paddingBottomRight: [20, 120] };
+  map.fitBounds(L.latLngBounds(dir.routes.flatMap(r => r.coords)), pad);
+}
 function drawRoutes(fit) {
   dir.layers.clearLayers();
   dir.routes.forEach((r, i) => {
@@ -1728,7 +1743,7 @@ function drawRoutes(fit) {
   if (sel) {
     L.polyline(sel.coords, { color: '#fff', weight: 10, opacity: .9, pmIgnore: true, interactive: false, className: 'mt-rt-case' }).addTo(dir.layers);
     L.polyline(sel.coords, { color: ROUTE_COLORS[dir.pick], weight: 6, opacity: 1, pmIgnore: true, interactive: false, className: `mt-rt-sel mt-rc${dir.pick}` }).addTo(dir.layers);
-    if (fit) map.fitBounds(L.latLngBounds(dir.routes.flatMap(r => r.coords)), { paddingTopLeft: [20, 240], paddingBottomRight: [20, 120] });
+    if (fit) dirRefit();
   }
   const fastest = dir.routes[0];
   $('routes').innerHTML = dir.routes.map((r, i) => `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
@@ -1757,6 +1772,8 @@ function openDirections(to, name) {
   $('dirG').href = `https://www.google.com/maps/dir/?api=1&destination=${t}&travelmode=driving`;
   $('dirA').href = `https://maps.apple.com/?daddr=${t}&dirflg=d`;
   $('dirW').href = `https://waze.com/ul?ll=${t}&navigate=yes`;
+  document.querySelectorAll('#dirbar .nontrk').forEach(b => { b.hidden = curMap === 'trk'; });
+  if (curMap === 'trk' && (mode === 'foot' || mode === 'bike')) { mode = 'truck'; store.set(MODE_KEY, mode); modeUi(); }
   $('dirbar').hidden = false; document.body.classList.add('directions');
   if (dir.from) { findRoutes(); return; }
   if (!navigator.geolocation) { pickStart(); return; }
@@ -1786,10 +1803,31 @@ modeUi();
 
 // weather along the chosen route, at the time you'd reach each spot
 const WX_URL = 'https://api.open-meteo.com/v1/forecast';
-const wx = { on: false, seq: 0, layer: L.layerGroup().addTo(map) };
+// MJ (Dec 18): weather icons along the route are on unless switched off (kept on this phone)
+const WX_ON_KEY = 'myMapWxOn';
+const wx = { on: store.get(WX_ON_KEY) !== '0', seq: 0, layer: L.layerGroup().addTo(map) };
+$('wxBtn').setAttribute('aria-pressed', wx.on);
 const WMO = c => c === 0 ? ['\u2600\ufe0f', 'Clear'] : c <= 2 ? ['\u26c5', 'Partly cloudy'] : c === 3 ? ['\u2601\ufe0f', 'Cloudy'] : c <= 48 ? ['\ud83c\udf2b\ufe0f', 'Fog']
   : c <= 57 ? ['\ud83c\udf26\ufe0f', 'Drizzle'] : c <= 67 ? ['\ud83c\udf27\ufe0f', 'Rain'] : c <= 77 ? ['\ud83c\udf28\ufe0f', 'Snow'] : c <= 82 ? ['\ud83c\udf26\ufe0f', 'Showers']
   : c <= 86 ? ['\ud83c\udf28\ufe0f', 'Snow showers'] : ['\u26c8\ufe0f', 'Thunderstorms'];
+// active National Weather Service alerts at each point that are in force when you get there (US only, free, no key)
+async function wxAlerts(rows, seq) {
+  const fmt = t => { const d = new Date(t); return isNaN(d) ? '' : (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString([], { weekday: 'short' }) + ' ') + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+  await Promise.all(rows.map(async x => {
+    try {
+      const res = await fetch(`https://api.weather.gov/alerts/active?point=${x.p.ll.lat.toFixed(4)},${x.p.ll.lng.toFixed(4)}`, { headers: { Accept: 'application/geo+json' } });
+      if (!res.ok) return;
+      const j = await res.json(); if (seq !== wx.seq) return;
+      x.alerts = (j.features || []).map(f => f.properties || {}).filter(a => {
+        const from = Date.parse(a.onset || a.effective || '') || 0, to = Date.parse(a.ends || a.expires || '') || Infinity;
+        return x.p.eta >= from && x.p.eta <= to;
+      }).map(a => ({ event: String(a.event || 'Weather alert').slice(0, 80), until: a.ends || a.expires ? fmt(a.ends || a.expires) : '' }))
+        .filter((a, i, arr) => arr.findIndex(b => b.event === a.event) === i).slice(0, 4);
+      x.alertsChecked = true;
+      if (x.alerts.length && x.mk) { const sp = x.mk.getElement && x.mk.getElement()?.querySelector('span'); if (sp) { sp.classList.add('wxwarn'); sp.insertAdjacentText('afterbegin', '\u26a0\ufe0f '); } }
+    } catch { }
+  }));
+}
 function wxMsg(t) { $('wxMsg').hidden = !t; $('wxMsg').textContent = t || ''; }
 function clearWx() { wx.seq++; wx.layer.clearLayers(); $('wxList').innerHTML = ''; wxMsg(''); $('wxAttr').hidden = true; }
 function routeSamples(r) {
@@ -1825,25 +1863,75 @@ async function loadWeather() {
     const code = h.weather_code[k], [icon, word] = WMO(code), snow = (h.snowfall && h.snowfall[k] > 0) || (code >= 71 && code <= 77) || code === 85 || code === 86;
     return { p, when, where, icon, word, t: Math.round(h.temperature_2m[k]), pp: h.precipitation_probability ? h.precipitation_probability[k] : null, wind: Math.round(h.wind_speed_10m[k]), snow };
   });
+  // each icon sits on the route and opens what it'll be like when you get there, with any weather alert then
+  const wxPop = x => `<div class="pop wxpop"><b>${esc(x.where)}, ${esc(x.when)}</b><p class="wxbig">${x.icon} ${x.t}\u00b0F, ${esc(x.word.toLowerCase())}</p>`
+    + `<p>${x.pp != null ? `${x.snow ? 'Snow' : 'Rain'} chance ${x.pp}% \u00b7 ` : ''}Wind ${x.wind} mph</p>`
+    + (x.alerts && x.alerts.length ? x.alerts.map(a => `<p class="wxal">\u26a0\ufe0f ${esc(a.event)}${a.until ? ` until ${esc(a.until)}` : ''}</p>`).join('') : (x.alertsChecked ? '<p class="wxok">No weather alerts here for that time.</p>' : ''))
+    + '<p class="attr">Forecast by Open-Meteo.com. Alerts from the National Weather Service.</p></div>';
   rows.forEach(x => {
     if (x.none) return;
-    L.marker(x.p.ll, { icon: L.divIcon({ className: 'wxmk', iconSize: [0, 0], html: `<span>${x.icon} ${x.t}\u00b0</span>` }), keyboard: false, pmIgnore: true, zIndexOffset: 300 })
-      .bindPopup(`<div class="pop"><b>${esc(x.where)}, ${esc(x.when)}</b><p>${esc(x.word)}, ${x.t}\u00b0F${x.pp != null ? `, ${x.snow ? 'snow' : 'rain'} chance ${x.pp}%` : ''}, wind ${x.wind} mph</p></div>`).addTo(wx.layer);
+    x.mk = L.marker(x.p.ll, { icon: L.divIcon({ className: 'wxmk', iconSize: [0, 0], html: `<span>${x.icon} ${x.t}\u00b0</span>` }), keyboard: false, pmIgnore: true, zIndexOffset: 300, title: `${x.where}, ${x.when}: ${x.word}, ${x.t} degrees` })
+      .bindPopup(() => wxPop(x)).addTo(wx.layer);
   });
+  wxAlerts(rows.filter(x => !x.none), seq);
   $('wxList').innerHTML = rows.map(x => `<li><span class="t">${esc(x.when)}</span><span class="w">${x.none ? `${esc(x.where)}: no forecast yet for this time`
     : `${x.icon} ${x.t}\u00b0F, ${esc(x.word.toLowerCase())}<small>${esc(x.where)} \u00b7 ${x.pp != null ? `${x.snow ? 'snow' : 'rain'} ${x.pp}% \u00b7 ` : ''}wind ${x.wind} mph</small>`}</span></li>`).join('');
   wxMsg(rows.every(x => x.none) ? 'No forecast is available yet for these times.' : ''); $('wxAttr').hidden = false;
 }
 $('wxBtn').onclick = () => {
-  wx.on = !wx.on; $('wxBtn').setAttribute('aria-pressed', wx.on);
+  wx.on = !wx.on; $('wxBtn').setAttribute('aria-pressed', wx.on); store.set(WX_ON_KEY, wx.on ? '1' : '0');
   if (wx.on) loadWeather(); else clearWx();
 };
 $('wxLeave').onchange = () => { if (wx.on) loadWeather(); };
-$('dirSave').onclick = () => {
+// MJ (Dec 18): share directions as a link that opens the same trip in MapTHis316
+function routeShareUrl() {
+  if (!dir.to) return '';
+  const f = dir.from, t = dir.to, q = new URLSearchParams();
+  q.set('r', (f ? `${f.lat.toFixed(5)},${f.lng.toFixed(5)};` : '') + `${t.lat.toFixed(5)},${t.lng.toFixed(5)}`);
+  q.set('m', mode); if (dir.name) q.set('n', String(dir.name).slice(0, 80));
+  return baseUrl() + '#' + q.toString();
+}
+async function shareRoute() {
+  const url = routeShareUrl(); if (!url) return;
+  const r = dir.routes[dir.pick], what = `${MODE_WORD[mode] || 'Drive'} to ${dir.name}`;
+  const text = r ? `${what}: ${fmtMin(r.time)}, ${fmtMi(r.dist)}` : what;
+  if (navigator.share) {
+    try { await navigator.share({ title: what, text, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Link copied. Paste it in a message to share the directions.'); return; } catch { }
+  await openDialog(`<h2>Share these directions</h2><p>Copy the link and paste it in a message. It opens this trip in MapTHis316.</p>
+    <input type="text" id="fLink" readonly><div class="row"><button value="close" class="go">Done</button></div>`, () => { const i = $('fLink'); i.value = url; i.focus(); i.select(); });
+}
+function openSharedRoute(q) {
+  const pts = (q.get('r') || '').split(';').map(x => /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(x)).filter(Boolean).map(m => [+m[1], +m[2]]);
+  if (!pts.length || pts.length > 2 || pts.some(([a, b]) => Math.abs(a) > 90 || Math.abs(b) > 180)) return false;
+  const m = q.get('m'); if (MODES.includes(m) && m !== mode) { mode = m; store.set(MODE_KEY, mode); modeUi(); document.dispatchEvent(new CustomEvent('mapthis316:mode', { detail: mode })); }
+  const to = pts[pts.length - 1], name = (q.get('n') || 'Shared place').slice(0, 80);
+  if (pts.length === 2) {
+    dir.from = L.latLng(pts[0]); dir.fromLabel = 'the shared start';
+    if (dir.startMk) map.removeLayer(dir.startMk);
+    dir.startMk = L.marker(dir.from, { icon: L.divIcon({ className: 'start-dot', iconSize: [16, 16] }), interactive: false, pmIgnore: true }).addTo(map);
+  }
+  openDirections(to, name);
+  if (pts.length === 2) $('dirFromLabel').textContent = 'the shared start';
+  document.documentElement.classList.add('shared-route');
+  const ds = window.mapthis316 && window.mapthis316.dirSheet; if (ds && ds.appNote) ds.appNote();
+  return true;
+}
+$('dirSave').onclick = async () => {
   const r = dir.routes[dir.pick]; if (!r) { toast('No route to save yet'); return; }
+  const name = `${MODE_WORD[mode] || 'Drive'} to ${dir.name}`;
+  // MJ (Dec 18): pick a group as you save a route; with none picked it goes in Saved Routes in the search bar
+  const pg = window.mapthis316 && window.mapthis316.pinGroups; let group = '';
+  if (pg && typeof openDialog === 'function') {
+    const res = await openDialog(`<h2>Save route</h2><p>${esc(name)} \u00b7 ${esc(fmtMi(r.dist))}</p><label for="fGroup">Group</label>${pg.field('').replace('<option value="">No group</option>', '<option value="">Saved Routes</option>')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
+    if (res !== 'ok') return; group = pg.read();
+  }
   const l = L.polyline(r.coords, pathStyle(current));
-  l.feature = { type: 'Feature', properties: { name: `${mode === 'truck' ? 'Truck route' : 'Drive'} to ${dir.name}`, desc: `${fmtMi(r.dist)}, about ${fmtMin(r.time)}`, color: current } };
-  drawn.addLayer(l); setup(l); save(); toast('Route saved to your places');
+  l.feature = { type: 'Feature', properties: Object.assign({ name, desc: `${fmtMi(r.dist)}, about ${fmtMin(r.time)}`, color: current, route: 1 }, group ? { group } : {}) };
+  drawn.addLayer(l); setup(l); save();
+  toast(group ? `Route saved in ${pg.nameOf(group) || 'your group'}` : 'Route saved in Saved Routes');
 };
 window.addEventListener('hashchange', openShared);
 
@@ -3944,7 +4032,7 @@ try {
 map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
 openShared();
 // add-on layers that live in their own files (bridges.js: Low Clearance Bridges US) reach the map through this
-window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, dirRefit, shareRoute, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   openDialog, confirmBox, editLayer, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
@@ -3976,6 +4064,7 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCl
 <script src="live-timer.js"></script>
 <script src="stores.js"></script>
 <script src="dir-tidy.js"></script>
+<script src="dir-sheet.js"></script>
 <script src="headsup.js"></script>
 <script src="menu-groups.js"></script>
 </body>
