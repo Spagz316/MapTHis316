@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env:
-      STATES: ${{ github.event.inputs.states || 'RI CT ME' }}
+      STATES: ${{ github.event.inputs.states || 'all' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

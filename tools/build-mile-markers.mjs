@@ -71,20 +71,25 @@ function buildState(code) {
   const byRef = new Map();
   for (const r of rels) {
     const t = r.t; if (t.type !== 'route' || t.route !== 'road' || t.network !== 'US:I' || !t.ref) continue;
-    const st = t['is_in:state'] || ((t.name || '').match(/\(([A-Z]{2})\)\s*$/) || [])[1]; if (st && st !== code) continue;
+    const ref = refNum(t.ref); if (ref == null) continue;
+    const northbound = (ref % 100) % 2 === 1, up = northbound ? 'north' : 'east', down = northbound ? 'south' : 'west';
+    const dir = (t.direction || '').toLowerCase(); if (dir === down) continue;
+    const stTag = t['is_in:state'] || ((t.name || '').match(/\(([A-Z]{2})[^)]*\)\s*$/) || [])[1] || '';
+    const sts = stTag.split(/[;,]\s*/).filter(Boolean); if (sts.length && !sts.includes(code)) continue;
     const wm = r.m.filter(m => m.type === 'w'); if (!wm.length) continue;
     let have = 0, all = 0; wm.forEach(m => { const w = ways.get(m.ref); if (w) w.nd.forEach(n => { all++; if (nodes.has(n)) have++; }); else all += 10; });
-    if (!st && have < all * 0.6) continue;
-    const ref = String(refNum(t.ref)); if (ref === 'null') continue;
-    const prev = byRef.get(ref); if (!prev || wm.length > prev.m.filter(m => m.type === 'w').length) byRef.set(ref, r);
+    if (!sts.length && have < all * 0.6) continue;
+    const score = (dir === up ? 4 : 0) + (sts.length ? 2 : 0) + Math.min(1, wm.length / 1000);
+    const prev = byRef.get(String(ref)); if (!prev || score > prev.score) byRef.set(String(ref), { ...r, score, dir });
   }
   const rows = [];
   for (const [ref, r] of byRef) {
     const n = +ref, northbound = (n % 100) % 2 === 1, up = northbound ? 'north' : 'east', down = northbound ? 'south' : 'west';
-    let members = r.m.filter(m => m.type === 'w');
-    if (members.some(m => m.role === up)) members = members.filter(m => m.role !== down && m.role !== 'backward');
+    let members = r.m.filter(m => m.type === 'w').map(m => ({ ...m, role: m.role.toLowerCase() }));
+    if (r.dir === up) members = members.filter(m => m.role !== 'backward');
+    else if (members.some(m => m.role === up)) members = members.filter(m => m.role !== down && m.role !== 'backward');
     const goesUp = w => { const a = nodes.get(w.nd[0]), z = nodes.get(w.nd[w.nd.length - 1]); if (!a || !z) return true; return northbound ? z.ll[0] - a.ll[0] >= 0 : z.ll[1] - a.ll[1] >= 0; };
-    const segs = members.filter(m => { const w = ways.get(m.ref); return !w || m.role === up || !(w.t.oneway === 'yes' || w.t.oneway === '1') || goesUp(w); }).map(m => ways.get(m.ref)).filter(Boolean).map(w => ({ g: w.nd.map(x => nodes.get(x)).filter(Boolean).map(x => x.ll) })).filter(s => s.g.length > 1);
+    const segs = members.filter(m => { const w = ways.get(m.ref); return !w || m.role === up || r.dir === up || !(w.t.oneway === 'yes' || w.t.oneway === '1') || goesUp(w); }).map(m => ways.get(m.ref)).filter(Boolean).map(w => ({ g: w.nd.map(x => nodes.get(x)).filter(Boolean).map(x => x.ll) })).filter(s => s.g.length > 1);
     if (!segs.length) continue;
     const chain = chainUp(segs, northbound); if (chain.length < 2) continue;
     const cum = measure(chain), total = cum[cum.length - 1] / MI; if (total < 1) continue;
