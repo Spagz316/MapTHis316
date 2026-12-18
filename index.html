@@ -303,6 +303,7 @@
   body.dark .leaflet-container { background:#1b1c1e; }
   body.dark:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55); }
   body.dark.base-satellite .leaflet-tile-pane { filter:brightness(.7); }
+  body.dark.base-hybrid .leaflet-labels-pane { filter:brightness(.95); }
   body.dark .leaflet-shade-pane { opacity:.35; }
   :where(body.dark) button, :where(body.dark) input, :where(body.dark) select, :where(body.dark) textarea { color:inherit; }
   body.dark .chips button, body.dark #dirbar .da button, body.dark #brandSets .ba button, body.dark #trackbar button:not(.stop), body.dark .layers > button,
@@ -862,9 +863,18 @@ const bases = {
   street: { label: 'Street', thumb: '#e8eaed', layer: new SavingTiles('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM, offline: true, className: 'base-street' }) },
   satellite: { label: 'Satellite', thumb: '#3b5a3a', layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19,
     attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community' }) },
+  hybrid: { label: 'Satellite + labels', thumb: 'linear-gradient(135deg,#3b5a3a 55%,#ffd600 56%,#ffd600 64%,#3b5a3a 65%)', layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19,
+    attribution: 'Imagery and labels &copy; Esri, Maxar, Earthstar Geographics, HERE, Garmin, and the GIS User Community' }) },
   terrain: { label: 'Terrain', thumb: '#c9d8a8', layer: new SavingTiles('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 19, maxNativeZoom: 17, offline: true,
     attribution: 'Map data: ' + OSM + ', SRTM | Style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' }) }
 };
+// Satellite + labels: road lines, road names, places and borders from Esri's free reference layers, drawn over the
+// imagery in their own pane (above the photo, below your shapes and pins) so night dimming doesn't fade them
+map.createPane('labels').style.zIndex = 350; map.getPane('labels').style.pointerEvents = 'none';
+const hybridLabels = L.layerGroup([
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, pane: 'labels', className: 'hy-roads' }),
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, pane: 'labels', className: 'hy-places' })
+]);
 // stronger relief on the terrain view: hill shading over the contour map
 map.createPane('shade').style.zIndex = 250; map.getPane('shade').style.mixBlendMode = 'multiply';
 const hillshade = new SavingTiles('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
@@ -954,7 +964,9 @@ function setBase(name) {
   Object.values(bases).forEach(b => map.removeLayer(b.layer));
   bases[name].layer.addTo(map).bringToBack();
   if (name === 'terrain') hillshade.addTo(map); else map.removeLayer(hillshade);
-  baseName = name; store.set(BASE_KEY, name); document.body.classList.toggle('base-satellite', name === 'satellite');
+  if (name === 'hybrid') hybridLabels.addTo(map); else map.removeLayer(hybridLabels);
+  baseName = name; store.set(BASE_KEY, name); document.body.classList.toggle('base-satellite', name === 'satellite' || name === 'hybrid');
+  document.body.classList.toggle('base-hybrid', name === 'hybrid');
   document.querySelectorAll('.lmenu [data-base]').forEach(b => b.setAttribute('aria-checked', b.dataset.base === name));
 }
 const BIG_KEY = 'myMapBigText';
