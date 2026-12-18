@@ -202,6 +202,7 @@
   #menu { display:flex; flex-direction:column; min-width:200px; padding:6px; }
   #menu button, #menu label { display:flex; align-items:center; gap:12px; min-height:46px; padding:0 14px; border:0; border-radius:10px; background:none; text-align:left; cursor:pointer; }
   #menu button:hover, #menu label:hover { background:#f1f3f4; }
+  #menu button[hidden], .layers .lmenu button[hidden] { display:none; }
   #menu svg { width:20px; height:20px; color:var(--muted); }
   #menu .danger { color:#c5221f; } #menu .danger svg { color:#c5221f; }
 
@@ -1748,6 +1749,7 @@ $('dirPick').onclick = pickStart;
 document.querySelectorAll('#dirbar [data-mode]').forEach(b => b.onclick = () => {
   if (mode === b.dataset.mode) return;
   mode = b.dataset.mode; store.set(MODE_KEY, mode); modeUi();
+  document.dispatchEvent(new CustomEvent('mapthis316:mode', { detail: mode }));
   if (dir.from && dir.to) findRoutes();
 });
 $('vehBtn').onclick = vehicleBox;
@@ -3228,7 +3230,7 @@ async function dieselBox() {
   dieselChip();
 }
 
-[lowb, notr, tpark, wiki].forEach(o => { if (store.get(o.key) === '1') setExtra(o, true); });
+[lowb, notr, wiki].forEach(o => { if (store.get(o.key) === '1') setExtra(o, true); });   // truck parking: see trkOnly()
 setTimeout(dieselChip, 0);
 
 
@@ -3302,7 +3304,7 @@ function arriveUpd() {
   if (a.other) h += ` <span class="sub">(${esc(a.other)})</span>`;
   if (!a.zone) h += ` <span class="sub">I can only tell the local time there for places in the US.</span>`;
   const c = hosCalc(hos, +now);
-  if (c.active) {
+  if (c.active && curMap === 'trk') {
     const left = Math.min(c.drvLeft, c.winLeft), need = r.time * 1000;
     if (need > left) h += `<br><span class="warn">This drive takes longer than the ${hosFmt(left)} of driving time you have left.</span>`;
     else if (need > c.brkLeft) h += `<br><span class="warn">You\u2019ll need a ${hos.lim.brkMin}-minute break on the way: it\u2019s due in ${hosFmt(c.brkLeft)}.</span>`;
@@ -3328,13 +3330,13 @@ function hosMeter(id, left, total, label, txt) {
 }
 function hosUi() {
   const now = +nowTime(), c = hosCalc(hos, now), L = hos.lim;
-  if (c.active) hosWarn(c);
+  if (c.active && curMap === 'trk') hosWarn(c);
   const st = c.active ? hos.st : 'off';
   const since = hos.at ? tzClock(new Date(hos.at), '', false) : '';
   const stTxt = !c.active ? (hos.w0 ? `Off duty for ${hosFmt(c.seg)}. Your limits have reset.` : 'Off duty. Tap Drive or On duty to start your shift.')
     : { drive: `Driving since ${since}`, on: `On duty, not driving, since ${since}`, brk: `On break since ${since}`, off: `Shift ended at ${since}. Your limits reset after ${L.reset} hours off.` }[st];
   const pill = $('hosPill');
-  pill.hidden = !c.active;
+  pill.hidden = !c.active || curMap !== 'trk';
   if (c.active) {
     const lim = Math.min(c.drvLeft, c.winLeft, st === 'drive' ? c.brkLeft : Infinity);
     let t = c.drvLeft <= 0 || c.winLeft <= 0 ? 'Driving limit reached' : st === 'drive' && c.brkLeft <= 0 ? 'Break due now' : st === 'brk' || st === 'on' ? `${hosFmt(Math.min(c.drvLeft, c.winLeft))} driving left` : `${hosFmt(lim)} ${lim === c.brkLeft ? 'to break' : 'driving left'}`;
@@ -3386,6 +3388,19 @@ $('hosLim').onclick = async () => {
 };
 setInterval(() => { hosUi(); if (!$('dirbar').hidden) arriveUpd(); }, 1000 * 15);
 hosUi();
+
+// ---------- trucking-only tools: Driving hours and Truck parking show on the New England trucking map only ----------
+// On other maps the hours clock keeps counting quietly (so it's right when you come back) but shows nothing and gives
+// no warnings, and truck parking comes off the map. Your truck parking switch is remembered for the trucking map.
+function trkOnly() {
+  const trk = curMap === 'trk';
+  $('hosBtn').hidden = !trk; $('tparkBtn').hidden = !trk;
+  if (!trk && !$('hosbar').hidden) closeHos();
+  if (trk) { if (store.get(tpark.key) === '1' && !tpark.on) setExtra(tpark, true); }
+  else if (tpark.on) { tpark.on = false; map.removeLayer(tpark.layer); updLegend(); }
+  hosUi(); arriveUpd();
+}
+trkOnly();
 
 
 // ---------- corridor search: every pin within a set distance of a whole route or line ----------
@@ -3592,6 +3607,7 @@ function switchMap(id) {
   brands.sets.forEach(renderSet);
   leaveAT(); leaveSup(); leaveTrk();
   if (id === 'at') enterAT(true); else if (id === 'trk') enterTrk(true); else if (id === 'sup') { if (drawn.getLayers().length) fitAll(); enterSup(); } else fitAll();
+  trkOnly();
   toast(`Now on ${MAP_NAMES[id]}`);
 }
 async function mapsBox() {
@@ -3842,5 +3858,6 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCl
 <script src="crumbs.js"></script>
 <script src="clean-screen.js"></script>
 <script src="follow-me.js"></script>
+<script src="menu-groups.js"></script>
 </body>
 </html>
