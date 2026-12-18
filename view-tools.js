@@ -271,7 +271,8 @@
   body.mt3d #dirbar { display:none; }
   /* keep labels and tags upright while the map turns */
   body.mt3d .leaflet-marker-icon .lbb, body.mt3d .leaflet-marker-icon .glbl, body.mt3d .leaflet-marker-icon .wtbadge, body.mt3d .leaflet-marker-icon .atpin, body.mt3d .leaflet-marker-icon .rchk,
-  body.mt3d .rlabel span, body.mt3d .wxmk span, body.mt3d .lcb-pin svg, body.mt3d .marker-cluster > div, body.mt3d .pin svg, body.mt3d .bpin svg { transform:rotate(var(--mt-h, 0deg)); }
+  body.mt3d .rlabel span, body.mt3d .wxmk span, body.mt3d .scpin, body.mt3d .gpin, body.mt3d .tpn, body.mt3d .lcb-pin svg, body.mt3d .marker-cluster > div, body.mt3d .pin svg, body.mt3d .bpin svg { transform:rotate(var(--mt-h, 0deg)); }
+  body.mt3d .gpin { display:inline-block; } body.mt3d .tpn { transform-origin:50% 50%; }
   body.mt3d .pin svg, body.mt3d .bpin svg { transform-origin:50% 100%; } body.mt3d .lcb-pin svg { transform-origin:50% 90%; }
   body.mt3d .leaflet-popup-content-wrapper { transform:rotate(var(--mt-h, 0deg)); transform-origin:50% 100%; } body.mt3d .leaflet-popup-tip-container { visibility:hidden; }
 
