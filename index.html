@@ -1957,17 +1957,18 @@ const water = { key: 'myMapWater', btn: 'waterBtn', on: false, layer: L.layerGro
     }
     if (el.geometry && el.geometry.length > 1) line(ring(el.geometry), WATER_W[kind] || 2.5);
   } };
-// power lines: dark indigo line with tower dots once zoomed in
+// power lines: dark indigo line with tower dots once zoomed in; bright violet at night (MJ, Dec 18), set by the pw-* classes
 const POWER = '#311b92';
+{ const c = document.createElement('style'); c.textContent = 'body.dark .pw-line { stroke:#b388ff; } body.dark .pw-case { stroke:#12002e; stroke-opacity:.75; } body.dark .pw-tower { fill:#b388ff; stroke:#12002e; }'; document.head.appendChild(c); }
 map.createPane('power').style.zIndex = 352; map.getPane('power').classList.add('leaflet-bounds-pane');
 const power = { key: 'myMapPower', btn: 'powerBtn', on: false, layer: L.layerGroup(), towers: L.layerGroup(), cache: new Map(), failed: false, minZoom: 11, detail: 13,
   query: (bb, z) => `[out:json][timeout:25];(way["power"="line"](${bb});` + (z >= 13 ? `way["power"="minor_line"](${bb});` : '') + `);out geom(${bb});`,
   draw(el, layer) {
     if (!el.geometry || el.geometry.length < 2) return;
     const ll = el.geometry.filter(Boolean).map(p => [p.lat, p.lon]), major = el.tags && el.tags.power === 'line', w = major ? 3.5 : 2.2;
-    L.polyline(ll, { pane: 'power', color: '#fff', weight: w + 2.5, opacity: .6, interactive: false, pmIgnore: true }).addTo(layer);
-    L.polyline(ll, { pane: 'power', color: POWER, weight: w, opacity: 1, lineJoin: 'round', interactive: false, pmIgnore: true }).addTo(layer);
-    if (major) ll.forEach(p => L.circleMarker(p, { pane: 'power', radius: 3, color: '#fff', weight: 1, fillColor: POWER, fillOpacity: 1, interactive: false, pmIgnore: true }).addTo(power.towers));
+    L.polyline(ll, { pane: 'power', className: 'pw-case', color: '#fff', weight: w + 2.5, opacity: .6, interactive: false, pmIgnore: true }).addTo(layer);
+    L.polyline(ll, { pane: 'power', className: 'pw-line', color: POWER, weight: w, opacity: 1, lineJoin: 'round', interactive: false, pmIgnore: true }).addTo(layer);
+    if (major) ll.forEach(p => L.circleMarker(p, { pane: 'power', className: 'pw-tower', radius: 3, color: '#fff', weight: 1, fillColor: POWER, fillOpacity: 1, interactive: false, pmIgnore: true }).addTo(power.towers));
   } };
 const showTowers = () => { if (power.on && map.getZoom() >= 14) power.towers.addTo(map); else map.removeLayer(power.towers); };
 map.on('zoomend', showTowers);
@@ -2029,7 +2030,7 @@ function legendHtml() {
   if (typeof radio !== 'undefined' && radio.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="11" cy="5" r="4.5" fill="#00695c"/><circle cx="23" cy="5" r="4.5" fill="#c2185b"/></svg>Ham (H) and GMRS (G) repeaters</div>`;
   if (water.on) h += row(SEA, '', 4.5, 'Rivers and coastline', '#fff') + row(SEA, '', 2.2, 'Streams and brooks', '#fff')
     + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${SEA_FILL}" fill-opacity=".5" stroke="${SEA}" stroke-width="2"/></svg>Oceans, lakes and ponds</div>`;
-  if (power.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#fff" stroke-width="6"/><path d="M2 5h30" stroke="${POWER}" stroke-width="3.5"/><circle cx="9" cy="5" r="3" fill="${POWER}"/><circle cx="25" cy="5" r="3" fill="${POWER}"/></svg>Power lines</div>`;
+  if (power.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path class="pw-case" d="M2 5h30" stroke="#fff" stroke-width="6"/><path class="pw-line" d="M2 5h30" stroke="${POWER}" stroke-width="3.5"/><circle class="pw-tower" cx="9" cy="5" r="3" fill="${POWER}"/><circle class="pw-tower" cx="25" cy="5" r="3" fill="${POWER}"/></svg>Power lines</div>`;
   if (drawn.getLayers().some(l => isRed(l.feature?.properties?.color))) h += row('#c40000', '', 4.5, 'Your red places, drawn bolder', '#fff');
   const z = map.getZoom(), notes = [];
   if (bnd.on) { notes.push('State lines are for the US.'); if (z < 8) notes.push('Zoom in for county lines.'); if (z < 11) notes.push('Zoom in closer for city and town lines.'); }
@@ -3917,6 +3918,7 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, ensureCl
 <script src="hospitals.js"></script>
 <script src="mile-markers.js"></script>
 <script src="zoom-buttons.js"></script>
+<script src="live-timer.js"></script>
 <script src="headsup.js"></script>
 <script src="menu-groups.js"></script>
 </body>
