@@ -228,14 +228,20 @@
     da.insertBefore(b, da.firstChild.nextSibling);
   }
 
-  // ---------- high-visibility colours (day and night) ----------
+  // ---------- high-visibility colours, at night only (MJ, Dec 18) ----------
+  // The switch is remembered as before (myMapHiVis), but the stronger colours (body.hivis) show only while the map is
+  // dark: after sunset with Night mode on auto, or with Night mode set to always dark. In daylight the normal colours show.
+  let hvOn = false;
   const hv = document.createElement('button');
   hv.type = 'button'; hv.id = 'hivisBtn'; hv.setAttribute('aria-pressed', 'false');
-  hv.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M3 15h18" stroke="#00e5ff" stroke-width="4.5" stroke-linecap="round"/><path d="M12 3 19 10H5Z" fill="#ffea00" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>High-visibility colours';
-  hv.addEventListener('click', e => { e.stopPropagation(); setHiVis(!body.classList.contains('hivis'), true); });
+  hv.title = 'Stronger colours and outlines, shown only at night when the map is dark';
+  hv.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M3 15h18" stroke="#00e5ff" stroke-width="4.5" stroke-linecap="round"/><path d="M12 3 19 10H5Z" fill="#ffea00" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>High-visibility colours at night';
+  hv.addEventListener('click', e => { e.stopPropagation(); setHiVis(!hvOn, true); });
+  function syncHiVis() { const want = hvOn && body.classList.contains('dark'); if (body.classList.contains('hivis') !== want) body.classList.toggle('hivis', want); }
+  new MutationObserver(syncHiVis).observe(body, { attributes: true, attributeFilter: ['class'] });
   function setHiVis(on, say) {
-    body.classList.toggle('hivis', on); store.set(HIVIS_KEY, on ? '1' : '0'); hv.setAttribute('aria-pressed', on);
-    if (say) toast(on ? 'High-visibility colours on, for day and night mode' : 'High-visibility colours off', 2600);
+    hvOn = on; store.set(HIVIS_KEY, on ? '1' : '0'); hv.setAttribute('aria-pressed', on); syncHiVis();
+    if (say) toast(on ? (body.classList.contains('dark') ? 'High-visibility colours on for night' : 'High-visibility colours on. They show at night, when the map goes dark.') : 'High-visibility colours off', 2800);
   }
   function placeHiVis() {
     const night = document.getElementById('nightBtn');
@@ -350,5 +356,5 @@
   map.on('locationfound', e => { st.lastFix = e.latlng; });
   draw();
 
-  app.view = { setMode, mode: () => st.mode, setHiVis, compassTap, gotHeading, state: st };
+  app.view = { setMode, mode: () => st.mode, setHiVis, get hiVisOn() { return hvOn; }, compassTap, gotHeading, state: st };
 })();
