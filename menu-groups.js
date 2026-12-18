@@ -4,6 +4,8 @@
 //   next time (myMapMenuGroup). A heading shows how many of its switches are on, so nothing is lost when it's closed.
 // - Switches that add-ons put in later land in their group too; anything new and unknown goes under "More".
 // Nothing about what a switch does changes: only where it sits.
+// - MJ's rule (Dec 18): the menu is A to Z. Sections are in alphabetical order (More last), and the switches inside each
+//   section are in alphabetical order of their labels; a key or note that belongs to a switch stays right under it.
 (() => {
   const menu = document.querySelector('.layers .lmenu');
   if (!menu) return;
@@ -16,6 +18,7 @@
     { id: 'landnav', name: 'Land Nav & Trails', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'crumbsBtn', 'crumbsSetBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
     { id: 'traffic', name: 'Traffic and weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
+    { id: 'stores', name: 'Stores', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
     { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'hospBtn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn'] },
     { id: 'lines', name: 'Lines and areas', ids: ['bndBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
     { id: 'live', name: 'Live planes and ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
@@ -25,7 +28,7 @@
   const box = {};
   let open = ls.get(KEY) || '';
 
-  GROUPS.forEach(g => {
+  [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
     const w = document.createElement('div'); w.className = 'lgrp'; w.dataset.g = g.id;
     w.innerHTML = `<button type="button" class="lg-h" aria-expanded="false"><span class="lg-t"></span><span class="lg-n" hidden></span><svg class="lg-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="lg-b" hidden></div>`;
     w.querySelector('.lg-t').textContent = g.name;
@@ -36,9 +39,11 @@
 
   // where an item sits inside its group: in the order above; a block that follows a switch (like the clearance key
   // under Low Clearance Bridges) stays right after it
+  // a switch's place is its label, A to Z (the little picture in front of it doesn't count)
+  const label = el => [...el.childNodes].filter(n => !(n.classList && (n.classList.contains('aa') || n.tagName === 'svg'))).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim().toLowerCase();
   function rank(el) {
-    if (el.dataset.lgr) return +el.dataset.lgr;
-    const h = home.get(el.id); return h ? h.k : 1000;
+    if (el.dataset.lgr != null) return el.dataset.lgr;
+    return label(el);
   }
   function place(el) {
     if (!el || el.parentNode !== menu || el.classList.contains('lgrp') || el === legend) return;
@@ -49,8 +54,8 @@
       const prev = el._lgPrev || el.previousElementSibling, ph = prev && (prev.dataset.lgr != null || home.get(prev.id)) ? prev : null;
       if (ph && ph.parentNode === menu) place(ph);
       const host = ph && ph.closest('.lg-b');
-      target = host ? host : box.more.body; r = (ph ? rank(ph) : 1000) + 0.5;
-    } else { target = h ? box[h.g.id].body : box.more.body; r = h ? h.k : 1000; }
+      target = host ? host : box.more.body; r = (ph ? rank(ph) : '\uffff') + '\u0001';
+    } else { target = h ? box[h.g.id].body : box.more.body; r = label(el); }
     el.dataset.lgr = r;
     const after = [...target.children].find(c => rank(c) > r);
     target.insertBefore(el, after || null);
