@@ -198,12 +198,12 @@
   const speedo = document.createElement('button');
   speedo.type = 'button'; speedo.id = 'speedo'; speedo.title = 'Speed and speed limit';
   speedo.innerHTML = '<span class="sp-now"><b>--</b><small>mph</small></span><span class="sp-lim" hidden><small>SPEED<br>LIMIT</small><b></b><i class="sp-hgv" hidden></i></span>';
-  // the speedometer and the weekly/monthly odometer sit side by side in one holder
+  // one box: speed and limit on the left, this week's and this month's miles on the right
   const spWrap = document.createElement('div'); spWrap.id = 'spWrap';
   const odoEl = document.createElement('button');
   odoEl.type = 'button'; odoEl.id = 'odo'; odoEl.title = 'Weekly and monthly miles';
   odoEl.innerHTML = '<span class="od-row"><small>WEEK</small><b class="od-wk">0.0</b></span><span class="od-row"><small>MONTH</small><b class="od-mo">0.0</b></span><span class="od-u">miles</span>';
-  spWrap.appendChild(odoEl); spWrap.appendChild(speedo);
+  spWrap.appendChild(speedo); spWrap.appendChild(odoEl);
   document.body.appendChild(spWrap);
   L.DomEvent.disableClickPropagation(spWrap);
   speedo.addEventListener('click', () => {
@@ -308,7 +308,7 @@
     lim.hidden = sp.limit == null || !fresh; lim.querySelector('b').textContent = sp.limit != null ? sp.limit : '';
     hg.hidden = sp.hgv == null; hg.textContent = sp.hgv != null ? `Trucks ${sp.hgv}` : '';
     const over = mph != null && sp.limit != null && mph > sp.limit;
-    speedo.classList.toggle('over', over); speedo.classList.toggle('nogps', sp.watch == null);
+    speedo.classList.toggle('over', over); spWrap.classList.toggle('over', over); speedo.classList.toggle('nogps', sp.watch == null);
     speedo.setAttribute('aria-label', mph == null ? 'Speedometer: no GPS speed yet. Tap to use GPS.' : `Speed ${mph} mph${sp.limit != null ? `, limit ${sp.limit}` : ', limit not listed'}${over ? ', over the limit' : ''}`);
   }
   setInterval(renderSpeed, 5000);
@@ -343,22 +343,26 @@
   // ---------- styles ----------
   const css = document.createElement('style');
   css.textContent = `
-  #spWrap { position:absolute; z-index:999; right:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; align-items:stretch; gap:6px; }
+  #spWrap { position:absolute; z-index:999; right:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; align-items:stretch;
+    border-radius:14px; overflow:hidden; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
   #spWrap[hidden] { display:none; }
-  #odo { display:flex; flex-direction:column; justify-content:center; gap:1px; padding:4px 8px; border:0; border-radius:14px; background:var(--bg, #fff); color:var(--ink, #202124);
-    box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); cursor:pointer; font-variant-numeric:tabular-nums; text-align:right; }
+  #spWrap.over { box-shadow:0 0 0 3px #d50000, var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
+  #odo { display:flex; flex-direction:column; justify-content:center; gap:1px; padding:4px 9px 4px 8px; margin:5px 0; border:0; border-left:1px solid var(--line, #dadce0); border-radius:0;
+    background:var(--bg, #fff); color:inherit; cursor:pointer; font-variant-numeric:tabular-nums; text-align:right; }
   #odo[hidden] { display:none; }
   #odo .od-row { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
   #odo small { font:700 8.5px/1 system-ui, sans-serif; letter-spacing:.3px; color:var(--muted, #5f6368); }
   #odo b { font:800 15px/1.1 system-ui, sans-serif; }
   #odo .od-u { font:600 9px/1 system-ui, sans-serif; color:var(--muted, #5f6368); }
-  body.hivis #odo { border:2px solid #000; background:#fff; color:#000; }
+  body.hivis #spWrap { border:2px solid #000; background:#fff; color:#000; }
+  body.hivis #odo { background:#fff; border-left-color:#000; }
   body.hivis #odo small, body.hivis #odo .od-u { color:#000; }
-  body.dark.hivis #odo { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark #odo { border-left-color:#3c4043; }
+  body.dark.hivis #spWrap { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #odo { background:#000; border-left-color:#00e5ff; }
   body.dark.hivis #odo small, body.dark.hivis #odo .od-u { color:#b0bec5; }
   body.dark #odo small, body.dark #odo .od-u { color:#9aa0a6; }
-  #speedo { position:relative; display:flex; align-items:stretch; gap:6px; padding:5px 6px; border:0;
-    border-radius:14px; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); cursor:pointer; }
+  #speedo { position:relative; display:flex; align-items:stretch; gap:6px; padding:5px 6px; border:0; border-radius:0; box-shadow:none; background:var(--bg, #fff); color:inherit; cursor:pointer; }
   #speedo[hidden] { display:none; }
   #speedo .sp-now { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:46px; }
   #speedo .sp-now b { font:800 26px/1 system-ui, sans-serif; font-variant-numeric:tabular-nums; }
@@ -370,7 +374,6 @@
   #speedo .sp-hgv { font:700 8px/1 system-ui, sans-serif; font-style:normal; margin-top:1px; }
   #speedo.nogps .sp-now b { color:var(--muted, #5f6368); }
   #speedo.over .sp-now b { color:#d50000; }
-  #speedo.over { box-shadow:0 0 0 3px #d50000, var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
   .gdtag { display:inline-block; padding:2px 6px; border-radius:5px; background:#ffd600; color:#000; border:2px solid #000; font:800 12px/1.1 system-ui, sans-serif; white-space:nowrap; box-shadow:0 1px 3px rgba(0,0,0,.5); }
   #gradeBanner { position:absolute; z-index:1001; left:50%; transform:translateX(-50%); top:calc(66px + env(safe-area-inset-top)); max-width:calc(100% - 120px);
     padding:8px 14px; border-radius:12px; background:#ffd600; color:#000; border:2px solid #000; font:800 15px/1.25 system-ui, sans-serif; box-shadow:0 2px 8px rgba(0,0,0,.45); text-align:center; }
@@ -382,12 +385,12 @@
   #gradeBox li button { width:100%; text-align:left; border:0; border-bottom:1px solid var(--line, #dadce0); background:none; padding:6px 2px; font-size:13.5px; color:inherit; }
   body.mt3d .gdtag { display:inline-block; transform:rotate(var(--mt-h, 0deg)); }
   /* high-visibility */
-  body.hivis #speedo { border:2px solid #000; background:#fff; color:#000; }
+  body.hivis #speedo { background:#fff; color:#000; }
   body.hivis #speedo .sp-now b { font-size:30px; }
   body.dark #speedo .sp-lim { background:#fff; color:#000; }
-  body.dark.hivis #speedo { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #speedo { background:#000; color:#fff; }
   body.dark.hivis #speedo.over .sp-now b { color:#ff1744; }
-  body.dark.hivis #speedo.over { box-shadow:0 0 0 3px #ff1744, 0 0 12px rgba(255,23,68,.7); }
+  body.dark.hivis #spWrap.over { box-shadow:0 0 0 3px #ff1744, 0 0 12px rgba(255,23,68,.7); }
   body.dark.hivis .gdtag { background:#ffea00; box-shadow:0 0 0 1.5px #000, 0 0 9px rgba(255,255,255,.55); }
   body.dark.hivis path.gd-line { stroke:#ffea00; }
   body.dark #gradeBox li button { border-bottom-color:#3c4043; }
