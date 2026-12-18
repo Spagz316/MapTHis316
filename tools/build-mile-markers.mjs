@@ -97,12 +97,21 @@ function buildState(code) {
     let offset = 0, how = 'measured';
     const near = list => list.map(p => ({ p, o: nearestOn(chain, cum, p.ll) })).filter(x => x.o.d < 150).map(x => ({ ...x, diff: x.p.m - x.o.at / MI }));
     const pm = near(posted);
-    const fits = list => { if (!list.length) return null; const md = median(list.map(x => x.diff)), spread = median(list.map(x => Math.abs(x.diff - md))); return spread < 1.5 && Math.abs(md) < 15 ? md : null; };
+    // numbers that go up one per mile along the road: most sit within a mile of one offset, and they span as many
+    // numbers as miles (sequential exit numbers like 1, 2, 3 every few miles fail this)
+    const fits = list => {
+      if (list.length < 2) return null;
+      const md = median(list.map(x => x.diff)), good = list.filter(x => Math.abs(x.diff - md) < 1.2);
+      if (good.length < Math.max(2, list.length * 0.6) || Math.abs(md) > 25) return null;
+      const ms = good.map(x => x.p.m), ats = good.map(x => x.o.at / MI), span = Math.max(...ats) - Math.min(...ats);
+      if (span < 3) return good.length >= 2 && list === pm ? md : null;
+      const ratio = (Math.max(...ms) - Math.min(...ms)) / span; return ratio > 0.85 && ratio < 1.15 ? md : null;
+    };
     const po = pm.length >= 2 ? fits(pm) : null;
     if (po != null) { offset = po; how = 'posted'; }
     else {
-      const ex = near(exits);
-      if (ex.length >= 3) { const md = median(ex.map(x => x.diff)), spread = median(ex.map(x => Math.abs(x.diff - md))); if (spread < 1.5 && Math.abs(md) < 15) { offset = md; how = 'exits'; } }
+      const ex = near(exits), eo = ex.length >= 3 ? fits(ex) : null;
+      if (eo != null) { offset = eo; how = 'exits'; }
     }
     if (Math.abs(offset) < 0.3) offset = 0;
     const first = Math.ceil(offset > 0 ? offset : 0), last = Math.floor(total + offset);
