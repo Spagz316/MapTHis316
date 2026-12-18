@@ -91,7 +91,7 @@
       if (g.pending === code) g.pendingN++; else { g.pending = code; g.pendingN = 1; }
       if (g.pendingN >= 2 || g.cur === undefined) {
         const was = g.cur; g.cur = code; g.pending = null;
-        if (was && code && al.on && ['main', 'trk'].includes(curMapNow())) announce(s, was);
+        if (was && code && al.on && ['main', 'trk'].includes(curMapNow()) && !(window.mapthis316 && window.mapthis316.replaying === true)) announce(s, was);   // catching up on fixes from while the screen was off: the phone already told you
       }
     } else g.pending = null;
     if (g.cur === null && code === null) g.cur = null;
