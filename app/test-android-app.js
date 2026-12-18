@@ -93,6 +93,7 @@ function run(prefs) {
   ok(idx.indexOf('src="android-app.js"') > 0 && idx.indexOf('src="android-app.js"') < idx.indexOf('leaflet.js'), 'android-app.js loads before the map\u2019s own scripts');
   ok(!fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').includes('android-app.js'), 'the website\u2019s index.html is untouched');
   ok(!fs.existsSync(path.join(WWW, 'sw.js')), 'no service worker file in the app');
+  if (fs.existsSync(path.join(ROOT, 'mm', 'index.json'))) ok(fs.existsSync(path.join(WWW, 'mm', 'index.json')) && fs.readdirSync(path.join(ROOT, 'mm')).every(f => fs.existsSync(path.join(WWW, 'mm', f))), 'interstate mile markers data is inside the app, so it works with no signal');
 
   // ---------- page boots in app mode ----------
   const dom = run({ myMapCrumbs: '1', myMapSpeedo: '1', myMapBgTrack: '0' });   // you'd turned tracking off

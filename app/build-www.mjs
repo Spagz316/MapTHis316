@@ -56,6 +56,8 @@ export function build(out = OUT) {
     copied.push(name);
   }
   if (!copied.includes('index.html')) throw new Error('no index.html in the repo root');
+  // data folders the map loads on demand (interstate mile markers, one file per state)
+  for (const dir of ['mm']) if (fs.existsSync(path.join(ROOT, dir))) copyDir(path.join(ROOT, dir), path.join(out, dir));
   fs.copyFileSync(path.join(ROOT, 'app', 'android-app.js'), path.join(out, 'android-app.js'));
   for (const [pkg, dir] of Object.values(VENDOR)) {
     const dist = path.join(ROOT, 'node_modules', pkg, 'dist');
