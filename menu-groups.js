@@ -12,11 +12,12 @@
   const GROUPS = [
     { id: 'screen', name: 'Screen and battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn'] },
     { id: 'trip', name: 'Trip planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn'] },
-    { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'crumbsBtn', 'crumbsSetBtn', 'liveLLBtn', 'ctrBtn'] },
+    { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn'] },
+    { id: 'landnav', name: 'Land nav and trails', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'crumbsBtn', 'crumbsSetBtn', 'trailsBtn', 'grnBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
     { id: 'traffic', name: 'Traffic and weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
     { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn'] },
-    { id: 'lines', name: 'Lines and areas', ids: ['bndBtn', 'gridBtn', 'railBtn', 'powerBtn', 'grnBtn', 'areaBtn', 'waterBtn'] },
+    { id: 'lines', name: 'Lines and areas', ids: ['bndBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
     { id: 'live', name: 'Live planes and ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn'] },
     { id: 'more', name: 'More', ids: [] }];
   const home = new Map(); GROUPS.forEach(g => g.ids.forEach((id, k) => home.set(id, { g, k })));
