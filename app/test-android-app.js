@@ -105,6 +105,10 @@ function run(prefs) {
   ok(btn && btn.getAttribute('aria-pressed') === 'false', 'tracking is off until you turn it on');
   ok(!nat.calls.includes('start'), 'nothing starts on its own the first time');
 
+  // ---------- location comes on by itself, like a navigation app ----------
+  ok(w.mapthis316.followMe && w.mapthis316.followMe.on, 'your location comes on by itself when the app opens, no Locate tap needed');
+  ok(d.getElementById('locate').getAttribute('aria-pressed') === 'true', 'the Locate button shows it is on');
+
   // ---------- keep the screen on, like a navigation app ----------
   const scr = d.getElementById('screenOnBtn');
   ok(!!scr && scr.previousElementSibling === btn, 'Keep screen on switch sits right under the tracking switch');
@@ -206,7 +210,7 @@ function run(prefs) {
   const w4 = dom4.window, nat4 = w4.__nat; nat4.perm = 'prompt'; nat4.grantOnStart = true;
   await new Promise(r => w4.addEventListener('load', r)); await wait(400);
   const api4 = w4.mapthis316AndroidApp;
-  ok(api4.subs.size === 0 && w4.__webWatch.size === 0, 'before location is allowed, nothing asks for GPS');
+  ok(api4.subs.size === 1 && w4.__webWatch.size === 1 && w4.mapthis316.followMe.on, 'fresh install: the location dot asks for GPS as soon as the app opens, which brings up Android\u2019s location question');
   w4.document.getElementById('bgTrackBtn').click(); await wait(300);
   ok(nat4.running && api4.bg.running, 'turning tracking on asks for location and starts the service');
   ok(api4.subs.size >= 2, 'the speedometer and trail start listening right away, no reopen needed (' + api4.subs.size + ')');

@@ -266,6 +266,10 @@
     scr.btn.addEventListener('click', e => { e.stopPropagation(); screenSet(!scr.on, true); });
     btn.after(scr.btn);
     screenSet(scr.on, false);
+    // Like a navigation app, your location comes on by itself whenever the app opens and stays on while you use it:
+    // no Locate tap needed. Tapping Locate while it follows still turns it off, until the next time the app opens.
+    const fm = window.mapthis316 && window.mapthis316.followMe;
+    if (fm && !fm.on) fm.start(true);
     // pick up where things were: tracking may still be running (the page reloaded), or it was left on last time
     Nat.status().then(s => {
       setPerm(permOf(s));
