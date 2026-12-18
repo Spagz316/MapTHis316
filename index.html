@@ -489,10 +489,10 @@
 </div>
 <div id="dirbar" hidden aria-label="Directions">
   <div class="dh"><b id="dirTo">Directions</b><button type="button" class="x" id="dirClose" aria-label="Close directions">&times;</button></div>
-  <div class="mode" role="radiogroup" aria-label="Vehicle"><button type="button" role="radio" data-mode="car" aria-checked="true">Car</button><button type="button" role="radio" data-mode="truck" aria-checked="false">Truck</button><button type="button" role="radio" data-mode="foot" aria-checked="false" class="nontrk">Walk</button><button type="button" role="radio" data-mode="bike" aria-checked="false" class="nontrk">Bike</button><button type="button" id="vehBtn" hidden>Vehicle size</button></div>
+  <div class="mode" role="radiogroup" aria-label="Vehicle"><button type="button" role="radio" data-mode="bike" aria-checked="false" class="nontrk">Bike</button><button type="button" role="radio" data-mode="car" aria-checked="true">Car</button><button type="button" role="radio" data-mode="truck" aria-checked="false">Truck</button><button type="button" role="radio" data-mode="foot" aria-checked="false" class="nontrk">Walk</button><button type="button" id="vehBtn" hidden>Vehicle size</button></div>
   <p class="tnote" id="truckNote" hidden></p>
   <div class="from">From <span id="dirFromLabel">your location</span> &middot; <button type="button" id="dirPick">Pick a start on the map</button></div>
-  <div class="avoid"><label><input type="checkbox" id="avTolls"> Avoid tolls</label><label><input type="checkbox" id="avHwy"> Avoid highways</label></div>
+  <div class="avoid"><label><input type="checkbox" id="avFerry"> Avoid Ferries</label><label><input type="checkbox" id="avHwy"> Avoid highways</label><label><input type="checkbox" id="avTolls"> Avoid tolls</label></div>
   <p class="msg" id="dirMsg" hidden></p>
   <ul id="routes" aria-label="Driving routes"></ul>
   <p id="arrive" hidden aria-live="polite"></p>
@@ -1527,8 +1527,8 @@ const FOOT_URL = 'https://routing.openstreetmap.de/routed-foot/route/v1/driving/
 const ROUTE_URL2 = 'https://router.project-osrm.org/route/v1/driving/';   // used only when avoiding tolls or highways fails on the first
 const AVOID_KEY = 'myMapAvoid';
 const avoidSaved = (store.get(AVOID_KEY) || '').split(',');
-$('avTolls').checked = avoidSaved.includes('toll'); $('avHwy').checked = avoidSaved.includes('motorway');
-const avoidList = () => (mode === 'foot' || mode === 'bike') ? [] : [$('avTolls').checked && 'toll', $('avHwy').checked && 'motorway'].filter(Boolean);
+$('avTolls').checked = avoidSaved.includes('toll'); $('avHwy').checked = avoidSaved.includes('motorway'); $('avFerry').checked = avoidSaved.includes('ferry');
+const avoidList = () => (mode === 'foot' || mode === 'bike') ? [] : [$('avTolls').checked && 'toll', $('avHwy').checked && 'motorway', $('avFerry').checked && 'ferry'].filter(Boolean);
 let avoidFailed = false;
 // truck mode: routes from Valhalla's truck profile, using the vehicle's size
 const VAL_URL = 'https://valhalla1.openstreetmap.de/route';
@@ -1580,6 +1580,7 @@ async function truckRoutes(from, to) {
   const v = veh(), opt = { height: +v.h.toFixed(2), width: +v.w.toFixed(2), length: +v.l.toFixed(1), weight: +v.wt.toFixed(2), axle_load: +v.ax.toFixed(2), hazmat: !!v.hz };
   if ($('avTolls').checked) opt.use_tolls = 0;
   if ($('avHwy').checked) opt.use_highways = 0;
+  if ($('avFerry').checked) opt.use_ferry = 0;
   const body = { locations: [{ lat: from.lat, lon: from.lng }, { lat: to.lat, lon: to.lng }], costing: 'truck', costing_options: { truck: opt }, units: 'kilometers', alternates: 4, language: 'en-US' };
   try { return await valhallaReq(body); }
   catch (e) { if (!e.answered || e.code === 442 || e.code === 171) throw e; body.alternates = 0; return valhallaReq(body); }
@@ -1647,7 +1648,12 @@ async function osrm(coords) {
   try { return await osrmAt(ROUTE_URL, coords, avoid); }
   catch (e) {
     try { return await osrmAt(ROUTE_URL2, coords, avoid); }
-    catch { avoidFailed = true; return osrmAt(ROUTE_URL, coords, []); }
+    catch {
+      avoidFailed = true;
+      // the free service often takes only one thing to avoid at a time: keep ferries out first, then tolls, then highways
+      for (const one of ['ferry', 'toll', 'motorway'].filter(a => avoid.includes(a))) { try { return await osrmAt(ROUTE_URL, coords, [one]); } catch { } }
+      return osrmAt(ROUTE_URL, coords, []);
+    }
   }
 }
 const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
@@ -1725,7 +1731,7 @@ async function findRoutes() {
   routes.sort((a, b) => a.time - b.time);
   dir.routes = routes.slice(0, 5); dir.pick = 0;
   const note = dir.routes.length < 5 ? `${dir.routes.length === 1 ? 'Only one sensible route' : dir.routes.length + ' different routes'} for this trip.` : '';
-  dirMsg(avoidFailed ? 'The free route service couldn\u2019t avoid tolls or highways for this trip, so these routes may use them. ' + note : note);
+  dirMsg(avoidFailed ? 'The free route service couldn\u2019t avoid everything you picked for this trip, so these routes may use some tolls, highways or ferries. ' + note : note);
   drawRoutes(true);
 }
 function dirRefit() {
@@ -1737,7 +1743,7 @@ function drawRoutes(fit) {
   dir.layers.clearLayers();
   dir.routes.forEach((r, i) => {
     if (i === dir.pick) return;
-    L.polyline(r.coords, { color: ROUTE_COLORS[i], weight: 5, opacity: .45, pmIgnore: true, className: `mt-rt-alt mt-rc${i}` }).on('click', () => { dir.pick = i; drawRoutes(false); }).addTo(dir.layers);
+    L.polyline(r.coords, { color: ROUTE_COLORS[i], weight: 6, opacity: .65, pmIgnore: true, className: `mt-rt-alt mt-rc${i}` }).on('click', () => { dir.pick = i; drawRoutes(false); }).addTo(dir.layers);
   });
   const sel = dir.routes[dir.pick];
   if (sel) {
@@ -1790,7 +1796,7 @@ function closeDirections() {
   $('dirbar').hidden = true; document.body.classList.remove('directions');
 }
 $('dirClose').onclick = closeDirections;
-['avTolls', 'avHwy'].forEach(id => $(id).onchange = () => { store.set(AVOID_KEY, avoidList().join(',')); if (dir.from && dir.to) findRoutes(); });
+['avTolls', 'avHwy', 'avFerry'].forEach(id => $(id).onchange = () => { store.set(AVOID_KEY, avoidList().join(',')); if (dir.from && dir.to) findRoutes(); });
 $('dirPick').onclick = pickStart;
 document.querySelectorAll('#dirbar [data-mode]').forEach(b => b.onclick = () => {
   if (mode === b.dataset.mode) return;

@@ -11,7 +11,7 @@
   @media (min-width: 700px) { html body #dirbar.ds { left:12px; right:auto; width:400px; bottom:12px; border-radius:16px; padding-bottom:10px; } }
   html body.ds-min #dirbar.ds { overflow:hidden; }
   html body.ds-full #dirbar.ds { max-height:calc(100% - 76px - env(safe-area-inset-top)); }
-  body.ds-min #dirbar.ds > :not(.ds-grab):not(.dh):not(#dsSum):not(#dsApp) { display:none !important; }
+  body.ds-min #dirbar.ds > :not(.ds-grab):not(.dh):not(#dsSum):not(#dsApp):not(#dsRoutes) { display:none !important; }
   #dirbar .ds-grab { display:block; width:100%; height:22px; margin:0; padding:0; border:0; background:none; cursor:grab; position:sticky; top:0; z-index:1; }
   #dirbar .ds-grab::before { content:""; display:block; width:42px; height:5px; border-radius:3px; margin:8px auto 9px; background:var(--muted, #888); opacity:.55; }
   #dirbar.ds .ds-grab { background:var(--bg); }
@@ -22,6 +22,11 @@
   #dirbar .dh #dirTo { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #dirbar .ds-save { border:1px solid var(--line, #dadce0); background:var(--bg); color:var(--accent, #1a73e8); border-radius:16px; padding:4px 12px; font-weight:600; }
   #dirbar .ds-save[hidden] { display:none; }
+  #dsRoutes { display:flex; gap:6px; overflow-x:auto; margin:4px 0 2px; padding-bottom:2px; scrollbar-width:none; }
+  #dsRoutes[hidden], body:not(.ds-min) #dsRoutes { display:none; }
+  #dsRoutes button { flex:none; display:flex; align-items:center; gap:6px; border:1px solid var(--line, #dadce0); background:var(--bg); border-radius:16px; padding:5px 10px; font-size:13px; color:inherit; }
+  #dsRoutes button[aria-pressed="true"] { border-color:var(--accent, #1a73e8); box-shadow:0 0 0 1px var(--accent, #1a73e8) inset; font-weight:600; }
+  #dsRoutes i { width:12px; height:12px; border-radius:50%; display:inline-block; }
   #dsApp { display:flex; align-items:center; gap:6px; margin:4px 0 2px; padding:5px 4px 5px 10px; border-radius:10px; background:var(--chip, rgba(127,127,127,.12)); font-size:13px; color:var(--muted); }
   #dsApp[hidden] { display:none; }
   #dsApp span { flex:1; } #dsApp a { font-weight:600; }
@@ -48,6 +53,10 @@
   note.innerHTML = `<span>Like this map? <a href="${RELEASES}" target="_blank" rel="noopener">Get the App</a> for Android, free.</span><button type="button" class="x" aria-label="Hide this note">&times;</button>`;
   note.querySelector('button').onclick = () => { note.hidden = true; try { localStorage.setItem(NOTE_OFF, '1'); } catch { } };
   sum.after(note);
+  // the route choices as small buttons right in the slim bar, so the other routes are easy to see and pick
+  const chips = document.createElement('div'); chips.id = 'dsRoutes'; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Route choices'); chips.hidden = true;
+  note.before(chips);
+  chips.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b) return; const t = bar.querySelector(`#routes [data-r="${b.dataset.pick}"]`); if (t) t.click(); });
   function appNote() {
     if (document.documentElement.classList.contains('in-android-app')) return;
     try { if (localStorage.getItem(NOTE_OFF)) return; } catch { }
@@ -77,10 +86,15 @@
     const on = bar.querySelector('#routes [aria-pressed="true"]');
     if (sv.hidden !== !on) sv.hidden = !on;
     if (sh.hidden !== !on) sh.hidden = !on;
+    const all = [...bar.querySelectorAll('#routes [data-r]')];
+    const ch = all.length > 1 ? all.map(b => { const sw = b.querySelector('.sw2'), col = sw ? sw.style.background : '#888';
+      return `<button type="button" data-pick="${b.dataset.r}" aria-pressed="${b.getAttribute('aria-pressed')}"><i style="background:${app.esc(col)}"></i>${app.esc(b.querySelector('.tm')?.textContent || '')}</button>`; }).join('') : '';
+    if (chips.dataset.sig !== ch) { chips.dataset.sig = ch; chips.innerHTML = ch; }
+    if (chips.hidden !== !ch) chips.hidden = !ch;
     if (on) {
       const n = bar.querySelectorAll('#routes [data-r]').length;
       const tm = on.querySelector('.tm')?.textContent || '', ds = on.querySelector('.ds')?.textContent || '';
-      const more = n > 1 ? ` · ${n} routes, tap to pick` : '';
+      const more = n > 1 ? ` · ${n} routes` : '';
       const h = `<b>${app.esc(tm)}</b>${app.esc(ds)}${app.esc(more)}`;
       if (sum.innerHTML !== h) sum.innerHTML = h;
     } else {

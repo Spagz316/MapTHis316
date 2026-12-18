@@ -27,6 +27,7 @@
     try { app.showMe(ll, c.accuracy); } catch { }
     if (app.locationAllowed) { try { app.locationAllowed(); } catch { } }
     if (!st.follow || document.body.classList.contains('mt3d')) return;
+    if (st.moving) return;   // a move is still under way: a second pan now lands in the wrong place
     st.moving = true;
     if (st.first) { st.first = false; map.setView(ll, Math.max(map.getZoom(), 16), { animate: true }); }
     else if (!map.getBounds().pad(-0.25).contains(ll) || map.getCenter().distanceTo(ll) > 8) map.panTo(ll, { animate: true, duration: 0.6 });
@@ -56,11 +57,22 @@
     if (!st.follow) {
       st.follow = true; paint();
       // jump back to the dot right away if we have one
+      st.moving = true; setTimeout(() => { st.moving = false; }, 900);
       map.eachLayer(l => { if (l instanceof L.Marker && l.options && l.options.title === 'My location') map.panTo(l.getLatLng(), { animate: true }); });
       return;
     }
     stop(false);
   };
+  // the map was sent somewhere else (a search result, a saved place, a route, a pin): stop chasing the dot, so the map
+  // stays on what you picked until you tap the locate button again. Zooming in or out where you are keeps following.
+  function pause() { if (st.on && st.follow) { st.follow = false; paint(); } }
+  const away = center => {
+    if (st.moving || !st.on || !st.follow || document.body.classList.contains('mt3d') || !center) return false;
+    try { const a = map.latLngToContainerPoint(L.latLng(center)), b = map.latLngToContainerPoint(map.getCenter()); return a.distanceTo(b) > 40; } catch { return false; }
+  };
+  const setView0 = map.setView, flyTo0 = map.flyTo;
+  map.setView = function (center, zoom, o) { if (away(center)) pause(); return setView0.call(this, center, zoom, o); };
+  map.flyTo = function (center, zoom, o) { if (away(center)) pause(); return flyTo0.call(this, center, zoom, o); };
   // you moved the map yourself: keep the dot live but stop chasing it
   map.on('dragstart', () => { if (st.on && st.follow && !st.moving) { st.follow = false; paint(); } });
   document.addEventListener('visibilitychange', () => {
@@ -76,6 +88,7 @@
       } catch { }
     })();
   }
+  app.followMe = { pause, get following() { return st.on && st.follow; }, get on() { return st.on; } };
   const css = document.createElement('style');
   css.textContent = '#locate.fm-on { color:var(--blue, #1a73e8); } #locate.fm-follow { background:var(--blue, #1a73e8); color:#fff; }';
   document.head.appendChild(css);
