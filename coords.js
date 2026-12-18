@@ -150,7 +150,7 @@
   body.hivis #liveLL .ll-nums { font-size:15.5px; }
   body.hivis #liveLL .ll-src { color:#202124; }
   body.dark #liveLL .ll-copy { border-left-color:#3c4043; color:#bdc1c6; }
-  body.dark.hivis #liveLL { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #liveLL { background:#262626; color:#fff; border-color:#00e5ff; }
   body.dark.hivis #liveLL .ll-src { color:#cfd8dc; }
   body.dark.hivis #liveLL.live .ll-dot { background:#00e5ff; }
   `;

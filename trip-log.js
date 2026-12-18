@@ -194,7 +194,7 @@
   .tl-list button { text-align:left; border:0; border-bottom:1px solid var(--line, #dadce0); background:none; padding:7px 2px; font-size:14px; color:inherit; }
   .tl-business { color:#1565c0; font-weight:700; } .tl-personal { color:#2e7d32; font-weight:700; }
   body.hivis #tripTools { border:2px solid #000; background:#fff; color:#000; }
-  body.dark.hivis #tripTools { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #tripTools { background:#262626; color:#fff; border-color:#00e5ff; }
   body.dark.hivis #tripTools .tt-h { color:#82b1ff; }
   body.dark.hivis path.tl-path { stroke:#00e5ff; }
   body.dark .tl-business { color:#82b1ff; } body.dark .tl-personal { color:#69f0ae; }

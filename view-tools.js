@@ -315,7 +315,7 @@
   body.dark.hivis .lcb-pin svg path[fill="#ffc400"] { fill:#ffea00; } body.dark.hivis .lcb-pin svg path[fill="#757575"] { fill:#cfd8dc; }
   body.dark.hivis .me-dot { background:#4dabff; box-shadow:0 0 0 2px #000, 0 0 0 8px rgba(77,171,255,.35), 0 0 14px rgba(77,171,255,.8); }
   body.dark.hivis .start-dot { background:#3ddc84; }
-  body.dark.hivis .glbl { background:#000; color:#fff; }
+  body.dark.hivis .glbl { background:#262626; color:#fff; }
   `;
   document.head.appendChild(css);
 

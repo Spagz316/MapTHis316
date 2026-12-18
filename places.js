@@ -414,9 +414,9 @@
   body.hivis #plPill { font-size:15px; font-weight:800; border:2px solid #000; background:#fff; color:#000; }
   body.hivis #plPill.over { background:#ffea00; color:#000; }
   body.dark.hivis path.plring { stroke:#ffea00; fill:#ffea00; }
-  body.dark.hivis .pllbl { background:#000; color:#ffea00; box-shadow:0 0 0 1.5px #ffea00; }
-  body.dark.hivis #plPill { background:#000; color:#fff; border-color:#ffea00; }
-  body.dark.hivis #plPill.over { background:#000; color:#ffea00; box-shadow:0 0 0 2px #ffea00, 0 0 12px rgba(255,234,0,.5); }
+  body.dark.hivis .pllbl { background:#262626; color:#ffea00; box-shadow:0 0 0 1.5px #ffea00; }
+  body.dark.hivis #plPill { background:#262626; color:#fff; border-color:#ffea00; }
+  body.dark.hivis #plPill.over { background:#262626; color:#ffea00; box-shadow:0 0 0 2px #ffea00, 0 0 12px rgba(255,234,0,.5); }
   `;
   document.head.appendChild(css);
 

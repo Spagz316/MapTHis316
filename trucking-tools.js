@@ -302,7 +302,7 @@
   #lgeBox li button { width:100%; text-align:left; border:0; background:none; padding:0; font:inherit; color:inherit; }
   body.mt3d .frtag, body.mt3d .lgetag { transform:rotate(var(--mt-h, 0deg)); }
   body.hivis #trkTools { border:2px solid #000; background:#fff; color:#000; }
-  body.dark.hivis #trkTools { background:#000; color:#fff; border-color:#00e5ff; }
+  body.dark.hivis #trkTools { background:#262626; color:#fff; border-color:#00e5ff; }
   body.dark.hivis #trkTools .tt-h { color:#ffab40; }
   body.dark.hivis path.fr-ring { stroke:#00e676; }
   body.dark.hivis .frtag { background:#00e676; box-shadow:0 0 0 1.5px #000, 0 0 9px rgba(255,255,255,.55); }

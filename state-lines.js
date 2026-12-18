@@ -238,7 +238,7 @@
   #stateBanner b { display:block; font:800 20px/1.2 system-ui, sans-serif; }
   #stateBanner small { display:block; font:600 13px/1.3 system-ui, sans-serif; margin-top:3px; }
   body.hivis #stateBanner { background:#ffea00; color:#000; }
-  body.dark.hivis #stateBanner { background:#000; color:#fff; border-color:#ffea00; box-shadow:0 0 0 2px #ffea00, 0 0 14px rgba(255,234,0,.6); }
+  body.dark.hivis #stateBanner { background:#262626; color:#fff; border-color:#ffea00; box-shadow:0 0 0 2px #ffea00, 0 0 14px rgba(255,234,0,.6); }
   table.ifta { width:100%; border-collapse:collapse; margin:6px 0 10px; font-size:14px; }
   table.ifta caption { text-align:left; font-weight:700; padding-bottom:2px; }
   table.ifta th, table.ifta td { padding:4px 6px; border-bottom:1px solid var(--line, #dadce0); text-align:left; }
