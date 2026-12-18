@@ -1,0 +1,96 @@
+// MapTHis316 add-on: Hospitals layer (MJ, Dec 18). Each hospital gets a red circle with a white H, and its grounds or
+// building are outlined in red. Data: OpenStreetMap (amenity=hospital) through the same Overpass servers the map
+// already uses; nothing from Google. Off by default; remembered in myMapHospitals. On My map and the
+// New England Trucking Map only. Markers from zoom 9, outlines from zoom 13. Tap a hospital for its name,
+// whether OpenStreetMap lists an emergency room, its phone, and Directions.
+(() => {
+  const app = window.mapthis316;
+  const menu = document.querySelector('.layers .lmenu');
+  if (!app || !app.map || !menu || !window.L || !app.overpassJSON) return;
+  const map = app.map, store = app.store, toast = app.toast || (() => { }), esc = app.esc;
+  const KEY = 'myMapHospitals', MIN_Z = 9, OUTLINE_Z = 13, RED = '#d50000';
+  const st = { on: store.get(KEY) === '1', seen: new Set(), done: new Set(), busy: false, failed: false };
+  if (!map.getPane('hosp')) { const p = map.createPane('hosp'); p.style.zIndex = 395; }
+  const marks = L.layerGroup(), outlines = L.layerGroup();
+  const icon = L.divIcon({ className: 'hosp-ic', html: '<span>H</span>', iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12] });
+
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'hospBtn'; btn.setAttribute('aria-pressed', 'false');
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="10" fill="' + RED + '"/><path d="M8.5 7v10M15.5 7v10M8.5 12h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>Hospitals';
+  btn.title = 'Hospitals from OpenStreetMap, with their grounds outlined in red';
+  btn.addEventListener('click', e => { e.stopPropagation(); setOn(!st.on, true); });
+  const legend = menu.querySelector('#legend');
+  legend ? menu.insertBefore(btn, legend) : menu.appendChild(btn);
+
+  const allowed = () => ['main', 'trk'].includes(app.curMap || 'main');
+  const tileKey = (x, y, z) => `${z}/${x}/${y}`;
+  // ask for the view in fixed squares (zoom 9 tiles), so panning back and forth doesn't ask twice
+  function squares() {
+    const b = map.getBounds(), z = 9, n = 2 ** z;
+    const tx = lng => Math.floor((lng + 180) / 360 * n), ty = lat => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+    const out = [];
+    for (let x = tx(b.getWest()); x <= tx(b.getEast()); x++) for (let y = ty(b.getNorth()); y <= ty(b.getSouth()); y++) out.push([x, y, z]);
+    return out.slice(0, 12);
+  }
+  const bbox = ([x, y, z]) => {
+    const n = 2 ** z, lng = v => v / n * 360 - 180, lat = v => { const m = Math.PI - 2 * Math.PI * v / n; return 180 / Math.PI * Math.atan(Math.sinh(m)); };
+    return [lat(y + 1), lng(x), lat(y), lng(x + 1)].map(v => v.toFixed(4)).join(',');
+  };
+  function popup(t, ll) {
+    const d = document.createElement('div'); d.className = 'pop';
+    const er = t.emergency === 'yes' ? 'Emergency room listed' : t.emergency === 'no' ? 'No emergency room listed' : '';
+    d.innerHTML = `<b>${esc(t.name || 'Hospital')}</b>${er ? `<br><small>${er} (OpenStreetMap; call to check)</small>` : ''}${t.phone || t['contact:phone'] ? `<br><a href="tel:${esc((t.phone || t['contact:phone']).split(';')[0].replace(/[^\d+]/g, ''))}">${esc((t.phone || t['contact:phone']).split(';')[0])}</a>` : ''}`;
+    if (app.openDirections) { const b = document.createElement('button'); b.type = 'button'; b.className = 'go'; b.textContent = 'Directions'; b.style.marginTop = '6px'; b.onclick = () => app.openDirections(ll, t.name || 'the hospital'); d.appendChild(document.createElement('br')); d.appendChild(b); }
+    return d;
+  }
+  function draw(el) {
+    const id = el.type + el.id, t = el.tags || {};
+    if (t.amenity !== 'hospital') return;
+    const c = el.lat != null ? [el.lat, el.lon] : el.center ? [el.center.lat, el.center.lon] : null;
+    if (!st.seen.has(id) && c) { st.seen.add(id); L.marker(c, { icon, pane: 'hosp', title: t.name || 'Hospital', keyboard: false }).bindPopup(() => popup(t, c)).addTo(marks); }
+    const rings = el.type === 'way' && el.geometry ? [el.geometry] : el.type === 'relation' && el.members ? el.members.filter(m => m.type === 'way' && m.role !== 'inner' && m.geometry).map(m => m.geometry) : [];
+    if (rings.length && !st.seen.has(id + 'o')) {
+      st.seen.add(id + 'o');
+      rings.forEach(g => L.polygon(g.filter(Boolean).map(p => [p.lat, p.lon]), { pane: 'hosp', color: RED, weight: 2.5, fillColor: RED, fillOpacity: .08, interactive: false, pmIgnore: true }).addTo(outlines));
+    }
+  }
+  async function load() {
+    if (!st.on || !allowed() || st.busy) return;
+    const z = map.getZoom(); if (z < MIN_Z) return;
+    const geom = z >= OUTLINE_Z, todo = squares().filter(s => !st.done.has(tileKey(...s) + (geom ? 'g' : '')));
+    if (!todo.length) return;
+    st.busy = true;
+    try {
+      for (const s of todo) {
+        const q = `[out:json][timeout:25];nwr["amenity"="hospital"](${bbox(s)});out ${geom ? 'geom' : 'center'} tags;`;
+        const j = await app.overpassJSON(q);
+        (j.elements || []).forEach(draw);
+        st.done.add(tileKey(...s) + (geom ? 'g' : '')); if (geom) st.done.add(tileKey(...s));
+        if (!st.on) break;
+      }
+      st.failed = false;
+    } catch { if (!st.failed) toast('Hospitals couldn\u2019t load just now. Move the map to try again.', 3000); st.failed = true; }
+    st.busy = false;
+  }
+  function apply() {
+    const show = st.on && allowed(), z = map.getZoom();
+    if (show && z >= MIN_Z) { if (!map.hasLayer(marks)) marks.addTo(map); } else map.removeLayer(marks);
+    if (show && z >= OUTLINE_Z) { if (!map.hasLayer(outlines)) outlines.addTo(map); } else map.removeLayer(outlines);
+    btn.hidden = !allowed(); btn.setAttribute('aria-pressed', String(st.on));
+    if (show) load();
+  }
+  function setOn(on, say) {
+    st.on = on; store.set(KEY, on ? '1' : '0'); apply();
+    if (say) toast(on ? (map.getZoom() < MIN_Z ? 'Hospitals on. Zoom in a little to see them.' : 'Hospitals on. Zoom in close to see their grounds outlined.') : 'Hospitals off', 2800);
+  }
+  map.on('moveend', apply);
+  let lastMap = null;
+  setInterval(() => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } }, 1000);
+  const css = document.createElement('style');
+  css.textContent = `
+  .hosp-ic { display:grid; place-items:center; }
+  .hosp-ic span { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:${RED}; color:#fff; font:900 15px/1 system-ui, sans-serif; border:2px solid #fff; box-shadow:0 1px 3px rgba(0,0,0,.45); }`;
+  document.head.appendChild(css);
+  apply();
+  app.hospitals = { setOn, load, marks, outlines, get on() { return st.on; } };
+})();
