@@ -1,6 +1,6 @@
 // MapTHis316 add-on: Hospitals layer (MJ, Dec 18). Each hospital gets a red circle with a white H, and its grounds or
 // building are outlined in red. Data: OpenStreetMap (amenity=hospital) through the same Overpass servers the map
-// already uses; nothing from Google. Off by default; remembered in myMapHospitals. On My map and the
+// already uses; nothing from Google. Off by default; remembered in myMapHospitals. On My Map and the
 // New England Trucking Map only. Markers from zoom 9, outlines from zoom 13. Tap a hospital for its name,
 // whether OpenStreetMap lists an emergency room, its phone, and Directions.
 (() => {
@@ -85,7 +85,10 @@
   }
   map.on('moveend', apply);
   let lastMap = null;
-  setInterval(() => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } }, 1000);
+  // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off
+  const mapCheck = () => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mapCheck, 0));
+  setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
   const css = document.createElement('style');
   css.textContent = `
   .hosp-ic { display:grid; place-items:center; }

@@ -2,7 +2,7 @@
 // signs, with the state's outline shape on top of the mile number. Data: built once into mm/ (one file per state, see
 // tools/build-mile-markers.mjs on branch mm-data-build): each Interstate's miles measured along OpenStreetMap roads from
 // where it starts in the state, lined up with the posted markers and mile-based exits OpenStreetMap has. Row:
-// [lat, lng, mile, interstate, 1 if a posted marker]. State outlines from the US Census Bureau. Nothing from Google. Off by default; remembered in myMapMileMarkers. On My map and the
+// [lat, lng, mile, interstate, 1 if a posted marker]. State outlines from the US Census Bureau. Nothing from Google. Off by default; remembered in myMapMileMarkers. On My Map and the
 // New England Trucking Map. Every fifth mile from zoom 10, every mile from zoom 12. Tap one for the interstate, mile and state.
 // By day the trim, state outline and number are black; at night (map dark) they're white.
 (() => {
@@ -17,7 +17,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'mmBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="6" y="2" width="12" height="20" rx="2" fill="' + GREEN + '" stroke="#fff" stroke-width="1.5"/><path d="M9 5h6l-1 4h-5z" fill="#fff"/><path d="M9.5 13h5M9.5 17h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>Interstate mile markers';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="6" y="2" width="12" height="20" rx="2" fill="' + GREEN + '" stroke="#fff" stroke-width="1.5"/><path d="M9 5h6l-1 4h-5z" fill="#fff"/><path d="M9.5 13h5M9.5 17h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></span>Interstate Mile Markers';
   btn.title = 'A mile marker every mile along each Interstate, shown like the green signs with the state\u2019s shape';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!st.on, true); });
   const legend = menu.querySelector('#legend');
@@ -82,11 +82,14 @@
   }
   function setOn(on, say) {
     st.on = on; store.set(KEY, on ? '1' : '0'); apply();
-    if (say) toast(on ? (map.getZoom() < MIN_Z ? 'Interstate mile markers on. Zoom in on an interstate to see them.' : 'Interstate mile markers on.') : 'Interstate mile markers off', 2800);
+    if (say) toast(on ? (map.getZoom() < MIN_Z ? 'Interstate Mile Markers on. Zoom in on an interstate to see them.' : 'Interstate Mile Markers on.') : 'Interstate Mile Markers off', 2800);
   }
   map.on('moveend', apply);
   let lastMap = null;
-  setInterval(() => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } }, 1000);
+  // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off
+  const mapCheck = () => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mapCheck, 0));
+  setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
   const css = document.createElement('style');
   css.textContent = `
   .mm-ic { background:none; border:0; }

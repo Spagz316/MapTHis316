@@ -195,7 +195,7 @@
       toast('2D map: north up. Drag and tap the map as usual.', 2600);
     }
     if (b) { b.textContent = st.mode === '3d' ? '2D' : '3D'; b.setAttribute('aria-pressed', st.mode === '3d'); b.title = st.mode === '3d' ? 'Back to the flat 2D map' : 'Switch to the 3D drive view'; }
-    const db = document.getElementById('mtDrive3d'); if (db) db.textContent = st.mode === '3d' ? 'Back to 2D' : 'Drive view (3D)';
+    const db = document.getElementById('mtDrive3d'); if (db) db.textContent = st.mode === '3d' ? 'Back to 2D' : 'Drive View (3D)';
     schedule();
   }
   addEventListener('resize', () => { if (st.mode === '3d') { layout3d(); schedule(); } });
@@ -219,11 +219,11 @@
   }
   function stopFollow() { if (st.watch != null) { try { navigator.geolocation.clearWatch(st.watch); } catch { } } st.watch = null; st.gpsHead = null; }
 
-  // "Drive view (3D)" in the directions panel: the panel hides in 3D and the picked route stays on the map
+  // "Drive View (3D)" in the directions panel: the panel hides in 3D and the picked route stays on the map
   function placeDriveBtn() {
     const da = document.querySelector('#dirbar .da');
     if (!da || document.getElementById('mtDrive3d')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'mtDrive3d'; b.textContent = 'Drive view (3D)';
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'mtDrive3d'; b.textContent = 'Drive View (3D)';
     b.addEventListener('click', () => setMode(st.mode === '3d' ? '2d' : '3d', true));
     da.insertBefore(b, da.firstChild.nextSibling);
   }
@@ -235,7 +235,7 @@
   const hv = document.createElement('button');
   hv.type = 'button'; hv.id = 'hivisBtn'; hv.setAttribute('aria-pressed', 'false');
   hv.title = 'Stronger colours and outlines, shown only at night when the map is dark';
-  hv.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M3 15h18" stroke="#00e5ff" stroke-width="4.5" stroke-linecap="round"/><path d="M12 3 19 10H5Z" fill="#ffea00" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>High-Visibility Colours At Night';
+  hv.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M3 15h18" stroke="#00e5ff" stroke-width="4.5" stroke-linecap="round"/><path d="M12 3 19 10H5Z" fill="#ffea00" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>High-Visibility Colours at Night';
   hv.addEventListener('click', e => { e.stopPropagation(); setHiVis(!hvOn, true); });
   function syncHiVis() { const want = hvOn && body.classList.contains('dark'); if (body.classList.contains('hivis') !== want) body.classList.toggle('hivis', want); }
   new MutationObserver(syncHiVis).observe(body, { attributes: true, attributeFilter: ['class'] });

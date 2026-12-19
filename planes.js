@@ -13,14 +13,16 @@
     { name: 'adsb.lol', link: 'https://adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` },
     { name: 'adsb.fi', link: 'https://adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` }
   ];
-  const pl = { on: store.get(KEY) === '1', layer: L.layerGroup(), marks: new Map(), timer: null, busy: false, src: 0, credit: null, failed: 0, last: null, count: 0 };
+  const pl = { on: store.get(KEY) === '1' && !!(window.MT_UNITS && MT_UNITS.keepFeeds && MT_UNITS.keepFeeds()), layer: L.layerGroup(), marks: new Map(), timer: null, busy: false, src: 0, credit: null, failed: 0, last: null, count: 0 };
 
   const ftOf = a => typeof a === 'number' ? a : null;
+  const U = window.MT_UNITS;   // Units in the three dots menu: metres and km/h first when Metric (pilots' feet and knots stay beside them)
+  const altTxt = ft => { const f = Math.round(ft).toLocaleString(); return U.metric() ? `${Math.round(ft / 3.28084).toLocaleString()} m (${f} ft)` : `${f} ft`; };
   const planeIcon = (deg, ground) => L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -10],
     html: `<span class="plane${ground ? ' gnd' : ''}" style="transform:rotate(${Math.round(deg || 0)}deg)"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2c.8 0 1.3.9 1.3 2v5.2l7.7 4.4v2l-7.7-2.2v4.8l2.4 1.8V22L12 21l-3.7 1v-2l2.4-1.8v-4.8L3 15.6v-2l7.7-4.4V4c0-1.1.5-2 1.3-2Z"/></svg></span>` });
   function popupHtml(a) {
-    const cs = (a.flight || '').trim(), alt = a.alt_baro === 'ground' ? 'On the ground' : ftOf(a.alt_baro) != null ? `${Math.round(a.alt_baro).toLocaleString()} ft` : ftOf(a.alt_geom) != null ? `${Math.round(a.alt_geom).toLocaleString()} ft` : 'not reported';
-    const spd = typeof a.gs === 'number' ? `${Math.round(a.gs * 1.15078)} mph (${Math.round(a.gs)} knots)` : 'not reported';
+    const cs = (a.flight || '').trim(), alt = a.alt_baro === 'ground' ? 'On the ground' : ftOf(a.alt_baro) != null ? altTxt(a.alt_baro) : ftOf(a.alt_geom) != null ? altTxt(a.alt_geom) : 'not reported';
+    const spd = typeof a.gs === 'number' ? `${U.speed(a.gs * 1.15078)} ${U.su} (${Math.round(a.gs)} knots)` : 'not reported';
     const src = relayUrl() ? (SOURCES.find(x => x.name === pl.via) || SOURCES[0]) : SOURCES[pl.src] || SOURCES[0];
     return `<div class="pop"><b>${esc(cs || a.r || a.hex || 'Aircraft')}</b><p>${[a.t, a.r && cs ? a.r : ''].filter(Boolean).map(esc).join(' \u00b7 ')}</p>
       <p>Altitude: ${alt}<br>Speed: ${spd}${typeof a.track === 'number' ? `<br>Heading: ${Math.round(a.track)}\u00b0` : ''}</p>
@@ -111,14 +113,14 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'planesBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#1a73e8" d="M12 2c.8 0 1.3.9 1.3 2v5.2l7.7 4.4v2l-7.7-2.2v4.8l2.4 1.8V22L12 21l-3.7 1v-2l2.4-1.8v-4.8L3 15.6v-2l7.7-4.4V4c0-1.1.5-2 1.3-2Z"/></svg></span><span class="pll">Live planes</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#1a73e8" d="M12 2c.8 0 1.3.9 1.3 2v5.2l7.7 4.4v2l-7.7-2.2v4.8l2.4 1.8V22L12 21l-3.7 1v-2l2.4-1.8v-4.8L3 15.6v-2l7.7-4.4V4c0-1.1.5-2 1.3-2Z"/></svg></span><span class="pll">Live Planes</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!pl.on, true); });
   async function relayDialog() {
     if (typeof app.openDialog !== 'function') return;
     const cur = relayUrl();
-    const r = await app.openDialog(`<h2>Planes relay address</h2>
+    const r = await app.openDialog(`<h2>Planes Relay Address</h2>
       <p>The free plane feeds block maps on other websites. A small relay on your own free Cloudflare account fixes that. Paste its address here, for example https://planes.yourname.workers.dev</p>
-      <label for="plRelay">Relay address</label><input id="plRelay" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://\u2026workers.dev" value="${esc(cur)}">
+      <label for="plRelay">Relay Address</label><input id="plRelay" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://\u2026workers.dev" value="${esc(cur)}">
       <p class="n">Saved on this phone only. The map sends it nothing but the area you\u2019re looking at.</p>
       <div class="row">${cur ? '<button value="clear">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('plRelay'); i && i.focus(); });
@@ -132,7 +134,7 @@
   }
   const set = document.createElement('button');
   set.type = 'button'; set.id = 'planesSetBtn'; set.className = 'shset';
-  set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Planes relay address</span>';
+  set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Planes Relay Address</span>';
   set.addEventListener('click', e => { e.stopPropagation(); relayDialog(); });
   function updBtn(note) {
     set.hidden = !pl.on;

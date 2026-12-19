@@ -18,6 +18,7 @@
   const { map } = app;
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
+  const U = window.MT_UNITS;   // Units in the three dots menu: miles and feet, or km and metres (spoken too)
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const K = { on: 'myMapHeadsUp', voice: 'myMapHeadsUpVoice', weigh: 'myMapHeadsUpWeigh', veh: 'myMapVehicle' };
   const MI = 1609.344, IN_M = 39.3701;
@@ -53,8 +54,9 @@
     return h * IN_M;
   }
   const ftIn = inches => { inches = Math.round(inches); return { f: Math.floor(inches / 12), i: inches % 12 }; };
-  const ftInText = inches => { const x = ftIn(inches); return `${x.f}\u2032 ${x.i}\u2033`; };
-  const ftInSay = inches => { const x = ftIn(inches); return x.i ? `${x.f} feet ${x.i}` : `${x.f} feet`; };
+  const ftInText = inches => { if (U.metric()) return `${(inches * 0.0254).toFixed(2)} m`; const x = ftIn(inches); return `${x.f}\u2032 ${x.i}\u2033`; };
+  const ftInSay = inches => { if (U.metric()) return `${(inches * 0.0254).toFixed(1)} metres`; const x = ftIn(inches); return x.i ? `${x.f} feet ${x.i}` : `${x.f} feet`; };
+  const aheadWord = () => U.metric() ? 'about 3 km ahead' : 'about 2 miles ahead';
 
   // ---------- low bridges ----------
   function loadBridges() {
@@ -226,6 +228,7 @@
   // ---------- wording ----------
   function farSay(d) {
     const m = d / MI;
+    if (U.metric()) { const k = d / 1000; return k >= 2.75 ? 'in 3 kilometres' : k >= 1.75 ? 'in 2 kilometres' : k >= 0.75 ? 'in 1 kilometre' : k >= 0.35 ? 'in 500 metres' : 'just ahead'; }
     if (m >= 1.75) return 'in 2 miles';
     if (m >= 1.25) return 'in a mile and a half';
     if (m >= 0.75) return 'in 1 mile';
@@ -234,6 +237,7 @@
   }
   function farText(d) {
     const m = d / MI;
+    if (U.metric()) { const k = d / 1000; return k >= 2.75 ? 'about 3 km ahead' : m < 0.2 ? 'just ahead' : `about ${k.toFixed(1)} km ahead`; }
     if (m >= 1.75) return 'about 2 miles ahead';
     if (m < 0.2) return 'just ahead';
     return `about ${m.toFixed(1)} mi ahead`;
@@ -398,7 +402,7 @@
     s.on = on; store.set(K.on, on ? '1' : '0'); paint();
     if (!on) hideBanner(); else loadBridges().catch(() => { });
     watchIfAllowed();
-    if (tell) toast(on ? `Heads-up alerts on: low bridges under your ${ftInText(vehIn())} plus 3 in, and weigh stations, about 2 miles ahead` : 'Heads-up alerts off', 3600);
+    if (tell) toast(on ? `Heads-up alerts on: low bridges under your ${ftInText(vehIn())} plus ${U.inches(3)}, and weigh stations, ${aheadWord()}` : 'Heads-up alerts off', 3600);
   }
   function setVoice(on, tell) {
     s.voice = on; store.set(K.voice, on ? '1' : '0'); paint();
@@ -413,7 +417,8 @@
     watchIfAllowed();
   }
   document.addEventListener('mapthis316:mode', () => setTimeout(follow, 0));
-  setInterval(follow, 1000);
+  document.addEventListener('mapthis316:map', () => setTimeout(follow, 0));
+  setInterval(() => { if (!document.hidden) follow(); }, 15000);   // map and Car / Truck switches announce themselves; safety net only
 
   // ---------- styles ----------
   const css = document.createElement('style');

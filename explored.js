@@ -1,0 +1,280 @@
+// MapTHis316 add-on: Explored Map (MJ, Dec 18). The map is greyed over, and everywhere you've been, walking, biking
+// or driving, clears for good, a bit like a game. It works on every saved map. While the switch is on, the phone's
+// GPS adds where you go (in the Android app this carries on with the screen off, through the app's own GPS, no
+// Google). Everything is kept only on this phone (localStorage, key myMapExplored, so Back up / Restore includes it).
+// The options box shows how much you've uncovered, imports GPX files (for example from World Uncovered) and your
+// breadcrumb trail, and exports everything you've uncovered as GPX, so it's never locked in.
+// How it's kept: the world is cut into squares about 100 m (330 ft) on a side; a square is uncovered when you pass
+// within about 80 m of it.
+(() => {
+  const app = window.mapthis316;
+  const menu = document.querySelector('.layers .lmenu');
+  if (!app || !app.map || !menu || !window.L) return;
+  const { map } = app;
+  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const ON_KEY = 'myMapExploredOn', DATA_KEY = 'myMapExplored';
+  const STEP = 0.0009;                 // degrees of latitude per square (about 100 m)
+  const R = 80;                        // metres: how close you pass to uncover a square
+  const SAMPLE = 40;                   // metres between points filled in along a path
+  const JOIN = 3000;                   // metres: a gap this long isn't filled in (tunnel, bad fix, new trip)
+  const MAX_ACC = 60, MAX_SPEED = 75;  // skip rough fixes and impossible jumps
+  const M_LAT = 111320, SQMI_PER_KM2 = 0.386102;
+
+  // ---------- the squares ----------
+  const rows = new Map();   // row -> Set of columns
+  let count = 0, dirty = false;
+  const rowLat = r => (r + 0.5) * STEP;
+  const lngStep = r => STEP / Math.max(0.05, Math.cos(rowLat(r) * Math.PI / 180));
+  const rowOf = lat => Math.floor(lat / STEP);
+  const colOf = (r, lng) => Math.floor(lng / lngStep(r));
+  function addCell(r, c) { let s = rows.get(r); if (!s) rows.set(r, s = new Set()); if (!s.has(c)) { s.add(c); count++; dirty = true; return true; } return false; }
+  // uncover every square within R metres of a point
+  function mark(lat, lng) {
+    const r0 = rowOf(lat); let n = 0;
+    for (let r = r0 - 1; r <= r0 + 1; r++) {
+      const ls = lngStep(r), c0 = Math.floor(lng / ls), cosL = Math.cos(lat * Math.PI / 180);
+      const south = r * STEP, north = south + STEP;
+      const dy = lat < south ? (south - lat) * M_LAT : lat > north ? (lat - north) * M_LAT : 0;
+      if (dy > R) continue;
+      for (let c = c0 - 1; c <= c0 + 1; c++) {
+        const west = c * ls, east = west + ls;
+        const dx = lng < west ? (west - lng) * M_LAT * cosL : lng > east ? (lng - east) * M_LAT * cosL : 0;
+        if (dx * dx + dy * dy <= R * R && addCell(r, c)) n++;
+      }
+    }
+    return n;
+  }
+  const dist = (a, b) => { const dy = (b[0] - a[0]) * M_LAT, dx = (b[1] - a[1]) * M_LAT * Math.cos(a[0] * Math.PI / 180); return Math.hypot(dx, dy); };
+  // uncover along a line between two points, filled in every SAMPLE metres
+  function path(a, b) {
+    const d = dist(a, b); let n = 0;
+    if (d > JOIN) return mark(b[0], b[1]);
+    const k = Math.max(1, Math.ceil(d / SAMPLE));
+    for (let i = 1; i <= k; i++) n += mark(a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k);
+    return n;
+  }
+  function addLine(pts) { if (!pts.length) return 0; let n = mark(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) n += path(pts[i - 1], pts[i]); return n; }
+  const sqmi = n => n * Math.pow(STEP * M_LAT / 1000, 2) * SQMI_PER_KM2;
+  const fmtArea = n => { const a = sqmi(n); return a < 10 ? a.toFixed(2) : a < 100 ? a.toFixed(1) : Math.round(a).toLocaleString(); };
+
+  // ---------- kept on the phone: each row as its columns, sorted and delta-coded in base 36 ----------
+  function save() {
+    if (!dirty) return; dirty = false;
+    const o = { v: 1, step: STEP, rows: {} };
+    rows.forEach((s, r) => { const cs = [...s].sort((a, b) => a - b); let p = 0; o.rows[r.toString(36)] = cs.map(c => { const d = c - p; p = c; return d.toString(36); }).join(','); });
+    try { localStorage.setItem(DATA_KEY, JSON.stringify(o)); }
+    catch { dirty = true; toast('The phone is out of room for the Explored Map', 4000); }
+  }
+  function load() {
+    rows.clear(); count = 0;
+    try {
+      const o = JSON.parse(store.get(DATA_KEY) || 'null'); if (!o || o.step !== STEP || !o.rows) return;
+      for (const [rk, list] of Object.entries(o.rows)) {
+        const r = parseInt(rk, 36); if (!isFinite(r)) continue; let p = 0; const s = new Set();
+        for (const d of String(list).split(',')) { const v = parseInt(d, 36); if (!isFinite(v)) continue; p += v; s.add(p); }
+        if (s.size) { rows.set(r, s); count += s.size; }
+      }
+    } catch { }
+    dirty = false;
+  }
+  load();
+  let saveT = null; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 15000); };
+  window.addEventListener('pagehide', save);
+
+  // ---------- the grey cover, drawn on one canvas over the map, below its labels and lines ----------
+  map.createPane('explored').style.zIndex = 330;
+  const pane = map.getPane('explored'); pane.style.pointerEvents = 'none';
+  const cv = L.DomUtil.create('canvas', 'leaflet-zoom-hide explored-fog', pane);
+  const css = document.createElement('style');
+  css.textContent = `.explored-fog { position:absolute; left:0; top:0; }
+  .xp-stats { font-size:15px; margin:6px 0 10px; } .xp-stats b { font-size:22px; }
+  .xp-acts { display:grid; gap:8px; margin:8px 0; } .xp-acts button { padding:10px; border-radius:10px; border:1px solid var(--line, #dadce0); background:var(--bg); text-align:left; }
+  .xp-acts button.danger { color:#c62828; }`;
+  document.head.appendChild(css);
+  let on = store.get(ON_KEY) === '1';
+  function draw() {
+    if (!on) { cv.hidden = true; return; }
+    cv.hidden = false;
+    const size = map.getSize(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== size.x * dpr || cv.height !== size.y * dpr) { cv.width = size.x * dpr; cv.height = size.y * dpr; cv.style.width = size.x + 'px'; cv.style.height = size.y + 'px'; }
+    L.DomUtil.setPosition(cv, map.containerPointToLayerPoint([0, 0]));
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, size.x, size.y);
+    const dark = document.body.classList.contains('dark');
+    g.fillStyle = dark ? 'rgba(10,12,16,0.62)' : 'rgba(70,74,82,0.5)'; g.fillRect(0, 0, size.x, size.y);
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+    const b = map.getBounds(), rMin = rowOf(b.getSouth()) - 1, rMax = rowOf(b.getNorth()) + 1;
+    const pad = map.getZoom() >= 15 ? 1 : 0.6;
+    for (let r = rMin; r <= rMax; r++) {
+      const s = rows.get(r); if (!s) continue;
+      const ls = lngStep(r), cMin = Math.floor(b.getWest() / ls) - 1, cMax = Math.floor(b.getEast() / ls) + 1;
+      const top = map.latLngToContainerPoint([(r + 1) * STEP, b.getWest()]).y, bot = map.latLngToContainerPoint([r * STEP, b.getWest()]).y;
+      const h = Math.max(1.2, bot - top);
+      for (const c of s) {
+        if (c < cMin || c > cMax) continue;
+        const x0 = map.latLngToContainerPoint([r * STEP, c * ls]).x, x1 = map.latLngToContainerPoint([r * STEP, (c + 1) * ls]).x;
+        g.fillRect(x0 - pad, top - pad, Math.max(1.2, x1 - x0) + 2 * pad, h + 2 * pad);
+      }
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+  map.on('moveend zoomend resize viewreset', draw);
+  new MutationObserver(draw).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  let drawT = null; const drawSoon = () => { if (!drawT) drawT = setTimeout(() => { drawT = null; draw(); }, 400); };
+
+  // ---------- GPS while the switch is on ----------
+  const gps = { watch: null, last: null, lastAt: 0, resume: false };
+  function onPos(pos) {
+    const c = pos.coords, at = pos.timestamp || Date.now();
+    if (!c || (c.accuracy && c.accuracy > MAX_ACC)) return;
+    const p = [c.latitude, c.longitude];
+    let n;
+    if (gps.last) {
+      const d = dist(gps.last, p), dt = Math.max(1, (at - gps.lastAt) / 1000);
+      if (d / dt > MAX_SPEED && d > 200) return;
+      n = path(gps.last, p);
+    } else n = mark(p[0], p[1]);
+    gps.last = p; gps.lastAt = at;
+    if (n) { saveSoon(); drawSoon(); updBtn(); }
+  }
+  function gpsOn() {
+    if (!navigator.geolocation || gps.watch != null) return;
+    try {
+      gps.watch = navigator.geolocation.watchPosition(onPos, e => {
+        if (e && e.code === 1) { gpsOff(); toast('Location isn\u2019t allowed, so the Explored Map can\u2019t grow', 4000); }
+      }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 });
+    } catch { gps.watch = null; }
+  }
+  function gpsOff() { if (gps.watch != null) { try { navigator.geolocation.clearWatch(gps.watch); } catch { } } gps.watch = null; }
+  async function gpsIfAllowed() {
+    try {
+      if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') gpsOn();
+      else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (on) gpsOn(); });
+    } catch { }
+  }
+  map.on('locationfound', e => { if (on) onPos({ coords: { latitude: e.latlng.lat, longitude: e.latlng.lng, accuracy: e.accuracy }, timestamp: Date.now() }); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { save(); gps.resume = gps.watch != null; gpsOff(); }
+    else if (gps.resume && on) { gps.resume = false; gpsOn(); }
+  });
+
+  // ---------- switches in the layers menu ----------
+  const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="3" fill="#5f6368"/><path d="M6 17c2-4 4-2 6-6s4-4 6-5v14H6Z" fill="#fff"/><circle cx="8" cy="8" r="1.6" fill="#fff"/></svg>';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'exploredBtn';
+  btn.innerHTML = `<span class="aa" aria-hidden="true">${ICON}</span><span class="xp-l">Explored Map</span>`;
+  btn.title = 'Greys over the map, and everywhere you go clears for good';
+  btn.addEventListener('click', e => { e.stopPropagation(); setOn(!on, true); });
+  const setBtn = document.createElement('button');
+  setBtn.type = 'button'; setBtn.id = 'exploredSetBtn';
+  setBtn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>Explored Map Options';
+  setBtn.addEventListener('click', e => { e.stopPropagation(); const m = document.querySelector('.layers .lmenu'); if (m) m.hidden = true; optionsBox(); });
+  const anchor = menu.querySelector('#crumbsSetBtn') || menu.querySelector('#crumbsBtn');
+  if (anchor) { anchor.after(btn); btn.after(setBtn); } else { const lg = menu.querySelector('#legend'); lg ? (menu.insertBefore(btn, lg), menu.insertBefore(setBtn, lg)) : (menu.appendChild(btn), menu.appendChild(setBtn)); }
+  function updBtn() {
+    btn.setAttribute('aria-pressed', String(on));
+    btn.querySelector('.xp-l').textContent = on && count ? `Explored Map: ${fmtArea(count)} sq mi` : 'Explored Map';
+  }
+  function setOn(v, say) {
+    on = v; store.set(ON_KEY, v ? '1' : '0'); updBtn(); draw();
+    if (v) { gpsIfAllowed(); if (!count && app.crumbs) addCrumbs(false); if (say) toast(count ? `Explored Map on: ${fmtArea(count)} sq mi uncovered so far` : 'Explored Map on. Everywhere you go now clears the grey.', 3200); }
+    else { save(); gpsOff(); gps.last = null; if (say) toast('Explored Map off. What you uncovered is kept.', 2800); }
+  }
+
+  // ---------- bring in tracks: GPX files and the breadcrumb trail ----------
+  function addCrumbs(say) {
+    const segs = (app.crumbs && app.crumbs.cr && app.crumbs.cr.segs) || []; const before = count;
+    segs.forEach(seg => addLine(seg));
+    save(); draw(); updBtn();
+    if (say) toast(segs.length ? `Breadcrumb trail added: ${fmtArea(count - before)} sq mi more` : 'The breadcrumb trail is empty', 3200);
+    return count - before;
+  }
+  function parseGpx(text) {
+    const doc = new DOMParser().parseFromString(text, 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('bad');
+    const pt = el => { const la = parseFloat(el.getAttribute('lat')), lo = parseFloat(el.getAttribute('lon')); return isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? [la, lo] : null; };
+    const lines = [];
+    for (const seg of doc.getElementsByTagName('trkseg')) lines.push([...seg.getElementsByTagName('trkpt')].map(pt).filter(Boolean));
+    for (const rte of doc.getElementsByTagName('rte')) lines.push([...rte.getElementsByTagName('rtept')].map(pt).filter(Boolean));
+    const singles = [...doc.getElementsByTagName('wpt')].map(pt).filter(Boolean);
+    return { lines: lines.filter(l => l.length), singles };
+  }
+  async function importFiles(files) {
+    const before = count; let ok = 0, bad = 0, pts = 0;
+    for (const f of files) {
+      try {
+        const { lines, singles } = parseGpx(await f.text());
+        lines.forEach(l => { addLine(l); pts += l.length; }); singles.forEach(p => mark(p[0], p[1])); pts += singles.length;
+        if (lines.length || singles.length) ok++; else bad++;
+      } catch { bad++; }
+    }
+    save(); draw(); updBtn();
+    const added = count - before;
+    toast(ok ? `${ok === 1 ? 'GPX file' : ok + ' GPX files'} added: ${fmtArea(added)} sq mi more uncovered${bad ? `. ${bad} file${bad === 1 ? '' : 's'} had no tracks` : ''}` : 'No tracks found in that file', 4200);
+    return { ok, bad, added, pts };
+  }
+  // everything uncovered, as GPX: each run of squares along a row is a short track piece, so it imports back as it was
+  function toGpx() {
+    const f = v => v.toFixed(6); let segs = '';
+    [...rows.keys()].sort((a, b) => a - b).forEach(r => {
+      const cs = [...rows.get(r)].sort((a, b) => a - b), ls = lngStep(r), lat = f(rowLat(r));
+      for (let i = 0; i < cs.length; i++) {
+        let j = i; while (j + 1 < cs.length && cs[j + 1] === cs[j] + 1) j++;
+        segs += `<trkseg><trkpt lat="${lat}" lon="${f((cs[i] + 0.5) * ls)}"/><trkpt lat="${lat}" lon="${f((cs[j] + 0.5) * ls)}"/></trkseg>\n`;
+        i = j;
+      }
+    });
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MapTHis316" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>MapTHis316 Explored Map</name><desc>${esc(fmtArea(count))} sq mi uncovered</desc></metadata>\n<trk><name>Explored Map</name>\n${segs}</trk>\n</gpx>\n`;
+  }
+  function exportGpx() {
+    if (!count) { toast('Nothing uncovered yet'); return; }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([toGpx()], { type: 'application/gpx+xml' }));
+    a.download = `mapthis316-explored-${new Date().toISOString().slice(0, 10)}.gpx`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Explored Map saved as a GPX file', 2600);
+  }
+  // how much of each state you've uncovered, where the state outlines are on hand
+  function byState() {
+    const sl = app.stateLines; if (!sl || typeof sl.stateAt !== 'function') return [];
+    const n = new Map(), memo = new Map(), B = 0.02;   // look each state up once per small block, which is quick
+    rows.forEach((s, r) => { const ls = lngStep(r), lat = rowLat(r); s.forEach(c => {
+      const lng = (c + 0.5) * ls, k = Math.floor(lat / B) + ':' + Math.floor(lng / B);
+      let st = memo.get(k); if (st === undefined) { const o = sl.stateAt(lat, lng); st = o ? (o.n || o.name || o.a || '') : ''; memo.set(k, st); }
+      if (st) n.set(st, (n.get(st) || 0) + 1); }); });
+    return [...n.entries()].sort((a, b) => b[1] - a[1]);
+  }
+  async function optionsBox() {
+    const open = app.openDialog; if (!open) return;
+    const st = byState();
+    const r = await open(`<h2>Explored Map</h2>
+      <p class="xp-stats"><b>${esc(fmtArea(count))} sq mi</b> uncovered${count ? `, ${count.toLocaleString()} squares about 330 ft across` : ''}</p>
+      ${st.length ? `<p>${st.slice(0, 6).map(([k, v]) => `${esc(k)}: ${esc(fmtArea(v))} sq mi`).join(' \u00b7 ')}</p>` : ''}
+      <div class="xp-acts">
+        <button type="button" id="xpImport">Import GPX Files</button>
+        <button type="button" id="xpCrumbs">Add My Breadcrumb Trail</button>
+        <button type="button" id="xpExport">Export as GPX</button>
+        <button type="button" id="xpClear" class="danger">Clear Everything Uncovered</button>
+      </div>
+      <input type="file" id="xpFile" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
+      <p class="attr">Kept only on this phone. GPX from other apps, like World Uncovered, adds to what you've uncovered here.</p>
+      <div class="row"><button value="close" class="go">Done</button></div>`, () => {
+      const fi = document.getElementById('xpFile');
+      document.getElementById('xpImport').onclick = () => fi.click();
+      fi.onchange = async () => { if (fi.files && fi.files.length) { await importFiles([...fi.files]); const s = document.querySelector('.xp-stats b'); if (s) s.textContent = fmtArea(count) + ' sq mi'; } fi.value = ''; };
+      document.getElementById('xpCrumbs').onclick = () => { addCrumbs(true); const s = document.querySelector('.xp-stats b'); if (s) s.textContent = fmtArea(count) + ' sq mi'; };
+      document.getElementById('xpExport').onclick = exportGpx;
+      document.getElementById('xpClear').onclick = async e => {
+        e.preventDefault();
+        const yes = app.confirmBox ? await app.confirmBox('Clear the Explored Map? Everything you\u2019ve uncovered goes back to grey. Export it as GPX first if you might want it back.', 'Clear') : confirm('Clear everything uncovered?');
+        if (!yes) return; rows.clear(); count = 0; dirty = true; save(); draw(); updBtn(); toast('Explored Map cleared');
+      };
+    });
+    return r;
+  }
+
+  updBtn(); draw();
+  if (on) gpsIfAllowed();
+  app.explored = { setOn, mark, addLine, importFiles, parseGpx, toGpx, exportGpx, addCrumbs, save, load, draw, optionsBox, onPos,
+    get count() { return count; }, get on() { return on; }, sqmi: () => sqmi(count), rows, STEP };
+})();

@@ -1,0 +1,304 @@
+// MapTHis316 add-on: every menu fits on the screen you can see, and the More menu folds into sections.
+// MJ (Dec 19): "Anytime I open tools or any menu or layer, the options are visible but hidden behind the bottom menu."
+// "everything needs to be foldable collapsible, etc. Every menu."
+// 1. The page is sized to the part of the screen you can actually see, so a phone's or browser's own bar at the bottom
+//    never covers the map's menus. Every menu scrolls inside itself when it is taller than the space it has.
+// 2. The More menu (Tools > More) is grouped into sections A to Z, folded by default; tap a heading to open it.
+//    The open section is remembered. Labels are in Title Case (MJ's rule) and A to Z (MJ's rule).
+(() => {
+  const app = window.mapthis316 || {};
+  const root = document.documentElement;
+
+  // ---------- 1. size the page to the visible screen ----------
+  const probe = document.createElement('div');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100vh;visibility:hidden;pointer-events:none;';
+  probe.style.height = '100svh';   // the screen with the browser's bars showing (older browsers keep 100vh)
+  root.appendChild(probe);
+  let lastH = 0;
+  function visibleHeight() {
+    let h = innerHeight;
+    const s = probe.getBoundingClientRect().height; if (s > 200) h = Math.min(h, s);
+    const vv = window.visualViewport;
+    if (vv) {
+      const seen = vv.height + vv.offsetTop;
+      // a bar covering the bottom is a small gap; a big gap is the keyboard, and the map shouldn't jump for that
+      if (seen > 200 && innerHeight - seen < 140) h = Math.min(h, seen);
+    }
+    return Math.round(h);
+  }
+  function fit() {
+    const h = visibleHeight(); if (!h || h === lastH) return;
+    lastH = h; root.style.setProperty('--vbot', h + 'px'); root.classList.add('mf-fit');
+    const m = app.map || (window.mapthis316 && window.mapthis316.map); if (m && m.invalidateSize) m.invalidateSize({ pan: false });
+    fitOpen();
+  }
+  addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
+  if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+  setInterval(() => { if (!document.hidden) fit(); }, 5000);   // resizes call fit straight away; this is a safety net
+
+  // ---------- 2. menus never run past the bottom ----------
+  const css = document.createElement('style');
+  css.textContent = `
+  html.mf-fit body { position:relative; height:var(--vbot, 100%); }
+  .pop-up { max-height:calc(100% - 162px - env(safe-area-inset-top)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  dialog { max-height:calc(var(--vbot, 100vh) - 24px); overflow-y:auto; overscroll-behavior:contain; }
+  .dock { max-height:calc(100% - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important; }
+  .layers .lmenu { scroll-padding-bottom:12px; }
+  .layers .lmenu .lg-h { white-space:normal; }
+  .layers .lmenu .lg-h .lg-t { min-width:auto; overflow-wrap:normal; word-break:normal; line-height:1.2; }   /* break between words only ("Truckin g" no more) */
+  .layers .lmenu .lg-b > button { white-space:normal; text-align:left; line-height:1.25; }   /* long switch names wrap inside the menu instead of running off its edge */
+  #trkTools { left:calc(74px + env(safe-area-inset-left)); }   /* trucking tools panel sits right of the tools column, not under it */
+  .layers .lmenu .lg-h .lg-n { flex:none; margin-left:6px; }
+  #menu { min-width:230px; max-width:calc(100vw - 92px); }
+  #menu .mf-g { display:flex; flex-direction:column; }
+  #menu .mf-g[hidden] { display:none; }
+  #menu .mf-h { font-weight:700; justify-content:flex-start; }
+  #menu .mf-h .mf-t { flex:1; }
+  #menu .mf-h .mf-c { width:16px; height:16px; flex:none; transition:transform .15s; color:var(--muted); }
+  #menu .mf-h[aria-expanded="true"] .mf-c { transform:rotate(180deg); }
+  #menu .mf-h .mf-i { width:20px; height:20px; flex:none; }
+  #menu .mf-b { display:flex; flex-direction:column; padding-left:8px; }
+  #menu .mf-b[hidden] { display:none; }
+  #menu .mf-g + .mf-g { border-top:1px solid var(--line, #dadce0); }
+  #menu .mh { max-width:46%; }`;
+  document.head.appendChild(css);
+
+  // MJ (Dec 19): every menu and submenu gets a blue trim border, and that's a rule from here on: a new menu or panel
+  // gets its id added here, or the class mt-trim.
+  // MJ (Dec 19): every menu and submenu gets a blue trim border. Drawn as an outline just inside the edge, so nothing
+  // moves or changes size; it follows each menu's rounded corners.
+  const trim = document.createElement('style');
+  trim.textContent = `
+  .layers .lmenu, .pop-up, dialog, #results, .dock, #dirbar, #nearbar, #brandbar, #corrbar, #trackbar, #hosbar, #goldbar, #tkPanel, #trkTools, #tripTools, #navTop, #navBot, #helpBox, .mt-trim,
+  .leaflet-popup-content-wrapper, #tkBox, #tkInvite {
+    outline:2px solid #1a73e8 !important; outline-offset:-2px; }`;
+  document.head.appendChild(trim);
+  // MJ (Dec 19): a solid, slightly tinted panel behind every menu and submenu, so the map doesn't bleed through. Soft navy
+  // at night, a pale navy tint by day, and a very faint topo-line pattern on the menu headers only (plain colour
+  // everywhere else, which is kinder on the battery). High Visibility (night only) uses a deeper navy and drops the pattern, for the most contrast.
+  // New menus get it from the same list as the blue trim above.
+  const TOPO = (c) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60' viewBox='0 0 160 60' fill='none' stroke='${c}' stroke-opacity='.16' stroke-width='1'%3E%3Cpath d='M-10 48c20-14 38-14 58-4s40 10 60-6 38-14 62-2'/%3E%3Cpath d='M-10 36c22-12 40-12 60-2s38 8 58-8 40-12 62 0'/%3E%3Cpath d='M-10 24c24-10 42-10 62 0s36 6 56-10 42-10 62 2'/%3E%3Cpath d='M-10 12c24-8 44-8 64 2s34 4 54-12 44-8 62 4'/%3E%3C/svg%3E")`;
+  const PANEL_SEL = `.layers .lmenu, .pop-up, dialog, #results, .dock, #dirbar, #nearbar, #brandbar, #corrbar, #trackbar, #hosbar, #goldbar, #tkPanel, #trkTools, #tripTools, #navTop, #navBot, #helpBox, .mt-trim, .leaflet-popup-content-wrapper, #tkBox, #tkInvite`;
+  const HEAD_SEL = `dialog h2, #helpBox h2, #menu .mf-h, .layers .lg-h, #dirbar .dh, #routeMenu .rs-top`;
+  const panel = document.createElement('style');
+  panel.textContent = `
+  :is(${PANEL_SEL}) { --bg:#eef3fb; background-color:var(--bg) !important; }
+  .leaflet-popup-content-wrapper + .leaflet-popup-tip-container .leaflet-popup-tip { background:#eef3fb; }
+  :is(${HEAD_SEL}) { background-image:${TOPO('%231a73e8')}; background-repeat:repeat-x; background-position:right center; background-size:auto 100%; }
+  body.dark :is(${PANEL_SEL}) { --bg:#172238; --line:#2e3b55; }
+  body.dark .leaflet-popup-content-wrapper + .leaflet-popup-tip-container .leaflet-popup-tip { background:#172238; }
+  body.dark :is(${HEAD_SEL}) { background-image:${TOPO('%238ab4f8')}; }
+  body.hivis.dark :is(${PANEL_SEL}) { --bg:#0f1830; }
+  body.hivis :is(${HEAD_SEL}) { background-image:none; }`;
+  document.head.appendChild(panel);
+
+  // MJ (Dec 19): every icon in the tools bar and in directions has its own colour (red stays for Delete and warnings)
+  const hues = document.createElement('style');
+  hues.textContent = `
+  .dock #tPoint svg { color:#1a73e8; } .dock #tLine svg { color:#188038; } .dock #tArea svg { color:#9334e6; } .dock #tMeasure svg { color:#e37400; }
+  .dock #tEdit svg { color:#0097a7; } .dock #tDelete svg { color:#d93025; } .dock #tTrack svg { color:#c2185b; } .dock #tCorr svg { color:#6d4c41; }
+  .dock #moreBtn svg { color:#3949ab; } .dock #csTools svg { color:#00897b; }
+  body.dark .dock #tPoint svg { color:#8ab4f8; } body.dark .dock #tLine svg { color:#81c995; } body.dark .dock #tArea svg { color:#c58af9; } body.dark .dock #tMeasure svg { color:#fdd663; }
+  body.dark .dock #tEdit svg { color:#78d9ec; } body.dark .dock #tDelete svg { color:#f28b82; } body.dark .dock #tTrack svg { color:#ff8bcb; } body.dark .dock #tCorr svg { color:#bcaaa4; }
+  body.dark .dock #moreBtn svg { color:#aecbfa; } body.dark .dock #csTools svg { color:#80cbc4; }
+  #dirbar .dh #dsSave::before { background:#e37400; } #dirbar .dh #dsShare::before { background:#188038; } #dirbar .dh #dirRoute::before { background:#9334e6; }
+  #dirbar .mode [data-mode="bike"]::before { background:#00897b; } #dirbar .mode [data-mode="car"]::before { background:#1a73e8; }
+  #dirbar .mode [data-mode="transit"]::before { background:#c2185b; } #dirbar .mode [data-mode="truck"]::before { background:#6d4c41; } #dirbar .mode [data-mode="foot"]::before { background:#3949ab; }
+  body.dark #dirbar .dh #dsSave::before { background:#fdd663; } body.dark #dirbar .dh #dsShare::before { background:#81c995; } body.dark #dirbar .dh #dirRoute::before { background:#c58af9; }
+  body.dark #dirbar .mode [data-mode="bike"]::before { background:#80cbc4; } body.dark #dirbar .mode [data-mode="car"]::before { background:#8ab4f8; }
+  body.dark #dirbar .mode [data-mode="transit"]::before { background:#ff8bcb; } body.dark #dirbar .mode [data-mode="truck"]::before { background:#bcaaa4; } body.dark #dirbar .mode [data-mode="foot"]::before { background:#aecbfa; }`;
+  document.head.appendChild(hues);
+  // MJ (Dec 19): the tools bar words stand out more: bolder, a touch bigger, with a soft shadow (same colours)
+  const words = document.createElement('style');
+  words.textContent = `
+  .dock button { font-weight:700; font-size:13px; color:var(--ink, #202124); text-shadow:0 1px 1.5px rgba(0,0,0,.18); }
+  @media (max-width: 420px) { .dock button { font-size:11.5px; letter-spacing:-.15px; } }
+  @media (max-width: 370px) { .dock button { font-size:11px; } }
+  body.dark .dock button { text-shadow:0 1px 2px rgba(0,0,0,.7); }
+  body.hivis.dark .dock button { color:#fff; font-weight:800; }`;
+  document.head.appendChild(words);
+  // High Visibility (MJ, Dec 19): the same colours, deeper and bolder on light, brighter on dark, with thicker lines
+  const hv = document.createElement('style');
+  hv.textContent = `
+  body.hivis .dock button svg { transform:scale(1.12); } body.hivis .dock button svg [stroke] { stroke-width:3; }
+  body.hivis .dock button svg { filter:drop-shadow(0 0 .4px #000); }
+  body.hivis .dock #tPoint svg { color:#0b57d0; } body.hivis .dock #tLine svg { color:#0d652d; } body.hivis .dock #tArea svg { color:#7b1fa2; } body.hivis .dock #tMeasure svg { color:#b05a00; }
+  body.hivis .dock #tEdit svg { color:#00707a; } body.hivis .dock #tDelete svg { color:#c00000; } body.hivis .dock #tTrack svg { color:#a0004e; } body.hivis .dock #tCorr svg { color:#4e342e; }
+  body.hivis .dock #moreBtn svg { color:#1a237e; } body.hivis .dock #csTools svg { color:#00695c; }
+  body.hivis.dark .dock button svg { filter:none; }
+  body.hivis.dark .dock #tPoint svg { color:#4dabff; } body.hivis.dark .dock #tLine svg { color:#00e676; } body.hivis.dark .dock #tArea svg { color:#e040fb; } body.hivis.dark .dock #tMeasure svg { color:#ffd600; }
+  body.hivis.dark .dock #tEdit svg { color:#00e5ff; } body.hivis.dark .dock #tDelete svg { color:#ff5252; } body.hivis.dark .dock #tTrack svg { color:#ff4081; } body.hivis.dark .dock #tCorr svg { color:#e0b48a; }
+  body.hivis.dark .dock #moreBtn svg { color:#8c9eff; } body.hivis.dark .dock #csTools svg { color:#1de9b6; }
+  body.hivis #dirbar .dh button::before, body.hivis #dirbar .mode [data-mode]::before { width:17px !important; height:17px !important; filter:drop-shadow(0 0 .6px #000); }
+  body.hivis #dirbar .dh #dsSave::before { background:#b05a00; } body.hivis #dirbar .dh #dsShare::before { background:#0d652d; } body.hivis #dirbar .dh #dirRoute::before { background:#7b1fa2; }
+  body.hivis #dirbar .mode [data-mode="bike"]::before { background:#00695c; } body.hivis #dirbar .mode [data-mode="car"]::before { background:#0b57d0; }
+  body.hivis #dirbar .mode [data-mode="transit"]::before { background:#a0004e; } body.hivis #dirbar .mode [data-mode="truck"]::before { background:#4e342e; } body.hivis #dirbar .mode [data-mode="foot"]::before { background:#1a237e; }
+  body.hivis.dark #dirbar .dh button::before, body.hivis.dark #dirbar .mode [data-mode]::before { filter:none; }
+  body.hivis.dark #dirbar .dh #dsSave::before { background:#ffd600; } body.hivis.dark #dirbar .dh #dsShare::before { background:#00e676; } body.hivis.dark #dirbar .dh #dirRoute::before { background:#e040fb; }
+  body.hivis.dark #dirbar .mode [data-mode="bike"]::before { background:#1de9b6; } body.hivis.dark #dirbar .mode [data-mode="car"]::before { background:#4dabff; }
+  body.hivis.dark #dirbar .mode [data-mode="transit"]::before { background:#ff4081; } body.hivis.dark #dirbar .mode [data-mode="truck"]::before { background:#e0b48a; } body.hivis.dark #dirbar .mode [data-mode="foot"]::before { background:#8c9eff; }
+  body.hivis #zoomPill { border-width:3px; } body.hivis #zoomPill svg [stroke] { stroke-width:3.2; } body.hivis #zoomPill #zpRe { color:#0b57d0; } body.hivis.dark #zoomPill #zpRe { color:#4dabff; }`;
+  document.head.appendChild(hv);
+
+  // the layers menu works out its own height from the screen; give it the visible screen, not the whole page
+  function fitOpen() {
+    const lm = document.querySelector('.layers .lmenu');
+    if (lm && !lm.hidden) {
+      const sc = document.body.classList.contains('bigmap') ? 1.2 : 1;
+      // start below the search bar and any note under it, so the top of the menu isn't covered either
+      let need = 0;
+      ['.top', '#note'].forEach(q => { const e = document.querySelector(q); if (e && !e.hidden && getComputedStyle(e).display !== 'none') { const r = e.getBoundingClientRect(); if (r.height) need = Math.max(need, r.bottom + 6); } });
+      const host = lm.parentElement.getBoundingClientRect().top;
+      const off = Math.max(0, Math.round((need - host) / sc));
+      if (lm.style.top !== off + 'px') lm.style.top = off + 'px';
+      const top = lm.getBoundingClientRect().top;
+      lm.style.maxHeight = Math.max(150, (visibleHeight() - 12 - top) / sc) + 'px';
+    }
+  }
+  const lmBtn = document.querySelector('.layers > button');
+  if (lmBtn) lmBtn.addEventListener('click', () => setTimeout(fitOpen, 0));
+  const lm0 = document.querySelector('.layers .lmenu');
+  if (lm0) new MutationObserver(() => setTimeout(fitOpen, 0)).observe(lm0, { attributes: true, attributeFilter: ['hidden'] });
+
+  // ---------- 2b. nothing opens underneath the tools bar ----------
+  // MJ (Dec 19): a panel opened from the tools bar was partly underneath it and couldn't be read. Any panel or menu
+  // that starts at the left edge moves to the right of the tools bar while the bar is showing, and sits above it.
+  const PANELS = ['dirbar', 'nearbar', 'brandbar', 'corrbar', 'trackbar', 'hosbar', 'goldbar', 'talkPanel'];
+  const shown = e => e && !e.hidden && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+  function clearDock() {
+    const dk = document.querySelector('.dock');
+    const dr = shown(dk) ? dk.getBoundingClientRect() : null;
+    const edge = dr && dr.width ? Math.round(dr.right + 8) : 0;
+    PANELS.forEach(id => {
+      const e = document.getElementById(id); if (!e) return;
+      if (!edge || !shown(e)) { if (e.dataset.mfLeft) { e.style.left = ''; e.style.maxWidth = ''; e.style.zIndex = ''; delete e.dataset.mfLeft; } return; }
+      if (e.dataset.mfLeft === String(edge)) return;
+      e.dataset.mfLeft = String(edge);
+      e.style.left = edge + 'px'; e.style.maxWidth = `calc(100% - ${edge + 12}px)`; e.style.zIndex = '1002';
+    });
+    // menus that sit beside the bar (More, colours, drawing) stay above it and start right of it
+    document.querySelectorAll('.pop-up').forEach(e => {
+      if (!edge || !shown(e)) return;
+      const r = e.getBoundingClientRect();
+      if (r.left < edge) e.style.left = edge + 'px';
+    });
+    // the layers menu opens from the right; keep its left edge clear of the bar
+    const lm = document.querySelector('.layers .lmenu');
+    if (lm && shown(lm)) {
+      const sc = document.body.classList.contains('bigmap') ? 1.2 : 1;
+      const room = Math.floor((lm.getBoundingClientRect().right - (edge || 8)) / sc);
+      const want = room > 150 ? room + 'px' : '';
+      if (lm.style.maxWidth !== want) lm.style.maxWidth = want;
+    }
+  }
+  setInterval(() => { if (!document.hidden) clearDock(); }, 2500);   // taps, transitions and panels opening call it straight away
+  { const mo = new MutationObserver(() => setTimeout(clearDock, 0)); const watch = () => { PANELS.forEach(id => { const e = document.getElementById(id); if (e && !e._mfWatch) { e._mfWatch = 1; mo.observe(e, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); } }); const dk = document.querySelector('.dock'); if (dk && !dk._mfWatch) { dk._mfWatch = 1; mo.observe(dk, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); } }; watch(); setTimeout(watch, 3000); new MutationObserver(watch).observe(document.body, { childList: true }); }
+  ['click', 'transitionend'].forEach(ev => document.addEventListener(ev, () => setTimeout(clearDock, 30), true));
+
+  // ---------- 3. the More menu in foldable sections ----------
+  const menu = document.getElementById('menu');
+  if (!menu) { fit(); return; }
+  const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'with']);
+  const title = t => t.replace(/[A-Za-z][A-Za-z']*/g, (w, i) => (i > 0 && SMALL.has(w.toLowerCase()) && /[A-Za-z]/.test(t.slice(i + w.length))) ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1));   // standard title case: the last word is capitalised too
+  const ICON = {
+    files: '<path d="M5 4h9l5 5v11H5Z" fill="#5f6368"/><path d="M14 4v5h5" fill="#9aa0a6"/>',
+    maps: '<path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" fill="#1a73e8"/><path d="M9 4v13.5m6-11V20" stroke="#fff" stroke-width="1.4"/>',
+    places: '<path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" fill="#d93025"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>',
+    settings: '<circle cx="12" cy="12" r="8" fill="#455a64"/><circle cx="12" cy="12" r="3" fill="#fff"/>',
+    share: '<circle cx="18" cy="5" r="3" fill="#00897b"/><circle cx="6" cy="12" r="3" fill="#00897b"/><circle cx="18" cy="19" r="3" fill="#00897b"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="#00897b" stroke-width="2"/>',
+    truck: '<path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#e65100"/><circle cx="6" cy="17" r="2" fill="#263238"/><circle cx="17" cy="17" r="2" fill="#263238"/>',
+    more: '<circle cx="6" cy="12" r="2" fill="#5f6368"/><circle cx="12" cy="12" r="2" fill="#5f6368"/><circle cx="18" cy="12" r="2" fill="#5f6368"/>' };
+  // where each item goes; anything an add-on adds later that isn't listed lands in More
+  const GROUPS = [
+    { id: 'files', name: 'Files & Backup', ids: ['import', 'export', 'backupBtn', 'restoreBtn', 'clear', 'exportBtn', 'importBtn'] },
+    { id: 'maps', name: 'Maps', ids: ['mapsBtn', 'offlineBtn'] },
+    { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn', 'activitiesBtn'] },
+    { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn', 'zoomBtnsBtn'] },
+    { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
+    { id: 'truck', name: 'Trucking', ids: [] },
+    { id: 'more', name: 'More', ids: [] }];
+  const home = new Map(); GROUPS.forEach(g => g.ids.forEach(id => home.set(id, g.id)));
+  const KEY = 'myMapMoreOpen';
+  let open = ''; try { open = localStorage.getItem(KEY) || ''; } catch { }
+  const box = {};
+  const chev = '<svg class="mf-c" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
+    const w = document.createElement('div'); w.className = 'mf-g'; w.dataset.g = g.id;
+    w.innerHTML = `<button type="button" class="mf-h" aria-expanded="false"><svg class="mf-i" viewBox="0 0 24 24" aria-hidden="true">${ICON[g.id]}</svg><span class="mf-t"></span>${chev}</button><div class="mf-b" hidden></div>`;
+    w.querySelector('.mf-t').textContent = g.name;
+    w.querySelector('.mf-h').addEventListener('click', e => { e.stopPropagation(); open = open === g.id ? '' : g.id; try { localStorage.setItem(KEY, open); } catch { } paint(); });
+    box[g.id] = { w, body: w.querySelector('.mf-b'), head: w.querySelector('.mf-h') };
+  });
+  const isItem = el => (el.tagName === 'BUTTON' || el.tagName === 'LABEL') && !el.classList.contains('mf-h');
+  const nameOf = el => [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+  function titleItem(el) {
+    const n = [...el.childNodes].find(x => x.nodeType === 3 && x.textContent.trim());
+    if (n) { const t = title(n.textContent); if (t !== n.textContent) n.textContent = t; }
+  }
+  let busy = false;
+  function sweep() {
+    busy = true;
+    [...menu.children].forEach(el => {
+      if (el.classList.contains('mf-g')) return;
+      if (!isItem(el)) { if (el.tagName === 'INPUT') return; return; }
+      const g = home.get(el.id) || (el.querySelector('input[type=file]#import') ? 'files' : 'more');
+      titleItem(el); box[g].body.appendChild(el);
+    });
+    // each section A to Z
+    Object.values(box).forEach(b => [...b.body.children].filter(isItem).sort((x, y) => nameOf(x).localeCompare(nameOf(y))).forEach(el => b.body.appendChild(el)));
+    Object.values(box).forEach(b => { if (b.w.parentNode !== menu) menu.appendChild(b.w); });
+    // keep the sections in order at the end of the menu
+    [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => menu.appendChild(box[g.id].w));
+    paint(); busy = false;
+  }
+  function paint() {
+    Object.entries(box).forEach(([id, b]) => {
+      const any = [...b.body.children].some(el => isItem(el) && !el.hidden);
+      if (b.w.hidden !== !any) b.w.hidden = !any;
+      const on = any && open === id;
+      if (b.head.getAttribute('aria-expanded') !== String(on)) b.head.setAttribute('aria-expanded', String(on));
+      if (b.body.hidden !== !on) b.body.hidden = !on;
+    });
+  }
+  new MutationObserver(ms => {
+    if (busy) return;
+    if (ms.some(m => m.type === 'childList' && m.target === menu && [...m.addedNodes].some(n => n.nodeType === 1 && isItem(n)))) sweep();
+    else if (ms.some(m => m.type === 'attributes' && !m.target.classList.contains('mf-g') && !m.target.classList.contains('mf-b'))) paint();
+  }).observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  sweep();
+  fit();
+  if (window.mapthis316) window.mapthis316.menuFit = { fit, visibleHeight, sweep, paint };
+})();
+
+/* Tools bar in A to Z order (MJ, Dec 19: "Everything is alphabetized"). The Tools and close
+   buttons stay first; every other tool, including ones add-ons put in later, is sorted by its
+   label, then Delete, and More at the very bottom (MJ: "the only exception for the
+   alphabetized rule"). */
+(function () {
+  const dock = document.querySelector('.dock'); if (!dock) return;
+  const FIXED_FIRST = ['csTools', 'csClose'], TAIL = ['tDelete', 'moreBtn'];
+  const label = b => (b.textContent || '').trim().toLowerCase();
+  function sortDock() {
+    dock.querySelectorAll(':scope > .sep').forEach(s => s.remove());
+    const kids = [...dock.children];
+    const mid = kids.filter(b => !FIXED_FIRST.includes(b.id) && !TAIL.includes(b.id));
+    const want = [...FIXED_FIRST.map(id => dock.querySelector(':scope > #' + id)).filter(Boolean),
+      ...mid.slice().sort((a, b) => label(a).localeCompare(label(b))), ...TAIL.map(id => dock.querySelector(':scope > #' + id))].filter(Boolean);
+    if (want.every((b, i) => kids[i] === b)) return;
+    want.forEach(b => dock.appendChild(b));
+  }
+  new MutationObserver(sortDock).observe(dock, { childList: true });
+  sortDock();
+  if (window.mapthis316) window.mapthis316.sortDock = sortDock;
+})();
+
+/* Fun font for headings and map banners only (MJ picked Fredoka, Dec 19). Kept in the app's own
+   files, never loaded from Google. Directions, labels and turn-by-turn stay in the plain font.
+   Fredoka is under the SIL Open Font License, see fonts/Fredoka-OFL.txt. */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `@font-face { font-family:'MTFun'; src:url('fonts/fredoka-600.woff2') format('woff2'); font-weight:600; font-display:swap; }
+  #mapPill, #dirTo, dialog h2, #helpBox h2, #routeMenu .rs-h3, .mf-h b, .lmenu .mg-h { font-family:'MTFun', system-ui, sans-serif; letter-spacing:.2px; }`;
+  document.head.appendChild(st);
+})();

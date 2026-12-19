@@ -10,11 +10,13 @@
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const PREFIX = 'myMap', APP = 'MapTHis316', VERSION = 1;
   const NAMES = {   // what the main stored items hold, in plain words, for the restore summary
-    myMap: 'My map pins and shapes', myMapPinGroups: 'Place groups', myMapIfta: 'IFTA state miles log',
+    myMap: 'My Map pins and shapes', myMapPinGroups: 'Place groups', myMapIfta: 'IFTA state miles log',
     myMapStops: 'Shipper and receiver stop cards', myMapTrips: 'Trip log', myMapBrands: 'Store pins', myMapHos: 'Driving hours', myMapOdometer: 'Weekly, monthly and yearly miles', myMapFuelLog: 'Fuel economy fill-ups', myMapFuelOn: 'Fuel economy switch', myMapTrails: 'Hiking trails switch', myMapHospitals: 'Hospitals switch', myMapElev: 'Elevation switch', myMapMileMarkers: 'Interstate mile markers switch', myMapZoomBtns: 'Zoom buttons switch', myMapLiveTimer: 'Live feeds auto-off switch', myMapAtLine: 'Appalachian Trail layer', myMapAtStops: 'AT shelters and campsites layer', myMapAtHeads: 'AT trailheads layer', myMapAtWater: 'AT water sources layer',
-    myMapCrumbTrail: 'Breadcrumb trail', myMapPlaces: 'Geofence places', myMapPlaceVisits: 'Place visits'
+    myMapCrumbTrail: 'Breadcrumb trail', myMapNavMute: 'Navigation voice muted', myMapNavVoice: 'Navigation voice', myMapExplored: 'Explored Map', myMapExploredOn: 'Explored Map switch', myMapPlaces: 'Geofence places', myMapPlaceVisits: 'Place visits',
+    myMapStoreDunkin: "Dunkin' stores layer", myMapStoreHomeDepot: 'Home Depot stores layer',
+    myMapUnitClock: 'Units: clock', myMapUnitMeas: 'Units: measurements', myMapUnitTemp: 'Units: temperature'
   };
-  const MAPS = { at: 'Land Nav & Trails Map (was Appalachian Trail)', sup: 'Materials suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
+  const MAPS = { at: 'Land Nav & Trails Map (was Appalachian Trail)', sup: 'Materials Suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
 
   const ls = () => { try { return window.localStorage; } catch { return null; } };
   function ours() {
@@ -62,7 +64,7 @@
     const html = `<h2>Restore this backup?</h2>
       <p>Backup from ${esc(when)}, ${kb(sizeOf(b.items))}. It holds:</p><ul class="bk-list">${list}</ul>
       <p>This replaces everything the map has saved on this phone now${nowCount ? ` (${nowCount} items)` : ''}. Anything saved since the backup will be lost. The page reloads when it\u2019s done.</p>
-      <div class="row"><button value="no">Cancel</button><button value="yes" class="bad">Replace and restore</button></div>`;
+      <div class="row"><button value="no">Cancel</button><button value="yes" class="bad">Replace and Restore</button></div>`;
     const ok = app.openDialog ? (await app.openDialog(html)) === 'yes' : window.confirm('Replace everything saved on this phone with this backup?');
     if (!ok) return;
     const s = ls(); if (!s) { toast('This browser won\u2019t let the map save anything', 3500); return; }
@@ -87,11 +89,11 @@
   const closeMenu = () => { menu.hidden = true; const mb = document.getElementById('moreBtn'); if (mb) mb.setAttribute('aria-expanded', 'false'); };
   const bBtn = document.createElement('button');
   bBtn.type = 'button'; bBtn.id = 'backupBtn';
-  bBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 4v5h7V4M8 20v-6h8v6" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Back up my map data<small class="mh">Saves a file with your pins, logs, stop cards and keys. Keep it somewhere safe.</small>';
+  bBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 4v5h7V4M8 20v-6h8v6" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Back Up My Map Data<small class="mh">Saves a file with your pins, logs, stop cards and keys. Keep it somewhere safe.</small>';
   bBtn.addEventListener('click', () => { closeMenu(); backup(); });
   const rBtn = document.createElement('button');
   rBtn.type = 'button'; rBtn.id = 'restoreBtn';
-  rBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 4v4.5h4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Restore from a backup<small class="mh">Puts a backup file back on this phone</small>';
+  rBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 4v4.5h4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Restore from a Backup<small class="mh">Puts a backup file back on this phone</small>';
   rBtn.addEventListener('click', () => { closeMenu(); pick.click(); });
   const before = menu.querySelector('#clear');
   [bBtn, rBtn, pick].forEach(el => before ? menu.insertBefore(el, before) : menu.appendChild(el));

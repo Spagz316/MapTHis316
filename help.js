@@ -1,0 +1,179 @@
+// MapTHis316 add-on: Help (MJ, Dec 18). A Help item in the More menu opens a search box and one short card per feature:
+// what it does and exactly where to tap. Everything is in this file, so Help works with no signal. A card whose switch
+// isn't in this copy of the map is left out; "Show Me" opens the right menu (and folded section) and flashes the switch.
+(() => {
+  const app = window.mapthis316;
+  const menu = document.getElementById('menu');
+  if (!app || !menu) return;
+  const esc = app.esc || (s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
+  const LAY = 'Map View button (right side)', MORE = 'Tools (top left) \u203a More';
+  const TN = 'New England Trucking Map', LN = 'Land Nav & Trails Map';
+  // [section, title, what it does, where to tap, element id for Show me (optional), extra search words]
+  // Sections and the cards in each show A to Z (MJ's rule), titles in Title Case.
+  const C = [
+    ['Getting Around', 'Finding Things on This Page', 'Type a word in the box above and the matching cards show. Tap Show Me on a card and the map opens the right menu and flashes the switch.', MORE + ' \u203a Settings \u203a Help', '', 'help manual instructions how'],
+    ['Getting Around', 'Going Back to an Older Version', 'Every version of the website is saved, so a change can be undone quickly. The Android app\u2019s older versions stay on its GitHub Releases page, which ObtainX reads. Android won\u2019t install an older version over a newer one: first tap Back Up My Map Data, then uninstall the app, install the older version and tap Restore from a Backup. Without the backup, uninstalling removes your saved places, logs and settings.', MORE + ' \u203a Files & Backup \u203a Back Up My Map Data', 'backupBtn', 'older version roll back downgrade undo update uninstall reinstall restore'],
+    ['Getting Around', 'Layers Pause on Other Maps', 'Each map keeps its own layers. When you switch maps, the live feeds and layers you had on pause, so they stop downloading and save battery, and they come back on when you return to that map. Things about you or the phone keep going on every map: Screen & Battery, the speedometer and miles, the breadcrumb trail, driving alerts, geofence places and the Walkie-Talkie. Remember Live Feeds in Settings still decides what is on when the app opens.', LAY, '', 'pause resume switch maps battery layers each map'],
+    ['Getting Around', 'Map View and Map Style', 'Every switchable layer sits in sections you open with a tap, A to Z. Street, Satellite, Satellite + Labels and Terrain are in Map Style. Switches stay how you left them.', LAY, '', 'layers menu sections satellite terrain street style'],
+    ['Getting Around', 'Tools and the More Menu', 'Drawing, tracking and the More menu sit in a column on the left. Tap Tools to open it and the \u00d7 to put it away. The More menu opens in folded sections: Files & Backup, Maps, Places, Settings, Share (and Trucking on the ' + TN + ').', 'Tools (top left, under the search box)', 'csTools', 'clean screen hidden buttons dock toolbar more menu'],
+    ['Getting Around', 'Search', 'Finds your saved places first, by group, then any address. Tap a result to go there.', 'Search box (top of the screen)', 'q', 'address find place'],
+    ['Getting Around', 'Show My Location', 'Puts the blue dot on you and follows you. The map finds you each time it opens.', 'Round button at the right end of the search box', 'locate', 'gps where am i blue dot follow'],
+    ['Getting Around', 'Directions', 'Tap any pin or place, then Directions. Routes show in a slim bar at the bottom; drag it up for the turn list, route weather and Share. Arrival times are in the local time where you\u2019ll be.', 'Tap a place \u203a Directions', '', 'navigate route go time zone arrival weather share'],
+    ['Getting Around', 'Turn-by-Turn Navigation', 'Tap Start in the directions bar: the map follows you, a banner shows the next turn, the phone\u2019s own voice calls the turns, and a new route is found if you leave this one. Mute and Voice are at the bottom.', 'Directions \u203a Start', '', 'navigation voice mute turn by turn drive'],
+    ['Getting Around', 'Compass and 3D', 'Compass turns the map with your heading; tap again for north up. 3D tilts the map.', 'Buttons under Map View on the right', 'mtCompass', 'north heading tilt rotate'],
+    ['Getting Around', 'Zoom Buttons and Recentre', 'The + and - buttons sit bottom right in one pill. This switch keeps them on screen on phones; off to start, since you can pinch to zoom. Recentre shows under them once you move the map away from your spot, whatever the switch says.', MORE + ' \u203a Settings \u203a Zoom Buttons', 'zoomBtnsBtn', 'plus minus zoom in out pinch recentre recenter center'],
+
+    ['Saved Maps', 'Saved Maps', 'Each map keeps its own pins and shapes: My Map, ' + TN + ', ' + LN + ' and Materials Suppliers. Switch between them here, or with the coloured map name at the top.', MORE + ' \u203a Maps \u203a Saved Maps', 'mapsBtn', 'switch map trucking land nav trails suppliers pill'],
+    ['Saved Maps', TN, 'The map for driving a truck. Only here: the Trucking section (truck routes, weight limits, low bridges, heads-up alerts, diesel price, vehicle size, Walkie-Talkie), Truck directions, driving hours and the trucking tools.', MORE + ' \u203a Maps \u203a Saved Maps \u203a ' + TN, 'mapsBtn', 'truck trucking cdl driver'],
+    ['Saved Maps', LN, 'The outdoors map: the Appalachian Trail with shelters, trailheads and water, hiking trails, elevation, grid and coordinates, in its own Land Nav & Trails section.', MORE + ' \u203a Maps \u203a Saved Maps \u203a ' + LN, 'mapsBtn', 'at appalachian hiking shelters campsites springer katahdin land nav'],
+    ['Saved Maps', 'Export Map Data and Import a File', 'Save the map you\u2019re on as CSV, GeoJSON, GPX, KML or KMZ, or bring in any of those files.', MORE + ' \u203a Files & Backup', 'export', 'kml kmz gpx geojson csv file google earth import export'],
+    ['Saved Maps', 'Back Up and Restore', 'Saves one file with your pins, logs, stop cards and settings. Keep it somewhere safe, and use Restore from a Backup on a new phone.', MORE + ' \u203a Files & Backup', 'backupBtn', 'backup restore new phone save file'],
+    ['Saved Maps', 'Offline Maps', 'Keeps the map tiles you look at, so they show with no signal.', MORE + ' \u203a Maps \u203a Offline Maps', 'offlineBtn', 'no signal download cache'],
+    ['Saved Maps', 'Share My Location or This Spot', 'Sends a link to where you are, or to the spot in the middle of the map.', MORE + ' \u203a Share', 'shareMe', 'send link text'],
+    ['Saved Maps', 'Clear Map', 'Removes every pin and shape from the map you\u2019re on. It asks first.', MORE + ' \u203a Files & Backup \u203a Clear Map', 'clear', 'delete everything erase'],
+    ['Getting Around', 'Units', '\u00b0F or \u00b0C, miles or kilometres, 12-Hour or 24-Hour clock, for the whole map.', MORE + ' \u203a Settings \u203a Units', 'unitsBtn', 'metric imperial celsius fahrenheit km clock 24 hour'],
+
+    ['Drawing', 'Point, Line and Area', 'Drop a pin, draw a line or outline an area. Pick the colour first with Colour.', 'Tools \u203a Point, Line or Area', 'tPoint', 'pin marker draw polygon shape colour color'],
+    ['Drawing', 'Edit and Delete', 'Edit lets you move or reshape. Delete removes the shapes you tap.', 'Tools \u203a Edit or Delete', 'tEdit', 'move reshape remove'],
+    ['Drawing', 'Record', 'Records where you go with GPS, then saves it as a line. Keep the map open while recording. Your recordings are listed in More \u203a Places \u203a Activities.', 'Tools \u203a Record', 'tTrack', 'record track gps path activities'],
+    ['Drawing', 'Corridor', 'Finds your pins along a route or line.', 'Tools \u203a Corridor', 'tCorr', 'along route nearby pins'],
+    ['Drawing', 'Radius Circle', 'Draws a circle of any size around a point.', MORE + ' \u203a Places \u203a Radius Circle', 'radiusBtn', 'circle distance ring'],
+    ['Drawing', 'Store Pins by State and Nearby Places', 'Adds pins for a chain in a state, or finds places near you by type.', MORE + ' \u203a Places', 'brandBtn', 'stores brands nearby shops'],
+
+    ['Screen & Battery', 'Bigger Map Text, Night Mode, High-Visibility Colours', 'Make labels easier to read, switch to dark colours at night, and use stronger colours while it\u2019s dark.', LAY + ' \u203a Screen & Battery', 'bigText', 'text size dark mode night contrast'],
+    ['Screen & Battery', 'Battery Saver', 'Shares one GPS between features, turns GPS down after 2 minutes parked, and refreshes live layers less often.', LAY + ' \u203a Screen & Battery \u203a Battery Saver', 'saverBtn', 'battery power'],
+    ['Screen & Battery', 'Clean Screen While Driving', 'Hides the buttons while you\u2019re moving so you only see the map. Tap the screen to peek.', LAY + ' \u203a Screen & Battery \u203a Clean Screen While Driving', 'cleanDriveBtn', 'hide buttons driving clutter'],
+    ['Screen & Battery', 'Keep Screen On and Background Tracking (App)', 'In the Android app, keeps the screen awake and keeps counting miles with the screen off.', LAY + ' \u203a Screen & Battery', 'screenOnBtn', 'android app awake background'],
+
+    ['Trip Planning', 'Route to a Place', 'Puts you in the search box. Pick the place, then tap Directions.', LAY + ' \u203a Trip Planning \u203a Route to a Place', 'tpRouteBtn', 'route plan'],
+    ['Trip Planning', 'Trip Log', 'Logs each drive as business or personal, with monthly and yearly miles.', LAY + ' \u203a Trip Planning \u203a Trip Log', 'tpTripBtn', 'mileage log business personal irs csv start trip'],
+    ['Trip Planning', 'Geofence Places', 'Put a ring around a spot you go to, like a dock, a yard or home, and the map notes when you arrive and leave. On the trucking map it can run a detention clock.', LAY + ' \u203a Trip Planning \u203a Geofence Places', 'geofBtn', 'arrive leave alert'],
+    ['Trip Planning', 'Fuel Economy (MPG)', 'Log your fill-ups and an MPG row shows in the speedometer box. Truck and car keep separate logs.', LAY + ' \u203a Trip Planning \u203a Fuel Economy (MPG)', 'fuelEcoBtn', 'mpg gas fill up gallons'],
+    ['Trip Planning', 'Fuel Range', 'Enter the fuel you have left and your miles per gallon, and a circle shows how far that reaches. Straight-line distance, not road miles. Every map but the ' + LN + '.', LAY + ' \u203a Trip Planning \u203a Fuel Range', 'tpFuelBtn', 'tank range'],
+    ['Trip Planning', 'Stop Cards and Last Good Exit (Trucking)', 'Stop cards keep shipper and receiver notes. Last Good Exit warns you before a long stretch with no truck stop.', LAY + ' \u203a Trip Planning (on the ' + TN + ')', 'tpStopsBtn', 'shipper receiver exit'],
+    ['Trip Planning', 'Truck Stops and Parking Ahead', 'The truck stops, service plazas and rest areas along the rest of your route, in order with the distance to each, or the nearest ones when you have no route. Tap one to see it on the map.', LAY + ' \u203a Trip Planning \u203a Truck Stops and Parking Ahead (on the ' + TN + ')', 'tpAheadBtn', 'truck stop parking rest area plaza ahead along route'],
+    ['Trip Planning', 'Truck Driving Hours', 'A countdown of your driving hours.', LAY + ' \u203a Trip Planning \u203a Truck Driving Hours (on the ' + TN + ')', 'hosBtn', 'hos hours of service clock'],
+
+    ['Driving', 'Speedometer', 'Your GPS speed, with the posted limit of the road you\u2019re on where OpenStreetMap lists it. Tap the little tab on its left to fold it down to just the speed.', LAY + ' \u203a Driving \u203a Speedometer', 'speedoBtn', 'speed mph limit fold'],
+    ['Driving', 'Steep Downhill Warnings', 'When you pick a route, warns you before long steep downhill stretches on it.', LAY + ' \u203a Driving \u203a Steep Downhill Warnings', 'gradeBtn', 'grade hill'],
+    ['Driving', 'State Line Alert', 'Tells you when you cross into a new state. Works with no signal.', LAY + ' \u203a Driving \u203a State Line Alert', 'stateAlertBtn', 'border state'],
+    ['Driving', 'Interstate Mile Markers', 'Green mile marker signs with the state\u2019s shape on top, every state, loaded only for the area you are looking at.', LAY + ' \u203a Driving \u203a Interstate Mile Markers', 'mmBtn', 'mile marker mm interstate highway'],
+    ['Driving', 'Miles Counter', 'Counts your miles this week, month and year. Tap it for resets.', 'Miles box, bottom right', 'odo', 'odometer mileage week month year'],
+
+    ['Land Nav & Trails', 'Grid', 'Tap to switch: off, latitude and longitude lines, or the military grid (MGRS / US National Grid).', LAY + ' \u203a Land Nav & Trails \u203a Grid (on the ' + LN + ')', 'gridBtn', 'mgrs utm lat long coordinates grid'],
+    ['Land Nav & Trails', 'Live and Centre Coordinates', 'Shows your coordinates live, or the coordinates of the crosshair in the middle of the map.', LAY + ' \u203a Land Nav & Trails (on the ' + LN + ')', 'liveLLBtn', 'coordinates lat long crosshair'],
+    ['Land Nav & Trails', 'Hiking Trails', 'Marked hiking and walking routes from OpenStreetMap.', LAY + ' \u203a Land Nav & Trails \u203a Hiking Trails (on the ' + LN + ')', 'trailsBtn', 'hike trail path'],
+    ['Land Nav & Trails', 'Elevation', 'Turns the map into a topo map with contour lines and hill shading, and adds your elevation to the coordinates box.', LAY + ' \u203a Land Nav & Trails \u203a Elevation (on the ' + LN + ')', 'elevBtn', 'topo contour altitude height feet'],
+    ['Land Nav & Trails', 'Forests and Reserves', 'Shades forests, parks and reserves.', LAY + ' \u203a Land Nav & Trails \u203a Forests and Reserves (on the ' + LN + ')', 'grnBtn', 'park forest green'],
+    ['Land Nav & Trails', 'Appalachian Trail', 'The whole trail as a bold green line with trail miles, plus AT shelters and campsites, trailheads and water as their own switches.', LAY + ' \u203a Land Nav & Trails (on the ' + LN + ')', 'atLineBtn', 'at appalachian springer katahdin shelters water'],
+
+    ['My Travels', 'Breadcrumb Trail', 'Leaves a trail of dots behind you so you can find your way back. On every map.', LAY + ' \u203a My Travels \u203a Breadcrumb Trail', 'crumbsBtn', 'breadcrumbs back track'],
+    ['My Travels', 'Explored Map', 'Greys the map over and clears it for good wherever you go. Explored Map Options imports GPX files and exports what you\u2019ve uncovered. Kept only on this phone.', LAY + ' \u203a My Travels \u203a Explored Map', 'exploredBtn', 'fog of war game explored uncovered gpx'],
+
+    ['Trucking', 'Truck Routes, Weight Limits, Low Bridges, No-Truck Roads', 'Shows roads and bridges that matter for a truck.', LAY + ' \u203a Trucking (on the ' + TN + ')', 'hgvBtn', 'hgv weight bridge clearance restriction'],
+    ['Trucking', 'Low Clearance Bridges US', 'About 9,700 low bridges, coloured by clearance. Tap one for the height.', LAY + ' \u203a Trucking \u203a Low Clearance Bridges US (on the ' + TN + ')', 'lcbBtn', 'bridge clearance height'],
+    ['Trucking', 'Heads-Up Alerts and Truck Parking', 'A banner, a chime and a spoken warning about 2 miles before a low bridge lower than your truck, or a weigh station. Truck Parking shows where you can park.', LAY + ' \u203a Trucking (on the ' + TN + ')', 'headsUpBtn', 'alerts parking voice'],
+    ['Trucking', 'Vehicle Size', 'Set your truck\u2019s height, weight and length so the truck layers fit it.', LAY + ' \u203a Trucking \u203a Vehicle Size (on the ' + TN + ')', 'vehLyrBtn', 'height weight length size'],
+    ['Trucking', 'Walkie-Talkie', 'Push-to-talk with other drivers on a channel, like a CB, or a private call. No account: you pick a call sign so people see who they\u2019re talking to. Works with a Bluetooth headset. Needs your own relay address, set in its Settings.', LAY + ' \u203a Trucking \u203a Walkie-Talkie (on the ' + TN + ')', 'talkBtn', 'walkie talkie cb radio push to talk ptt call sign channel bluetooth'],
+
+    ['Places', 'Open Now and 24-Hour Only', 'Shows only places that are open now, or open around the clock.', LAY + ' \u203a Places', 'openBtn', 'hours open'],
+    ['Places', 'Hospitals', 'A red circle with a white H for each hospital, its grounds outlined in red up close. Tap one for the phone number and directions.', LAY + ' \u203a Places \u203a Hospitals', 'hospBtn', 'hospital emergency er medical'],
+    ['Places', 'Place Groups, Wikipedia Nearby, Radio Repeaters', 'Group your pins, see Wikipedia articles near you, or find GMRS and ham radio repeaters.', LAY + ' \u203a Places', 'pinGroupsBtn', 'wikipedia radio ham groups'],
+    ['Places', 'Lines & Areas', 'Boundary lines, railroad tracks, power lines and other outlined areas.', LAY + ' \u203a Lines & Areas', 'bndBtn', 'boundary rail power lines'],
+    ['Places', 'Stores', 'One switch per brand (Dunkin\u2019, Home Depot) for New England, saved in the map so it works with no signal. On My Map and the ' + TN + '.', LAY + ' \u203a Stores', 'storeDunkinBtn', 'stores dunkin home depot coffee hardware brand'],
+
+    ['Live Feeds and Keys', 'Live Feeds That Need Your Own Key', 'Live Traffic needs a free TomTom or HERE key, 511 Traffic a free key from the state 511 site, Diesel Price a free U.S. EIA key, and Live Planes your own relay address. Each asks when you set it up, and keys stay on your phone only.', LAY + ' \u203a Traffic & Weather, Trucking, or Live Planes & Ships', 'trafKeyBtn', 'key api tomtom here eia 511 relay planes traffic diesel'],
+    ['Live Feeds and Keys', 'Live Traffic and 511', 'Traffic colours on the roads and 511 traffic reports.', LAY + ' \u203a Traffic & Weather', 'trafBtn', 'traffic 511 jams'],
+    ['Live Feeds and Keys', 'Weather Radar and Golden Hour', 'Radar needs no key; tap the radar chip at the top to play the last hour. Golden Hour shows the best light for photos.', LAY + ' \u203a Traffic & Weather', 'radarBtn', 'rain radar weather sunrise sunset'],
+    ['Live Feeds and Keys', 'Diesel Price (Trucking)', 'The weekly New England diesel average, once you add your EIA key.', LAY + ' \u203a Trucking \u203a Diesel Price (on the ' + TN + ')', 'dieselBtn', 'diesel fuel price eia'],
+    ['Live Feeds and Keys', 'Live Planes and Live Ships', 'Planes in the sky around you (needs your own planes relay address) and ships near the coast (no key; zoom in near the water). They turn off after 30 minutes unless you switch that off.', LAY + ' \u203a Live Planes & Ships', 'planesBtn', 'planes aircraft adsb relay ships boats ais'],
+    ['Live Feeds and Keys', 'Getting the App on Another Phone', 'Install ObtainX, tap Add App, paste github.com/Spagz316/MapTHis316, tap Add, then Install. It then checks for updates on its own. Any Android phone works.', 'ObtainX app on the phone', '', 'install android obtainx share friend update app']];
+  // A to Z: sections, then the cards in each section
+  C.sort((x, y) => x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]));
+
+  const CSS = `
+  #helpBox { position:fixed; inset:0; z-index:3000; background:var(--bg, #fff); color:var(--ink, #202124); display:flex; flex-direction:column; }
+  #helpBox[hidden] { display:none; }
+  #helpBox .hh { display:flex; align-items:center; gap:8px; padding:10px 12px 8px; border-bottom:1px solid var(--line, #dadce0); }
+  #helpBox .hh h2 { margin:0; font-size:19px; flex:1; }
+  #helpBox .hh .x { width:40px; height:40px; border:0; background:none; font-size:26px; line-height:1; color:inherit; }
+  #helpBox input { margin:8px 12px; padding:10px 12px; font-size:16px; border:1px solid var(--line, #dadce0); border-radius:10px; background:inherit; color:inherit; }
+  #helpList { flex:1; overflow:auto; padding:0 12px 24px; -webkit-overflow-scrolling:touch; }
+  #helpList h3 { margin:14px 0 6px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted, #5f6368); }
+  #helpList .hc { border:1px solid var(--line, #dadce0); border-radius:12px; padding:10px 12px; margin:0 0 8px; }
+  #helpList .hc b { display:block; font-size:16px; }
+  #helpList .hc p { margin:4px 0 0; font-size:14.5px; line-height:1.4; }
+  #helpList .hc .where { margin-top:6px; font-size:13.5px; color:var(--blue, #1a73e8); font-weight:600; }
+  #helpList .hc button { margin-top:8px; min-height:34px; padding:0 14px; border:1px solid var(--blue, #1a73e8); border-radius:17px; background:none; color:var(--blue, #1a73e8); font-size:14px; }
+  #helpBox .help-contact { margin:0; padding:10px 14px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line, #dadce0); font-size:14px; color:var(--muted, #5f6368); }
+  #helpBox .help-contact a { color:#1a73e8; }
+  #helpList .none { margin:24px 4px; color:var(--muted, #5f6368); }
+  .help-flash { outline:3px solid #f9ab00 !important; outline-offset:2px; animation:helpFlash .5s 5 alternate; }
+  @keyframes helpFlash { from { outline-color:#f9ab00; } to { outline-color:transparent; } }`;
+  const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'helpBtn';
+  btn.innerHTML = 'Help<small class="mh">What each feature does and where to tap</small>';
+  const clearBtn = document.getElementById('clear');
+  clearBtn ? menu.insertBefore(btn, clearBtn) : menu.appendChild(btn);
+  // MJ (Dec 19): the public contact address, on the Help page and behind Suggestions
+  const CONTACT = 'panel.whale.pine@staycloaked.com';
+  const sug = document.createElement('button');
+  sug.type = 'button'; sug.id = 'suggestBtn';
+  sug.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16v11H9l-5 4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Suggestions<small class="mh">Send an idea or a problem by email</small>';
+  sug.addEventListener('click', () => { menu.hidden = true; location.href = `mailto:${CONTACT}?subject=${encodeURIComponent('MapTHis316 Suggestion')}`; });
+  clearBtn ? menu.insertBefore(sug, clearBtn) : menu.appendChild(sug);
+
+  const box = document.createElement('div');
+  box.id = 'helpBox'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Help');
+  box.innerHTML = '<div class="hh"><h2>Help</h2><button type="button" class="x" aria-label="Close help">&times;</button></div><input type="search" id="helpQ" placeholder="Search, like hospitals or diesel" aria-label="Search help" autocomplete="off"><div id="helpList"></div><p class="help-contact">Contact: <a href="mailto:panel.whale.pine@staycloaked.com">panel.whale.pine@staycloaked.com</a></p>';
+  document.body.appendChild(box);
+  const list = box.querySelector('#helpList'), q = box.querySelector('#helpQ');
+
+  // a card shows if it has no switch, or its switch is in this copy of the map
+  const present = c => !c[4] || !!document.getElementById(c[4]);
+  const words = s => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean);
+  function render() {
+    const terms = words(q.value), cards = C.filter(present).filter(c => { const hay = (c[0] + ' ' + c[1] + ' ' + c[2] + ' ' + c[3] + ' ' + c[5]).toLowerCase(); return terms.every(t => hay.includes(t) || (t.length > 3 && t.endsWith('s') && hay.includes(t.slice(0, -1)))); });
+    if (terms.length) { const sc = c => terms.filter(t => c[1].toLowerCase().includes(t)).length; const order = [...new Set(cards.map(c => c[0]))].sort((x, y) => Math.max(...cards.filter(c => c[0] === y).map(sc)) - Math.max(...cards.filter(c => c[0] === x).map(sc))); cards.sort((x, y) => order.indexOf(x[0]) - order.indexOf(y[0]) || sc(y) - sc(x)); }
+    let html = '', sec = '';
+    cards.forEach((c, i) => {
+      if (c[0] !== sec) { sec = c[0]; html += `<h3>${esc(sec)}</h3>`; }
+      html += `<div class="hc"><b>${esc(c[1])}</b><p>${esc(c[2])}</p><p class="where">${esc(c[3])}</p>${c[4] ? `<button type="button" data-show="${esc(c[4])}">Show Me</button>` : ''}</div>`;
+    });
+    list.innerHTML = html || '<p class="none">Nothing matches. Try another word, like map, trip or truck.</p>';
+  }
+  q.addEventListener('input', render);
+  list.addEventListener('click', e => { const b = e.target.closest('button[data-show]'); if (b) showMe(b.dataset.show); });
+  function open() { menu.hidden = true; const mb = document.getElementById('moreBtn'); if (mb) mb.setAttribute('aria-expanded', 'false'); q.value = ''; render(); box.hidden = false; list.scrollTop = 0; }
+  function close() { box.hidden = true; }
+  box.querySelector('.x').addEventListener('click', close);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) close(); });
+  btn.addEventListener('click', e => { e.stopPropagation(); open(); });
+
+  function flash(el) {
+    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    el.classList.add('help-flash'); setTimeout(() => el.classList.remove('help-flash'), 2800);
+  }
+  function showMe(id) {
+    const el = document.getElementById(id); close(); if (!el) return;
+    const tools = document.getElementById('csTools');
+    if (tools && getComputedStyle(tools).display !== 'none' && (el.closest('.dock') || el.closest('#menu'))) tools.click();
+    if (el.closest('.lmenu')) {
+      const lay = document.querySelector('.layers > button');
+      if (lay && lay.getAttribute('aria-expanded') !== 'true') lay.click();
+      const grp = el.closest('.lgrp'), head = grp && grp.querySelector('.lg-h');
+      if (head && head.getAttribute('aria-expanded') !== 'true') head.click();
+    } else if (el.closest('#menu')) {
+      const mb = document.getElementById('moreBtn'); if (mb && menu.hidden) mb.click();
+      const sec = el.closest('.mf-g'), sh = sec && sec.querySelector('.mf-h');   // the More menu's folded sections (menu-fit.js)
+      if (sh && sh.getAttribute('aria-expanded') !== 'true') sh.click();
+    }
+    setTimeout(() => {
+      if (el.hidden || el.offsetParent === null) { (app.toast || (() => { }))('That one isn\u2019t on this map. Switch maps under More \u203a Maps \u203a Saved Maps.', 3500); return; }
+      flash(el);
+    }, 250);
+  }
+  app.help = { open, close, showMe, cards: C };
+})();

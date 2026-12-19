@@ -19,7 +19,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'trailsBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 20c3-2 2-6 6-7s4-5 2-8" fill="none" stroke="#c2185b" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 2.6"/><path d="M15.5 9.5 19 4l3.5 5.5Z" fill="#2e7d32"/><path d="M19 9.5v3" stroke="#5d4037" stroke-width="1.6"/></svg></span>Hiking trails';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 20c3-2 2-6 6-7s4-5 2-8" fill="none" stroke="#c2185b" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 2.6"/><path d="M15.5 9.5 19 4l3.5 5.5Z" fill="#2e7d32"/><path d="M19 9.5v3" stroke="#5d4037" stroke-width="1.6"/></svg></span>Hiking Trails';
   btn.title = 'Marked hiking and walking routes from OpenStreetMap';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!st.on, true); });
   const legend = menu.querySelector('#legend');
@@ -38,7 +38,10 @@
     if (say) toast(on ? 'Hiking trails on. Marked routes show in colour; zoom in for more.' : 'Hiking trails off', 2800);
   }
   let lastMap = null;
-  setInterval(() => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } }, 1000);
+  // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off
+  const mapCheck = () => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mapCheck, 0));
+  setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
   apply();
   app.landNav = { setOn, layer, get on() { return st.on; } };
 })();

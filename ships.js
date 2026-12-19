@@ -11,7 +11,7 @@
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const KEY = 'myMapShips', TOKEN_KEY = 'myMapOwToken', URL_WS = 'wss://ais.openwaters.io/v1/stream';
   const MIN_ZOOM = 7, MAX_SHIPS = 1500, STALE_MS = 20 * 60 * 1000;
-  const sh = { on: store.get(KEY) === '1', layer: L.layerGroup(), ships: new Map(), ws: null, area: 100, credits: new Set(), credit: null,
+  const sh = { on: store.get(KEY) === '1' && !!(window.MT_UNITS && MT_UNITS.keepFeeds && MT_UNITS.keepFeeds()), layer: L.layerGroup(), ships: new Map(), ws: null, area: 100, credits: new Set(), credit: null,
     retry: 0, retryT: null, subT: null, sweepT: null, status: '', welcomed: false, closedByUs: false, warnedErr: false };
 
   // ---- reading AIS fields (Open Waters sends the decoded message with go-ais field names) ----
@@ -40,12 +40,12 @@
     if (t === 31 || t === 32 || t === 52) return { k: 'tug', label: t === 52 ? 'Tug' : 'Towing' };
     if (t === 35) return { k: 'gov', label: 'Military' };
     if (t === 36) return { k: 'pleasure', label: 'Sailing' };
-    if (t === 37) return { k: 'pleasure', label: 'Pleasure craft' };
-    if (t >= 40 && t < 50) return { k: 'pass', label: 'High-speed craft' };
-    if (t === 51) return { k: 'gov', label: 'Search and rescue' };
-    if (t === 55) return { k: 'gov', label: 'Law enforcement' };
+    if (t === 37) return { k: 'pleasure', label: 'Pleasure Craft' };
+    if (t >= 40 && t < 50) return { k: 'pass', label: 'High-speed Craft' };
+    if (t === 51) return { k: 'gov', label: 'Search and Rescue' };
+    if (t === 55) return { k: 'gov', label: 'Law Enforcement' };
     if (t === 50) return { k: 'gov', label: 'Pilot' };
-    if (t >= 50 && t < 60) return { k: 'other', label: 'Special craft' };
+    if (t >= 50 && t < 60) return { k: 'other', label: 'Special Craft' };
     if (t >= 60 && t < 70) return { k: 'pass', label: 'Passenger' };
     if (t >= 70 && t < 80) return { k: 'cargo', label: 'Cargo' };
     if (t >= 80 && t < 90) return { k: 'tanker', label: 'Tanker' };
@@ -61,7 +61,7 @@
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m === 1 ? '1 min ago' : `${m} min ago`; };
   function popupHtml(s) {
     const kd = kind(s.type);
-    const spd = s.sog != null ? `${s.sog.toFixed(1)} knots (${Math.round(s.sog * 1.15078)} mph)` : 'not reported';
+    const spd = s.sog != null ? `${s.sog.toFixed(1)} knots (${window.MT_UNITS.speed(s.sog * 1.15078)} ${window.MT_UNITS.su})` : 'not reported';
     const course = s.hdg != null ? `${Math.round(s.hdg)}\u00b0` : s.cog != null ? `${Math.round(s.cog)}\u00b0` : null;
     return `<div class="pop"><b>${esc(s.name || 'MMSI ' + s.mmsi)}</b><p>${esc(kd.label)}${s.name ? ' \u00b7 MMSI ' + s.mmsi : ''}${s.call ? ' \u00b7 ' + esc(s.call) : ''}</p>
       <p>Speed: ${spd}${course ? `<br>Heading: ${course}` : ''}${s.nav != null && NAV[s.nav] ? `<br>${NAV[s.nav]}` : ''}${s.dest ? `<br>Destination: ${esc(s.dest)}` : ''}<br>Heard ${ago(s.t)}</p>
@@ -189,11 +189,11 @@
   async function tokenDialog() {
     if (typeof openDialog !== 'function') return;
     const has = !!store.get(TOKEN_KEY);
-    const r = await openDialog(`<h2>Live ships</h2>
+    const r = await openDialog(`<h2>Live Ships</h2>
       <p>Ships come from <b>Open Waters AIS</b>, free for personal, non-commercial use. It works without a token. A free personal token gives a bigger area and more updates.</p>
-      <label for="owTok">Personal token (optional)</label><input id="owTok" type="password" autocomplete="off" spellcheck="false" placeholder="${has ? 'Saved on this phone' : 'Paste your token'}">
+      <label for="owTok">Personal Token (Optional)</label><input id="owTok" type="password" autocomplete="off" spellcheck="false" placeholder="${has ? 'Saved on this phone' : 'Paste your token'}">
       <p class="n">The token stays in this browser only and is sent only to Open Waters when ships are on. Coverage depends on who is listening near you, so some boats won\u2019t show. Not for navigation.</p>
-      <div class="row">${has ? '<button value="clear">Remove token</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
+      <div class="row">${has ? '<button value="clear">Remove Token</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('owTok'); i && i.focus(); });
     if (r === 'clear') { store.set(TOKEN_KEY, ''); try { localStorage.removeItem(TOKEN_KEY); } catch { } toast('Token removed', 2000); }
     else if (r === 'ok') {
@@ -205,11 +205,11 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'shipsBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#00838f" d="M4 15h16l-2.5 5h-11zM7 14V8h4V4h2v4h4v6z"/></svg></span><span class="shl">Live ships</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#00838f" d="M4 15h16l-2.5 5h-11zM7 14V8h4V4h2v4h4v6z"/></svg></span><span class="shl">Live Ships</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!sh.on, true); });
   const set = document.createElement('button');
   set.type = 'button'; set.id = 'shipsSetBtn'; set.className = 'shset';
-  set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Ships token (optional)</span>';
+  set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Ships Token (Optional)</span>';
   set.addEventListener('click', e => { e.stopPropagation(); tokenDialog(); });
   function updBtn(note) {
     btn.setAttribute('aria-pressed', sh.on); set.hidden = !sh.on;

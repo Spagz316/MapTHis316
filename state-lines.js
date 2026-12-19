@@ -12,6 +12,7 @@
   const { map } = app;
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
+  const U = window.MT_UNITS;   // Units in the three dots menu: the tables show miles or km; the log and the CSV stay in miles (IFTA)
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const MI = 1609.344;
   const ALERT_KEY = 'myMapStateAlert', LOG_KEY = 'myMapIfta';
@@ -144,11 +145,12 @@
     log.trip = log.running ? { start: Date.now(), miles: {} } : null; saveLog();
   }
   const mi = m => (m / MI).toFixed(1);
+  const shown = m => U.distN(m).toFixed(1);
   const total = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
   const table = (o, cap) => {
     const rows = Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
-    if (!rows.length) return '<p class="hint">No miles yet.</p>';
-    return `<table class="ifta"><caption>${esc(cap)}</caption><tr><th>State</th><th>Miles</th></tr>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${mi(v)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${mi(total(o))}</td></tr></table>`;
+    if (!rows.length) return `<p class="hint">No ${U.duWord} yet.</p>`;
+    return `<table class="ifta"><caption>${esc(cap)}</caption><tr><th>State</th><th>${U.metric() ? 'Kilometres' : 'Miles'}</th></tr>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${shown(v)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${shown(total(o))}</td></tr></table>`;
   };
   function csv() {
     const out = ['Period,State,Miles'];
@@ -182,12 +184,12 @@
     for (;;) {
       dlgOpen = true;
       const others = Object.keys(log.quarters).filter(k => k !== qOf(Date.now())).sort().reverse();
-      const r = await openDialog(`<h2>State miles</h2><p>${log.running ? '<b>Counting now.</b> Keep this page open while you drive.' : 'Paused. Tap Start when you set off.'}</p>
+      const r = await openDialog(`<h2>State Miles</h2><p>${log.running ? '<b>Counting now.</b> Keep this page open while you drive.' : 'Paused. Tap Start when you set off.'}</p>
         <div id="iftaLive">${body()}</div>
-        ${others.length ? `<details><summary>Earlier quarters</summary>${others.map(k => table(log.quarters[k], k)).join('')}</details>` : ''}
-        <p class="hint">GPS estimates, so check them against your odometer. They stay on this phone and aren\u2019t sent anywhere. You still file IFTA yourself. Canadian provinces aren\u2019t outlined, so miles there show as Unknown.</p>
+        ${others.length ? `<details><summary>Earlier Quarters</summary>${others.map(k => table(log.quarters[k], k)).join('')}</details>` : ''}
+        <p class="hint">GPS estimates, so check them against your odometer. They stay on this phone and aren\u2019t sent anywhere. You still file IFTA yourself. Canadian provinces aren\u2019t outlined, so ${U.duWord} there show as Unknown.${U.metric() ? ' Export CSV stays in miles, for IFTA.' : ''}</p>
         <div class="row">${log.running ? '<button value="stop">Pause</button>' : '<button value="start" class="go">Start</button>'}<button value="csv">Export CSV</button></div>
-        <div class="row"><button value="trip">End trip</button><button value="clear" class="bad">Clear all</button><button value="close">Done</button></div>`);
+        <div class="row"><button value="trip">End Trip</button><button value="clear" class="bad">Clear All</button><button value="close">Done</button></div>`);
       dlgOpen = false;
       if (r === 'start') start();
       else if (r === 'stop') stop();
@@ -204,7 +206,7 @@
   // ---------- buttons ----------
   const alertBtn = document.createElement('button');
   alertBtn.type = 'button'; alertBtn.id = 'stateAlertBtn'; alertBtn.setAttribute('aria-pressed', 'false');
-  alertBtn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M12 3v18" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/><path d="M4 9l4 3-4 3M20 9l-4 3 4 3" stroke="#e65100" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>State line alert';
+  alertBtn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M12 3v18" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/><path d="M4 9l4 3-4 3M20 9l-4 3 4 3" stroke="#e65100" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>State Line Alert';
   alertBtn.addEventListener('click', e => { e.stopPropagation(); setAlert(!al.on, true); });
   function placeAlertBtn() {
     const menu = document.querySelector('.layers .lmenu'); if (!menu) return;
@@ -218,7 +220,7 @@
   }
   const logBtn = document.createElement('button');
   logBtn.type = 'button'; logBtn.id = 'ttMiles';
-  logBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#e65100" stroke-width="1.8"/></svg><span>State miles</span>';
+  logBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#e65100" stroke-width="1.8"/></svg><span>State Miles</span>';
   logBtn.addEventListener('click', openLog);
   function updBtn() {
     const panel = document.getElementById('trkTools');
@@ -228,7 +230,10 @@
     logBtn.setAttribute('aria-pressed', log.running);
   }
   let lastMap = null;
-  setInterval(() => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; updBtn(); watchIfAllowed(); } }, 1000);
+  // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off
+  const mapCheck = () => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; updBtn(); watchIfAllowed(); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mapCheck, 0));
+  setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
 
   const css = document.createElement('style');
   css.textContent = `

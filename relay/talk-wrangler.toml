@@ -1,0 +1,13 @@
+# MapTHis316 Walkie-Talkie relay. Deploy from the relay folder with:  npx wrangler deploy -c talk-wrangler.toml
+name = "mapthis316-talk"
+main = "talk-worker.js"
+compatibility_date = "2025-04-01"
+
+# one Durable Object per channel; SQLite-backed Durable Objects work on Cloudflare's free Workers plan
+[[durable_objects.bindings]]
+name = "TALK"
+class_name = "TalkChannel"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TalkChannel"]

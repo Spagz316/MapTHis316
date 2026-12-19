@@ -1,5 +1,5 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
-const SHELL = 'mapthis316-shell-v32', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v62', TILES = 'mapthis316-tiles';
 const LIBS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
@@ -12,7 +12,7 @@ const TILE_HOSTS = /(^|\.)(tile\.openstreetmap\.org|tile\.opentopomap\.org)$/;
 const tileKey = url => url.replace(/\/\/[a-c]\./, '//');
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', './index.html', './bridges.js', './view-tools.js', './coords.js', './drive-aids.js', './fuel.js', './trucking-tools.js', './state-lines.js', './trip-log.js', './pin-groups.js', './stop-cards.js', './trip-planning.js', './places.js', './headsup.js', './planes.js', './ships.js', './backup.js', './crumbs.js', './saver.js', './clean-screen.js', './follow-me.js', './menu-groups.js', './grid.js', './land-nav.js', './elevation.js', './hospitals.js', './mile-markers.js', './zoom-buttons.js', './live-timer.js', './us-states.json', './at-trail.json', ...LIBS]).catch(() => { })).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then(c => c.addAll(['./', './index.html', './bridges.js', './view-tools.js', './coords.js', './drive-aids.js', './fuel.js', './trucking-tools.js', './state-lines.js', './trip-log.js', './pin-groups.js', './icons.js', './stop-cards.js', './trip-planning.js', './places.js', './headsup.js', './planes.js', './ships.js', './backup.js', './crumbs.js', './saver.js', './clean-screen.js', './follow-me.js', './menu-groups.js', './trk-photo.js', './img/truck-trk.webp', './menu-fit.js', './per-map.js', './fonts/fredoka-600.woff2', './activities.js', './measure.js', './heatmap.js', './grid.js', './land-nav.js', './elevation.js', './hillshade.js', './hospitals.js', './mile-markers.js', './zoom-buttons.js', './live-timer.js', './dir-tidy.js', './dir-sheet.js', './explored.js', './units.js', './tz/us-zones.json', './nav.js', './live-wx.js', './route-menu.js', './waypoints.js', './talk.js', './stores.js', './help.js', './us-states.json', './at-trail.json', ...LIBS]).catch(() => { })).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('mapthis316-shell-') && k !== SHELL).map(k => caches.delete(k))))
@@ -24,12 +24,13 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   // the page itself: newest copy when online, kept copy when not
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(SHELL).then(c => c.put('./index.html', copy)); return r; })
+    // cache: 'no-cache' asks GitHub Pages whether the page changed, so a new version shows right away, not up to 10 minutes later
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(r => { if (!r.ok) return fetch(req); const copy = r.clone(); caches.open(SHELL).then(c => c.put('./index.html', copy)); return r; })
       .catch(() => caches.match('./index.html').then(r => r || caches.match('./'))));
     return;
   }
   // add-on files (Low Clearance Bridges US; compass, 2D/3D view and high-visibility colours; live coordinates): newest copy when online, kept copy when not
-  if (url.origin === location.origin && /\/(bridges\.js|view-tools\.js|coords\.js|drive-aids\.js|fuel\.js|trucking-tools\.js|state-lines\.js|trip-log\.js|pin-groups\.js|stop-cards\.js|trip-planning\.js|places\.js|headsup\.js|planes\.js|ships\.js|backup\.js|crumbs\.js|saver\.js|clean-screen\.js|follow-me\.js|menu-groups\.js|grid\.js|land-nav\.js|elevation\.js|hospitals\.js|mile-markers\.js|zoom-buttons\.js|live-timer\.js|mm\/(?:index|[A-Z]{2})\.json|us-states\.json|at-trail\.json|low-clearance-bridges\.json)$/.test(url.pathname)) {
+  if (url.origin === location.origin && /\/(bridges\.js|view-tools\.js|coords\.js|drive-aids\.js|fuel\.js|trucking-tools\.js|state-lines\.js|trip-log\.js|pin-groups\.js|icons\.js|stop-cards\.js|trip-planning\.js|places\.js|headsup\.js|planes\.js|ships\.js|backup\.js|crumbs\.js|saver\.js|clean-screen\.js|follow-me\.js|menu-groups\.js|trk-photo\.js|img\/truck-trk\.webp|menu-fit\.js|per-map\.js|fonts\/fredoka-600\.woff2|activities\.js|measure\.js|heatmap\.js|grid\.js|land-nav\.js|live-wx\.js|route-menu\.js|waypoints\.js|elevation\.js|hillshade\.js|hospitals\.js|mile-markers\.js|zoom-buttons\.js|live-timer\.js|dir-tidy\.js|dir-sheet\.js|explored\.js|units\.js|tz\/us-zones\.json|nav\.js|talk\.js|stores\.js|stores\/[a-z]+\.json|help\.js|mm\/(?:index|[A-Z]{2})\.json|us-states\.json|at-trail\.json|low-clearance-bridges\.json|trk\/ne\.json)$/.test(url.pathname)) {
     // cache: 'no-cache' asks GitHub Pages whether the file changed, so a new version shows on the next open instead of up to 10 minutes later
     e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); } return r; })
       .catch(() => caches.match(req).then(r => r || Response.error())));
@@ -47,4 +48,15 @@ self.addEventListener('fetch', e => {
   if (TILE_HOSTS.test(url.hostname)) {
     e.respondWith(caches.open(TILES).then(c => c.match(tileKey(req.url))).then(hit => hit || fetch(req)));
   }
+});
+// Walkie-Talkie: tapping an "Incoming" notification brings the map back and opens Here Now
+self.addEventListener('notificationclick', e => {
+  const d = e.notification && e.notification.data;
+  if (!d || d.mt316 !== 'talk-here') return;
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const c = list.find(x => 'focus' in x);
+    if (c) { c.postMessage({ mt316: 'talk-here' }); return c.focus(); }
+    return self.clients.openWindow ? self.clients.openWindow('./') : null;
+  }));
 });

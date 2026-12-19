@@ -103,7 +103,7 @@
   }
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'saverBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="7" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="19.5" y="10" width="2" height="4" rx="1" fill="currentColor"/><path d="M11.5 8.5 8.5 12.5h3l-1 3 3-4h-3z" fill="#2e7d32"/></svg></span><span class="svl">Battery saver</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><rect x="3" y="7" width="16" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="19.5" y="10" width="2" height="4" rx="1" fill="currentColor"/><path d="M11.5 8.5 8.5 12.5h3l-1 3 3-4h-3z" fill="#2e7d32"/></svg></span><span class="svl">Battery Saver</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!sv.on, true); });
   function updBtn() {
     btn.setAttribute('aria-pressed', sv.on);

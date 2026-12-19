@@ -16,6 +16,10 @@
     { max: Infinity, color: '#ffc400', label: '14\u2032 6\u2033 and up' }
   ];
   const UNKNOWN = '#757575';
+  const U = window.MT_UNITS;   // Units in the three dots menu: feet and inches, or metres first
+  const mOf = inches => `${(inches * 0.0254).toFixed(2)} m`;
+  const METRIC_BANDS = ['Under ' + mOf(162), mOf(162) + ' to ' + mOf(173), mOf(174) + ' and up'];
+  const bandLabel = (b, k) => U.metric() ? METRIC_BANDS[k] : b.label;
 
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
@@ -44,8 +48,8 @@
   function popup(row, mk) {
     const [lat, lng, inches, name, state, where] = row;
     const el = document.createElement('div'); el.className = 'pop lcb-pop';
-    const clr = inches == null ? 'Clearance not listed' : `Clearance ${ftIn(inches)} (${(inches * 0.0254).toFixed(2)} m)`;
-    const warn = inches != null && inches < TRAILER ? '<p class="lcb-warn">Lower than a standard 13\u2032 6\u2033 trailer</p>' : '';
+    const clr = inches == null ? 'Clearance not listed' : U.metric() ? `Clearance ${mOf(inches)} (${ftIn(inches)})` : `Clearance ${ftIn(inches)} (${mOf(inches)})`;
+    const warn = inches != null && inches < TRAILER ? `<p class="lcb-warn">Lower than a standard ${U.metric() ? mOf(TRAILER) + ' (13\u2032 6\u2033)' : '13\u2032 6\u2033'} trailer</p>` : '';
     el.innerHTML = `<b>${esc(name || 'Low clearance bridge')}</b>`
       + `<p class="lcb-clr" style="border-left-color:${colorOf(inches)}">${esc(clr)}</p>${warn}`
       + (where ? `<p>${esc(where)}</p>` : '') + (state ? `<p>${esc(state)}</p>` : '')
@@ -89,9 +93,10 @@
   btn.innerHTML = `<span class="aa" aria-hidden="true"><svg viewBox="0 0 22 20" width="22" height="20"><path d="M11 1.5 21 18.5H1Z" fill="#d50000" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 7v5.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/><circle cx="11" cy="15.4" r="1.3"/></svg></span>${LABEL}`;
   const legend = document.createElement('div');
   legend.className = 'legend lcb-legend'; legend.hidden = true;
-  legend.innerHTML = BANDS.concat([{ color: UNKNOWN, label: 'Clearance not listed' }]).map(b =>
-    `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M17 0.5 22.5 9.5H11.5Z" fill="${b.color}" stroke="#fff" stroke-width="1"/></svg>${b.label}</div>`).join('')
-    + '<p>Tap a triangle for the clearance. Low clearance data has gaps, so posted signs always win.</p>';
+  const paintLegend = () => { legend.innerHTML = BANDS.concat([{ color: UNKNOWN, label: 'Clearance Not Listed' }]).map((b, k) =>
+    `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M17 0.5 22.5 9.5H11.5Z" fill="${b.color}" stroke="#fff" stroke-width="1"/></svg>${k < BANDS.length ? bandLabel(b, k) : b.label}</div>`).join('')
+    + '<p>Tap a triangle for the clearance. Low clearance data has gaps, so posted signs always win.</p>'; };
+  paintLegend(); U.on(paintLegend);
   function placeSwitch() {
     const menu = document.querySelector('.layers .lmenu');
     if (!menu) return false;
@@ -127,6 +132,13 @@
 .layers .lmenu .lcb-legend svg{width:34px;height:10px}`;
   document.head.appendChild(css);
 
-  if (placeSwitch()) { if (store.get(KEY) === '1') setOn(true); }
+  // MJ (Dec 18): on the New England Trucking Map only; the switch is remembered for that map
+  const onTrk = () => (app.curMap || 'main') === 'trk';
+  function scope() {
+    if (onTrk()) { if (store.get(KEY) === '1' && !s.on) setOn(true); }
+    else if (s.on) { s.on = false; btn.setAttribute('aria-pressed', 'false'); legend.hidden = true; if (s.group) map.removeLayer(s.group); }
+  }
+  document.addEventListener('mapthis316:map', scope);
+  if (placeSwitch()) scope();
   app.bridges = { label: LABEL, load: loadRows, setOn, isOn: () => s.on };
 })();
