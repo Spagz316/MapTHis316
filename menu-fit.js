@@ -1,0 +1,158 @@
+// MapTHis316 add-on: every menu fits on the screen you can see, and the More menu folds into sections.
+// MJ (Dec 19): "Anytime I open tools or any menu or layer, the options are visible but hidden behind the bottom menu."
+// "everything needs to be foldable collapsible, etc. Every menu."
+// 1. The page is sized to the part of the screen you can actually see, so a phone's or browser's own bar at the bottom
+//    never covers the map's menus. Every menu scrolls inside itself when it is taller than the space it has.
+// 2. The More menu (Tools > More) is grouped into sections A to Z, folded by default; tap a heading to open it.
+//    The open section is remembered. Labels are in Title Case (MJ's rule) and A to Z (MJ's rule).
+(() => {
+  const app = window.mapthis316 || {};
+  const root = document.documentElement;
+
+  // ---------- 1. size the page to the visible screen ----------
+  const probe = document.createElement('div');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100vh;visibility:hidden;pointer-events:none;';
+  probe.style.height = '100svh';   // the screen with the browser's bars showing (older browsers keep 100vh)
+  root.appendChild(probe);
+  let lastH = 0;
+  function visibleHeight() {
+    let h = innerHeight;
+    const s = probe.getBoundingClientRect().height; if (s > 200) h = Math.min(h, s);
+    const vv = window.visualViewport;
+    if (vv) {
+      const seen = vv.height + vv.offsetTop;
+      // a bar covering the bottom is a small gap; a big gap is the keyboard, and the map shouldn't jump for that
+      if (seen > 200 && innerHeight - seen < 140) h = Math.min(h, seen);
+    }
+    return Math.round(h);
+  }
+  function fit() {
+    const h = visibleHeight(); if (!h || h === lastH) return;
+    lastH = h; root.style.setProperty('--vbot', h + 'px'); root.classList.add('mf-fit');
+    const m = app.map || (window.mapthis316 && window.mapthis316.map); if (m && m.invalidateSize) m.invalidateSize({ pan: false });
+    fitOpen();
+  }
+  addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
+  if (window.visualViewport) visualViewport.addEventListener('resize', fit);
+  setInterval(fit, 1500);
+
+  // ---------- 2. menus never run past the bottom ----------
+  const css = document.createElement('style');
+  css.textContent = `
+  html.mf-fit body { position:relative; height:var(--vbot, 100%); }
+  .pop-up { max-height:calc(100% - 162px - env(safe-area-inset-top)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+  dialog { max-height:calc(var(--vbot, 100vh) - 24px); overflow-y:auto; overscroll-behavior:contain; }
+  .dock { max-height:calc(100% - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important; }
+  .layers .lmenu { scroll-padding-bottom:12px; }
+  .layers .lmenu .lg-h { white-space:normal; }
+  .layers .lmenu .lg-h .lg-t { min-width:0; overflow-wrap:anywhere; line-height:1.2; }
+  .layers .lmenu .lg-h .lg-n { flex:none; margin-left:6px; }
+  #menu { min-width:230px; max-width:calc(100vw - 92px); }
+  #menu .mf-g { display:flex; flex-direction:column; }
+  #menu .mf-g[hidden] { display:none; }
+  #menu .mf-h { font-weight:700; justify-content:flex-start; }
+  #menu .mf-h .mf-t { flex:1; }
+  #menu .mf-h .mf-c { width:16px; height:16px; flex:none; transition:transform .15s; color:var(--muted); }
+  #menu .mf-h[aria-expanded="true"] .mf-c { transform:rotate(180deg); }
+  #menu .mf-h .mf-i { width:20px; height:20px; flex:none; }
+  #menu .mf-b { display:flex; flex-direction:column; padding-left:8px; }
+  #menu .mf-b[hidden] { display:none; }
+  #menu .mf-g + .mf-g { border-top:1px solid var(--line, #dadce0); }
+  #menu .mh { max-width:46%; }`;
+  document.head.appendChild(css);
+
+  // the layers menu works out its own height from the screen; give it the visible screen, not the whole page
+  function fitOpen() {
+    const lm = document.querySelector('.layers .lmenu');
+    if (lm && !lm.hidden) {
+      const sc = document.body.classList.contains('bigmap') ? 1.2 : 1;
+      // start below the search bar and any note under it, so the top of the menu isn't covered either
+      let need = 0;
+      ['.top', '#note'].forEach(q => { const e = document.querySelector(q); if (e && !e.hidden && getComputedStyle(e).display !== 'none') { const r = e.getBoundingClientRect(); if (r.height) need = Math.max(need, r.bottom + 6); } });
+      const host = lm.parentElement.getBoundingClientRect().top;
+      const off = Math.max(0, Math.round((need - host) / sc));
+      if (lm.style.top !== off + 'px') lm.style.top = off + 'px';
+      const top = lm.getBoundingClientRect().top;
+      lm.style.maxHeight = Math.max(150, (visibleHeight() - 12 - top) / sc) + 'px';
+    }
+  }
+  const lmBtn = document.querySelector('.layers > button');
+  if (lmBtn) lmBtn.addEventListener('click', () => setTimeout(fitOpen, 0));
+  const lm0 = document.querySelector('.layers .lmenu');
+  if (lm0) new MutationObserver(() => setTimeout(fitOpen, 0)).observe(lm0, { attributes: true, attributeFilter: ['hidden'] });
+
+  // ---------- 3. the More menu in foldable sections ----------
+  const menu = document.getElementById('menu');
+  if (!menu) { fit(); return; }
+  const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to']);
+  const title = t => t.replace(/[A-Za-z][A-Za-z']*/g, (w, i) => (i > 0 && SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1));
+  const ICON = {
+    files: '<path d="M5 4h9l5 5v11H5Z" fill="#5f6368"/><path d="M14 4v5h5" fill="#9aa0a6"/>',
+    maps: '<path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" fill="#1a73e8"/><path d="M9 4v13.5m6-11V20" stroke="#fff" stroke-width="1.4"/>',
+    places: '<path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" fill="#d93025"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>',
+    settings: '<circle cx="12" cy="12" r="8" fill="#455a64"/><circle cx="12" cy="12" r="3" fill="#fff"/>',
+    share: '<circle cx="18" cy="5" r="3" fill="#00897b"/><circle cx="6" cy="12" r="3" fill="#00897b"/><circle cx="18" cy="19" r="3" fill="#00897b"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="#00897b" stroke-width="2"/>',
+    truck: '<path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#e65100"/><circle cx="6" cy="17" r="2" fill="#263238"/><circle cx="17" cy="17" r="2" fill="#263238"/>',
+    more: '<circle cx="6" cy="12" r="2" fill="#5f6368"/><circle cx="12" cy="12" r="2" fill="#5f6368"/><circle cx="18" cy="12" r="2" fill="#5f6368"/>' };
+  // where each item goes; anything an add-on adds later that isn't listed lands in More
+  const GROUPS = [
+    { id: 'files', name: 'Files & Backup', ids: ['import', 'export', 'backupBtn', 'restoreBtn', 'clear', 'exportBtn', 'importBtn'] },
+    { id: 'maps', name: 'Maps', ids: ['mapsBtn', 'offlineBtn'] },
+    { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn'] },
+    { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn'] },
+    { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
+    { id: 'truck', name: 'Trucking', ids: ['hosBtn'] },
+    { id: 'more', name: 'More', ids: [] }];
+  const home = new Map(); GROUPS.forEach(g => g.ids.forEach(id => home.set(id, g.id)));
+  const KEY = 'myMapMoreOpen';
+  let open = ''; try { open = localStorage.getItem(KEY) || ''; } catch { }
+  const box = {};
+  const chev = '<svg class="mf-c" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
+    const w = document.createElement('div'); w.className = 'mf-g'; w.dataset.g = g.id;
+    w.innerHTML = `<button type="button" class="mf-h" aria-expanded="false"><svg class="mf-i" viewBox="0 0 24 24" aria-hidden="true">${ICON[g.id]}</svg><span class="mf-t"></span>${chev}</button><div class="mf-b" hidden></div>`;
+    w.querySelector('.mf-t').textContent = g.name;
+    w.querySelector('.mf-h').addEventListener('click', e => { e.stopPropagation(); open = open === g.id ? '' : g.id; try { localStorage.setItem(KEY, open); } catch { } paint(); });
+    box[g.id] = { w, body: w.querySelector('.mf-b'), head: w.querySelector('.mf-h') };
+  });
+  const isItem = el => (el.tagName === 'BUTTON' || el.tagName === 'LABEL') && !el.classList.contains('mf-h');
+  const nameOf = el => [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+  function titleItem(el) {
+    const n = [...el.childNodes].find(x => x.nodeType === 3 && x.textContent.trim());
+    if (n) { const t = title(n.textContent); if (t !== n.textContent) n.textContent = t; }
+  }
+  let busy = false;
+  function sweep() {
+    busy = true;
+    [...menu.children].forEach(el => {
+      if (el.classList.contains('mf-g')) return;
+      if (!isItem(el)) { if (el.tagName === 'INPUT') return; return; }
+      const g = home.get(el.id) || (el.querySelector('input[type=file]#import') ? 'files' : 'more');
+      titleItem(el); box[g].body.appendChild(el);
+    });
+    // each section A to Z
+    Object.values(box).forEach(b => [...b.body.children].filter(isItem).sort((x, y) => nameOf(x).localeCompare(nameOf(y))).forEach(el => b.body.appendChild(el)));
+    Object.values(box).forEach(b => { if (b.w.parentNode !== menu) menu.appendChild(b.w); });
+    // keep the sections in order at the end of the menu
+    [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => menu.appendChild(box[g.id].w));
+    paint(); busy = false;
+  }
+  function paint() {
+    Object.entries(box).forEach(([id, b]) => {
+      const any = [...b.body.children].some(el => isItem(el) && !el.hidden);
+      if (b.w.hidden !== !any) b.w.hidden = !any;
+      const on = any && open === id;
+      if (b.head.getAttribute('aria-expanded') !== String(on)) b.head.setAttribute('aria-expanded', String(on));
+      if (b.body.hidden !== !on) b.body.hidden = !on;
+    });
+  }
+  new MutationObserver(ms => {
+    if (busy) return;
+    if (ms.some(m => m.type === 'childList' && m.target === menu && [...m.addedNodes].some(n => n.nodeType === 1 && isItem(n)))) sweep();
+    else if (ms.some(m => m.type === 'attributes' && !m.target.classList.contains('mf-g') && !m.target.classList.contains('mf-b'))) paint();
+  }).observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  sweep();
+  fit();
+  if (window.mapthis316) window.mapthis316.menuFit = { fit, visibleHeight, sweep, paint };
+})();

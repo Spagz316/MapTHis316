@@ -1,5 +1,6 @@
 // MapTHis316 add-on: sorts the layers menu (the stacked-squares button) into short groups that open one at a time.
-// - Street, Satellite, Satellite + labels and Terrain stay at the top, always in view.
+// - Map Style (Satellite, Satellite + Labels, Street, Terrain) is the first section, folded like the rest (MJ Dec 19:
+//   "everything needs to be foldable collapsible"); its heading shows the style in use.
 // - Every other switch goes into a group with a heading. Tap a heading to open it; the one you opened last stays open
 //   next time (myMapMenuGroup). A heading shows how many of its switches are on, so nothing is lost when it's closed.
 // - Switches that add-ons put in later land in their group too; anything new and unknown goes under "More".
@@ -12,6 +13,7 @@
   const KEY = 'myMapMenuGroup';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const GROUPS = [
+    { id: 'style', name: 'Map Style', ids: [] },
     { id: 'screen', name: 'Screen & Battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'zoomBtnsBtn', 'screenOnBtn', 'bgTrackBtn'] },
     { id: 'trip', name: 'Trip Planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn'] },
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'camerasBtn'] },
@@ -28,6 +30,7 @@
     { id: 'more', name: 'More', ids: [] }];
   // a small picture for each section heading
   const SICON = {
+    style: '<rect x="3" y="3" width="8" height="8" rx="2" fill="#43a047"/><rect x="13" y="3" width="8" height="8" rx="2" fill="#1e88e5"/><rect x="3" y="13" width="8" height="8" rx="2" fill="#fdd835"/><rect x="13" y="13" width="8" height="8" rx="2" fill="#8d6e63"/>',
     drive: '<path d="M5 17h14l-1.6-6.2A2 2 0 0 0 15.5 9h-7a2 2 0 0 0-1.9 1.8Z" fill="#1a73e8"/><circle cx="8" cy="17.5" r="2" fill="#263238"/><circle cx="16" cy="17.5" r="2" fill="#263238"/>',
     landnav: '<path d="M3 19 9 8l4 6 3-4 5 9Z" fill="#2e7d32"/><circle cx="17" cy="6" r="2" fill="#f9a825"/>',
     live: '<path d="M2 13l8-2 4-7h2l-2 7 6 1v2l-6 1 2 7h-2l-4-7-8-2Z" fill="#455a64"/>',
@@ -54,7 +57,7 @@
   const box = {};
   let open = ls.get(KEY) || '';
 
-  [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
+  [...GROUPS].sort((a, b) => a.id === 'style' ? -1 : b.id === 'style' ? 1 : a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
     const w = document.createElement('div'); w.className = 'lgrp'; w.dataset.g = g.id;
     w.innerHTML = `<button type="button" class="lg-h" aria-expanded="false"><svg class="lg-i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"></svg><span class="lg-t"></span><span class="lg-n" hidden></span><svg class="lg-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="lg-b" hidden></div>`;
     w.querySelector('.lg-t').textContent = g.name;
@@ -74,8 +77,8 @@
   }
   function place(el) {
     if (!el || el.parentNode !== menu || el.classList.contains('lgrp') || el === legend) return;
-    if (el.tagName === 'HR' || (el.tagName === 'BUTTON' && el.dataset.base)) return;   // map styles stay on top
-    let h = home.get(el.id), target, r;
+    if (el.tagName === 'HR') { if (!el.hidden) el.hidden = true; return; }   // the line under the map styles isn't needed now they have a section
+    let h = el.tagName === 'BUTTON' && el.dataset.base ? { g: GROUPS[0] } : home.get(el.id), target, r;
     if (!h && el.tagName !== 'BUTTON') {
       // a key or note that belongs to the switch just above it
       const prev = el._lgPrev || el.previousElementSibling, ph = prev && (prev.dataset.lgr != null || home.get(prev.id)) ? prev : null;
@@ -98,9 +101,10 @@
     GROUPS.forEach(g => {
       const b = box[g.id], items = [...b.body.children].filter(c => !c.hidden);
       setHidden(b.w, !items.length || (g.only && g.only !== ((window.mapthis316 && window.mapthis316.curMap) || 'main')));
-      const n = b.body.querySelectorAll('button[aria-pressed="true"]:not([hidden])').length;
-      const ne = b.head.querySelector('.lg-n'), t = n ? `${n} on` : '';
-      setHidden(ne, !n); if (ne.textContent !== t) ne.textContent = t;
+      const n = g.id === 'style' ? 0 : b.body.querySelectorAll('button[aria-pressed="true"]:not([hidden])').length;
+      const cur = g.id === 'style' ? b.body.querySelector('[data-base][aria-checked="true"]') : null;
+      const ne = b.head.querySelector('.lg-n'), t = cur ? label(cur).replace(/\b[a-z]/g, c => c.toUpperCase()) : n ? `${n} on` : '';
+      setHidden(ne, !t); if (ne.textContent !== t) ne.textContent = t;
       const isOpen = open === g.id && items.length > 0;
       setHidden(b.body, !isOpen); setAttr(b.head, 'aria-expanded', String(isOpen));
       if (b.w.classList.contains('open') !== isOpen) b.w.classList.toggle('open', isOpen);
@@ -118,7 +122,7 @@
       else if (m.type === 'attributes' && !m.target.classList.contains('lgrp') && !m.target.classList.contains('lg-b') && !m.target.classList.contains('lg-n') && !m.target.classList.contains('lg-h')) look = true;
     });
     if (move) sweep(); else if (look) paint();
-  }).observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'hidden'] });
+  }).observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-checked', 'hidden'] });
   sweep();
   // a switch that rewrites its own words later (Grid: lat-long, Fuel Range: 120 mi) stays in Title Case
   let tcQ = false;

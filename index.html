@@ -942,7 +942,7 @@ const LayerCtl = L.Control.extend({
     const fitMenu = () => {
       if (menu.hidden) return;
       const sc = document.body.classList.contains('bigmap') ? 1.2 : 1, top = menu.getBoundingClientRect().top, dk = document.querySelector('.dock');
-      const bottom = innerHeight - 12;   // the tools bar is down the left side, so the menu can use the full height
+      const mf = window.mapthis316 && window.mapthis316.menuFit, bottom = (mf ? mf.visibleHeight() : innerHeight) - 12;   // the part of the screen you can see (MJ Dec 19: no menu behind the bottom bar)
       menu.style.maxHeight = Math.max(150, (bottom - top) / sc) + 'px';
     };
     btn.onclick = () => { menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); fitMenu(); };
@@ -4083,5 +4083,6 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, dirRefit
 <script src="explored.js"></script>
 <script src="headsup.js"></script>
 <script src="menu-groups.js"></script>
+<script src="menu-fit.js"></script>
 </body>
 </html>
