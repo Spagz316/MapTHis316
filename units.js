@@ -136,12 +136,12 @@
     b.addEventListener('click', () => { menu.hidden = true; const mb = document.getElementById('moreBtn'); if (mb) mb.setAttribute('aria-expanded', 'false'); openUnits(); });
     place(menu, b);
   }
-  // A to Z among the menu's items (Clear map, the red one, stays at the bottom)
+  // A to Z among the menu's items (Clear map, the red one, stays at the bottom); with menu-fit.js the item lands in Settings
   const label = el => { const t = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(); return t || el.textContent.trim(); };
   function place(menu, b) {
     const items = [...menu.children].filter(el => el !== b && (el.tagName === 'BUTTON' || el.tagName === 'LABEL') && !el.hidden && el.id !== 'clear');
     const me = 'Units', after = items.find(el => label(el).localeCompare(me, undefined, { sensitivity: 'base' }) > 0);
-    const clear = menu.querySelector('#clear');
+    const clear = [...menu.children].find(el => el.id === 'clear');   // the More menu's sections (menu-fit.js) take it from here and sort it A to Z
     menu.insertBefore(b, after || clear || null);
   }
   function pair(name, kind, opts) {
