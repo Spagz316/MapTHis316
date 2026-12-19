@@ -26,7 +26,7 @@
     { id: 'stores', name: 'Stores', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
     { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'hospBtn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn'] },
     { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
-    { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
+    { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'talkRelayBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
     { id: 'more', name: 'More', ids: [] }];
   // a small picture for each section heading
   const SICON = {
@@ -92,7 +92,7 @@
       if (ph && ph.parentNode === menu) place(ph);
       const host = ph && ph.closest('.lg-b');
       target = host ? host : box.more.body; r = (ph ? rank(ph) : '\uffff') + '\u0001';
-    } else { titleLabel(el); target = h ? box[h.g.id].body : box.more.body; r = label(el); }
+    } else { titleLabel(el); target = h ? box[h.g.id].body : box.more.body; r = el.dataset.lgPin || label(el); }   // lgPin: a row that sits paired under another
     el.dataset.lgr = r;
     const after = [...target.children].find(c => rank(c) > r);
     target.insertBefore(el, after || null);

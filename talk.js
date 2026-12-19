@@ -641,6 +641,27 @@
     if (on && isTrk()) connect();
   }
   $('#tkRelaySave').addEventListener('click', saveRelay);
+  // the same address from the Layers menu, right under Planes Relay Address (MJ, Dec 19: easier to find than the panel)
+  const relayRow = document.createElement('button');
+  relayRow.type = 'button'; relayRow.id = 'talkRelayBtn'; relayRow.className = 'shset';
+  relayRow.dataset.lgPin = 'planes relay address\u0001';   // sits paired under the planes one, not at W
+  relayRow.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Walkie-Talkie Relay Address</span>';
+  relayRow.addEventListener('click', async e => {
+    e.stopPropagation(); if (!app.openDialog) return;
+    const cur = ls.get(K.relay) || '';
+    const r = await app.openDialog(`<h2>Walkie-Talkie Relay Address</h2>
+      <p>Paste the address of your Walkie-Talkie relay on Cloudflare, for example https://walkie.yourname.workers.dev</p>
+      <label for="tkRelay2">Relay Address</label><input id="tkRelay2" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://\u2026workers.dev" value="${esc(cur)}">
+      <p class="n">Saved on this phone only. Everyone you want to talk to puts the same address in their map.</p>
+      <div class="row">${cur ? '<button value="clear">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
+      () => { const i = document.getElementById('tkRelay2'); i && i.focus(); });
+    if (r === 'clear') { $('#tkRelay').value = ''; saveRelay(); return; }
+    if (r !== 'ok') return;
+    const raw = ((document.getElementById('tkRelay2') || {}).value || '').trim();
+    if (!raw) { $('#tkRelay').value = ''; saveRelay(); return; }
+    $('#tkRelay').value = raw; saveRelay();
+  });
+  { const lm = document.querySelector('.layers .lmenu'); if (lm) { const p = lm.querySelector('#planesSetBtn'); p ? p.after(relayRow) : lm.appendChild(relayRow); } }
   $('#tkRelay').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveRelay(); } });
   $('.tk-list').addEventListener('click', e => {
     const b = e.target.closest('button[data-a]'); if (!b) return;
