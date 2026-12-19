@@ -71,10 +71,11 @@
       pl.why = offline ? 'offline' : refused ? 'blocked' : 'down';
       if (pl.failed === 1) toast(app.inClaude ? 'Live planes work at your GitHub Pages address.'
         : offline ? 'Live planes need a signal. Trying again when you\u2019re back online.'
+        : viaRelay && refused ? 'Your planes relay turned the map away. Paste the newest relay code into Cloudflare and deploy it again.'
         : viaRelay ? 'Your planes relay isn\u2019t answering. Check its address under Planes relay address in the layers menu.'
         : refused ? 'The free plane feeds aren\u2019t letting this map read them, so no planes can show. Ships and the rest of the map still work.'
         : 'The free plane feeds aren\u2019t answering right now. Trying again every couple of minutes.', 6000);
-      updBtn(offline ? 'no signal' : viaRelay ? 'relay not answering' : refused ? 'feed blocked' : 'feed down'); return;
+      updBtn(offline ? 'no signal' : viaRelay && refused ? 'relay refused the map' : viaRelay ? 'relay not answering' : refused ? 'feed blocked' : 'feed down'); return;
     }
     pl.failed = 0; pl.last = Date.now();
     const seen = new Set();
