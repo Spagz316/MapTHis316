@@ -13,6 +13,13 @@
 // - Android app: the app itself routes sound to Bluetooth (AudioManager.setCommunicationDevice for Bluetooth SCO).
 //   That native part belongs on the android-app branch; this page calls window.mapthis316.talk.onBluetooth(event)
 //   when the Walkie-Talkie comes on, goes off, starts and stops talking, if the app has set it.
+// - Incoming alert (MJ: "make it an obnoxious one"): when someone starts talking after a quiet spell, a loud two-tone
+//   CB squawk plays first (made on the spot, no sound files), the phone buzzes and a small notice shows who it is.
+//   A quick back-and-forth only gets the short roger beep. Settings > Phone Notifications adds a notification while
+//   the map is open but out of sight.
+// - Android app: Settings > Stay On Air (app only) keeps listening with the screen off, through the app's own
+//   foreground service (the Walkie plugin, or window.mapthis316.talk.native if the app sets that). The website can't
+//   do that: out of sight, the page hangs up after 2 minutes.
 // Everything here follows MJ's rules: every part folds away, labels in Title Case, lists A to Z.
 (() => {
   const app = window.mapthis316;
@@ -26,10 +33,12 @@
     del: k => { try { localStorage.removeItem(k); } catch { } }
   };
   const K = { on: 'myMapTalkOn', call: 'myMapTalkCall', tag: 'myMapTalkTag', ch: 'myMapTalkCh', relay: 'myMapTalkRelay', mic: 'myMapTalkMic',
-    bt: 'myMapTalkBt', vol: 'myMapTalkVol', muteIn: 'myMapTalkMuteIn', muted: 'myMapTalkMuted', sec: 'myMapTalkSec' };
-  const cfg = { maxMs: 30000, jitter: 0.2, hiddenMs: 120000, frameMs: 100 };
+    bt: 'myMapTalkBt', vol: 'myMapTalkVol', muteIn: 'myMapTalkMuteIn', muted: 'myMapTalkMuted', sec: 'myMapTalkSec',
+    alert: 'myMapTalkAlert', alertVol: 'myMapTalkAlertVol', notify: 'myMapTalkNotify', air: 'myMapTalkAir' };
+  const cfg = { maxMs: 30000, jitter: 0.2, hiddenMs: 120000, frameMs: 100, alertGapMs: 10000, noticeMs: 4000 };
   const RATE = 8000, FRAME = RATE * cfg.frameMs / 1000;
   const isTrk = () => app.curMap === 'trk';
+  let api = null;   // window.mapthis316.talk, set at the end
 
   // ---------- who you are: a call sign and this phone's tag ----------
   const cleanCall = s => { const c = String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9 -]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim(); return c.length >= 2 ? c : ''; };
@@ -98,6 +107,62 @@
       g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.18, at + 0.005); g.gain.setValueAtTime(0.18, at + d - 0.01); g.gain.linearRampToValueAtTime(0, at + d);
       o.connect(g); g.connect(outGain); o.start(at); o.stop(at + d + 0.02); at += d;
     });
+  }
+  // ---------- incoming alert: a loud two-tone squawk, then the voice ----------
+  const alertOn = () => ls.get(K.alert) !== '0';
+  const alertVol = () => { const v = parseInt(ls.get(K.alertVol) == null ? '100' : ls.get(K.alertVol), 10); return isFinite(v) ? Math.max(0, Math.min(100, v)) : 100; };
+  const notifyOn = () => ls.get(K.notify) === '1';
+  const alerts = { squawks: 0, oscillators: 0, notices: 0, notifications: 0, vibrations: 0, skipped: 0, last: null };
+  const lastHeard = new Map();   // tag -> when that call sign last had the floor
+  // ~0.66 s of 880 / 1320 Hz swapping every 110 ms, square and sawtooth together: harsh on purpose, cuts through road
+  // noise. Its own level (Alert Volume), not tied to Incoming Volume. Answers when it ends (AudioContext time) or 0.
+  function squawk() {
+    const a = audio(); if (!a) return 0;
+    const v = alertVol() / 100; if (v <= 0) return 0;
+    const seg = 0.11, n = 6, t0 = a.currentTime + 0.02, end = t0 + seg * n, peak = 0.5 * Math.pow(v, 1.3);
+    const g = a.createGain(); g.connect(a.destination);
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + 0.006);
+    g.gain.setValueAtTime(peak, end - 0.02); g.gain.linearRampToValueAtTime(0, end);
+    ['square', 'sawtooth'].forEach((type, k) => {
+      const o = a.createOscillator(); o.type = type; alerts.oscillators++;
+      for (let i = 0; i < n; i++) o.frequency.setValueAtTime((i % 2 ? 1320 : 880) * (k ? 1.006 : 1), t0 + i * seg);
+      const og = a.createGain(); og.gain.value = k ? 0.45 : 0.55;
+      o.connect(og); og.connect(g); o.start(t0); o.stop(end + 0.03);
+    });
+    alerts.squawks++;
+    return end;
+  }
+  function buzz() {
+    const p = natCall('vibrate'); if (p) { p.catch(() => { }); alerts.vibrations++; return; }   // the app buzzes for the page
+    try { if (navigator.vibrate && navigator.vibrate([250, 90, 250, 90, 400])) alerts.vibrations++; } catch { }
+  }
+  // someone else just keyed up: answers true if the squawk played (then the roger beep is left out)
+  function incoming(f) {
+    const now = Date.now(), last = lastHeard.get(f.tag) || 0;
+    lastHeard.set(f.tag, now);
+    if (muted.has(f.tag)) return false;
+    if (now - last < cfg.alertGapMs) { alerts.skipped++; return false; }   // a back-and-forth: the roger beep is enough
+    alerts.last = { call: f.call, tag: f.tag, at: now };
+    showNotice(f); osNotify(f);
+    if (ls.get(K.muteIn) === '1' || !alertOn()) return false;
+    buzz();
+    const end = squawk(); if (!end) return false;
+    playHead = Math.max(playHead, end + 0.05);   // their voice starts right after the squawk
+    return true;
+  }
+  // a notification when the map is open but out of sight (another tab or app); only if you turned it on
+  async function osNotify(f) {
+    if (!notifyOn() || document.visibilityState === 'visible') return;
+    const title = 'Walkie-Talkie', text = `Incoming \u00b7 ${who(f.call, f.tag)} on ${chanName(chan)}`;
+    const n = nat();
+    if (n && typeof n.incoming === 'function') { try { await n.incoming({ title, text }); alerts.notifications++; } catch { } return; }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    const opts = { body: text, tag: 'mt316-talk', renotify: true, vibrate: [250, 90, 250, 90, 400], data: { mt316: 'talk-here' } };
+    try {
+      const reg = navigator.serviceWorker && navigator.serviceWorker.getRegistration && await navigator.serviceWorker.getRegistration();
+      if (reg && reg.showNotification) { await reg.showNotification(title, opts); alerts.notifications++; return; }
+    } catch { }
+    try { const x = new Notification(title, opts); x.onclick = () => { try { window.focus(); } catch { } openHere(); x.close(); }; alerts.notifications++; } catch { }
   }
   // G.711 u-law
   function mulawEnc(x) {
@@ -209,8 +274,8 @@
   function schedule() { const d = Math.min(30000, 1000 * Math.pow(2, retry)); retry++; setConn('reconnecting'); clearTimeout(retryT); retryT = setTimeout(connect, d); }
   function closeWs() { const s = ws; ws = null; if (s) { s.onclose = s.onmessage = s.onopen = null; try { s.close(1000); } catch { } } }
   function disconnect() {
-    clearTimeout(retryT); retryT = null; retry = 0; endTx(true); closeWs(); here = []; setFloor(null, true); hideInvite();
-    setConn(relay() ? 'off' : 'norelay'); hook('off');
+    clearTimeout(retryT); retryT = null; retry = 0; endTx(true); closeWs(); here = []; setFloor(null, true); hideInvite(); hideNotice();
+    setConn(relay() ? 'off' : 'norelay'); hook('off'); natBtOff();
   }
   const sendJ = o => { if (ws && ws.readyState === 1) { try { ws.send(JSON.stringify(o)); return true; } catch { } } return false; };
   // move to another channel: leaves the one you're on and joins the new one
@@ -251,9 +316,10 @@
     const prev = floor; floor = f;
     if (f && f.tag === tag) { if (tx.want && !tx.granted) granted(); }
     else if (!quiet) {
-      if (f && (!prev || prev.tag !== f.tag) && !muted.has(f.tag)) beep('start');
+      if (f && (!prev || prev.tag !== f.tag) && !incoming(f) && !muted.has(f.tag)) beep('start');
       if (!f && prev && prev.tag !== tag && !muted.has(prev.tag)) beep('end');
     }
+    if (prev && prev.tag !== tag && (!f || f.tag !== prev.tag)) lastHeard.set(prev.tag, Date.now());   // the quiet spell counts from when they let go
     if (!f || f.tag !== tag) { if (tx.want && tx.granted) endTx(true); }
     render();
   }
@@ -269,6 +335,7 @@
     down.fill = 0; down.acc = 0; down.n = 0; down.phase = 0;
     sendJ({ t: 'key' });
     render();
+    await natBt(true);     // Android app: the headset's microphone, if a Bluetooth headset is connected
     try { await micStart(); }
     catch (e) {
       const was = tx.want; endTx(true);
@@ -296,7 +363,7 @@
     clearTimeout(tx.capT); clearInterval(tx.tickT);
     sendJ({ t: 'unkey' });
     if (was) { if (!quiet) beep('end'); hook('unkey'); }
-    micStopSoon(); render();
+    micStopSoon(); natBtSoon(); render();
   }
   const stopTalk = () => endTx(false);
   let flashT = null, flash = '';
@@ -344,6 +411,54 @@
   }
   inv.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (b) answerInvite(b.dataset.a === 'accept'); });
 
+  // ---------- the Android app's own part (nothing of this runs on the website) ----------
+  // The app's Walkie plugin (or window.mapthis316.talk.native, if the app sets it): startOnAir/stopOnAir for the
+  // Stay On Air foreground service, bluetooth({on}) to use a Bluetooth headset's microphone, incoming() for a phone
+  // notification, requestNotifications(). Missing methods are simply skipped.
+  function nat() {
+    if (api && api.native) return api.native;
+    const C = window.Capacitor, P = C && C.Plugins;
+    return C && typeof C.isNativePlatform === 'function' && C.isNativePlatform() && P && P.Walkie && typeof P.Walkie.startOnAir === 'function' ? P.Walkie : null;
+  }
+  const natCall = (m, o) => { const n = nat(); if (!n || typeof n[m] !== 'function') return null; try { return Promise.resolve(n[m](o || {})); } catch (e) { return Promise.reject(e); } };
+  // Bluetooth microphone: switched on when you key up, let go 8 seconds after you stop (a quick answer needs no wait)
+  let btRouted = false, btRouteT = null;
+  async function natBt() {
+    clearTimeout(btRouteT);
+    if (btRouted) return;
+    const p = natCall('bluetooth', { on: true }); if (!p) return;
+    btRouted = true;
+    await Promise.race([p.catch(() => { btRouted = false; }), new Promise(r => setTimeout(r, 800))]);
+  }
+  function natBtOff() { clearTimeout(btRouteT); if (!btRouted) return; btRouted = false; const p = natCall('bluetooth', { on: false }); if (p) p.catch(() => { }); }
+  const natBtSoon = () => { clearTimeout(btRouteT); if (btRouted) btRouteT = setTimeout(natBtOff, 8000); };
+  // Stay On Air: the app keeps running with the screen off, with a notification the whole time
+  const airWanted = () => ls.get(K.air) === '1';
+  let airUp = false, airKey = '';
+  function airSync() {
+    natListen();
+    const n = nat(), want = !!n && airWanted() && on && isTrk() && !!call;
+    if (want) {
+      const k = chanName(chan) + '|' + who(call, tag);
+      if (airUp && k === airKey) return;
+      airUp = true; airKey = k;
+      const p = natCall('startOnAir', { channel: chanName(chan), call: who(call, tag) });
+      if (p) p.catch(() => { if (airKey === k) { airUp = false; airKey = ''; ls.set(K.air, '0'); toast('Android wouldn\u2019t start Stay On Air', 3000); render(); } });
+    } else if (airUp) {
+      airUp = false; airKey = '';
+      const p = natCall('stopOnAir'); if (p) p.catch(() => { });
+    }
+  }
+  function natListen() {
+    const n = nat(); if (!n || typeof n.addListener !== 'function' || natListen.done) return;
+    natListen.done = true;
+    try {
+      // Stop on the notification: Stay On Air goes off, the Walkie-Talkie stays on while the map is open
+      n.addListener('onAirStopped', () => { airUp = false; airKey = ''; ls.set(K.air, '0'); render(); toast('Stay On Air stopped', 2500); if (document.visibilityState === 'hidden') hiddenTimer(); });
+      n.addListener('openHere', () => openHere());
+    } catch { }
+  }
+
   // ---------- Bluetooth: headset and steering-wheel buttons ----------
   // Web pages only hear single presses of play/pause (no press-and-hold), so one press starts talking and the next
   // press stops. A silent sound plays on a loop while this is on, so the phone sends those presses to this page.
@@ -375,7 +490,7 @@
   const btWanted = () => ls.get(K.bt) === '1';
   function btSync() { if (on && isTrk() && btWanted()) btOn(); else btOff(); }
   // the Android app sets window.mapthis316.talk.onBluetooth to route sound to a Bluetooth headset (SCO)
-  function hook(ev) { const f = api.onBluetooth; if (typeof f === 'function') { try { f({ event: ev, channel: roomOf(chan), call, tag }); } catch { } } }
+  function hook(ev) { const f = api && api.onBluetooth; if (typeof f === 'function') { try { f({ event: ev, channel: roomOf(chan), call, tag }); } catch { } } }
 
   // ---------- microphones to pick from (A to Z, Phone Default first) ----------
   let mics = [];
@@ -446,19 +561,26 @@
       <div class="tk-priv" hidden><label for="tkCode">Join Code</label><div class="tk-rowi"><input type="text" id="tkCode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Same code as your group"><button type="button" class="tk-act" id="tkJoin">Join</button></div>
       <p class="tk-help">Anyone who types the same code is on the same Private Channel. The code itself never leaves this phone.</p></div></div>`,
     here: `<ul class="tk-list"></ul>`,
-    set: `<div class="tk-set">${swBtn('tkBt', 'Bluetooth Button Talks')}
+    set: `<div class="tk-set">${swBtn('tkAlertOn', 'Alert Sound')}
+      <p class="tk-help">A loud two-tone squawk and a buzz when someone starts talking after a quiet spell. In a back-and-forth (the same call sign again within 10 seconds) only the short beep plays.</p></div>
+      <div class="tk-set"><label for="tkAlertVol">Alert Volume</label><input type="range" id="tkAlertVol" min="0" max="100" step="5"></div>
+      <div class="tk-set">${swBtn('tkBt', 'Bluetooth Button Talks')}
       <p class="tk-help">One press of your headset or steering-wheel play/pause button starts talking, the next press stops (30 seconds at most). Web pages can\u2019t see a press-and-hold, so it works on, then off. A Bluetooth headset or the truck\u2019s Bluetooth plays what you hear; pick the headset under Microphone to talk through it.</p></div>
       <div class="tk-set"><label for="tkVol">Incoming Volume</label><input type="range" id="tkVol" min="0" max="100" step="5"></div>
       <div class="tk-set"><label for="tkMic">Microphone</label><select id="tkMic"></select><p class="tk-help">Names show after the first time you talk.</p></div>
-      <div class="tk-set">${swBtn('tkMuteIn', 'Mute Incoming')}</div>
+      <div class="tk-set">${swBtn('tkMuteIn', 'Mute Incoming')}<p class="tk-help">Silences voices and the alert.</p></div>
+      <div class="tk-set">${swBtn('tkNotify', 'Phone Notifications')}<p class="tk-help" id="tkNotifyHelp"></p></div>
       <div class="tk-set"><label for="tkRelay">Relay Address</label><div class="tk-rowi"><input type="url" id="tkRelay" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="wss://mapthis316-talk.yourname.workers.dev"><button type="button" class="tk-act" id="tkRelaySave">Save</button></div>
-      <p class="tk-help">Your own Walkie-Talkie relay on Cloudflare. Kept only on this phone. How to set one up: relay/README.md in the MapTHis316 repo, \u201cWalkie-Talkie relay\u201d.</p></div>`
+      <p class="tk-help">Your own Walkie-Talkie relay on Cloudflare. Kept only on this phone. How to set one up: relay/README.md in the MapTHis316 repo, \u201cWalkie-Talkie relay\u201d.</p></div>
+      <div class="tk-set tk-air" hidden>${swBtn('tkAir', 'Stay On Air')}
+      <p class="tk-help">Keeps the Walkie-Talkie listening, with its alert, when the screen is off or you\u2019re in another app. A notification shows the whole time, with Stop on it. Uses more battery.</p></div>`
   };
   ui.innerHTML = `<div id="tkBox"><div id="tkPanel" hidden>
       <p class="tk-note" hidden></p>
       ${SECS.map(s => `<div class="tk-sec" data-s="${s.id}"><button type="button" class="tk-h" aria-expanded="false"><span class="tk-t">${s.name}</span><span class="tk-n"></span>${chev}</button><div class="tk-b" hidden>${body[s.id]}</div></div>`).join('')}
     </div><button type="button" id="tkChip" aria-expanded="false"><span class="tk-ct">Walkie-Talkie</span>${chev}</button></div>
     <div id="tkBanner" hidden aria-live="polite"></div>
+    <button type="button" id="tkNotice" hidden aria-live="assertive"></button>
     <button type="button" id="tkPtt" aria-label="Hold To Talk"><span class="tk-pi" aria-hidden="true">${ICON}</span><span class="tk-pt">Hold To Talk</span></button>`;
   ui.appendChild(inv);
   document.body.appendChild(ui);
@@ -487,6 +609,27 @@
   $('#tkCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); joinPrivate(); } });
   $('#tkBt').addEventListener('click', () => { ls.set(K.bt, btWanted() ? '0' : '1'); btSync(); render(); if (btWanted()) toast('Bluetooth Button Talks on: press play/pause on your headset to talk, again to stop', 3500); });
   $('#tkMuteIn').addEventListener('click', () => { ls.set(K.muteIn, ls.get(K.muteIn) === '1' ? '0' : '1'); setVol(); render(); });
+  $('#tkAlertOn').addEventListener('click', () => { ls.set(K.alert, alertOn() ? '0' : '1'); render(); if (alertOn()) { audio(); squawk(); } });
+  $('#tkAlertVol').addEventListener('input', e => { ls.set(K.alertVol, e.target.value); });
+  $('#tkAlertVol').addEventListener('change', () => { if (alertOn() && ls.get(K.muteIn) !== '1') { audio(); squawk(); } });   // a sample at the new level
+  // Phone Notifications: permission is asked only here, when you turn it on
+  $('#tkNotify').addEventListener('click', async () => {
+    if (notifyOn()) { ls.set(K.notify, '0'); render(); return; }
+    let okN = false;
+    const p = natCall('requestNotifications');
+    if (p) { try { const r = await p; okN = !r || r.notifications !== 'denied'; } catch { } if (!okN) toast('Notifications are off for MapTHis316. Allow them in the phone\u2019s settings for the app.', 4000); }
+    else if ('Notification' in window) {
+      let perm = Notification.permission;
+      if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch { } }
+      okN = perm === 'granted';
+      if (!okN) toast('Notifications are blocked for this site. Allow them in the browser\u2019s site settings.', 4000);
+    } else toast('This browser can\u2019t show notifications', 3000);
+    ls.set(K.notify, okN ? '1' : '0'); render();
+  });
+  $('#tkAir').addEventListener('click', () => {
+    ls.set(K.air, airWanted() ? '0' : '1'); render();
+    if (airWanted()) toast(on && isTrk() ? 'Stay On Air: listening with the screen off' : 'Stay On Air comes on with the Walkie-Talkie on the trucking map', 3000);
+  });
   $('#tkVol').addEventListener('input', e => { ls.set(K.vol, e.target.value); setVol(); });
   $('#tkMic').addEventListener('change', e => { if (e.target.value) ls.set(K.mic, e.target.value); else ls.del(K.mic); if (mic.stream && !tx.want) micStopNow(); });
   function saveRelay() {
@@ -506,6 +649,22 @@
     if (b.dataset.a === 'pcall') privateCall(p);
   });
 
+  // who's calling: a small notice that fades after a few seconds; tap it for Here Now
+  const notice = $('#tkNotice'); let noticeT = null, noticeT2 = null;
+  function showNotice(f) {
+    if (!on || !isTrk()) return;
+    clearTimeout(noticeT); clearTimeout(noticeT2);
+    notice.textContent = `Incoming \u00b7 ${who(f.call, f.tag)}`;
+    notice.setAttribute('aria-label', `Incoming call from ${who(f.call, f.tag)}. Open Here Now`);
+    notice.hidden = false; notice.classList.remove('fade'); void notice.offsetWidth; notice.classList.add('in');
+    alerts.notices++; render();
+    noticeT = setTimeout(() => { notice.classList.add('fade'); noticeT2 = setTimeout(hideNotice, 600); }, cfg.noticeMs);
+  }
+  function hideNotice() { clearTimeout(noticeT); clearTimeout(noticeT2); notice.hidden = true; notice.classList.remove('in', 'fade'); render(); }
+  function openHere() { hideNotice(); if (!on || !isTrk()) return; setPanel(true); setSec('here'); }
+  notice.addEventListener('click', openHere);
+  if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.mt316 === 'talk-here') openHere(); });
+
   // hold to talk: press and hold, let go to stop (or tap once with Bluetooth Button Talks)
   let held = null;
   ptt.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); try { ptt.setPointerCapture(e.pointerId); } catch { } held = e.pointerId; startTalk(false); });
@@ -517,6 +676,7 @@
 
   const setT = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   function render() {
+    airSync();
     const show = on && isTrk();
     btn.hidden = !isTrk();
     btn.setAttribute('aria-pressed', String(on));
@@ -557,9 +717,15 @@
     $('#tkBt').setAttribute('aria-pressed', String(btWanted()));
     $('#tkMuteIn').setAttribute('aria-pressed', String(ls.get(K.muteIn) === '1'));
     const vs = $('#tkVol'); if (document.activeElement !== vs) vs.value = String(vol());
+    $('#tkAlertOn').setAttribute('aria-pressed', String(alertOn()));
+    const av = $('#tkAlertVol'); if (document.activeElement !== av) av.value = String(alertVol());
+    $('#tkNotify').setAttribute('aria-pressed', String(notifyOn()));
+    const hasNat = !!nat();
+    $('.tk-air').hidden = !hasNat; $('#tkAir').setAttribute('aria-pressed', String(airWanted()));
+    setT($('#tkNotifyHelp'), 'A notification when someone starts talking while the map is open but not on screen (another tab or app). Out of sight, the map hangs up after 2 minutes' + (hasNat ? ', unless Stay On Air is on.' : '.'));
     // who's talking
     const other = floor && floor.tag !== tag;
-    banner.hidden = !other;
+    banner.hidden = !other || !notice.hidden;
     if (other) setT(banner, `${who(floor.call, floor.tag)} Talking${muted.has(floor.tag) ? ' (Muted)' : ''}`);
     banner.classList.toggle('muted', !!(other && muted.has(floor.tag)));
     // the talk button
@@ -589,8 +755,10 @@
   }
   // leaving the trucking map, or the page out of sight for 2 minutes, hangs up; coming back connects again
   let hiddenLong = false, hideT = null;
+  // (with Stay On Air in the app, it keeps listening)
+  function hiddenTimer() { clearTimeout(hideT); hideT = setTimeout(() => { if (airUp) return; hiddenLong = true; if (ws || retryT) disconnect(); }, cfg.hiddenMs); }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { endTx(true); clearTimeout(hideT); hideT = setTimeout(() => { hiddenLong = true; if (ws || retryT) disconnect(); }, cfg.hiddenMs); }
+    if (document.visibilityState === 'hidden') { endTx(true); hiddenTimer(); }
     else { clearTimeout(hideT); if (hiddenLong) { hiddenLong = false; if (on && isTrk() && call) connect(); } }
   });
   let lastTrk = null;
@@ -651,6 +819,13 @@
     border-radius:14px; box-shadow:var(--shadow); font:700 13px/1.25 system-ui, sans-serif; }
   #tkBanner { background:#e65100; color:#fff; padding:6px 12px; pointer-events:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #tkBanner.muted { background:#5f6368; }
+  #tkNotice { position:absolute; z-index:1003; left:50%; transform:translateX(-50%); top:calc(112px + env(safe-area-inset-top)); max-width:calc(100% - 150px);
+    border:2px solid #fff; border-radius:14px; box-shadow:0 3px 14px rgba(0,0,0,.4); background:#c62828; color:#fff; padding:7px 14px;
+    font:800 14px/1.25 system-ui, sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:1; transition:opacity .6s; }
+  #tkNotice.in { animation:tkPulse .5s ease-out 2; }
+  #tkNotice.fade { opacity:0; }
+  @keyframes tkPulse { 0% { box-shadow:0 0 0 0 rgba(198,40,40,.7); } 100% { box-shadow:0 0 0 14px rgba(198,40,40,0); } }
+  body.dark #tkNotice { border-color:#202124; }
   #tkInvite { background:var(--bg); color:var(--ink); padding:8px 10px; width:calc(100% - 150px); }
   #tkInvite .tk-iv-b { display:flex; gap:6px; margin-top:6px; } #tkInvite .tk-iv-b button { flex:1; border:1px solid var(--line); border-radius:8px; background:var(--bg); padding:6px; font-weight:700; }
   #tkPtt { position:absolute; z-index:998; left:12px; bottom:calc(56px + env(safe-area-inset-bottom)); width:88px; height:88px; border-radius:50%; border:3px solid #fff;
@@ -664,12 +839,14 @@
   body.dark #tkPtt { border-color:#202124; }`;
   document.head.appendChild(css);
 
-  const api = window.mapthis316.talk = {
+  api = window.mapthis316.talk = {
     get on() { return on; }, setOn, connect, disconnect, askCall, startTalk, stopTalk, moveTo, privateCall, endCall, answerInvite, normRelay, cleanCall,
-    mulawEnc, mulawDec: u => DEC[u & 0xff], setPanel, setSec, btToggle, listMics, cfg, stats,
+    mulawEnc, mulawDec: u => DEC[u & 0xff], setPanel, setSec, btToggle, listMics, cfg, stats, alerts, squawk, openHere,
     get state() { return { conn, call, tag, room: roomOf(chan), chan: { ...chan }, here: here.map(p => ({ ...p })), floor: floor && { ...floor }, talking: tx.want, granted: tx.granted, muted: [...muted], open: openSec, panel: !panel.hidden, relay: relay() }; },
-    onBluetooth: null
+    onBluetooth: null,
+    native: null     // the Android app may set this; otherwise the app's Walkie plugin is used when it's there
   };
+  natListen();
   render();
   btSync();
 })();

@@ -1,5 +1,5 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
-const SHELL = 'mapthis316-shell-v38', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v39', TILES = 'mapthis316-tiles';
 const LIBS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
@@ -48,4 +48,15 @@ self.addEventListener('fetch', e => {
   if (TILE_HOSTS.test(url.hostname)) {
     e.respondWith(caches.open(TILES).then(c => c.match(tileKey(req.url))).then(hit => hit || fetch(req)));
   }
+});
+// Walkie-Talkie: tapping an "Incoming" notification brings the map back and opens Here Now
+self.addEventListener('notificationclick', e => {
+  const d = e.notification && e.notification.data;
+  if (!d || d.mt316 !== 'talk-here') return;
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const c = list.find(x => 'focus' in x);
+    if (c) { c.postMessage({ mt316: 'talk-here' }); return c.focus(); }
+    return self.clients.openWindow ? self.clients.openWindow('./') : null;
+  }));
 });
