@@ -74,6 +74,24 @@
   .leaflet-popup-content-wrapper, #tkBox, #tkInvite {
     outline:2px solid #1a73e8 !important; outline-offset:-2px; }`;
   document.head.appendChild(trim);
+  // MJ (Dec 19): a solid, slightly tinted panel behind every menu and submenu, so the map doesn't bleed through. Soft navy
+  // at night, a pale navy tint by day, and a very faint topo-line pattern on the menu headers only (plain colour
+  // everywhere else, which is kinder on the battery). High Visibility (night only) uses a deeper navy and drops the pattern, for the most contrast.
+  // New menus get it from the same list as the blue trim above.
+  const TOPO = (c) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60' viewBox='0 0 160 60' fill='none' stroke='${c}' stroke-opacity='.16' stroke-width='1'%3E%3Cpath d='M-10 48c20-14 38-14 58-4s40 10 60-6 38-14 62-2'/%3E%3Cpath d='M-10 36c22-12 40-12 60-2s38 8 58-8 40-12 62 0'/%3E%3Cpath d='M-10 24c24-10 42-10 62 0s36 6 56-10 42-10 62 2'/%3E%3Cpath d='M-10 12c24-8 44-8 64 2s34 4 54-12 44-8 62 4'/%3E%3C/svg%3E")`;
+  const PANEL_SEL = `.layers .lmenu, .pop-up, dialog, #results, .dock, #dirbar, #nearbar, #brandbar, #corrbar, #trackbar, #hosbar, #goldbar, #tkPanel, #trkTools, #tripTools, #navTop, #navBot, #helpBox, .mt-trim, .leaflet-popup-content-wrapper, #tkBox, #tkInvite`;
+  const HEAD_SEL = `dialog h2, #helpBox h2, #menu .mf-h, .layers .lg-h, #dirbar .dh, #routeMenu .rs-top`;
+  const panel = document.createElement('style');
+  panel.textContent = `
+  :is(${PANEL_SEL}) { --bg:#eef3fb; background-color:var(--bg) !important; }
+  .leaflet-popup-content-wrapper + .leaflet-popup-tip-container .leaflet-popup-tip { background:#eef3fb; }
+  :is(${HEAD_SEL}) { background-image:${TOPO('%231a73e8')}; background-repeat:repeat-x; background-position:right center; background-size:auto 100%; }
+  body.dark :is(${PANEL_SEL}) { --bg:#172238; --line:#2e3b55; }
+  body.dark .leaflet-popup-content-wrapper + .leaflet-popup-tip-container .leaflet-popup-tip { background:#172238; }
+  body.dark :is(${HEAD_SEL}) { background-image:${TOPO('%238ab4f8')}; }
+  body.hivis.dark :is(${PANEL_SEL}) { --bg:#0f1830; }
+  body.hivis :is(${HEAD_SEL}) { background-image:none; }`;
+  document.head.appendChild(panel);
 
   // MJ (Dec 19): every icon in the tools bar and in directions has its own colour (red stays for Delete and warnings)
   const hues = document.createElement('style');
