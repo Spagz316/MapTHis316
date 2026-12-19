@@ -33,15 +33,31 @@
     return named.concat(rest ? [`${rest} settings and keys`] : []);
   }
 
-  function backup() {
+  // Encrypted Backups (MJ, Dec 19): an optional passphrase locks the file, so it's no use to anyone who finds it.
+  // Leave it blank for a plain file as before. The passphrase is never kept anywhere.
+  async function backup() {
     const items = ours();
     if (!Object.keys(items).length) { toast('There\u2019s nothing saved on this phone yet', 2600); return; }
+    const pv = app.privacy, canLock = !!(pv && pv.seal && window.crypto && crypto.subtle);
+    let pass = '';
+    if (canLock && app.openDialog) {
+      const v = await app.openDialog(`<h2>Back Up</h2><p class="hint">Add a passphrase to lock the backup file, or leave it blank. You\u2019ll need the passphrase to restore it, and it can\u2019t be recovered if you forget it.</p>
+        <label>Passphrase <input type="password" id="bkPass1" autocomplete="new-password" maxlength="200"></label>
+        <label>Passphrase Again <input type="password" id="bkPass2" autocomplete="new-password" maxlength="200"></label>
+        <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save Backup</button></div>`);
+      if (v !== 'ok') return;
+      const a = (document.getElementById('bkPass1') || {}).value || '', b = (document.getElementById('bkPass2') || {}).value || '';
+      if (a !== b) { toast('The two passphrases don\u2019t match, so nothing was saved', 3500); return; }
+      if (a && a.length < 6) { toast('A passphrase needs at least 6 characters', 3500); return; }
+      pass = a;
+    }
     const now = new Date(), day = now.toISOString().slice(0, 10);
-    const file = JSON.stringify({ app: APP, version: VERSION, saved: now.toISOString(), items }, null, 1);
+    const head = { app: APP, version: VERSION, saved: now.toISOString() };
+    const file = pass ? JSON.stringify({ ...head, sealed: await pv.seal(JSON.stringify(items), pass) }, null, 1) : JSON.stringify({ ...head, items }, null, 1);
     const blob = new Blob([file], { type: 'application/json' }), url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = `mapthis316-backup-${day}.json`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-    toast('Backup saved to your downloads. It holds your gate codes and keys, so keep it somewhere safe.', 6000);
+    toast(pass ? 'Locked backup saved to your downloads. Keep the passphrase somewhere safe.' : 'Backup saved to your downloads. It holds your gate codes and keys, so keep it somewhere safe.', 6000);
   }
 
   function read(fileObj) {
@@ -49,6 +65,7 @@
   }
   function parse(text) {
     let j; try { j = JSON.parse(text); } catch { return null; }
+    if (j && j.app === APP && j.sealed && typeof j.sealed === 'object' && typeof j.sealed.data === 'string') return { sealed: j.sealed, saved: j.saved };
     if (!j || j.app !== APP || !j.items || typeof j.items !== 'object' || Array.isArray(j.items)) return null;
     const items = {};
     for (const [k, v] of Object.entries(j.items)) { if (typeof k === 'string' && k.startsWith(PREFIX) && typeof v === 'string') items[k] = v; }
@@ -56,8 +73,21 @@
   }
   async function restore(fileObj) {
     let text; try { text = await read(fileObj); } catch { toast('That file couldn\u2019t be opened', 3000); return; }
-    const b = parse(text);
+    let b = parse(text);
     if (!b) { toast('That file isn\u2019t a MapTHis316 backup', 3500); return; }
+    if (b.sealed) {
+      const pv = app.privacy;
+      if (!pv || !pv.open || !app.openDialog) { toast('This backup is locked with a passphrase, and this browser can\u2019t open it', 4000); return; }
+      const v = await app.openDialog(`<h2>Locked Backup</h2><p class="hint">This backup is locked. Type its passphrase to open it.</p>
+        <label>Passphrase <input type="password" id="bkOpen" autocomplete="current-password" maxlength="200"></label>
+        <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Open</button></div>`);
+      if (v !== 'ok') return;
+      const pass = (document.getElementById('bkOpen') || {}).value || '';
+      let inner = null;
+      try { inner = JSON.parse(await pv.open(b.sealed, pass)); } catch { toast('That passphrase didn\u2019t open the backup', 3500); return; }
+      b = parse(JSON.stringify({ app: APP, saved: b.saved, items: inner }));
+      if (!b) { toast('That file isn\u2019t a MapTHis316 backup', 3500); return; }
+    }
     const when = b.saved && !isNaN(Date.parse(b.saved)) ? new Date(b.saved).toLocaleString() : 'an unknown date';
     const list = summary(b.items).slice(0, 8).map(t => `<li>${esc(t)}</li>`).join('');
     const now = ours(), nowCount = Object.keys(now).length;

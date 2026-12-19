@@ -205,6 +205,7 @@
     files: '<path d="M5 4h9l5 5v11H5Z" fill="#5f6368"/><path d="M14 4v5h5" fill="#9aa0a6"/>',
     maps: '<path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" fill="#1a73e8"/><path d="M9 4v13.5m6-11V20" stroke="#fff" stroke-width="1.4"/>',
     places: '<path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" fill="#d93025"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>',
+    privacy: '<path d="M12 2.5 4.5 5.5v6c0 4.8 3.2 8.6 7.5 10 4.3-1.4 7.5-5.2 7.5-10v-6Z" fill="#3949ab"/><rect x="9" y="11" width="6" height="5" rx="1" fill="#fff"/><path d="M10.2 11V9.6a1.8 1.8 0 0 1 3.6 0V11" fill="none" stroke="#fff" stroke-width="1.5"/>',
     settings: '<circle cx="12" cy="12" r="8" fill="#455a64"/><circle cx="12" cy="12" r="3" fill="#fff"/>',
     share: '<circle cx="18" cy="5" r="3" fill="#00897b"/><circle cx="6" cy="12" r="3" fill="#00897b"/><circle cx="18" cy="19" r="3" fill="#00897b"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="#00897b" stroke-width="2"/>',
     truck: '<path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#e65100"/><circle cx="6" cy="17" r="2" fill="#263238"/><circle cx="17" cy="17" r="2" fill="#263238"/>',
@@ -213,6 +214,7 @@
   const GROUPS = [
     { id: 'files', name: 'Files & Backup', ids: ['import', 'export', 'backupBtn', 'restoreBtn', 'clear', 'exportBtn', 'importBtn'] },
     { id: 'maps', name: 'Maps', ids: ['mapsBtn', 'offlineBtn'] },
+    { id: 'privacy', name: 'Privacy', ids: ['appLockBtn', 'autoWipeBtn', 'ghostBtn', 'homeZonesBtn', 'panicBtn'] },
     { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn', 'activitiesBtn'] },
     { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn', 'zoomBtnsBtn'] },
     { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
