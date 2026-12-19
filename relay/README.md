@@ -18,3 +18,32 @@ https://spagz316.github.io read the answers.
 7. On the map, open the layers menu, turn on **Live planes**, tap **Planes relay address**, paste the address and tap **Save**.
 
 The free plan allows 100,000 requests a day. The map asks about every 12 seconds while Live planes is on.
+
+# Walkie-Talkie relay (Cloudflare Worker)
+
+The Walkie-Talkie on the New England Trucking Map passes voice between phones on the same channel. It needs a small
+relay that runs free on your own Cloudflare account (the same account as the planes relay is fine). It carries voice
+only between people on the same channel, at the moment they talk, and keeps nothing: no recordings, no logs, no
+accounts. People pick a call sign on their phone; there's no sign-up. Light use costs nothing on the free plan.
+
+## Set it up (about 10 minutes)
+
+The relay uses a Cloudflare feature called Durable Objects (one per channel), which needs a small settings file, so it's
+set up from a computer with Node.js rather than by pasting into the dashboard editor.
+
+1. Go to dash.cloudflare.com and sign in (or sign up with your email and confirm it).
+2. On a computer, download the MapTHis316 repo (on GitHub: **Code**, then **Download ZIP**) and unzip it.
+3. Open a terminal in the `relay` folder and run:
+   `npx wrangler login` (a browser window opens; tap **Allow**), then
+   `npx wrangler deploy -c talk-wrangler.toml`
+4. When it finishes it prints the Worker's address, like `https://mapthis316-talk.yourname.workers.dev`. Opening it
+   should say "MapTHis316 Walkie-Talkie relay is running."
+5. On the map, open the **New England Trucking Map**, open the layers menu, turn on **Walkie-Talkie** (Trucking section)
+   and pick your call sign. In the Walkie-Talkie chip, open **Settings**, paste the address into **Relay Address** and
+   tap **Save**. `https://` is fine; the map turns it into `wss://`.
+6. Everyone who should hear each other puts the same relay address in their map.
+
+Free plan limits: 100,000 requests a day and a generous amount of Durable Object time. Each time someone joins a channel
+is one request, and voice only flows while someone holds the talk button, so a group of drivers stays well inside it.
+The relay caps each press at 30 seconds, one key-up every 2 seconds per phone, and 50 people per channel. It only
+answers the MapTHis316 website and the Android app.
