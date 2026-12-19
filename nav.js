@@ -201,7 +201,7 @@
   }
   function start() {
     if (!load()) { toast('Pick a route first'); return; }
-    nv.on = true; nv.arrived = false; nv.seq++; nv.over = false; nv.overWas3d = false; nv.autoZ = true; nv.zWant = null;
+    nv.on = true; nv.arrived = false; nv.seq++; nv.wpSaid = new Set(); nv.over = false; nv.overWas3d = false; nv.autoZ = true; nv.zWant = null;
     document.body.classList.add('navigating'); paintOver();
     if (!slow() && app.view && app.view.mode && app.view.mode() !== '3d') { try { app.view.setMode('3d', true); nv.used3d = true; } catch { } }
     if (app.followMe && !app.followMe.following) { const b = document.getElementById('locate'); if (b) { b.click(); if (app.followMe.on && !app.followMe.following) b.click(); } }
@@ -261,6 +261,23 @@
     callouts(k, st, toNext, speedMs);
     nv.last = { p, at, speed: speedMs };
     autoZoom(p, speedMs);
+    waypointCheck(hit.d);
+  }
+  // Waypoints (MJ, Dec 19): say each one as you reach it
+  function waypointCheck(cur) {
+    const r = nv.route, vias = (app.dir && app.dir.vias) || [];
+    if (!r || !r.legs || r.legs.length < 2 || !vias.length) return;
+    nv.wpSaid = nv.wpSaid || new Set();
+    const scale = (nv.cum[nv.cum.length - 1] || 1) / (r.dist || 1);
+    let acc = 0;
+    for (let i = 0; i < r.legs.length - 1; i++) {
+      acc += r.legs[i].dist * scale;
+      if (!nv.wpSaid.has(i) && cur >= acc - (slow() ? 20 : 40) && cur <= acc + 400) {
+        nv.wpSaid.add(i);
+        const w = vias[i], name = w && w.name && !/^Waypoint \d+$/.test(w.name) ? `, ${w.name}` : '';
+        speak(`You have reached waypoint ${i + 1}${name}`); toast(`Waypoint ${i + 1} reached`, 2500);
+      }
+    }
   }
   function arrive() {
     if (nv.arrived) return; nv.arrived = true;

@@ -13,7 +13,7 @@
     { name: 'adsb.lol', link: 'https://adsb.lol', url: (lat, lon, nm) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}` },
     { name: 'adsb.fi', link: 'https://adsb.fi', url: (lat, lon, nm) => `https://opendata.adsb.fi/api/v2/lat/${lat}/lon/${lon}/dist/${nm}` }
   ];
-  const pl = { on: store.get(KEY) === '1', layer: L.layerGroup(), marks: new Map(), timer: null, busy: false, src: 0, credit: null, failed: 0, last: null, count: 0 };
+  const pl = { on: store.get(KEY) === '1' && !!(window.MT_UNITS && MT_UNITS.keepFeeds && MT_UNITS.keepFeeds()), layer: L.layerGroup(), marks: new Map(), timer: null, busy: false, src: 0, credit: null, failed: 0, last: null, count: 0 };
 
   const ftOf = a => typeof a === 'number' ? a : null;
   const U = window.MT_UNITS;   // Units in the three dots menu: metres and km/h first when Metric (pilots' feet and knots stay beside them)

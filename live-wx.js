@@ -8,7 +8,7 @@
   const wrap = document.getElementById('spWrap');
   if (!app || !wrap || !U) return;
   const toast = app.toast || (() => { }), body = document.body;
-  const EVERY = 10 * 60e3, MOVED = 16000;   // 10 minutes, or about 10 miles
+  const EVERY = () => (body.classList.contains('saver') || body.classList.contains('battery-saver') ? 20 : 10) * 60e3, MOVED = 16000;   // 10 minutes, or about 10 miles
 
   const el = document.createElement('button');
   el.type = 'button'; el.id = 'liveWx'; el.hidden = true;
@@ -42,12 +42,12 @@
   const far = (a, b) => { if (!a || !b) return true; const R = 6371008.8, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lng - a.lng) * r, h = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)) > MOVED; };
 
   async function check(force) {
-    if (st.busy || !wanted()) return;
+    if (st.busy || !wanted() || document.hidden) return;   // battery: never while the screen is off or the page is hidden
     st.busy = true;
     try {
       const ll = await here();
       if (!ll) { if (!st.now) paint(); return; }
-      if (!force && st.now && Date.now() - st.at < EVERY && !far(st.ll, ll)) return;
+      if (!force && st.now && Date.now() - st.at < EVERY() && !far(st.ll, ll)) return;
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${ll.lat.toFixed(3)}&longitude=${ll.lng.toFixed(3)}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto`;
       const r = await fetch(url); if (!r.ok) throw 0;
       const c = (await r.json()).current; if (!c || c.temperature_2m == null) throw 0;
@@ -91,6 +91,7 @@
     paint();
   }
   new MutationObserver(sync).observe(body, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && wanted()) check(false); });
   new MutationObserver(sync).observe(wrap, { attributes: true, attributeFilter: ['hidden'] });
   if (U.on) U.on(paint);
   sync();

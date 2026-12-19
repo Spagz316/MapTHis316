@@ -168,6 +168,28 @@
     toast(`Units saved: ${celsius() ? '\u00b0C' : '\u00b0F'}, ${metric() ? 'Metric' : 'Imperial'}, ${h24() ? '24-Hour' : '12-Hour'} clock`, 3000);
   }
   U.open = openUnits;
+
+  // ---------- Remember Live Feeds (MJ, Dec 19): live feeds start off each time the app opens, unless this is on ----------
+  const FEEDS_KEY = 'myMapKeepFeeds';
+  U.keepFeeds = () => get(FEEDS_KEY) === '1';
+  function feedsItem() {
+    const menu = document.getElementById('menu');
+    if (!menu || document.getElementById('feedsBtn')) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'feedsBtn'; b.setAttribute('role', 'switch');
+    const paintF = () => {
+      const on = U.keepFeeds();
+      b.setAttribute('aria-checked', String(on));
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12a7 7 0 0 1 14 0M8.5 12a3.5 3.5 0 0 1 7 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 14v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Remember Live Feeds'
+        + `<small class="mh">${on ? 'On: whatever you left running turns back on when you open the app.' : 'Off: live feeds like ships, planes and traffic start off each time to save battery.'}</small>`;
+    };
+    paintF();
+    b.addEventListener('click', () => {
+      const on = !U.keepFeeds(); put(FEEDS_KEY, on ? '1' : '0'); paintF();
+      const t = (window.mapthis316 || {}).toast; if (t) t(on ? 'Live feeds will come back on as you left them' : 'Live feeds will start off each time the app opens', 2600);
+    });
+    place(menu, b);
+  }
   const css = document.createElement('style');
   css.textContent = `.un-set { border:0; margin:10px 0 4px; padding:0; } .un-set legend { font-weight:700; padding:0; margin-bottom:6px; }
   .un-pair { display:flex; gap:8px; } .un-opt { flex:1; display:flex; } .un-opt input { position:absolute; opacity:0; pointer-events:none; }
@@ -177,5 +199,5 @@
   body.dark .un-opt input:checked + span { color:#8ab4f8; border-color:#8ab4f8; background:rgba(138,180,248,.16); }
   body.hivis .un-opt input:checked + span { border-color:#000; background:#ffeb3b; color:#000; }`;
   (document.head || document.documentElement).appendChild(css);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', menuItem); else menuItem();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { menuItem(); feedsItem(); }); else { menuItem(); feedsItem(); }
 })();

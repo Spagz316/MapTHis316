@@ -11,7 +11,7 @@
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const KEY = 'myMapShips', TOKEN_KEY = 'myMapOwToken', URL_WS = 'wss://ais.openwaters.io/v1/stream';
   const MIN_ZOOM = 7, MAX_SHIPS = 1500, STALE_MS = 20 * 60 * 1000;
-  const sh = { on: store.get(KEY) === '1', layer: L.layerGroup(), ships: new Map(), ws: null, area: 100, credits: new Set(), credit: null,
+  const sh = { on: store.get(KEY) === '1' && !!(window.MT_UNITS && MT_UNITS.keepFeeds && MT_UNITS.keepFeeds()), layer: L.layerGroup(), ships: new Map(), ws: null, area: 100, credits: new Set(), credit: null,
     retry: 0, retryT: null, subT: null, sweepT: null, status: '', welcomed: false, closedByUs: false, warnedErr: false };
 
   // ---- reading AIS fields (Open Waters sends the decoded message with go-ais field names) ----
