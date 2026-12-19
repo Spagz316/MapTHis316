@@ -2062,7 +2062,7 @@ function drawRoutes(fit) {
   $('routes').innerHTML = dir.routes.map((r, i) => `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
     <span class="sw2" style="background:${ROUTE_COLORS[i]}"></span><span class="tm">${fmtMin(r.time)}</span><span class="ds">${fmtMi(r.dist)}</span>
     ${i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag" style="color:var(--muted)">+${fmtMin(r.time - fastest.time)}</span>`}</button></li>`).join('');
-  renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel; rchkReset();
+  renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset();
   $('wxBox').hidden = !sel;
   if (sel && wx.on) loadWeather();
 }
@@ -2086,8 +2086,6 @@ function openDirections(to, name) {
   $('dirG').href = `https://www.google.com/maps/dir/?api=1&destination=${t}&travelmode=driving`;
   $('dirA').href = `https://maps.apple.com/?daddr=${t}&dirflg=d`;
   $('dirW').href = `https://waze.com/ul?ll=${t}&navigate=yes`;
-  document.querySelectorAll('#dirbar .nontrk').forEach(b => { b.hidden = curMap === 'trk'; });
-  if (curMap === 'trk' && (mode === 'foot' || mode === 'bike')) { mode = 'truck'; store.set(MODE_KEY, mode); modeUi(); }
   $('dirbar').hidden = false; document.body.classList.add('directions');
   if (dir.from) { findRoutes(); return; }
   if (!navigator.geolocation) { pickStart(); return; }
@@ -2224,7 +2222,7 @@ async function shareRoute() {
 function openSharedRoute(q) {
   const pts = (q.get('r') || '').split(';').map(x => /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(x)).filter(Boolean).map(m => [+m[1], +m[2]]);
   if (!pts.length || pts.length > 2 || pts.some(([a, b]) => Math.abs(a) > 90 || Math.abs(b) > 180)) return false;
-  const m = q.get('m'); if (MODES.includes(m) && m !== mode) { mode = m; store.set(MODE_KEY, mode); modeUi(); document.dispatchEvent(new CustomEvent('mapthis316:mode', { detail: mode })); }
+  let m = q.get('m'); if (m === 'truck' && curMap !== 'trk') m = 'car'; if ((m === 'foot' || m === 'bike') && curMap === 'trk') m = 'car'; if (MODES.includes(m) && m !== mode) { mode = m; store.set(MODE_KEY, mode); modeUi(); document.dispatchEvent(new CustomEvent('mapthis316:mode', { detail: mode })); }
   const to = pts[pts.length - 1], name = (q.get('n') || 'Shared place').slice(0, 80);
   if (pts.length === 2) {
     dir.from = L.latLng(pts[0]); dir.fromLabel = 'the shared start';
@@ -2608,7 +2606,7 @@ function setCentre(on) {
 map.on('move', updCentre);
 $('centerLL').onclick = () => copyText(fmtLL(map.getCenter()), 'Centre coordinates copied');
 if (store.get(BND_KEY) === '1') setBounds(true);
-if (store.get(HGV_KEY) === '1') setTrucks(true);
+if (store.get(HGV_KEY) === '1' && curMap === 'trk') setTrucks(true);   // truck routes: New England Trucking Map only, see trkOnly()
 if (store.get(CTR_KEY) === '1') setCentre(true);
 extras.forEach(o => { if (store.get(o.key) === '1') setExtra(o, true); });
 updLegend();
@@ -3685,7 +3683,7 @@ async function dieselBox() {
   dieselChip();
 }
 
-[lowb, notr, wiki].forEach(o => { if (store.get(o.key) === '1') setExtra(o, true); });   // truck parking: see trkOnly()
+[wiki].concat(curMap === 'trk' ? [lowb, notr] : []).forEach(o => { if (store.get(o.key) === '1') setExtra(o, true); });   // truck layers: see trkOnly()
 setTimeout(dieselChip, 0);
 
 
@@ -3875,12 +3873,28 @@ hosUi();
 // ---------- trucking-only tools: Driving hours and Truck parking show on the New England Trucking Map only ----------
 // On other maps the hours clock keeps counting quietly (so it's right when you come back) but shows nothing and gives
 // no warnings, and truck parking comes off the map. Your truck parking switch is remembered for the trucking map.
+// MJ (Dec 18): truck routes, weight limits, low bridges, no truck roads, diesel, vehicle size and Truck directions
+// also live on the New England Trucking Map only. Each switch is remembered and comes back on that map.
+const TRK_ONLY_BTNS = ['hosBtn', 'tparkBtn', 'hgvBtn', 'wtBtn', 'lowbBtn', 'notrBtn', 'dieselBtn', 'vehLyrBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'lcbBtn'];
 function trkOnly() {
   const trk = curMap === 'trk';
-  $('hosBtn').hidden = !trk; $('tparkBtn').hidden = !trk;
+  TRK_ONLY_BTNS.forEach(id => { const b = $(id); if (b) b.hidden = !trk; });
   if (!trk && !$('hosbar').hidden) closeHos();
-  if (trk) { if (store.get(tpark.key) === '1' && !tpark.on) setExtra(tpark, true); }
-  else if (tpark.on) { tpark.on = false; map.removeLayer(tpark.layer); updLegend(); }
+  if (trk) {
+    [tpark, wt, lowb, notr].forEach(o => { if (store.get(o.key) === '1' && !o.on) setExtra(o, true); });
+    if (store.get(HGV_KEY) === '1' && !hgv.on) setTrucks(true);
+  } else {
+    let any = false;
+    [tpark, wt, lowb, notr].forEach(o => { if (o.on) { o.on = false; map.removeLayer(o.layer); any = true; } });
+    if (hgv.on) { hgv.on = false; map.removeLayer(hgv.layer); any = true; }
+    if (any) updLegend();
+  }
+  // directions: Truck on the trucking map, Walk and Bike everywhere else
+  document.querySelectorAll('#dirbar [data-mode="truck"]').forEach(b => { b.hidden = !trk; });
+  document.querySelectorAll('#dirbar .nontrk').forEach(b => { b.hidden = trk; });
+  const want = trk ? (store.get(MODE_KEY) === 'truck' ? 'truck' : (mode === 'foot' || mode === 'bike') ? 'truck' : mode) : (mode === 'truck' ? 'car' : mode);
+  if (want !== mode) { mode = want; modeUi(); document.dispatchEvent(new CustomEvent('mapthis316:mode', { detail: mode })); }
+  document.dispatchEvent(new CustomEvent('mapthis316:map', { detail: curMap }));
   hosUi(); arriveUpd();
 }
 trkOnly();
@@ -4358,7 +4372,7 @@ document.addEventListener('mapthis316:units', () => {
   try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
   try { lowbRedraw(); } catch { }
 });
-window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, dirRefit, shareRoute, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   openDialog, confirmBox, editLayer, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
@@ -4393,6 +4407,7 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="dir-sheet.js"></script>
 <script src="explored.js"></script>
 <script src="headsup.js"></script>
+<script>window.mapthis316 && window.mapthis316.trkOnly && window.mapthis316.trkOnly();</script>
 <script src="menu-groups.js"></script>
 <script src="menu-fit.js"></script>
 </body>

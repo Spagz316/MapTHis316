@@ -83,7 +83,7 @@
   }
   function renderRing(fit) {
     fr.layer.clearLayers();
-    if (!fr.center || !['main', 'trk'].includes(curMapNow())) { if (map.hasLayer(fr.layer)) map.removeLayer(fr.layer); updButtons(); return; }
+    if (!fr.center || curMapNow() === 'at') { if (map.hasLayer(fr.layer)) map.removeLayer(fr.layer); updButtons(); return; }
     const r = fr.miles * MI;
     L.circle(fr.center, { radius: r, color: '#000', weight: 7, opacity: .45, fill: false, interactive: false, pmIgnore: true, className: 'fr-case' }).addTo(fr.layer);
     const ring = L.circle(fr.center, { radius: r, color: '#00c853', weight: 4, opacity: 1, fillColor: '#00c853', fillOpacity: .06, pmIgnore: true, className: 'fr-ring' }).addTo(fr.layer);
