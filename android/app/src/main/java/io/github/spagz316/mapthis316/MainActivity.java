@@ -13,6 +13,8 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         // The app's own plugin: trip tracking with the screen off, saving files to Downloads, sharing text.
         registerPlugin(MapAppPlugin.class);
+        // The Walkie-Talkie's phone side: Stay On Air with the screen off, Bluetooth headsets, call notifications.
+        registerPlugin(WalkiePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Like a navigation app, the screen stays on while the map is open and in front. Android drops this by itself

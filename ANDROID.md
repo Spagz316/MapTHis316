@@ -10,6 +10,16 @@ and keys stay on the phone and are left out of cloud backup.
   breadcrumb trail, odometers, IFTA state miles and trip log counting with the screen off. A notification shows the
   whole time, with a Stop tracking button. When you open the map again, everything catches up on the drive.
   When you've been parked 3 minutes, GPS checks only every 30 seconds to save battery.
+- **Walkie-Talkie: Stay On Air** (New England Trucking Map, Walkie-Talkie > Settings, app only). The website can
+  only listen while its page is open and on screen (it hangs up after 2 minutes out of sight). With Stay On Air on,
+  the app keeps listening with the screen off or while you're in another app, and the loud incoming alert still
+  plays. A notification ("Walkie-Talkie on air · Ch 19") shows the whole time, with a Stop button. It goes off by
+  itself when you turn the Walkie-Talkie off or leave the trucking map. Uses more battery; Battery usage
+  **Unrestricted** keeps Android from cutting it off. Phone Notifications in the same Settings shows who's calling
+  when the map isn't on screen.
+- **Walkie-Talkie through Bluetooth**: when you key up with a Bluetooth headset or the truck's hands-free connected,
+  the app talks through its microphone (Android's own audio routing, no extra apps), and lets it go a few seconds
+  after you stop. The first time you talk, Android asks to allow the microphone.
 - **Opens with no signal**: the map library is inside the app. Map tiles still need signal unless you've kept them
   with offline maps.
 - **Live planes work without the relay**: the app isn't a website, so the plane feeds' website block doesn't apply.
@@ -40,7 +50,8 @@ The signing certificate's SHA-256 is in each release's notes.
 ## How it's built
 
 - `android/` is a Capacitor 9 project. `android/app/src/main/java/.../TrackerService.java` is the GPS service,
-  `MapAppPlugin.java` connects it to the map.
+  `MapAppPlugin.java` connects it to the map. `WalkiePlugin.java` and `OnAirService.java` are the Walkie-Talkie's
+  phone side (Stay On Air, Bluetooth routing, call notifications), used by talk.js when it's there.
 - `app/android-app.js` is the add-on only the app loads. `app/build-www.mjs` copies the website's files into `www/`
   for the app, swaps unpkg.com for local copies and adds the add-on. The website's own files are never changed.
 - `.github/workflows/android-app.yml` builds on every push to the `android-app` branch, runs `npm test`, signs the APK

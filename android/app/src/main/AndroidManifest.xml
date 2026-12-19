@@ -12,10 +12,22 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Walkie-Talkie (New England Trucking Map): the microphone for push-to-talk, a Bluetooth headset or the truck's
+         hands-free for talking and listening, and "Stay On Air", a foreground service with a notification that keeps
+         listening with the screen off (media playback; microphone too once it's allowed), holding a time-limited
+         partial wake lock -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- lets the app show Android's own "let this app run in the background?" question; you can say no -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- lets the app find the phone's text-to-speech engine to say alerts out loud -->
     <queries>
@@ -53,6 +65,12 @@
             android:name=".TrackerService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Walkie-Talkie "Stay On Air": keeps the map listening with the screen off, with a notification and Stop -->
+        <service
+            android:name=".OnAirService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback|microphone" />
 
         <!-- wakes up for an hours-of-service warning that's due while the screen is off -->
         <receiver
