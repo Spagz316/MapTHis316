@@ -1,0 +1,31 @@
+++ gh release view --repo evansiroky/timezone-boundary-builder --json tagName -q .tagName
++ TAG=2026f
++ echo TAG=2026f
++ gh release download 2026f --repo evansiroky/timezone-boundary-builder --pattern timezones.geojson.zip --dir dl --clobber
++ mkdir -p src
++ unzip -o -q dl/timezones.geojson.zip -d src
++ find src -type f -exec ls -la '{}' +
+-rw-r--r-- 1 runner runner 172662670 Oct 31 15:10 src/combined.json
+++ find src -type f '(' -name '*.json' -o -name '*.geojson' ')' -printf '%s %p\n'
+++ sort -n
+++ tail -1
+++ cut '-d ' -f2-
++ F=src/combined.json
++ echo 'input src/combined.json'
+input src/combined.json
++ npx -y -p mapshaper@0.6 mapshaper-xl 8gb -i src/combined.json -filter '(tzid.indexOf('\''America/'\'')==0 && ['\''America/Nuuk'\'','\''America/Danmarkshavn'\'','\''America/Scoresbysund'\'','\''America/Thule'\''].indexOf(tzid)<0) || tzid=='\''Pacific/Honolulu'\''' -clip bbox=-180,14,-50,72 -simplify interval=400 keep-shapes -filter-slivers min-area=2km2 -o precision=0.001 na.json
+npm warn deprecated geographiclib@1.48.0: This package has been split into geographic-geodesic + geographiclib-dms; use one or both of these instead of geographiclib.  WARNING: there's a potential buffer overrun on this package.  SWITCH TO THE NEW PACKAGES NOW.
+Allocating 8 GB of heap memory
+[filter] Retained 141 of 419 features
+[filter-slivers] Removed 9 slivers using 2+ sqkm variable threshold
+[o] Wrote na.json
++ ls -la na.json
+-rw-r--r-- 1 runner runner 966185 Dec 19 00:54 na.json
++ node tools/build-tz.mjs na.json tz/us-zones.json 2026f
+93 zones, 55507 points, 850794 bytes
++ ls -la tz
+total 844
+drwxr-xr-x  2 runner runner   4096 Dec 19 00:54 .
+drwxr-xr-x 11 runner runner   4096 Dec 19 00:54 ..
+-rw-r--r--  1 runner runner   1590 Dec 19 00:54 build.log
+-rw-r--r--  1 runner runner 850794 Dec 19 00:54 us-zones.json
