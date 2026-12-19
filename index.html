@@ -516,7 +516,7 @@
     <ol id="wxList"></ol>
     <p class="attr" id="wxAttr" hidden>Weather forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></p>
   </div>
-  <div class="da"><button type="button" id="dirSave">Save this route</button><span id="dirOpen">Open in <a id="dirG" target="_blank" rel="noopener">Google Maps</a> &middot; <a id="dirA" target="_blank" rel="noopener">Apple Maps</a> &middot; <a id="dirW" target="_blank" rel="noopener">Waze</a></span></div>
+  <div class="da"><button type="button" id="dirSave">Save this route</button><span id="dirOpen">Open In <a id="dirA" target="_blank" rel="noopener">Apple Maps</a> &middot; <a id="dirG" target="_blank" rel="noopener">Google Maps</a><span id="dirMWrap"> &middot; <a id="dirM" rel="noopener">Magic Earth</a></span> &middot; <a id="dirW" target="_blank" rel="noopener">Waze</a></span></div>
   <p class="attr" id="dirAttr">Driving routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors</p>
 </div>
 <div id="brandbar" hidden aria-label="Store pins by state">
@@ -2087,6 +2087,10 @@ function openDirections(to, name) {
   $('dirG').href = `https://www.google.com/maps/dir/?api=1&destination=${t}&travelmode=driving`;
   $('dirA').href = `https://maps.apple.com/?daddr=${t}&dirflg=d`;
   $('dirW').href = `https://waze.com/ul?ll=${t}&navigate=yes`;
+  // Magic Earth opens by its own app link; Android wants get_directions in front of the travel mode, iPhone doesn't. Hidden on computers, where the app doesn't run.
+  const ua = navigator.userAgent || '', andr = /Android/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  $('dirM').href = `magicearth://?${andr ? 'get_directions&' : ''}drive_to&lat=${dir.to.lat.toFixed(6)}&lon=${dir.to.lng.toFixed(6)}`;
+  $('dirMWrap').hidden = !(andr || ios);
   $('dirbar').hidden = false; document.body.classList.add('directions');
   if (dir.from) { findRoutes(); return; }
   if (!navigator.geolocation) { pickStart(); return; }
