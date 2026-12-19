@@ -1975,7 +1975,7 @@ function renderSteps() {
   if (!r) return;
   $('stepsSum').textContent = `Turn-by-turn (${r.steps.length} steps)`;
   // MJ (Dec 19): each step shows the clock time you'd get there, in that place's time zone, and a line where the route enters another zone
-  const k = routeClock(r, nowTime()), me = devZone(), meOff = w => tzOffset(me, w);
+  const k = routeClock(r, new Date(departAt(r))), me = devZone(), meOff = w => tzOffset(me, w);
   const clock = (w, z) => z ? `${tzClock(w, z, tzDayKey(w, z) !== tzDayKey(nowTime(), z))}${tzOffset(z, w) !== meOff(w) ? ' ' + tzAbbr(z, w) : ''}` : tzClock(w, me);
   $('steps').innerHTML = r.steps.map((st, i) => {
     const c = k.steps[i];
@@ -2162,7 +2162,7 @@ function routeSamples(r) {
 async function loadWeather() {
   const r = dir.routes[dir.pick]; if (!r) return;
   const seq = ++wx.seq; wx.layer.clearLayers(); $('wxList').innerHTML = ''; wxMsg('Getting the forecast\u2026');
-  const leave = Date.now() + (+$('wxLeave').value || 0) * 3600e3, pts = routeSamples(r), tz = routeZones(r);
+  const leave = dep.mode !== 'now' ? departAt(r) : Date.now() + (+$('wxLeave').value || 0) * 3600e3, pts = routeSamples(r), tz = routeZones(r);
   pts.forEach(p => { p.eta = leave + r.time * p.frac * 1000; const g = tz.segs.find(s => p.d < s.d1) || tz.segs[tz.segs.length - 1]; p.z = (g && g.z) || tzAt(p.ll.lat, p.ll.lng); });
   const url = `${WX_URL}?latitude=${pts.map(p => p.ll.lat.toFixed(3)).join(',')}&longitude=${pts.map(p => p.ll.lng.toFixed(3)).join(',')}`
     + '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,snowfall&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&forecast_days=7';
@@ -2199,7 +2199,10 @@ $('wxBtn').onclick = () => {
   wx.on = !wx.on; $('wxBtn').setAttribute('aria-pressed', wx.on); store.set(WX_ON_KEY, wx.on ? '1' : '0');
   if (wx.on) loadWeather(); else clearWx();
 };
-$('wxLeave').onchange = () => { if (wx.on) loadWeather(); };
+$('wxLeave').onchange = () => {
+  if ($('wxLeave').value === 'custom') { depDialog(); return; }
+  if (dep.mode !== 'now') depSet({ mode: 'now' }); else if (wx.on) loadWeather();
+};
 // MJ (Dec 18): share directions as a link that opens the same trip in MapTHis316
 function routeShareUrl() {
   if (!dir.to) return '';
@@ -3750,15 +3753,106 @@ let hos = (() => { let v = null; try { v = JSON.parse(store.get(HOS_KEY) || 'nul
 const hosSave = () => store.set(HOS_KEY, JSON.stringify(hos));
 const hosFmt = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
 const hosHr = n => `${+n}-hour`;
+// ---------- MJ (Dec 19): Leaving Now can be set to a custom time ----------
+// Tap "Leaving Now" in directions: pick Leave At or Arrive By with a date and time. The arrival time, the times in the
+// written directions and the weather along the way all follow it. Leave At is your phone's time; Arrive By is the local
+// time where you're going. A custom time that has passed goes back to Leaving Now by itself.
+const DEP_KEY = 'myMapDepart';
+let dep = (() => { try { const v = JSON.parse(store.get(DEP_KEY) || 'null'); if (v && (v.mode === 'leave' || v.mode === 'arrive') && isFinite(v.t) && v.t > Date.now() - 6 * 3600e3) return v; } catch { } return { mode: 'now' }; })();
+function departAt(r) {
+  if (dep.mode === 'leave') return dep.t;
+  if (dep.mode === 'arrive') return dep.t - (r ? r.time * 1000 : 0);
+  return +nowTime();
+}
+// a clock time typed for zone z (y-m-d h:m) as a moment
+function zoneWall(y, mo, d, h, mi, z) {
+  let t = Date.UTC(y, mo - 1, d, h, mi);
+  for (let i = 0; i < 2; i++) t = Date.UTC(y, mo - 1, d, h, mi) - tzOffset(z, new Date(t)) * 60000;
+  return t;
+}
+function wallParts(t, z) {
+  try {
+    const p = new Intl.DateTimeFormat('en-US', { timeZone: z || undefined, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(t));
+    const g = k => p.find(x => x.type === k).value;
+    return { date: `${g('year')}-${g('month')}-${g('day')}`, time: `${g('hour') === '24' ? '00' : g('hour')}:${g('minute')}` };
+  } catch { const d = new Date(t); return { date: d.toISOString().slice(0, 10), time: d.toTimeString().slice(0, 5) }; }
+}
+function depSet(v) {
+  dep = v; store.set(DEP_KEY, JSON.stringify(v));
+  depSel(); arriveUpd();
+  if (dir.routes && dir.routes[dir.pick]) { renderSteps(); if (wx.on && $('wxList').children.length) loadWeather(); }
+}
+// the weather's Leaving list shows the custom time when one is set
+function depSel() {
+  const sel = $('wxLeave'); if (!sel) return;
+  let o = sel.querySelector('option[value="custom"]');
+  if (!o) { o = document.createElement('option'); o.value = 'custom'; sel.appendChild(o); }
+  const r = dir.routes && dir.routes[dir.pick];
+  o.textContent = dep.mode === 'now' ? 'at a custom time\u2026' : `at ${tzClock(new Date(departAt(r)), devZone(), tzDayKey(new Date(departAt(r)), devZone()) !== tzDayKey(nowTime(), devZone()))} (custom)`;
+  if (dep.mode !== 'now') sel.value = 'custom'; else if (sel.value === 'custom') sel.value = '0';
+}
+async function depDialog() {
+  const r = dir.routes && dir.routes[dir.pick];
+  const destZ = dir.to ? tzAt(dir.to.lat, dir.to.lng) : '', me = devZone();
+  const mode = dep.mode, baseT = mode === 'now' ? +nowTime() + 3600e3 : dep.t;
+  const zFor = m => m === 'arrive' ? (destZ || me) : me;
+  const w = wallParts(baseT, zFor(mode === 'now' ? 'leave' : mode));
+  const zoneNote = destZ && tzOffset(destZ, new Date(baseT)) !== tzOffset(me, new Date(baseT)) ? ` (${esc(tzAbbr(destZ, new Date(baseT)))}, the local time there)` : '';
+  const opt = (v, label, note) => `<label class="depOpt"><input type="radio" name="depMode" value="${v}"${mode === v ? ' checked' : ''}> <span><b>${label}</b><small>${note}</small></span></label>`;
+  const res = await openDialog(`<h2>When Are You Going?</h2>
+    <div class="depOpts">${opt('arrive', 'Arrive By', 'Pick when you want to get there' + zoneNote)}${opt('leave', 'Leave At', 'Pick when you\u2019ll set off')}${opt('now', 'Leaving Now', 'Times count from right now')}</div>
+    <div class="depWhen" id="depWhen"${mode === 'now' ? ' hidden' : ''}><label>Date <input type="date" id="depDate" value="${w.date}"></label><label>Time <input type="time" id="depTime" value="${w.time}"></label></div>
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Done</button></div>`, () => {
+    document.querySelectorAll('input[name="depMode"]').forEach(x => x.onchange = () => { $('depWhen').hidden = x.value === 'now' && x.checked; });
+  });
+  if (res !== 'ok') { depSel(); return; }
+  const m = (document.querySelector('input[name="depMode"]:checked') || {}).value || 'now';
+  if (m === 'now') { depSet({ mode: 'now' }); return; }
+  const dv = ($('depDate').value || '').split('-').map(Number), tv = ($('depTime').value || '').split(':').map(Number);
+  if (dv.length !== 3 || tv.length < 2 || dv.some(isNaN) || tv.some(isNaN)) { toast('Pick a date and a time first', 2500); depSel(); return; }
+  const t = zoneWall(dv[0], dv[1], dv[2], tv[0], tv[1], zFor(m));
+  depSet({ mode: m, t });
+  if (m === 'leave' && t < +nowTime() - 60000) toast('That time has already passed, so the times shown are in the past', 3500);
+}
+$('arrive').addEventListener('click', e => { if (e.target.closest('.depBtn')) { e.stopPropagation(); depDialog(); } });
+// a custom time that's well past goes back to Leaving Now
+setInterval(() => { if (dep.mode !== 'now' && dep.t < Date.now() - 6 * 3600e3) depSet({ mode: 'now' }); }, 60000);
+depSel();
+{
+  const st = document.createElement('style');
+  st.textContent = `#arrive .depBtn { display:inline-flex; align-items:center; gap:4px; min-height:32px; margin:0 6px 4px 0; padding:0 12px; border:1px solid var(--blue, #1a73e8); border-radius:16px; background:#e8f0fe; color:var(--blue, #1a73e8); font:600 14px/1 system-ui, sans-serif; cursor:pointer; }
+  body.dark #arrive .depBtn { background:#1e2a3d; color:#8ab4f8; border-color:#8ab4f8; }
+  .depOpts { display:grid; gap:8px; margin:8px 0; }
+  .depOpt { display:flex; align-items:flex-start; gap:10px; padding:10px 12px; border:1px solid var(--line, #dadce0); border-radius:12px; cursor:pointer; }
+  .depOpt input { margin-top:3px; }
+  .depOpt span { display:flex; flex-direction:column; gap:2px; }
+  .depOpt small { color:var(--muted, #5f6368); font-size:12.5px; }
+  .depWhen { display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 4px; }
+  .depWhen[hidden] { display:none; }
+  .depWhen label { display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; flex:1; min-width:130px; }
+  .depWhen input { font-size:16px; padding:8px; border:1px solid var(--line, #dadce0); border-radius:8px; }`;
+  document.head.appendChild(st);
+}
 function arriveUpd() {
   const el = $('arrive'), r = dir.routes?.[dir.pick];
   if (!r || !dir.to || $('dirbar').hidden) { el.hidden = true; return; }
-  const now = nowTime(), when = new Date(+now + r.time * 1000), a = arriveText(dir.to, when, now);
-  let h = `Leaving now, arrive about <b>${esc(a.main)}</b>`;
-  if (a.other) h += ` <span class="sub">(${esc(a.other)})</span>`;
+  const now = nowTime(), leave = new Date(departAt(r)), when = new Date(+leave + r.time * 1000), a = arriveText(dir.to, when, now);
+  const caret = ' <span aria-hidden="true">\u25be</span>';
+  let h;
+  if (dep.mode === 'arrive') {
+    const lv = tzWhen(leave, devZone(), now).main.replace(/ your time$/, '');
+    h = `<button type="button" class="depBtn">Arrive By ${esc(a.main)}${caret}</button> leave about <b>${esc(lv)}</b>`;
+    if (+leave < +now) h += `<br><span class="warn">That time has already slipped past: leaving now gets you there about ${esc(arriveText(dir.to, new Date(+now + r.time * 1000), now).main)}.</span>`;
+  } else if (dep.mode === 'leave') {
+    h = `<button type="button" class="depBtn">Leave At ${esc(tzWhen(leave, devZone(), now).main.replace(/ your time$/, ''))}${caret}</button> arrive about <b>${esc(a.main)}</b>`;
+    if (a.other) h += ` <span class="sub">(${esc(a.other)})</span>`;
+  } else {
+    h = `<button type="button" class="depBtn">Leaving Now${caret}</button> arrive about <b>${esc(a.main)}</b>`;
+    if (a.other) h += ` <span class="sub">(${esc(a.other)})</span>`;
+  }
   if (!a.zone && tzData.list) h += ` <span class="sub">I can only tell the local time there for places in North America.</span>`;
   const c = hosCalc(hos, +now);
-  if (c.active && curMap === 'trk') {
+  if (dep.mode === 'now' && c.active && curMap === 'trk') {
     const left = Math.min(c.drvLeft, c.winLeft), need = r.time * 1000;
     if (need > left) h += `<br><span class="warn">This drive takes longer than the ${hosFmt(left)} of driving time you have left.</span>`;
     else if (need > c.brkLeft) h += `<br><span class="warn">You\u2019ll need a ${hos.lim.brkMin}-minute break on the way: it\u2019s due in ${hosFmt(c.brkLeft)}.</span>`;
