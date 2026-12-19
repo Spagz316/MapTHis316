@@ -220,3 +220,34 @@
   fit();
   if (window.mapthis316) window.mapthis316.menuFit = { fit, visibleHeight, sweep, paint };
 })();
+
+/* Tools bar in A to Z order (MJ, Dec 19: "Everything is alphabetized"). The Tools and close
+   buttons stay first and More stays last; every other tool, including ones add-ons put in
+   later, is sorted by its label. */
+(function () {
+  const dock = document.querySelector('.dock'); if (!dock) return;
+  const FIXED_FIRST = ['csTools', 'csClose'], LAST = 'moreBtn';
+  const label = b => (b.textContent || '').trim().toLowerCase();
+  function sortDock() {
+    dock.querySelectorAll(':scope > .sep').forEach(s => s.remove());
+    const kids = [...dock.children];
+    const mid = kids.filter(b => !FIXED_FIRST.includes(b.id) && b.id !== LAST);
+    const want = [...FIXED_FIRST.map(id => dock.querySelector(':scope > #' + id)).filter(Boolean),
+      ...mid.slice().sort((a, b) => label(a).localeCompare(label(b))), dock.querySelector(':scope > #' + LAST)].filter(Boolean);
+    if (want.every((b, i) => kids[i] === b)) return;
+    want.forEach(b => dock.appendChild(b));
+  }
+  new MutationObserver(sortDock).observe(dock, { childList: true });
+  sortDock();
+  if (window.mapthis316) window.mapthis316.sortDock = sortDock;
+})();
+
+/* Fun font for headings and map banners only (MJ picked Fredoka, Dec 19). Kept in the app's own
+   files, never loaded from Google. Directions, labels and turn-by-turn stay in the plain font.
+   Fredoka is under the SIL Open Font License, see fonts/Fredoka-OFL.txt. */
+(function () {
+  const st = document.createElement('style');
+  st.textContent = `@font-face { font-family:'MTFun'; src:url('fonts/fredoka-600.woff2') format('woff2'); font-weight:600; font-display:swap; }
+  #mapPill, #dirTo, dialog h2, #helpBox h2, #routeMenu .rs-h3, .mf-h b, .lmenu .mg-h { font-family:'MTFun', system-ui, sans-serif; letter-spacing:.2px; }`;
+  document.head.appendChild(st);
+})();
