@@ -158,6 +158,30 @@
     b.setAttribute('aria-label', nv.over ? 'Resume: back to following you' : 'Route menu: overview, description, weather and more');
     b.title = nv.over ? 'Back to following you' : 'Route menu';
   }
+  // ---------- snap back while driving (MJ, Dec 19) ----------
+  // Like other map apps: if you move or zoom the map during turn-by-turn, it goes back to following you,
+  // at the automatic zoom, after 8 seconds with no touch. Closing a menu while driving snaps back at once.
+  // Route Overview stays put until you tap Resume. Timers only, no extra GPS.
+  const SNAP_MS = 8000; let snapT = null;
+  const menuOpen = () => !!document.querySelector('#routeMenu:not([hidden]), dialog[open]');
+  const needSnap = () => nv.on && !nv.over && (!nv.autoZ || (app.followMe && app.followMe.on && !app.followMe.following));
+  function armSnap() {
+    clearTimeout(snapT);
+    if (!nv.on) return;
+    snapT = setTimeout(() => {
+      snapT = null;
+      if (!needSnap()) return;
+      if (Date.now() - userAt < SNAP_MS - 100 || menuOpen()) { armSnap(); return; }
+      resume();
+    }, SNAP_MS);
+  }
+  document.addEventListener('pointerdown', e => { if (nv.on && e.target.closest && e.target.closest('.leaflet-container, .leaflet-control-zoom, #zoomBtns, .zoom-btns')) armSnap(); }, { capture: true, passive: true });
+  map.on('moveend', () => { if (nv.on && !nv.selfZoom && Date.now() - userAt < 1500) armSnap(); });
+  function menuClosed() { if (needSnap() && !menuOpen()) { clearTimeout(snapT); snapT = null; resume(); } }
+  document.addEventListener('close', e => { if (e.target && e.target.localName === 'dialog') setTimeout(menuClosed, 50); }, true);
+  const rmWatch = () => { const rm = document.getElementById('routeMenu'); if (!rm) return false;
+    new MutationObserver(() => { if (rm.hidden) setTimeout(menuClosed, 50); }).observe(rm, { attributes: true, attributeFilter: ['hidden'] }); return true; };
+  if (!rmWatch()) addEventListener('load', rmWatch, { once: true });
   // pick which of the phone's own voices calls the turns
   bot.querySelector('#navVoice').onclick = async () => {
     const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).slice().sort((a, b) => (b.lang.startsWith('en') - a.lang.startsWith('en')) || a.name.localeCompare(b.name));
@@ -214,7 +238,7 @@
   }
   function stop(say) {
     if (!nv.on) return;
-    nv.on = false; nv.seq++; nv.over = false; nv.overWas3d = false;
+    nv.on = false; nv.seq++; nv.over = false; nv.overWas3d = false; clearTimeout(snapT); snapT = null;
     document.body.classList.remove('navigating'); paintOver();
     if (nv.watch != null) { try { navigator.geolocation.clearWatch(nv.watch); } catch { } } nv.watch = null;
     if (nv.used3d && app.view) { try { app.view.setMode('2d'); } catch { } } nv.used3d = false;
