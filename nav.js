@@ -177,7 +177,7 @@
   go.setAttribute('aria-label', 'Start turn-by-turn navigation');
   go.onclick = () => start();
   const dh = bar.querySelector('.dh'); dh.insertBefore(go, dh.querySelector('#dsSave') || dh.querySelector('#dirClose'));
-  new MutationObserver(() => { const has = !!bar.querySelector('#routes [data-r]'); if (go.hidden === has) go.hidden = !has; })
+  new MutationObserver(() => { const has = !!bar.querySelector('#routes [data-r]') && app.mode !== 'transit'; if (go.hidden === has) go.hidden = !has; })
     .observe(bar, { subtree: true, childList: true });
 
   // ---------- turn arrows ----------
