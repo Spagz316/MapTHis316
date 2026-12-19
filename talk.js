@@ -35,7 +35,7 @@
   const K = { on: 'myMapTalkOn', call: 'myMapTalkCall', tag: 'myMapTalkTag', ch: 'myMapTalkCh', relay: 'myMapTalkRelay', mic: 'myMapTalkMic',
     bt: 'myMapTalkBt', vol: 'myMapTalkVol', muteIn: 'myMapTalkMuteIn', muted: 'myMapTalkMuted', sec: 'myMapTalkSec',
     alert: 'myMapTalkAlert', alertVol: 'myMapTalkAlertVol', notify: 'myMapTalkNotify', air: 'myMapTalkAir',
-    agc: 'myMapTalkAgc', gainDb: 'myMapTalkGainDb', ns: 'myMapTalkNs' };
+    agc: 'myMapTalkAgc', gainDb: 'myMapTalkGainDb', ns: 'myMapTalkNs', btMode: 'myMapTalkBtMode' };
   const cfg = { maxMs: 30000, jitter: 0.2, hiddenMs: 120000, frameMs: 100, alertGapMs: 10000, noticeMs: 4000 };
   const RATE = 8000, FRAME = RATE * cfg.frameMs / 1000;
   const isTrk = () => app.curMap === 'trk';
@@ -487,6 +487,8 @@
       // Stop on the notification: Stay On Air goes off, the Walkie-Talkie stays on while the map is open
       n.addListener('onAirStopped', () => { airUp = false; airKey = ''; ls.set(K.air, '0'); render(); toast('Stay On Air stopped', 2500); if (document.visibilityState === 'hidden') hiddenTimer(); });
       n.addListener('openHere', () => openHere());
+      n.addListener('ptt', e => onPtt(e));
+      n.addListener('pttLearned', e => { pb.learning = false; pb.name = (e && e.name) || ''; pb.t = 0; btSync(); toast(`PTT Button set: ${pb.name}`, 2600); render(); });
     } catch { }
   }
 
@@ -519,7 +521,23 @@
     if (btEl) { try { btEl.pause(); } catch { } }
   }
   const btWanted = () => ls.get(K.bt) === '1';
-  function btSync() { if (on && isTrk() && btWanted()) btOn(); else btOff(); }
+  // In the Android app the phone itself reads the button, so a press-and-hold works (MJ, Dec 19), and any button can be
+  // taught with Set PTT Button. The website keeps the one-press way above.
+  const natPtt = () => { const n = nat(); return !!(n && typeof n.setPtt === 'function'); };
+  const btMode = () => ls.get(K.btMode) === 'tap' ? 'tap' : 'hold';
+  let pb = { name: '', learning: false, on: false, t: 0 };
+  function pttSync() {
+    const want = on && isTrk() && btWanted();
+    if (want === pb.on && pb.t) return; pb.on = want; pb.t = Date.now();
+    const p = natCall('setPtt', { on: want }); if (p) p.then(r => { if (r) pb.name = r.name || ''; render(); }).catch(() => { });
+  }
+  function onPtt(e) {
+    if (!on || !isTrk()) return;
+    const down = !!(e && e.down);
+    if (btMode() === 'hold') { if (down) startTalk(false); else if (tx.want) stopTalk(); }
+    else if (down) btToggle();
+  }
+  function btSync() { if (natPtt()) { btOff(); pttSync(); return; } if (on && isTrk() && btWanted()) btOn(); else btOff(); }
   // the Android app sets window.mapthis316.talk.onBluetooth to route sound to a Bluetooth headset (SCO)
   function hook(ev) { const f = api && api.onBluetooth; if (typeof f === 'function') { try { f({ event: ev, channel: roomOf(chan), call, tag }); } catch { } } }
 
@@ -600,6 +618,8 @@
       <div class="tk-set">${swBtn('tkAgc', 'Auto Mic Level')}<p class="tk-help">The phone keeps your voice at an even level. Turn it off to set your own with Mic Gain.</p></div>
       <div class="tk-set">${swBtn('tkBt', 'Bluetooth Button Talks')}
       <p class="tk-help">One press of your headset or steering-wheel play/pause button starts talking, the next press stops (30 seconds at most). Web pages can\u2019t see a press-and-hold, so it works on, then off. A Bluetooth headset or the truck\u2019s Bluetooth plays what you hear; pick the headset under Microphone to talk through it.</p></div>
+      <div class="tk-set tk-natptt" hidden><label for="tkBtMode">Button Mode</label><select id="tkBtMode"><option value="hold">Hold to Talk</option><option value="tap">Tap to Talk</option></select>
+      <p class="tk-help">Hold to Talk: talk while you hold the button, like a radio. Tap to Talk: one press on, the next press off.</p></div>
       <div class="tk-set"><label for="tkVol">Incoming Volume</label><input type="range" id="tkVol" min="0" max="100" step="5"></div>
       <div class="tk-set tk-gainset"><label for="tkGain">Mic Gain <b class="tk-gv"></b></label><input type="range" id="tkGain" min="-6" max="18" step="1">
       <div class="tk-meter" aria-hidden="true"><i></i></div><p class="tk-help" id="tkGainHelp"></p></div>
@@ -609,6 +629,8 @@
       <div class="tk-set">${swBtn('tkNotify', 'Phone Notifications')}<p class="tk-help" id="tkNotifyHelp"></p></div>
       <div class="tk-set"><label for="tkRelay">Relay Address</label><div class="tk-rowi"><input type="url" id="tkRelay" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="wss://mapthis316-talk.yourname.workers.dev"><button type="button" class="tk-act" id="tkRelaySave">Save</button></div>
       <p class="tk-help">Your own Walkie-Talkie relay on Cloudflare. Kept only on this phone. How to set one up: relay/README.md in the MapTHis316 repo, \u201cWalkie-Talkie relay\u201d.</p></div>
+      <div class="tk-set tk-natptt" hidden><button type="button" class="tk-act" id="tkSetPtt">Set PTT Button</button> <button type="button" class="tk-act" id="tkClearPtt" hidden>Use Headset Button</button>
+      <p class="tk-help" id="tkPttHelp"></p></div>
       <div class="tk-set tk-air" hidden>${swBtn('tkAir', 'Stay On Air')}
       <p class="tk-help">Keeps the Walkie-Talkie listening, with its alert, when the screen is off or you\u2019re in another app. A notification shows the whole time, with Stop on it. Uses more battery.</p></div>
       <div class="tk-set"><button type="button" class="tk-act" id="tkTestAudio">Test Audio</button><p class="tk-help">Starts the Parrot Test: hold to talk, let go, and your own words play back through your relay. Nobody else hears it.</p></div>`
@@ -633,6 +655,14 @@
   $('#tkEndCall').addEventListener('click', () => chan.kind === 'echo' ? endParrot() : endCall(true));
   $('#tkParrot').addEventListener('click', () => startParrot());
   $('#tkTestAudio').addEventListener('click', () => startParrot());
+  $('#tkBtMode').addEventListener('change', e => { ls.set(K.btMode, e.target.value); render(); });
+  $('#tkSetPtt').addEventListener('click', () => {
+    natListen(); pb.learning = true; render();
+    const p = natCall('learnPtt', { on: true }); if (p) p.catch(() => { });
+    toast('Press the button you want to use', 4000);
+    setTimeout(() => { if (pb.learning) { pb.learning = false; const q = natCall('learnPtt', { on: false }); if (q) q.catch(() => { }); pb.t = 0; btSync(); render(); } }, 15000);
+  });
+  $('#tkClearPtt').addEventListener('click', () => { const p = natCall('clearPtt'); if (p) p.then(() => { pb.name = ''; render(); }).catch(() => { }); toast('Back to the headset\u2019s own button', 2200); });
   const micChanged = () => { micGainNow = gainLin(); if (mic.stream && !tx.want) micStopNow(); render(); };   // picked up on the next press
   $('#tkAgc').addEventListener('click', () => { ls.set(K.agc, agcOn() ? '0' : '1'); micChanged(); });
   $('#tkNs').addEventListener('click', () => { ls.set(K.ns, nsOn() ? '0' : '1'); micChanged(); });
@@ -787,6 +817,11 @@
     // settings
     $('#tkBt').setAttribute('aria-pressed', String(btWanted()));
     $('#tkMuteIn').setAttribute('aria-pressed', String(ls.get(K.muteIn) === '1'));
+    { const np = natPtt(); ui.querySelectorAll('.tk-natptt').forEach(el => { el.hidden = !np; });
+      if (np) { const bm = $('#tkBtMode'); if (document.activeElement !== bm) bm.value = btMode();
+        setT($('#tkSetPtt'), pb.learning ? 'Press Your Button Now\u2026' : 'Set PTT Button');
+        $('#tkClearPtt').hidden = !pb.name;
+        setT($('#tkPttHelp'), pb.name ? `Your PTT button: ${pb.name}. Bluetooth Button Talks has to be on.` : 'Using your headset\u2019s play/pause button. Tap Set PTT Button, then press any button on a headset, remote or PTT accessory to use that one instead.'); } }
     $('#tkAgc').setAttribute('aria-pressed', String(agcOn())); $('#tkNs').setAttribute('aria-pressed', String(nsOn()));
     { const g = $('#tkGain'), db = gainDb(); if (document.activeElement !== g) g.value = String(db); g.disabled = agcOn();
       setT($('.tk-gv'), agcOn() ? 'Auto' : (db > 0 ? '+' : '') + db + ' dB');

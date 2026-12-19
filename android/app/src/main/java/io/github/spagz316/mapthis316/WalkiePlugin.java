@@ -5,6 +5,10 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.view.KeyEvent;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Build;
@@ -30,6 +34,8 @@ import com.getcapacitor.annotation.PermissionCallback;
  * - incoming({title, text}): a notification when someone starts talking and the map isn't on screen
  * - requestNotifications: Android 13 and up asks to allow notifications, only when you turn the option on
  * - vibrate(): the buzz that goes with the incoming alert (the web page can't buzz inside the app)
+ * - setPtt / learnPtt / clearPtt / pttStatus: a Bluetooth or wired push-to-talk button, press and hold to talk
+ *   (MJ, Dec 19). Sends "ptt" {down} on press and let go; "Set PTT Button" learns any button you press.
  * No Google Play services, no Firebase, nothing sent anywhere by this code.
  */
 @CapacitorPlugin(name = "Walkie", permissions = { @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }) })
@@ -40,8 +46,78 @@ public class WalkiePlugin extends Plugin {
 
     private boolean routed = false;
 
+    // ---------- push-to-talk button ----------
+    static WalkiePlugin instance;
+    private boolean pttOn = false, learning = false;
+    private int pttCode = -1;
+    private MediaSession session;
+    private SharedPreferences prefs() { return getContext().getSharedPreferences("walkie", Context.MODE_PRIVATE); }
+    private static boolean headsetKey(int c) {
+        return c == KeyEvent.KEYCODE_HEADSETHOOK || c == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || c == KeyEvent.KEYCODE_MEDIA_PLAY || c == KeyEvent.KEYCODE_MEDIA_PAUSE;
+    }
+    private static boolean neverTake(int c) {
+        return c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_HOME || c == KeyEvent.KEYCODE_POWER || c == KeyEvent.KEYCODE_APP_SWITCH;
+    }
+    static String keyName(int c) {
+        String n = KeyEvent.keyCodeToString(c);
+        return n.startsWith("KEYCODE_") ? n.substring(8).replace('_', ' ') : n;
+    }
+    /** From the activity (keys while the map is on screen) and the media session (Bluetooth buttons). */
+    boolean handleKey(KeyEvent e) {
+        if (e == null) return false;
+        int c = e.getKeyCode();
+        if (neverTake(c)) return false;
+        if (learning) {
+            if (e.getAction() == KeyEvent.ACTION_UP) {
+                learning = false; pttCode = c; prefs().edit().putInt("pttCode", c).apply(); updateSession();
+                JSObject o = new JSObject(); o.put("code", c); o.put("name", keyName(c)); notifyListeners("pttLearned", o);
+            }
+            return true;
+        }
+        if (!pttOn) return false;
+        boolean match = pttCode >= 0 ? c == pttCode : headsetKey(c);
+        if (!match) return false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) { JSObject o = new JSObject(); o.put("down", true); notifyListeners("ptt", o); }
+        else if (e.getAction() == KeyEvent.ACTION_UP) { JSObject o = new JSObject(); o.put("down", false); notifyListeners("ptt", o); }
+        return true;
+    }
+    private void updateSession() {
+        boolean want = pttOn || learning;
+        if (want && session == null) {
+            session = new MediaSession(getContext(), "MapTHis316 Walkie-Talkie");
+            session.setCallback(new MediaSession.Callback() {
+                @Override
+                public boolean onMediaButtonEvent(Intent i) {
+                    KeyEvent ke = i.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+                    if (handleKey(ke)) return true;
+                    return super.onMediaButtonEvent(i);
+                }
+            });
+            session.setPlaybackState(new PlaybackState.Builder()
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE)
+                .setState(PlaybackState.STATE_PLAYING, 0, 1f).build());
+            session.setActive(true);
+        } else if (!want && session != null) {
+            session.setActive(false); session.release(); session = null;
+        }
+    }
+    private JSObject pttInfo() {
+        JSObject o = new JSObject(); o.put("on", pttOn); o.put("learning", learning); o.put("code", pttCode);
+        o.put("name", pttCode >= 0 ? keyName(pttCode) : ""); return o;
+    }
+    @PluginMethod
+    public void setPtt(PluginCall call) { pttOn = Boolean.TRUE.equals(call.getBoolean("on", false)); updateSession(); call.resolve(pttInfo()); }
+    @PluginMethod
+    public void learnPtt(PluginCall call) { learning = !Boolean.FALSE.equals(call.getBoolean("on", true)); updateSession(); call.resolve(pttInfo()); }
+    @PluginMethod
+    public void clearPtt(PluginCall call) { pttCode = -1; prefs().edit().remove("pttCode").apply(); call.resolve(pttInfo()); }
+    @PluginMethod
+    public void pttStatus(PluginCall call) { call.resolve(pttInfo()); }
+
     @Override
     public void load() {
+        instance = this;
+        pttCode = prefs().getInt("pttCode", -1);
         OnAirService.onStoppedByUser = () -> notifyListeners("onAirStopped", new JSObject());
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CALLS, "Walkie-Talkie calls", NotificationManager.IMPORTANCE_HIGH);
@@ -69,6 +145,7 @@ public class WalkiePlugin extends Plugin {
         // the map page is gone, so there's nothing left to keep on air
         OnAirService.onStoppedByUser = null;
         OnAirService.stop(getContext());
+        pttOn = false; learning = false; updateSession(); if (instance == this) instance = null;
         unroute();
         super.handleOnDestroy();
     }

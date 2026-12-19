@@ -20,6 +20,8 @@ and keys stay on the phone and are left out of cloud backup.
 - **Walkie-Talkie through Bluetooth**: when you key up with a Bluetooth headset or the truck's hands-free connected,
   the app talks through its microphone (Android's own audio routing, no extra apps), and lets it go a few seconds
   after you stop. The first time you talk, Android asks to allow the microphone.
+- **Walkie-Talkie PTT button** (app only): a headset, remote or push-to-talk accessory works press and hold.
+  Settings > Set PTT Button learns any button. Button Mode switches to Tap to Talk.
 - **Opens with no signal**: the map library is inside the app. Map tiles still need signal unless you've kept them
   with offline maps.
 - **Live planes work without the relay**: the app isn't a website, so the plane feeds' website block doesn't apply.

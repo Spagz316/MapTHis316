@@ -5,6 +5,7 @@ import android.view.WindowManager;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import android.webkit.WebView;
+import android.view.KeyEvent;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -32,5 +33,13 @@ public class MainActivity extends BridgeActivity {
                 setEnabled(true);
             }
         });
+    }
+
+    // a push-to-talk button (Bluetooth, wired or built in) goes to the Walkie-Talkie first while it's set up
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        WalkiePlugin w = WalkiePlugin.instance;
+        if (w != null && w.handleKey(event)) return true;
+        return super.dispatchKeyEvent(event);
     }
 }
