@@ -89,11 +89,11 @@
   const closeMenu = () => { menu.hidden = true; const mb = document.getElementById('moreBtn'); if (mb) mb.setAttribute('aria-expanded', 'false'); };
   const bBtn = document.createElement('button');
   bBtn.type = 'button'; bBtn.id = 'backupBtn';
-  bBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 4v5h7V4M8 20v-6h8v6" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Back up my map data<small class="mh">Saves a file with your pins, logs, stop cards and keys. Keep it somewhere safe.</small>';
+  bBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 4v5h7V4M8 20v-6h8v6" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Back Up My Map Data<small class="mh">Saves a file with your pins, logs, stop cards and keys. Keep it somewhere safe.</small>';
   bBtn.addEventListener('click', () => { closeMenu(); backup(); });
   const rBtn = document.createElement('button');
   rBtn.type = 'button'; rBtn.id = 'restoreBtn';
-  rBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 4v4.5h4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Restore from a backup<small class="mh">Puts a backup file back on this phone</small>';
+  rBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 4v4.5h4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Restore from a Backup<small class="mh">Puts a backup file back on this phone</small>';
   rBtn.addEventListener('click', () => { closeMenu(); pick.click(); });
   const before = menu.querySelector('#clear');
   [bBtn, rBtn, pick].forEach(el => before ? menu.insertBefore(el, before) : menu.appendChild(el));

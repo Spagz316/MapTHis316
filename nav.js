@@ -160,9 +160,9 @@
   }
   // ---------- snap back while driving (MJ, Dec 19) ----------
   // Like other map apps: if you move or zoom the map during turn-by-turn, it goes back to following you,
-  // at the automatic zoom, after 8 seconds with no touch. Closing a menu while driving snaps back at once.
+  // at the automatic zoom, after 15 seconds with no touch (MJ moved it up from 8). Closing a menu while driving snaps back at once.
   // Route Overview stays put until you tap Resume. Timers only, no extra GPS.
-  const SNAP_MS = 8000; let snapT = null;
+  const SNAP_MS = 15000; let snapT = null;
   const menuOpen = () => !!document.querySelector('#routeMenu:not([hidden]), dialog[open]');
   const needSnap = () => nv.on && !nv.over && (!nv.autoZ || (app.followMe && app.followMe.on && !app.followMe.following));
   function armSnap() {

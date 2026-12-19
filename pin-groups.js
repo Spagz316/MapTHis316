@@ -36,7 +36,7 @@
   }
   function field(sel) {
     const known = !sel || cfg.groups.some(g => g.id === sel);
-    return `<select id="fGroup"><option value="">No group</option>${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${known ? '' : `<option value="${esc(sel)}" selected>${esc(sel)}</option>`}<option value="__new">New group\u2026</option></select>
+    return `<select id="fGroup"><option value="">No Group</option>${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${known ? '' : `<option value="${esc(sel)}" selected>${esc(sel)}</option>`}<option value="__new">New group\u2026</option></select>
       <input type="text" id="fGroupNew" placeholder="New group name" autocomplete="off" hidden>`;
   }
   function wire() {
@@ -102,7 +102,7 @@
     const r = await openDialog(`<h2>Place Groups</h2><p>Untick a group to hide its places. Put a place in a group with Edit on its pin.</p>
       <div id="pgList">${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => row(g.id, g.name, true)).join('')}${row(NONE, 'No Group', false)}</div>
       <p class="pgrt">${app.icons ? `<button type="button" class="pgic" data-ic="_routes" aria-label="Pick the icon for Saved Routes">${app.icons.svg(iconOf('_routes'), 22)}</button> Saved Routes icon` : ''}</p>
-      <label for="pgNew">Add a group</label><input type="text" id="pgNew" placeholder="e.g. Shippers" autocomplete="off">
+      <label for="pgNew">Add a Group</label><input type="text" id="pgNew" placeholder="e.g. Shippers" autocomplete="off">
       <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => {
       document.querySelectorAll('.pgic').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); pickFor = b.dataset.ic; const d = b.closest('dialog'); if (d) d.close('icon'); });
       document.querySelectorAll('#pgList .pgdel').forEach(b => b.onclick = e => { e.preventDefault(); const lab = b.closest('.pgrow'); lab.classList.toggle('pggone'); b.textContent = lab.classList.contains('pggone') ? 'Undo' : 'Delete'; });
@@ -123,7 +123,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'pinGroupsBtn';
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 21s5-5.2 5-9a5 5 0 0 0-10 0c0 3.8 5 9 5 9Z" fill="#1a73e8"/><path d="M17 17s4-4.1 4-7.1a4 4 0 0 0-8 0c0 3 4 7.1 4 7.1Z" fill="#e65100"/></svg></span><span class="pgl">Place groups</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 21s5-5.2 5-9a5 5 0 0 0-10 0c0 3.8 5 9 5 9Z" fill="#1a73e8"/><path d="M17 17s4-4.1 4-7.1a4 4 0 0 0-8 0c0 3 4 7.1 4 7.1Z" fill="#e65100"/></svg></span><span class="pgl">Place Groups</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); groupsBox(); });
   function updBtn() { btn.querySelector('.pgl').textContent = cfg.hidden.length ? `Place groups: ${cfg.hidden.length} hidden` : 'Place groups'; btn.setAttribute('aria-pressed', cfg.hidden.length > 0); }
   const menu = document.querySelector('.layers .lmenu');

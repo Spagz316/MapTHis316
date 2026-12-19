@@ -46,19 +46,19 @@
     });
     return d;
   }
-  const opts = (list, sel) => `<option value="">Pick one</option>${list.map(v => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
+  const opts = (list, sel) => `<option value="">Pick One</option>${list.map(v => `<option ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('')}`;
   async function editStop(st, isNew) {
     if (typeof openDialog !== 'function') return null;
     const r = await openDialog(`<h2>${isNew ? 'New stop card' : 'Edit stop card'}</h2>
-      <label for="scName">Business name</label><input type="text" id="scName" autocomplete="off" value="${esc(st.name || '')}">
-      <label for="scType">Business type</label><select id="scType">${opts(BTYPES, st.btype)}</select>
-      <label for="scHours">Dock hours</label><input type="text" id="scHours" autocomplete="off" placeholder="e.g. Mon to Fri 6 am to 2 pm, appointments only" value="${esc(st.hours || '')}">
-      <label for="scLot">Parking lot type</label><select id="scLot">${opts(LOTS, st.lot)}</select>
-      <label for="scPark">Where to park</label><input type="text" id="scPark" autocomplete="off" placeholder="e.g. back in from the left, wait on the street" value="${esc(st.park || '')}">
-      <label for="scLoad">Loading</label><select id="scLoad"><option value="">Pick one</option>${Object.entries(LOADING).map(([k, v]) => `<option value="${k}" ${st.loading === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <label for="scName">Business Name</label><input type="text" id="scName" autocomplete="off" value="${esc(st.name || '')}">
+      <label for="scType">Business Type</label><select id="scType">${opts(BTYPES, st.btype)}</select>
+      <label for="scHours">Dock Hours</label><input type="text" id="scHours" autocomplete="off" placeholder="e.g. Mon to Fri 6 am to 2 pm, appointments only" value="${esc(st.hours || '')}">
+      <label for="scLot">Parking Lot Type</label><select id="scLot">${opts(LOTS, st.lot)}</select>
+      <label for="scPark">Where to Park</label><input type="text" id="scPark" autocomplete="off" placeholder="e.g. back in from the left, wait on the street" value="${esc(st.park || '')}">
+      <label for="scLoad">Loading</label><select id="scLoad"><option value="">Pick One</option>${Object.entries(LOADING).map(([k, v]) => `<option value="${k}" ${st.loading === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <input type="text" id="scLoadOther" autocomplete="off" placeholder="How loading works here" value="${esc(st.loadingOther || '')}" ${st.loading === 'other' ? '' : 'hidden'}>
-      <label for="scCheck">Check-in steps</label><textarea id="scCheck" placeholder="e.g. guard shack first, call the number on the door">${esc(st.checkin || '')}</textarea>
-      <label for="scGate">Gate code</label><input type="text" id="scGate" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(st.gate || '')}">
+      <label for="scCheck">Check-in Steps</label><textarea id="scCheck" placeholder="e.g. guard shack first, call the number on the door">${esc(st.checkin || '')}</textarea>
+      <label for="scGate">Gate Code</label><input type="text" id="scGate" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(st.gate || '')}">
       <p class="hint">Gate codes stay on this phone. They\u2019re hidden on the map until you tap, and they\u2019re left out of backups unless you choose.</p>
       <label for="scNotes">Notes</label><textarea id="scNotes">${esc(st.notes || '')}</textarea>
       ${isNew ? '' : `<p class="hint">${(st.visits || []).length ? 'Visits: ' + st.visits.slice(-8).reverse().map(day).join(', ') + (st.visits.length > 8 ? ' \u2026' : '') : 'No visits logged yet.'}</p>`}
@@ -111,10 +111,10 @@
     if (typeof openDialog !== 'function') return;
     const sorted = [...s.list].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     const r = await openDialog(`<h2>Stop Cards</h2><p>Your private notes on shippers and receivers. They stay on this phone.</p>
-      <label class="pgrow"><input type="checkbox" id="scOn" ${s.on ? 'checked' : ''}> <span>Show stop cards on the map</span> <small>${s.list.length}</small></label>
+      <label class="pgrow"><input type="checkbox" id="scOn" ${s.on ? 'checked' : ''}> <span>Show Stop Cards on the Map</span> <small>${s.list.length}</small></label>
       ${sorted.length ? `<div class="tl-list">${sorted.map(st => `<button type="button" value="s${s.list.indexOf(st)}"><b>${esc(st.name || 'Stop')}</b>${st.btype ? ' \u00b7 ' + esc(st.btype) : ''}${(st.visits || []).length ? ' \u00b7 ' + st.visits.length + ' visit' + (st.visits.length === 1 ? '' : 's') : ''}</button>`).join('')}</div>` : '<p class="hint">No stop cards yet.</p>'}
       <div class="row"><button value="gps" class="go">Add at My Spot</button><button value="centre">Add at Map Centre</button></div>
-      <label class="pgrow"><input type="checkbox" id="scGateBk"> <span>Include gate codes in the backup file</span></label>
+      <label class="pgrow"><input type="checkbox" id="scGateBk"> <span>Include Gate Codes in the Backup File</span></label>
       <div class="row"><button value="backup">Save Backup File</button><button value="restore">Load Backup</button><button value="close">Done</button></div>`,
       () => { document.querySelectorAll('.tl-list button').forEach(b => b.onclick = () => { const d = document.getElementById('dlg'); d && d.close(b.value); }); });
     const onEl = document.getElementById('scOn'); if (onEl && onEl.checked !== s.on) setOn(onEl.checked);
@@ -127,7 +127,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'ttStops';
-  btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 10 12 4l9 6v10H3Z" fill="#6d4c41"/><path d="M7 20v-6h10v6M7 17h10" stroke="#fff" stroke-width="1.6" fill="none"/></svg><span>Stop cards</span>';
+  btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 10 12 4l9 6v10H3Z" fill="#6d4c41"/><path d="M7 20v-6h10v6M7 17h10" stroke="#fff" stroke-width="1.6" fill="none"/></svg><span>Stop Cards</span>';
   btn.addEventListener('click', listBox);
   function updBtn() {
     const panel = document.getElementById('trkTools');

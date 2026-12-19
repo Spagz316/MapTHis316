@@ -190,7 +190,7 @@
   function placeGradeBox() {
     const after = document.getElementById('rchkBox'); if (!after || document.getElementById('gradeBox')) return;
     const box = document.createElement('div'); box.id = 'gradeBox'; box.hidden = true;
-    box.innerHTML = '<p class="gh">Steep downhills</p><p class="msg" hidden></p><ol></ol>';
+    box.innerHTML = '<p class="gh">Steep Downhills</p><p class="msg" hidden></p><ol></ol>';
     after.parentNode.insertBefore(box, after.nextSibling);
     box.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; const hl = gr.hills[+b.dataset.h]; if (hl) map.setView(hl.from.ll, Math.max(map.getZoom(), 14)); });
   }

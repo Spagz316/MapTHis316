@@ -106,7 +106,7 @@
       <label for="fuPrice">${m ? 'Price per litre' : 'Price per gallon'} (optional)</label><input type="number" id="fuPrice" inputmode="decimal" min="0" step="any" placeholder="${m ? 'e.g. 1.65' : 'e.g. 3.89'}">
       ${first ? '' : `<label for="fuMi">${m ? 'Kilometres' : 'Miles'} since the last fill-up</label><input type="number" id="fuMi" inputmode="decimal" min="0" step="any" value="${sinceShown.toFixed(1)}">
       <p class="hint">Tracked by the map. If it missed some driving, put in the ${U.duWord} from your trip meter.</p>`}
-      <label class="pgrow"><input type="checkbox" id="fuFull" checked> <span>Filled to the top</span></label>
+      <label class="pgrow"><input type="checkbox" id="fuFull" checked> <span>Filled to the Top</span></label>
       ${recent ? `<details><summary>Recent Fill-Ups</summary><ul class="fu-list">${recent}</ul><div class="row"><button type="button" id="fuCsv">Save as CSV</button><button value="undo" class="bad">Remove the Last One</button></div></details>` : ''}
       <p class="hint">The ${NAME[v]} keeps its own log${v === 'truck' ? ' (Truck mode)' : ' (Car mode)'}. Kept only on this phone.</p>
       <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save Fill-Up</button></div>`,
@@ -155,7 +155,7 @@
   // ---------- the switch (layers menu; menu-groups.js files it under Trip planning) ----------
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'fuelEcoBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 20V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v15M3.5 20h12M7 7h5v4H7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 9h2l2 2v6.5a1.5 1.5 0 0 0 3 0V9l-2.5-2.5" fill="none" stroke="#00c853" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Fuel economy (MPG)';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 20V5a1.5 1.5 0 0 1 1.5-1.5h6A1.5 1.5 0 0 1 14 5v15M3.5 20h12M7 7h5v4H7Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 9h2l2 2v6.5a1.5 1.5 0 0 0 3 0V9l-2.5-2.5" fill="none" stroke="#00c853" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Fuel Economy (MPG)';
   btn.title = 'An MPG row in the speedometer box, worked out from the fill-ups you log. Truck and car keep separate logs.';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!st.on, true); });
   function setOn(on, tell) {

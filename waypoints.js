@@ -88,7 +88,7 @@
     let hits = [];
     const r = await app.openDialog(`<h2>Add Waypoint</h2><p>Search for a place, or tap the map instead.</p>
       <input type="search" id="wpQ" placeholder="Search a place or address" autocomplete="off"><ul id="wpHits" class="wp-hits"></ul>
-      <div class="row"><button type="button" id="wpTap">Tap The Map</button><button value="cancel">Cancel</button></div>`, () => {
+      <div class="row"><button type="button" id="wpTap">Tap the Map</button><button value="cancel">Cancel</button></div>`, () => {
       const q = document.getElementById('wpQ'), ul = document.getElementById('wpHits'); let t = null;
       q.focus();
       q.addEventListener('input', () => {

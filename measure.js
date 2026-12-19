@@ -14,7 +14,7 @@
   if (area && area.nextSibling) dock.insertBefore(btn, area.nextSibling); else dock.appendChild(btn);
 
   const bar = document.createElement('div'); bar.id = 'measBar'; bar.className = 'mt-trim'; bar.hidden = true; bar.setAttribute('aria-live', 'polite');
-  bar.innerHTML = '<div class="ms-v"><b class="ms-d">Tap the map to start</b><small class="ms-a"></small></div><div class="ms-b"><button type="button" data-m="undo">Undo</button><button type="button" data-m="close">Close Area</button><button type="button" data-m="clear">Clear</button><button type="button" data-m="done" class="go">Done</button></div>';
+  bar.innerHTML = '<div class="ms-v"><b class="ms-d">Tap the Map to Start</b><small class="ms-a"></small></div><div class="ms-b"><button type="button" data-m="undo">Undo</button><button type="button" data-m="close">Close Area</button><button type="button" data-m="clear">Clear</button><button type="button" data-m="done" class="go">Done</button></div>';
   document.body.appendChild(bar);
   L.DomEvent.disableClickPropagation(bar);
   const layer = L.layerGroup();
@@ -44,7 +44,7 @@
     p.forEach((ll, i) => L.circleMarker(ll, { radius: i === 0 ? 7 : 5, color: '#fff', weight: 2, fillColor: '#1a73e8', fillOpacity: 1, pmIgnore: true, bubblingMouseEvents: false })
       .on('click', e => { L.DomEvent.stop(e); if (i === 0 && p.length > 2 && !st.closed) { st.closed = true; draw(); } }).addTo(layer));
     const d = bar.querySelector('.ms-d'), a = bar.querySelector('.ms-a');
-    if (!p.length) { d.textContent = 'Tap the map to start'; a.textContent = ''; }
+    if (!p.length) { d.textContent = 'Tap the Map to Start'; a.textContent = ''; }
     else if (st.closed) { d.textContent = `Area ${areaTxt(areaOf(p))}`; a.textContent = `Perimeter ${dist(pathLen(p, true))} \u00b7 ${p.length} points`; }
     else { d.textContent = `Distance ${dist(pathLen(p))}`; a.textContent = p.length > 2 ? 'Tap the first point, or Close Area, for the area' : `${p.length} ${p.length === 1 ? 'point' : 'points'}`; }
     bar.querySelector('[data-m="close"]').hidden = st.closed || p.length < 3;

@@ -109,6 +109,15 @@
   body.dark #dirbar .mode [data-mode="bike"]::before { background:#80cbc4; } body.dark #dirbar .mode [data-mode="car"]::before { background:#8ab4f8; }
   body.dark #dirbar .mode [data-mode="transit"]::before { background:#ff8bcb; } body.dark #dirbar .mode [data-mode="truck"]::before { background:#bcaaa4; } body.dark #dirbar .mode [data-mode="foot"]::before { background:#aecbfa; }`;
   document.head.appendChild(hues);
+  // MJ (Dec 19): the tools bar words stand out more: bolder, a touch bigger, with a soft shadow (same colours)
+  const words = document.createElement('style');
+  words.textContent = `
+  .dock button { font-weight:700; font-size:13px; color:var(--ink, #202124); text-shadow:0 1px 1.5px rgba(0,0,0,.18); }
+  @media (max-width: 420px) { .dock button { font-size:11.5px; letter-spacing:-.15px; } }
+  @media (max-width: 370px) { .dock button { font-size:11px; } }
+  body.dark .dock button { text-shadow:0 1px 2px rgba(0,0,0,.7); }
+  body.hivis.dark .dock button { color:#fff; font-weight:800; }`;
+  document.head.appendChild(words);
   // High Visibility (MJ, Dec 19): the same colours, deeper and bolder on light, brighter on dark, with thicker lines
   const hv = document.createElement('style');
   hv.textContent = `
@@ -189,8 +198,8 @@
   // ---------- 3. the More menu in foldable sections ----------
   const menu = document.getElementById('menu');
   if (!menu) { fit(); return; }
-  const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'by', 'for', 'from', 'in', 'of', 'on', 'or', 'the', 'to']);
-  const title = t => t.replace(/[A-Za-z][A-Za-z']*/g, (w, i) => (i > 0 && SMALL.has(w.toLowerCase())) ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1));
+  const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'with']);
+  const title = t => t.replace(/[A-Za-z][A-Za-z']*/g, (w, i) => (i > 0 && SMALL.has(w.toLowerCase()) && /[A-Za-z]/.test(t.slice(i + w.length))) ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1));   // standard title case: the last word is capitalised too
   const ICON = {
     files: '<path d="M5 4h9l5 5v11H5Z" fill="#5f6368"/><path d="M14 4v5h5" fill="#9aa0a6"/>',
     maps: '<path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" fill="#1a73e8"/><path d="M9 4v13.5m6-11V20" stroke="#fff" stroke-width="1.4"/>',
@@ -206,7 +215,7 @@
     { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn', 'activitiesBtn'] },
     { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn', 'zoomBtnsBtn'] },
     { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
-    { id: 'truck', name: 'Trucking', ids: ['hosBtn'] },
+    { id: 'truck', name: 'Trucking', ids: [] },
     { id: 'more', name: 'More', ids: [] }];
   const home = new Map(); GROUPS.forEach(g => g.ids.forEach(id => home.set(id, g.id)));
   const KEY = 'myMapMoreOpen';
@@ -263,11 +272,11 @@
 
 /* Tools bar in A to Z order (MJ, Dec 19: "Everything is alphabetized"). The Tools and close
    buttons stay first; every other tool, including ones add-ons put in later, is sorted by its
-   label, then More, and Delete all the way at the bottom (MJ: "the only exception for the
+   label, then Delete, and More at the very bottom (MJ: "the only exception for the
    alphabetized rule"). */
 (function () {
   const dock = document.querySelector('.dock'); if (!dock) return;
-  const FIXED_FIRST = ['csTools', 'csClose'], TAIL = ['moreBtn', 'tDelete'];
+  const FIXED_FIRST = ['csTools', 'csClose'], TAIL = ['tDelete', 'moreBtn'];
   const label = b => (b.textContent || '').trim().toLowerCase();
   function sortDock() {
     dock.querySelectorAll(':scope > .sep').forEach(s => s.remove());

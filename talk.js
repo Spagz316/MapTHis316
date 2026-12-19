@@ -581,7 +581,7 @@
     </div><button type="button" id="tkChip" aria-expanded="false"><span class="tk-ct">Walkie-Talkie</span>${chev}</button></div>
     <div id="tkBanner" hidden aria-live="polite"></div>
     <button type="button" id="tkNotice" hidden aria-live="assertive"></button>
-    <button type="button" id="tkPtt" aria-label="Hold To Talk"><span class="tk-pi" aria-hidden="true">${ICON}</span><span class="tk-pt">Hold To Talk</span></button>`;
+    <button type="button" id="tkPtt" aria-label="Hold To Talk"><span class="tk-pi" aria-hidden="true">${ICON}</span><span class="tk-pt">Hold to Talk</span></button>`;
   ui.appendChild(inv);
   document.body.appendChild(ui);
   const $ = s => ui.querySelector(s);

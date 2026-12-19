@@ -251,9 +251,9 @@
   const panel = document.createElement('div');
   panel.id = 'trkTools'; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', 'New England Trucking Map');
   panel.innerHTML = `<p class="tt-h">New England Trucking Map</p>
-    <button type="button" id="ttFuel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#00c853" stroke-width="2.6"/><path d="M9 16V8h4v8M9 11h4M13 9l2 1.5V15" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Fuel range</span></button>
-    <button type="button" id="ttShare"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 22s7-7.2 7-12.5A7 7 0 0 0 5 9.5C5 14.8 12 22 12 22Z" fill="#d93025"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/></svg><span>Share my spot</span></button>
-    <button type="button" id="ttExit" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="#1b5e20"/><path d="M8 14V8h4M8 11h3M14 8l3 3-3 3" fill="none" stroke="#fff" stroke-width="1.7"/><path d="M12 17v4" stroke="currentColor" stroke-width="2"/></svg><span>Last good exit</span></button>`;
+    <button type="button" id="ttFuel"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#00c853" stroke-width="2.6"/><path d="M9 16V8h4v8M9 11h4M13 9l2 1.5V15" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Fuel Range</span></button>
+    <button type="button" id="ttShare"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 22s7-7.2 7-12.5A7 7 0 0 0 5 9.5C5 14.8 12 22 12 22Z" fill="#d93025"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/></svg><span>Share My Spot</span></button>
+    <button type="button" id="ttExit" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="#1b5e20"/><path d="M8 14V8h4M8 11h3M14 8l3 3-3 3" fill="none" stroke="#fff" stroke-width="1.7"/><path d="M12 17v4" stroke="currentColor" stroke-width="2"/></svg><span>Last Good Exit</span></button>`;
   document.body.appendChild(panel);
   L.DomEvent.disableClickPropagation(panel); L.DomEvent.disableScrollPropagation(panel);
   panel.querySelector('#ttFuel').addEventListener('click', fuelDialog);

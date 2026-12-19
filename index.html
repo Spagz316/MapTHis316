@@ -451,8 +451,8 @@
     </button>
   </form>
   <ul id="results" hidden aria-label="Saved places"></ul>
-  <button type="button" id="mapPill" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 20 6-12 4 6 3-4 5 10Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span id="mapPillText">Appalachian Trail map</span></button>
-  <button type="button" id="openChip" hidden aria-label="Turn off the open now filter"><span id="openChipText">Open now</span><span class="x" aria-hidden="true">&times;</span></button>
+  <button type="button" id="mapPill" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 20 6-12 4 6 3-4 5 10Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span id="mapPillText">Appalachian Trail Map</span></button>
+  <button type="button" id="openChip" hidden aria-label="Turn off the open now filter"><span id="openChipText">Open Now</span><span class="x" aria-hidden="true">&times;</span></button>
   <button type="button" id="hosPill" hidden aria-label="Open driving hours"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2.5M9 2.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="hosPillText"></span></button>
   <button type="button" id="dieselChip" hidden aria-label="New England diesel average"><span id="dieselChipText">Diesel</span></button>
   <button type="button" id="radarChip" hidden aria-label="Play the last hour of radar"><span class="pp" aria-hidden="true">▶</span><span id="radarChipText">Radar</span></button>
@@ -487,7 +487,7 @@
   <button type="button" id="radiusBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius Circle</button>
   <button type="button" id="brandBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16l-1.5-5h-13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 10v9h13v-9M10 19v-5h4v5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Store Pins by State</button>
   <button type="button" id="nearbyBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg>Nearby Places</button>
-  <button type="button" id="hosBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2.5M9 2.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Driving hours<small class="mh">Countdown for drivers</small></button>
+  <button type="button" id="hosBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2.5M9 2.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Truck Driving Hours<small class="mh">Countdown for drivers</small></button>
   <button type="button" id="offlineBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Offline Maps</button>
   <button type="button" id="shareMe"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="2"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="currentColor" stroke-width="2"/></svg>Share My Location</button>
   <button type="button" id="shareView"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Share Link to This Spot</button>
@@ -512,11 +512,11 @@
   <p class="attr">Drag the sun pin to move the point. Worked out on your phone, so it works offline. Golden hour is the sun from 4° below to 6° above the horizon; blue hour is 6° to 4° below.</p>
 </div>
 <div id="hosbar" hidden aria-label="Driving hours">
-  <div class="dh"><b>Driving Hours</b><button type="button" class="x" id="hosClose" aria-label="Close driving hours">&times;</button></div>
-  <p class="hst" id="hosSt" aria-live="polite">Off duty</p>
+  <div class="dh"><b>Truck Driving Hours</b><button type="button" class="x" id="hosClose" aria-label="Close driving hours">&times;</button></div>
+  <p class="hst" id="hosSt" aria-live="polite">Off Duty</p>
   <div class="hb" role="group" aria-label="Duty status"><button type="button" data-hs="drive" aria-pressed="false">Drive</button><button type="button" data-hs="on" aria-pressed="false">On Duty</button><button type="button" data-hs="brk" aria-pressed="false">Break</button><button type="button" data-hs="off" aria-pressed="false">End Shift</button></div>
   <div class="hm" id="hmD"><div class="hl"><span id="hmDl">Driving</span><b></b></div><div class="bar"><i></i></div></div>
-  <div class="hm" id="hmW"><div class="hl"><span id="hmWl">On-duty window</span><b></b></div><div class="bar"><i></i></div></div>
+  <div class="hm" id="hmW"><div class="hl"><span id="hmWl">On-duty Window</span><b></b></div><div class="bar"><i></i></div></div>
   <div class="hm" id="hmB"><div class="hl"><span id="hmBl">Break</span><b></b></div><div class="bar"><i></i></div></div>
   <div class="foot"><button type="button" id="hosLim">Change Limits</button><button type="button" id="hosReset">Reset</button></div>
   <p class="attr">Planning aid only. This is not a legal log or an ELD, and it doesn’t replace your logbook. The starting limits follow the FMCSA hours-of-service rules for US property-carrying drivers.</p>
@@ -531,7 +531,7 @@
   <ul id="routes" aria-label="Driving routes"></ul>
   <p id="arrive" hidden aria-live="polite"></p>
   <div id="rchkBox" hidden><div class="rr"><button type="button" id="rchkBtn">Check This Route for Trucks</button><button type="button" id="rchkVeh">Vehicle Size</button></div><p class="msg" id="rchkMsg" hidden></p><ol id="rchkList"></ol></div>
-  <details id="stepsBox" hidden><summary id="stepsSum">Turn-By-Turn</summary><ol id="steps"></ol></details>
+  <details id="stepsBox" hidden><summary id="stepsSum">Turn-by-Turn</summary><ol id="steps"></ol></details>
   <div id="wxBox" hidden>
     <div class="wxh"><button type="button" id="wxBtn" aria-pressed="false">Weather Along the Way</button>
       <label>Leaving <select id="wxLeave"><option value="0">Now</option><option value="1">In 1 Hour</option><option value="2">In 2 Hours</option><option value="3">In 3 Hours</option><option value="6">In 6 Hours</option><option value="12">In 12 Hours</option><option value="24">Tomorrow, Same Time</option></select></label></div>
@@ -1005,7 +1005,7 @@ const bases = {
   street: { label: 'Street', thumb: '#e8eaed', layer: new SavingTiles('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: OSM, offline: true, className: 'base-street' }) },
   satellite: { label: 'Satellite', thumb: '#3b5a3a', layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19,
     attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, and the GIS User Community' }) },
-  hybrid: { label: 'Satellite + labels', thumb: 'linear-gradient(135deg,#3b5a3a 55%,#ffd600 56%,#ffd600 64%,#3b5a3a 65%)', layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19,
+  hybrid: { label: 'Satellite + Labels', thumb: 'linear-gradient(135deg,#3b5a3a 55%,#ffd600 56%,#ffd600 64%,#3b5a3a 65%)', layer: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19,
     attribution: 'Imagery and labels &copy; Esri, Maxar, Earthstar Geographics, HERE, Garmin, and the GIS User Community' }) },
   terrain: { label: 'Terrain', thumb: '#c9d8a8', layer: new SavingTiles('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 19, maxNativeZoom: 17, offline: true,
     attribution: 'Map data: ' + OSM + ', SRTM | Style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' }) }
@@ -1032,7 +1032,7 @@ const LayerCtl = L.Control.extend({
       <div class="lmenu" role="radiogroup" aria-label="Map view" hidden>${Object.entries(bases).map(([k, b]) =>
         `<button type="button" role="radio" data-base="${k}"><span class="thumb" style="background:${b.thumb}"></span>${b.label}</button>`).join('')}
         <hr><button type="button" id="bigText" aria-pressed="false"><span class="aa" aria-hidden="true">A+</span>Bigger Map Text</button>
-        <button type="button" id="nightBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor"/></svg></span><span id="nightLbl">Night mode: auto</span></button>
+        <button type="button" id="nightBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor"/></svg></span><span id="nightLbl">Night Mode: Auto</span></button>
         <button type="button" id="openBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#188038" stroke-width="2.2"/><path d="M12 7v5l3.5 2" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/></svg></span>Open Now</button>
         <button type="button" id="open24Btn" aria-pressed="false"><span class="aa" aria-hidden="true" style="font-size:12px;font-weight:700">24</span>24-hour only</button>
         <button type="button" id="bndBtn" aria-pressed="false"><span class="aa" aria-hidden="true" style="letter-spacing:-1px">&middot;&middot;&middot;</span>Boundary Lines</button>
@@ -1045,7 +1045,7 @@ const LayerCtl = L.Control.extend({
         <button type="button" id="wtBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#fff" stroke-width="8"/><path d="M2 12h20" stroke="#d50000" stroke-width="5"/><path d="M2 12h20" stroke="#ffeb3b" stroke-width="1.6" stroke-dasharray="3 3"/></svg></span>Weight Limits</button>
         <button type="button" id="radioBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 9v12M8 21h8" stroke="#004d40" stroke-width="2.5" stroke-linecap="round"/><path d="M7 5a7 7 0 0 0 0 9M17 5a7 7 0 0 1 0 9" fill="none" stroke="#004d40" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="9" r="2.5" fill="#004d40"/></svg></span>Radio Repeaters</button>
         <button type="button" id="lowbBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 20V11a9 7 0 0 1 18 0v9" fill="none" stroke="#c62828" stroke-width="2.4"/><path d="M12 9v9M9.5 11.5 12 9l2.5 2.5M9.5 15.5 12 18l2.5-2.5" fill="none" stroke="#c62828" stroke-width="1.8" stroke-linecap="round"/></svg></span>Low Bridges</button>
-        <button type="button" id="notrBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9" fill="none" stroke="#ff6d00" stroke-width="2.6"/><path d="M5.6 5.6l12.8 12.8" stroke="#ff6d00" stroke-width="2.6"/></svg></span>No-truck roads</button>
+        <button type="button" id="notrBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9" fill="none" stroke="#ff6d00" stroke-width="2.6"/><path d="M5.6 5.6l12.8 12.8" stroke="#ff6d00" stroke-width="2.6"/></svg></span>No-truck Roads</button>
         <button type="button" id="tparkBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="4" y="4" width="16" height="16" rx="4" fill="#00838f"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3" fill="none" stroke="#fff" stroke-width="2.2"/></svg></span>Truck Parking</button>
         <button type="button" id="trafBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 7h18" stroke="#188038" stroke-width="3.2" stroke-linecap="round"/><path d="M3 12h18" stroke="#f9ab00" stroke-width="3.2" stroke-linecap="round"/><path d="M3 17h18" stroke="#c5221f" stroke-width="3.2" stroke-linecap="round"/></svg></span>Live Traffic</button>
         <button type="button" id="trafKeyBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12h9m-3 0v3m-3-3v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Traffic Key</button>
@@ -1314,7 +1314,7 @@ function showResults() {
   } else html += '<li class="empty">No saved places match.</li>';
   if (!text) { const rec = recentList(); if (rec.length) html += '<li class="hd">Recent</li>' + rec.map((r, i) => `<li><button type="button" data-rec="${i}"><span class="dot geo"></span><span class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></button></li>`).join(''); }
   if (text.length >= 3 && !cc) {
-    html += '<li class="hd">Addresses and places</li>';
+    html += '<li class="hd">Addresses and Places</li>';
     if (geoFor !== text) { html += '<li class="empty">Searching\u2026</li>'; queueGeo(text); }
     else if (geoErr) html += `<li class="empty">${inClaude ? 'Address search works at your GitHub Pages address.' : 'Address search isn\u2019t reachable right now.'}</li>`;
     else if (!geoHits.length) html += '<li class="empty">No addresses found.</li>';
@@ -1920,13 +1920,13 @@ async function vehicleBox() {
     ? `<div class="grid2"><div><label for="vH">Height (m)</label><input id="vH" type="number" step="0.01" min="1" max="6" value="${x.h.toFixed(2)}"></div>
        <div><label for="vW">Width (m)</label><input id="vW" type="number" step="0.01" min="1" max="4" value="${x.w.toFixed(2)}"></div>
        <div><label for="vL">Length (m)</label><input id="vL" type="number" step="0.1" min="2" max="40" value="${x.l.toFixed(1)}"></div>
-       <div><label for="vWt">Weight (tonnes)</label><input id="vWt" type="number" step="0.1" min="1" max="100" value="${x.wt.toFixed(1)}"></div>
-       <div><label for="vAx">Axle load (tonnes)</label><input id="vAx" type="number" step="0.1" min="1" max="30" value="${x.ax.toFixed(1)}"></div></div>`
+       <div><label for="vWt">Weight (Tonnes)</label><input id="vWt" type="number" step="0.1" min="1" max="100" value="${x.wt.toFixed(1)}"></div>
+       <div><label for="vAx">Axle Load (Tonnes)</label><input id="vAx" type="number" step="0.1" min="1" max="30" value="${x.ax.toFixed(1)}"></div></div>`
     : `<div class="grid2"><div><label>Height</label><div class="pair"><input id="vHf" type="number" min="3" max="20" aria-label="Height feet" value="${Math.floor(Math.round(x.h * 39.3701) / 12)}"><input id="vHi" type="number" min="0" max="11" aria-label="Height inches" value="${Math.round(x.h * 39.3701) % 12}"></div></div>
        <div><label>Width</label><div class="pair"><input id="vWf" type="number" min="3" max="12" aria-label="Width feet" value="${Math.floor(Math.round(x.w * 39.3701) / 12)}"><input id="vWi" type="number" min="0" max="11" aria-label="Width inches" value="${Math.round(x.w * 39.3701) % 12}"></div></div>
        <div><label for="vL">Length (ft)</label><input id="vL" type="number" min="6" max="130" value="${Math.round(x.l * M_FT)}"></div>
        <div><label for="vWt">Weight (lb)</label><input id="vWt" type="number" step="500" min="2000" max="220000" value="${Math.round(x.wt * T_LB)}"></div>
-       <div><label for="vAx">Axle load (lb)</label><input id="vAx" type="number" step="500" min="2000" max="60000" value="${Math.round(x.ax * T_LB)}"></div></div>`;
+       <div><label for="vAx">Axle Load (lb)</label><input id="vAx" type="number" step="500" min="2000" max="60000" value="${Math.round(x.ax * T_LB)}"></div></div>`;
   const read = u => {
     const n = id => parseFloat($(id).value);
     const x = u === 'metric' ? { h: n('vH'), w: n('vW'), l: n('vL'), wt: n('vWt'), ax: n('vAx') }
@@ -1935,7 +1935,7 @@ async function vehicleBox() {
   };
   let unit = (store.get(VEH_KEY) ? v.metric : MT_UNITS.metric()) ? 'metric' : 'us', cur = { ...v };   // a vehicle not saved yet starts in the Units choice
   const r = await openDialog(`<h2>Vehicle Size</h2><p>Truck routes avoid roads whose posted limits this vehicle is over, where OpenStreetMap has them.</p>
-    <label for="vUnit">Units</label><select id="vUnit"><option value="us">Feet, inches and pounds</option><option value="metric">Metres and tonnes</option></select>
+    <label for="vUnit">Units</label><select id="vUnit"><option value="us">Feet, Inches and Pounds</option><option value="metric">Metres and Tonnes</option></select>
     <div id="vFields">${fields(unit, cur)}</div>
     <label class="sw-row"><input type="checkbox" id="vHz" ${v.hz ? 'checked' : ''}> Carrying hazardous materials</label>
     <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => {
@@ -2009,7 +2009,7 @@ function renderSteps() {
   const r = dir.routes[dir.pick];
   $('stepsBox').hidden = !r || !r.steps.length;
   if (!r) return;
-  $('stepsSum').textContent = `Turn-By-Turn (${r.steps.length} Steps)`;
+  $('stepsSum').textContent = `Turn-by-Turn (${r.steps.length} Steps)`;
   // MJ (Dec 19): each step shows the clock time you'd get there, in that place's time zone, and a line where the route enters another zone
   const k = routeClock(r, new Date(departAt(r))), me = devZone(), meOff = w => tzOffset(me, w);
   const clock = (w, z) => z ? `${tzClock(w, z, tzDayKey(w, z) !== tzDayKey(nowTime(), z))}${tzOffset(z, w) !== meOff(w) ? ' ' + tzAbbr(z, w) : ''}` : tzClock(w, me);
@@ -2382,7 +2382,7 @@ $('dirSave').onclick = async () => {
   // MJ (Dec 18): pick a group as you save a route; with none picked it goes in Saved Routes in the search bar
   const pg = window.mapthis316 && window.mapthis316.pinGroups; let group = '';
   if (pg && typeof openDialog === 'function') {
-    const res = await openDialog(`<h2>Save Route</h2><p>${esc(name)} \u00b7 ${esc(fmtMi(r.dist))}</p><label for="fGroup">Group</label>${pg.field('').replace('<option value="">No group</option>', '<option value="">Saved Routes</option>')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
+    const res = await openDialog(`<h2>Save Route</h2><p>${esc(name)} \u00b7 ${esc(fmtMi(r.dist))}</p><label for="fGroup">Group</label>${pg.field('').replace('<option value="">No Group</option>', '<option value="">Saved Routes</option>')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
     if (res !== 'ok') return; group = pg.read();
   }
   const l = L.polyline(r.coords, pathStyle(current));
@@ -2397,7 +2397,7 @@ async function radiusBox(m, unit) {
   unit = unit === 'km' || (!unit && MT_UNITS.metric()) ? 'km' : 'mi';
   const val = m ? +(m / (unit === 'km' ? 1000 : 1609.344)).toFixed(2) : (+store.get('myMapRadius') || 1);
   const r = await openDialog(`<h2>Radius Circle</h2>
-    <label for="fRad">Distance from the centre</label>
+    <label for="fRad">Distance from the Centre</label>
     <div class="pair"><input type="number" id="fRad" min="0.01" max="5000" step="any" value="${val}" inputmode="decimal"><select id="fUnit" aria-label="Unit"><option value="mi">miles</option><option value="km">km</option></select></div>
     <div class="chips" id="fRadQuick" style="padding:8px 0 0">${[0.25, 0.5, 1, 5, 10, 25, 50, 100].map(v => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
     <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Draw Circle</button></div>`, () => {
@@ -2428,11 +2428,11 @@ $('radiusBtn').onclick = () => {
 map.createPane('bounds').style.zIndex = 350; map.getPane('bounds').classList.add('leaflet-bounds-pane');
 map.createPane('trucks').style.zIndex = 360; map.getPane('trucks').classList.add('leaflet-trucks-pane');
 const BND = {
-  state: { label: 'State lines', color: '#8e24aa', w: 3.2, dash: '1 8' },
-  county: { label: 'County lines', color: '#ef6c00', w: 2.6, dash: '1 7' },
-  city: { label: 'City limits', color: '#d81b60', w: 2.4, dash: '1 6' },
-  town: { label: 'Town and village lines', color: '#00838f', w: 2.4, dash: '1 6' },
-  muni: { label: 'Townships and other municipalities', color: '#6d4c41', w: 2, dash: '1 5' }
+  state: { label: 'State Lines', color: '#8e24aa', w: 3.2, dash: '1 8' },
+  county: { label: 'County Lines', color: '#ef6c00', w: 2.6, dash: '1 7' },
+  city: { label: 'City Limits', color: '#d81b60', w: 2.4, dash: '1 6' },
+  town: { label: 'Town and Village Lines', color: '#00838f', w: 2.4, dash: '1 6' },
+  muni: { label: 'Townships and Other Municipalities', color: '#6d4c41', w: 2, dash: '1 5' }
 };
 const ATLAS = 'https://cdn.jsdelivr.net/npm/us-atlas@3/', TOPO_JS = 'https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js';
 const OVERPASS_GET = 'https://overpass-api.de/api/interpreter';
@@ -2452,14 +2452,14 @@ const grn = { key: 'myMapGreen', btn: 'grnBtn', on: false, layer: L.layerGroup()
   } };
 // other outlined places, each with its own colour
 const AREA = {
-  forest: { label: 'Forests and woods', color: '#1b5e20', fill: '#2e7d32' },
-  conservation: { label: 'Conservation land, parks and reserves', color: '#33691e', fill: '#9ccc65', dash: '10 5' },
-  reservation: { label: 'Reservations and tribal lands', color: '#4e342e', fill: '#a1887f' },
-  military: { label: 'Military land', color: '#b71c1c', fill: '#ef9a9a', dash: '3 4' },
-  golf: { label: 'Golf courses', color: '#558b2f', fill: '#c5e1a5' },
+  forest: { label: 'Forests and Woods', color: '#1b5e20', fill: '#2e7d32' },
+  conservation: { label: 'Conservation Land, Parks and Reserves', color: '#33691e', fill: '#9ccc65', dash: '10 5' },
+  reservation: { label: 'Reservations and Tribal Lands', color: '#4e342e', fill: '#a1887f' },
+  military: { label: 'Military Land', color: '#b71c1c', fill: '#ef9a9a', dash: '3 4' },
+  golf: { label: 'Golf Courses', color: '#558b2f', fill: '#c5e1a5' },
   cemetery: { label: 'Cemeteries', color: '#455a64', fill: '#b0bec5' },
-  water: { label: 'Lakes, ponds and reservoirs', color: '#0091ea', fill: '#00b0ff' },
-  industrial: { label: 'Industrial land and landfills', color: '#6a1b9a', fill: '#ce93d8' }
+  water: { label: 'Lakes, Ponds and Reservoirs', color: '#0091ea', fill: '#00b0ff' },
+  industrial: { label: 'Industrial Land and Landfills', color: '#6a1b9a', fill: '#ce93d8' }
 };
 function drawArea(el, layer, kind, pane) {
   const t = el.tags || {}, name = t.name || t.official_name || kind.label.replace(/s(,.*)?$/, '').replace(/ and .*/, '');
@@ -2577,21 +2577,21 @@ function legendHtml() {
   const box = k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${k.fill}" fill-opacity=".35" stroke="${k.color}" stroke-width="2.5" ${k.dash ? `stroke-dasharray="${k.dash.split(' ').map(n => n / 2).join(' ')}"` : ''}/></svg>${k.label}</div>`;
   if (grn.on) h += [AREA.forest, AREA.conservation, AREA.reservation].map(box).join('');
   if (areas.on) h += [AREA.military, AREA.golf, AREA.cemetery, AREA.water, AREA.industrial].map(box).join('');
-  if (rail.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#000" stroke-width="8" stroke-dasharray="1.5 4"/><path d="M2 5h30" stroke="#000" stroke-width="2.5"/></svg>Railroad tracks</div>`;
+  if (rail.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#000" stroke-width="8" stroke-dasharray="1.5 4"/><path d="M2 5h30" stroke="#000" stroke-width="2.5"/></svg>Railroad Tracks</div>`;
   if (curMap === 'at' && typeof AT_KINDS !== 'undefined') h += (atSw('atLineBtn').on ? row('#fff', '', 4, 'Appalachian Trail', AT_COLOR) : '') + Object.entries(AT_KINDS).filter(([kk]) => (typeof AT_SW !== 'undefined' && AT_SW || []).some(sw => sw.on && sw.kinds && sw.kinds.includes(kk))).map(([, k]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
   if (curMap === 'sup' && typeof SUP_KINDS !== 'undefined') h += Object.values(SUP_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}</div>`).join('');
   if (curMap === 'trk' && typeof TRK_KINDS !== 'undefined') h += Object.values(TRK_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
   if (typeof wt !== 'undefined' && wt.on) h += row('#d50000', '', 5, 'Weight-limited road or bridge', '#fff') + row('#4a148c', '6 4', 4, 'No trucks', '#fff');
-  if (typeof lowb !== 'undefined' && lowb.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#c62828"/></svg>Lower than your vehicle (${ftIn(veh().h)}) plus ${MT_UNITS.inches(3)}</div><div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#546e7a"/></svg>Other posted clearances</div>`;
+  if (typeof lowb !== 'undefined' && lowb.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#c62828"/></svg>Lower than your vehicle (${ftIn(veh().h)}) plus ${MT_UNITS.inches(3)}</div><div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#546e7a"/></svg>Other Posted Clearances</div>`;
   if (typeof notr !== 'undefined' && notr.on) h += row('#ff6d00', '', 5, 'No trucks', '#fff') + row('#ff6d00', '7 5', 4, 'Trucks for local delivery only', '#fff') + row('#ff6d00', '1 5', 4, 'Trucks banned at some times', '#fff');
-  if (typeof radar !== 'undefined' && radar.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="2" width="6" height="6" fill="#04e9e7"/><rect x="9" y="2" width="6" height="6" fill="#01c501"/><rect x="16" y="2" width="6" height="6" fill="#fdf802"/><rect x="23" y="2" width="6" height="6" fill="#fd0000"/></svg>Radar: light to heavy rain or snow</div>`;
+  if (typeof radar !== 'undefined' && radar.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="2" width="6" height="6" fill="#04e9e7"/><rect x="9" y="2" width="6" height="6" fill="#01c501"/><rect x="16" y="2" width="6" height="6" fill="#fdf802"/><rect x="23" y="2" width="6" height="6" fill="#fd0000"/></svg>Radar: Light to Heavy Rain or Snow</div>`;
   if (typeof l511 !== 'undefined' && l511.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="6" cy="5" r="4.5" fill="#c62828"/><circle cx="17" cy="5" r="4.5" fill="#ef6c00"/><circle cx="28" cy="5" r="4.5" fill="#4a148c"/></svg>511: crashes, roadwork, closures</div>`;
   if (typeof tpark !== 'undefined' && tpark.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="#00838f"/></svg>Truck parking (number = spaces)</div>`;
   if (typeof traf !== 'undefined' && traf.on) h += row('#188038', '', 4, 'Traffic moving') + row('#f9ab00', '', 4, 'Traffic slow') + row('#c5221f', '', 4, 'Traffic stopped or very slow');
-  if (typeof radio !== 'undefined' && radio.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="11" cy="5" r="4.5" fill="#00695c"/><circle cx="23" cy="5" r="4.5" fill="#c2185b"/></svg>Ham (H) and GMRS (G) repeaters</div>`;
+  if (typeof radio !== 'undefined' && radio.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="11" cy="5" r="4.5" fill="#00695c"/><circle cx="23" cy="5" r="4.5" fill="#c2185b"/></svg>Ham (H) and GMRS (G) Repeaters</div>`;
   if (water.on) h += row(SEA, '', 4.5, 'Rivers and coastline', '#fff') + row(SEA, '', 2.2, 'Streams and brooks', '#fff')
-    + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${SEA_FILL}" fill-opacity=".5" stroke="${SEA}" stroke-width="2"/></svg>Oceans, lakes and ponds</div>`;
-  if (power.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path class="pw-case" d="M2 5h30" stroke="${POWER_EDGE}" stroke-width="6"/><path class="pw-line" d="M2 5h30" stroke="${POWER}" stroke-width="3.5"/><circle class="pw-tower" cx="9" cy="5" r="3" fill="${POWER}"/><circle class="pw-tower" cx="25" cy="5" r="3" fill="${POWER}"/></svg>Power lines</div>`;
+    + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${SEA_FILL}" fill-opacity=".5" stroke="${SEA}" stroke-width="2"/></svg>Oceans, Lakes and Ponds</div>`;
+  if (power.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path class="pw-case" d="M2 5h30" stroke="${POWER_EDGE}" stroke-width="6"/><path class="pw-line" d="M2 5h30" stroke="${POWER}" stroke-width="3.5"/><circle class="pw-tower" cx="9" cy="5" r="3" fill="${POWER}"/><circle class="pw-tower" cx="25" cy="5" r="3" fill="${POWER}"/></svg>Power Lines</div>`;
   if (drawn.getLayers().some(l => isRed(l.feature?.properties?.color))) h += row('#c40000', '', 4.5, 'Your red places, drawn bolder', '#fff');
   const z = map.getZoom(), notes = [];
   if (bnd.on) { notes.push('State lines are for the US.'); if (z < 8) notes.push('Zoom in for county lines.'); if (z < 11) notes.push('Zoom in closer for city and town lines.'); }
@@ -2844,7 +2844,7 @@ function renderBrandSets() {
     const n = storesOf(set).length, e = set.edits || {}, fixes = (e.removed || []).length + Object.keys(e.moved || {}).length + Object.keys(e.renamed || {}).length + (e.added || []).length;
     return `<li data-set="${set.id}"><div class="bt"><span class="dot" style="background:${okColor(set.color)}"></span><b>${esc(set.brand)} in ${esc(STATES[set.state] || set.state)}</b></div>
       <div class="bs">${n.toLocaleString()} pins${fixes ? ` \u00b7 ${fixes} of your fixes kept` : ''}${set.at ? ` \u00b7 data from ${new Date(set.at).toLocaleDateString()}` : ''}</div>
-      <div class="ba"><button type="button" data-b="show">${set.hidden ? 'Show' : 'Hide'}</button><button type="button" data-b="fit">Zoom to</button><button type="button" data-b="add">Add a Missing Store</button><button type="button" data-b="refresh">Refresh</button><button type="button" data-b="del" class="bad">Delete List</button></div></li>`;
+      <div class="ba"><button type="button" data-b="show">${set.hidden ? 'Show' : 'Hide'}</button><button type="button" data-b="fit">Zoom To</button><button type="button" data-b="add">Add a Missing Store</button><button type="button" data-b="refresh">Refresh</button><button type="button" data-b="del" class="bad">Delete List</button></div></li>`;
   }).join('');
 }
 function brandMsg(t) { $('brandMsg').hidden = !t; $('brandMsg').textContent = t || ''; }
@@ -2933,7 +2933,7 @@ var AT_KINDS = {
   shelter: { label: 'Shelter', letter: 'S', color: '#6d4c41' },
   camp: { label: 'Campsite', letter: 'C', color: '#2e7d32' },
   trailhead: { label: 'Trailhead', letter: 'T', color: '#37474f' },
-  water: { label: 'Water source', letter: 'W', color: '#0277bd' }
+  water: { label: 'Water Source', letter: 'W', color: '#0277bd' }
 };
 map.createPane('trail').style.zIndex = 362; map.getPane('trail').classList.add('leaflet-bounds-pane');
 var at = { chain: null, extra: [], total: 0, layer: L.layerGroup(), pois: [], loading: null };
@@ -3057,13 +3057,13 @@ function drawTrail() {
 // ---------- materials suppliers map ----------
 var SUP_COLOR = '#4e342e';
 var SUP_KINDS = {
-  lumber: { label: 'Lumber yard', letter: 'L', color: '#8d5524' },
-  building: { label: 'Building supply', letter: 'B', color: '#1565c0' },
-  hardware: { label: 'Hardware store', letter: 'H', color: '#6a1b9a' },
-  stone: { label: 'Stone and landscape supply', letter: 'S', color: '#558b2f' },
-  concrete: { label: 'Concrete and ready-mix', letter: 'C', color: '#616161' },
-  quarry: { label: 'Quarry, sand and gravel', letter: 'Q', color: '#bf360c' },
-  asphalt: { label: 'Asphalt plant or supplier', letter: 'A', color: '#212121' }
+  lumber: { label: 'Lumber Yard', letter: 'L', color: '#8d5524' },
+  building: { label: 'Building Supply', letter: 'B', color: '#1565c0' },
+  hardware: { label: 'Hardware Store', letter: 'H', color: '#6a1b9a' },
+  stone: { label: 'Stone and Landscape Supply', letter: 'S', color: '#558b2f' },
+  concrete: { label: 'Concrete and Ready-mix', letter: 'C', color: '#616161' },
+  quarry: { label: 'Quarry, Sand and Gravel', letter: 'Q', color: '#bf360c' },
+  asphalt: { label: 'Asphalt Plant or Supplier', letter: 'A', color: '#212121' }
 };
 var sup = { pois: new Map() };
 function supKind(t) {
@@ -3131,11 +3131,11 @@ function leaveSup() { supPois.on = false; map.removeLayer(supPois.layer); }
 // ---------- New England Trucking Map ----------
 var TRK_COLOR = '#e65100', TRK_KEY = 'myMapTrkData', TRK_DAYS = 30;
 var TRK_KINDS = {
-  stop: { label: 'Truck stop', letter: 'T', color: '#e65100' },
-  plaza: { label: 'Service plaza', letter: 'P', color: '#1565c0' },
-  rest: { label: 'Rest area', letter: 'R', color: '#2e7d32' },
-  weigh: { label: 'Weigh station', letter: 'W', color: '#b71c1c' },
-  scale: { label: 'Truck scale', letter: 'S', color: '#6a1b9a' }
+  stop: { label: 'Truck Stop', letter: 'T', color: '#e65100' },
+  plaza: { label: 'Service Plaza', letter: 'P', color: '#1565c0' },
+  rest: { label: 'Rest Area', letter: 'R', color: '#2e7d32' },
+  weigh: { label: 'Weigh Station', letter: 'W', color: '#b71c1c' },
+  scale: { label: 'Truck Scale', letter: 'S', color: '#6a1b9a' }
 };
 var tkm = { pois: [], layer: L.layerGroup(), loading: null, loadedAt: 0 };
 function trkKind(t) {
@@ -3471,7 +3471,7 @@ async function box511() {
   const r = await openDialog(`<h2>511 traffic</h2>
     <label for="s511">State</label><select id="s511">${Object.entries(S511).map(([id, S]) => `<option value="${id}"${id === cur ? ' selected' : ''}>${S.name}</option>`).join('')}</select>
     <p class="hint" id="s511Note"></p>
-    <div id="s511Key"><label for="k511">Developer key</label><input type="text" id="k511" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"></div>
+    <div id="s511Key"><label for="k511">Developer Key</label><input type="text" id="k511" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"></div>
     <label class="ck"><input type="checkbox" id="o511"${l511.on || !l511.st ? ' checked' : ''}> Show events on the map</label>
     <p class="hint">Keys stay only on this phone, in this browser. They aren\u2019t part of the map\u2019s files.</p>
     <div class="row"><button value="site" type="submit">Open State Site</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
@@ -3817,7 +3817,7 @@ async function dieselBox() {
   const c0 = dslCache(), k0 = store.get(EIA_KEY) || '';
   const body = c => c ? `<p class="dsl">${MT_UNITS.metric() ? `$${MT_UNITS.perVol(c.v).toFixed(3)} a litre ($${c.v.toFixed(3)} a gallon)` : `$${c.v.toFixed(3)} a gallon`}</p><p class="hint">New England average for on-highway diesel, week of ${dslDate(c.period)}. Source: U.S. Energy Information Administration (EIA).${Date.now() - c.at > 8 * 864e5 ? ' This is the last price saved on this phone.' : ''}</p>` : `<p class="hint">${k0 ? 'Loading the latest weekly price\u2026' : 'Add your free EIA key to show the weekly New England diesel average here and on the trucking map.'}</p>`;
   const r = await openDialog(`<h2>Diesel Price</h2><div id="dslBody">${body(c0)}</div><p class="hint" id="dslErr" hidden></p>
-    <label for="eiaKey">EIA key</label><input type="text" id="eiaKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key" value="${esc(k0)}">
+    <label for="eiaKey">EIA Key</label><input type="text" id="eiaKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key" value="${esc(k0)}">
     <p class="hint">Get a free key at eia.gov/opendata. It stays only on this phone, in this browser. This is a weekly regional average, not the price at any one station.</p>
     <div class="row"><button value="del">Remove Key</button><button value="cancel">Close</button><button value="ok" class="go">Save</button></div>`,
     () => { if (k0) dslFetch(true).then(c => { if (!$('dslBody')) return; $('dslBody').innerHTML = body(c); if (dsl.err) { $('dslErr').hidden = false; $('dslErr').textContent = dsl.err === 'key' ? 'EIA didn\u2019t accept the key.' : c ? 'Couldn\u2019t reach EIA, so this is the last saved price.' : 'Couldn\u2019t reach EIA just now.'; } }); });
@@ -4296,10 +4296,10 @@ $('tCorr').onclick = async () => {
   if (!$('corrbar').hidden && corr.P) { closeCorr(); return; }
   const route = dir.routes?.[dir.pick]?.coords?.length > 1 ? dir.routes[dir.pick] : null;
   const lines = []; drawn.eachLayer(l => { if (l instanceof L.Polyline && !(l instanceof L.Polygon)) lines.push(l); }); lines.reverse();
-  const opts = [route ? '<option value="route">Your current route</option>' : '', ...lines.map((l, i) => `<option value="l${i}">Line: ${esc(l.feature?.properties?.name || 'Untitled')}</option>`), '<option value="new">Draw a new line</option>'].join('');
+  const opts = [route ? '<option value="route">Your Current Route</option>' : '', ...lines.map((l, i) => `<option value="l${i}">Line: ${esc(l.feature?.properties?.name || 'Untitled')}</option>`), '<option value="new">Draw a New Line</option>'].join('');
   const r = await openDialog(`<h2>Search Along a Route</h2>
     <p>Shows every pin within this distance of the whole route or line, on the layers you have switched on, in order along the way.</p>
-    <label for="cSrc">Search along</label><select id="cSrc" class="full">${opts}</select>
+    <label for="cSrc">Search Along</label><select id="cSrc" class="full">${opts}</select>
     <label for="cMi">Distance either side, in ${MT_UNITS.duWord}</label><input type="number" id="cMi" inputmode="decimal" min="0.1" max="${MT_UNITS.metric() ? 80 : 50}" step="any" value="${+MT_UNITS.fromMi(corr.miles).toFixed(2)}">
     <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Search</button></div>`);
   if (r !== 'ok') return;
@@ -4320,7 +4320,7 @@ $('tCorr').onclick = async () => {
 // in the Land Nav & Trails section of the layers menu, on this map only. MJ's rule: any trail added to this map goes in as a layer.
 var AT_SW = [
   { id: 'atLineBtn', key: 'myMapAtLine', def: '1', label: 'Appalachian Trail', icon: `<path d="M3 17c4-1 4-9 9-9s5 8 9 6" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M3 17c4-1 4-9 9-9s5 8 9 6" fill="none" stroke="${AT_LINE}" stroke-width="3.5" stroke-linecap="round"/>` },
-  { id: 'atStopsBtn', key: 'myMapAtStops', def: '0', label: 'AT Shelters And Campsites', kinds: ['shelter', 'camp'] },
+  { id: 'atStopsBtn', key: 'myMapAtStops', def: '0', label: 'AT Shelters and Campsites', kinds: ['shelter', 'camp'] },
   { id: 'atHeadsBtn', key: 'myMapAtHeads', def: '0', label: 'AT Trailheads', kinds: ['trailhead'] },
   { id: 'atWaterBtn', key: 'myMapAtWater', def: '0', label: 'AT Water Sources', kinds: ['water'] }];
 AT_SW.forEach(sw => {
@@ -4610,7 +4610,7 @@ document.addEventListener('mapthis316:units', () => {
   try { lowbRedraw(); } catch { }
 });
 window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
-  openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
+  openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
 <script src="saver.js"></script>
@@ -4659,5 +4659,6 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="measure.js"></script>
 <script src="heatmap.js"></script>
 <script src="menu-fit.js"></script>
+<script src="per-map.js"></script>
 </body>
 </html>

@@ -40,12 +40,12 @@
     if (t === 31 || t === 32 || t === 52) return { k: 'tug', label: t === 52 ? 'Tug' : 'Towing' };
     if (t === 35) return { k: 'gov', label: 'Military' };
     if (t === 36) return { k: 'pleasure', label: 'Sailing' };
-    if (t === 37) return { k: 'pleasure', label: 'Pleasure craft' };
-    if (t >= 40 && t < 50) return { k: 'pass', label: 'High-speed craft' };
-    if (t === 51) return { k: 'gov', label: 'Search and rescue' };
-    if (t === 55) return { k: 'gov', label: 'Law enforcement' };
+    if (t === 37) return { k: 'pleasure', label: 'Pleasure Craft' };
+    if (t >= 40 && t < 50) return { k: 'pass', label: 'High-speed Craft' };
+    if (t === 51) return { k: 'gov', label: 'Search and Rescue' };
+    if (t === 55) return { k: 'gov', label: 'Law Enforcement' };
     if (t === 50) return { k: 'gov', label: 'Pilot' };
-    if (t >= 50 && t < 60) return { k: 'other', label: 'Special craft' };
+    if (t >= 50 && t < 60) return { k: 'other', label: 'Special Craft' };
     if (t >= 60 && t < 70) return { k: 'pass', label: 'Passenger' };
     if (t >= 70 && t < 80) return { k: 'cargo', label: 'Cargo' };
     if (t >= 80 && t < 90) return { k: 'tanker', label: 'Tanker' };
@@ -191,7 +191,7 @@
     const has = !!store.get(TOKEN_KEY);
     const r = await openDialog(`<h2>Live Ships</h2>
       <p>Ships come from <b>Open Waters AIS</b>, free for personal, non-commercial use. It works without a token. A free personal token gives a bigger area and more updates.</p>
-      <label for="owTok">Personal token (optional)</label><input id="owTok" type="password" autocomplete="off" spellcheck="false" placeholder="${has ? 'Saved on this phone' : 'Paste your token'}">
+      <label for="owTok">Personal Token (Optional)</label><input id="owTok" type="password" autocomplete="off" spellcheck="false" placeholder="${has ? 'Saved on this phone' : 'Paste your token'}">
       <p class="n">The token stays in this browser only and is sent only to Open Waters when ships are on. Coverage depends on who is listening near you, so some boats won\u2019t show. Not for navigation.</p>
       <div class="row">${has ? '<button value="clear">Remove Token</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('owTok'); i && i.focus(); });
@@ -205,11 +205,11 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'shipsBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#00838f" d="M4 15h16l-2.5 5h-11zM7 14V8h4V4h2v4h4v6z"/></svg></span><span class="shl">Live ships</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#00838f" d="M4 15h16l-2.5 5h-11zM7 14V8h4V4h2v4h4v6z"/></svg></span><span class="shl">Live Ships</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!sh.on, true); });
   const set = document.createElement('button');
   set.type = 'button'; set.id = 'shipsSetBtn'; set.className = 'shset';
-  set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Ships token (optional)</span>';
+  set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Ships Token (Optional)</span>';
   set.addEventListener('click', e => { e.stopPropagation(); tokenDialog(); });
   function updBtn(note) {
     btn.setAttribute('aria-pressed', sh.on); set.hidden = !sh.on;

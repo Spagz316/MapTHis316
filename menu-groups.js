@@ -15,7 +15,7 @@
   const GROUPS = [
     { id: 'style', name: 'Map Style', ids: ['hillBtn'] },
     { id: 'screen', name: 'Screen & Battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn'] },
-    { id: 'trip', name: 'Trip Planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn'] },
+    { id: 'trip', name: 'Trip Planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn', 'hosBtn', 'tpAheadBtn'] },
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'camerasBtn'] },
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
     // stay on every map, in My Travels
@@ -44,8 +44,15 @@
     trip: '<rect x="4" y="3" width="16" height="18" rx="2" fill="#5e35b1"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
     truck: '<path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#e65100"/><circle cx="6" cy="17" r="2" fill="#263238"/><circle cx="17" cy="17" r="2" fill="#263238"/>' };
   // MJ's rule: labels in Title Case (small joining words and units stay small)
-  const SMALL = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'mi', 'ft', 'km', 'm', 'sq', 'mph', 'min', 'h']);
-  const title = t => t.replace(/[A-Za-z][A-Za-z']*/g, (w, i) => (i > 0 && SMALL.has(w.toLowerCase())) ? w : w[0].toUpperCase() + w.slice(1));
+  // standard title case (MJ, Dec 19): first and last words capitalised, small joining words in between lowercase
+  const UNITS = new Set(['mi', 'ft', 'km', 'm', 'sq', 'mph', 'min', 'h']);
+  const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'with']);
+  const title = t => t.replace(/[A-Za-z][A-Za-z']*/g, (w, i) => {
+    const lw = w.toLowerCase(), last = !/[A-Za-z]/.test(t.slice(i + w.length));
+    if (i > 0 && UNITS.has(lw)) return w;
+    if (i > 0 && !last && SMALL.has(lw)) return lw;
+    return w[0].toUpperCase() + w.slice(1);
+  });
   function titleLabel(el) {
     if (el.tagName !== 'BUTTON') return; el.dataset.tc = '1';
     const fix = n => { const t = title(n.textContent); if (t !== n.textContent) n.textContent = t; };
@@ -76,7 +83,7 @@
     return label(el);
   }
   function place(el) {
-    if (!el || el.parentNode !== menu || el.classList.contains('lgrp') || el === legend) return;
+    if (!el || el.parentNode !== menu || el.classList.contains('lgrp') || el.classList.contains('lm-note') || el === legend) return;
     if (el.tagName === 'HR') { if (!el.hidden) el.hidden = true; return; }   // the line under the map styles isn't needed now they have a section
     let h = el.tagName === 'BUTTON' && el.dataset.base ? { g: GROUPS[0] } : home.get(el.id), target, r;
     if (!h && el.tagName !== 'BUTTON') {

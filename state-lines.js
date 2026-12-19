@@ -206,7 +206,7 @@
   // ---------- buttons ----------
   const alertBtn = document.createElement('button');
   alertBtn.type = 'button'; alertBtn.id = 'stateAlertBtn'; alertBtn.setAttribute('aria-pressed', 'false');
-  alertBtn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M12 3v18" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/><path d="M4 9l4 3-4 3M20 9l-4 3 4 3" stroke="#e65100" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>State line alert';
+  alertBtn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M12 3v18" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2.5"/><path d="M4 9l4 3-4 3M20 9l-4 3 4 3" stroke="#e65100" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>State Line Alert';
   alertBtn.addEventListener('click', e => { e.stopPropagation(); setAlert(!al.on, true); });
   function placeAlertBtn() {
     const menu = document.querySelector('.layers .lmenu'); if (!menu) return;
@@ -220,7 +220,7 @@
   }
   const logBtn = document.createElement('button');
   logBtn.type = 'button'; logBtn.id = 'ttMiles';
-  logBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#e65100" stroke-width="1.8"/></svg><span>State miles</span>';
+  logBtn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#e65100" stroke-width="1.8"/></svg><span>State Miles</span>';
   logBtn.addEventListener('click', openLog);
   function updBtn() {
     const panel = document.getElementById('trkTools');

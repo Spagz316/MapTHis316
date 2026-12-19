@@ -164,7 +164,7 @@
   // ---------- switch in the layers menu ----------
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'liveLLBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="#1a73e8"/></svg></span>Live coordinates';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.2" fill="#1a73e8"/></svg></span>Live Coordinates';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!st.on, true); });
   function placeSwitch() {
     const menu = document.querySelector('.layers .lmenu'), ctr = menu && menu.querySelector('#ctrBtn');

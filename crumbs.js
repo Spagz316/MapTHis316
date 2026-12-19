@@ -166,11 +166,11 @@
   // ---------- layers menu: the switch and its options ----------
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'crumbsBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 19c3-.5 4-3 6-5s4-1.5 6-4 2-4 4-5" fill="none" stroke="#aa00ff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0.1 4.2"/><circle cx="4" cy="19" r="2.2" fill="#aa00ff"/></svg></span><span class="crl">Breadcrumb trail</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 19c3-.5 4-3 6-5s4-1.5 6-4 2-4 4-5" fill="none" stroke="#aa00ff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0.1 4.2"/><circle cx="4" cy="19" r="2.2" fill="#aa00ff"/></svg></span><span class="crl">Breadcrumb Trail</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!cr.on, true); });
   const set = document.createElement('button');
   set.type = 'button'; set.id = 'crumbsSetBtn'; set.className = 'shset';
-  set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Breadcrumb trail options</span>';
+  set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Breadcrumb Trail Options</span>';
   set.addEventListener('click', e => { e.stopPropagation(); options(); });
   function updBtn() {
     btn.setAttribute('aria-pressed', cr.on);

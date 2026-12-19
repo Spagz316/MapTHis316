@@ -195,10 +195,10 @@
     const r = await openDialog(`<h2>${isNew ? 'New geofence place' : 'Edit place'}</h2>
       <label for="plName">Name</label><input type="text" id="plName" autocomplete="off" placeholder="e.g. Acme dock" value="${esc(p.name || '')}">
       <label for="plR">Ring size: <span id="plRv">${esc(ringTxt(p.r))}</span></label><input type="range" id="plR" min="${R_MIN}" max="${R_MAX}" step="25" value="${p.r}">
-      <label>Show and watch it on</label><div class="tl-tags pl-tags">${Object.entries(TAGS).map(([k, v]) => `<label><input type="radio" name="plTag" value="${k}" ${p.tag === k ? 'checked' : ''}> ${v}</label>`).join('')}</div>
+      <label>Show and Watch It On</label><div class="tl-tags pl-tags">${Object.entries(TAGS).map(([k, v]) => `<label><input type="radio" name="plTag" value="${k}" ${p.tag === k ? 'checked' : ''}> ${v}</label>`).join('')}</div>
       <p class="hint">Trucking: the New England Trucking Map. Personal: My Map. Both: both maps.</p>
-      <div id="plDetBox" ${p.tag === 'personal' ? 'hidden' : ''}><label class="pgrow"><input type="checkbox" id="plDet" ${det ? 'checked' : ''}> <span>Detention clock on the trucking map</span></label>
-      <label for="plFree">Free time before detention (hours)</label><input type="number" id="plFree" min="0" max="24" step="0.25" value="${+(p.free / 60).toFixed(2)}"></div>
+      <div id="plDetBox" ${p.tag === 'personal' ? 'hidden' : ''}><label class="pgrow"><input type="checkbox" id="plDet" ${det ? 'checked' : ''}> <span>Detention Clock on the Trucking Map</span></label>
+      <label for="plFree">Free Time Before Detention (Hours)</label><input type="number" id="plFree" min="0" max="24" step="0.25" value="${+(p.free / 60).toFixed(2)}"></div>
       <div class="row">${isNew ? '<button value="cancel">Cancel</button>' : '<button value="del" class="bad">Delete</button><button value="here">Move to Map Centre</button>'}<button value="ok" class="go">Save</button></div>`, () => {
       const rr = document.getElementById('plR'), rv = document.getElementById('plRv');
       rr.oninput = () => { rv.textContent = ringTxt(+rr.value); };
@@ -289,9 +289,9 @@
     const now = Date.now(), inside = now - o.arrive, left = p.free * 60000 - inside;
     const r = await openDialog(`<h2>${esc(p.name)}</h2>
       <table class="ifta"><tr><td>Arrived</td><td>${esc(tm(o.arrive))}, ${esc(dy(o.arrive))}</td></tr><tr><td>Inside</td><td>${esc(dur(inside))}</td></tr>
-      ${hasDet(p) ? `<tr><td>Free time</td><td>${esc(freeTxt(p.free))}</td></tr><tr class="tot"><td>Detention</td><td>${left > 0 ? `starts at ${esc(tm(o.arrive + p.free * 60000))}` : esc(dur(-left))}</td></tr>` : ''}</table>
+      ${hasDet(p) ? `<tr><td>Free Time</td><td>${esc(freeTxt(p.free))}</td></tr><tr class="tot"><td>Detention</td><td>${left > 0 ? `starts at ${esc(tm(o.arrive + p.free * 60000))}` : esc(dur(-left))}</td></tr>` : ''}</table>
       <p class="hint">Times come from your GPS. When you roll out, the visit is saved to Place visits with its detention time.</p>
-      <div class="row"><button value="left">I\u2019ve left</button><button value="drop" class="bad">Not a Stop</button><button value="close" class="go">Done</button></div>`);
+      <div class="row"><button value="left">I\u2019ve Left</button><button value="drop" class="bad">Not a Stop</button><button value="close" class="go">Done</button></div>`);
     if (r === 'left') { st.hold[p.id] = true; leave(p, Date.now(), true); toast(`Visit to ${p.name} saved`, 2200); }
     else if (r === 'drop') { st.hold[p.id] = true; delete db.open[p.id]; save(); render(); pill(); toast('Visit dropped', 2000); }
   }
@@ -334,7 +334,7 @@
     else if (r && r[0] === 'h') { const p = byId(r.slice(1)); if (p) await hereBox(p); }
     else if (r && r[0] === 'v' && visits[+r.slice(1)]) {
       const v = visits[+r.slice(1)];
-      const a = await openDialog(`<h2>${esc(v.name)}</h2><table class="ifta"><tr><td>Arrived</td><td>${esc(stamp(v.arrive))}</td></tr><tr><td>Left</td><td>${esc(stamp(v.leave))}</td></tr><tr><td>Inside</td><td>${esc(durMin(v.mins))}</td></tr>${v.det != null ? `<tr><td>Free time</td><td>${esc(freeTxt(v.free))}</td></tr><tr class="tot"><td>Detention</td><td>${esc(durMin(v.det))}</td></tr>` : ''}</table>
+      const a = await openDialog(`<h2>${esc(v.name)}</h2><table class="ifta"><tr><td>Arrived</td><td>${esc(stamp(v.arrive))}</td></tr><tr><td>Left</td><td>${esc(stamp(v.leave))}</td></tr><tr><td>Inside</td><td>${esc(durMin(v.mins))}</td></tr>${v.det != null ? `<tr><td>Free Time</td><td>${esc(freeTxt(v.free))}</td></tr><tr class="tot"><td>Detention</td><td>${esc(durMin(v.det))}</td></tr>` : ''}</table>
         <div class="row"><button value="del" class="bad">Delete Visit</button><button value="close" class="go">Done</button></div>`);
       if (a === 'del' && (typeof confirmBox !== 'function' || await confirmBox('Delete this visit?', 'Delete'))) { visits = visits.filter(x => x !== v); saveVisits(); toast('Visit deleted', 2000); }
     }
@@ -346,7 +346,7 @@
     const m = curMapNow(), shown = active(m), other = db.places.filter(p => !onMapFor(p, m));
     const row = p => `<button type="button" value="p${esc(p.id)}"><b>${esc(p.name)}</b> \u00b7 <span class="pltag pl-${p.tag}">${TAGS[p.tag]}</span> \u00b7 ${p.r} m${db.open[p.id] ? ' \u00b7 <b>here now</b>' : ''}</button>`;
     const r = await openDialog(`<h2>Geofence Places</h2><p>Rings around places you go. The map notes when you roll in and out, and runs a detention clock at trucking places. Everything stays on this phone.</p>
-      <label class="pgrow"><input type="checkbox" id="plOn" ${st.on ? 'checked' : ''}> <span>Show rings on the map</span> <small>${shown.length}</small></label>
+      <label class="pgrow"><input type="checkbox" id="plOn" ${st.on ? 'checked' : ''}> <span>Show Rings on the Map</span> <small>${shown.length}</small></label>
       ${shown.length ? `<div class="tl-list">${shown.map(row).join('')}</div>` : '<p class="hint">No places on this map yet. Add one here, or tap any pin and pick Geofence.</p>'}
       ${other.length ? `<details><summary>On the ${m === 'trk' ? 'My Map' : 'trucking map'} only (${other.length})</summary><div class="tl-list">${other.map(row).join('')}</div></details>` : ''}
       <div class="row"><button value="gps" class="go">Add at My Spot</button><button value="centre">Add at Map Centre</button></div>
@@ -365,7 +365,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'geofBtn';
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#e65100" stroke-width="1.8" stroke-dasharray="3 2"/><path d="M12 16.5s3.2-3.3 3.2-5.7a3.2 3.2 0 0 0-6.4 0c0 2.4 3.2 5.7 3.2 5.7Z" fill="#1a73e8"/></svg></span><span class="pl-name">Geofence places</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#e65100" stroke-width="1.8" stroke-dasharray="3 2"/><path d="M12 16.5s3.2-3.3 3.2-5.7a3.2 3.2 0 0 0-6.4 0c0 2.4 3.2 5.7 3.2 5.7Z" fill="#1a73e8"/></svg></span><span class="pl-name">Geofence Places</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); listBox(); });
   function updBtn() {
     const m = curMapNow(), n = active(m).length;

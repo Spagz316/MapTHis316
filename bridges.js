@@ -93,7 +93,7 @@
   btn.innerHTML = `<span class="aa" aria-hidden="true"><svg viewBox="0 0 22 20" width="22" height="20"><path d="M11 1.5 21 18.5H1Z" fill="#d50000" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 7v5.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/><circle cx="11" cy="15.4" r="1.3"/></svg></span>${LABEL}`;
   const legend = document.createElement('div');
   legend.className = 'legend lcb-legend'; legend.hidden = true;
-  const paintLegend = () => { legend.innerHTML = BANDS.concat([{ color: UNKNOWN, label: 'Clearance not listed' }]).map((b, k) =>
+  const paintLegend = () => { legend.innerHTML = BANDS.concat([{ color: UNKNOWN, label: 'Clearance Not Listed' }]).map((b, k) =>
     `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M17 0.5 22.5 9.5H11.5Z" fill="${b.color}" stroke="#fff" stroke-width="1"/></svg>${k < BANDS.length ? bandLabel(b, k) : b.label}</div>`).join('')
     + '<p>Tap a triangle for the clearance. Low clearance data has gaps, so posted signs always win.</p>'; };
   paintLegend(); U.on(paintLegend);

@@ -59,8 +59,8 @@
     watchOff();
     const last = store.get(TAG_KEY) === 'personal' ? 'personal' : 'business';   // starts at Business, then remembers the last pick
     const r = typeof openDialog === 'function' ? await openDialog(`<h2>Save This Trip</h2><p>${mi(a.miles)} ${U.du}, ${new Date(a.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} to now.</p>
-      <label>This trip was</label><div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${last === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${last === 'personal' ? 'checked' : ''}> Personal</label></div>
-      <label for="tlNote">Note (optional)</label><input type="text" id="tlNote" autocomplete="off" placeholder="e.g. client visit, Portland">
+      <label>This Trip Was</label><div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${last === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${last === 'personal' ? 'checked' : ''}> Personal</label></div>
+      <label for="tlNote">Note (Optional)</label><input type="text" id="tlNote" autocomplete="off" placeholder="e.g. client visit, Portland">
       <div class="row"><button value="discard" class="bad">Discard</button><button value="keep">Keep Driving</button><button value="save" class="go">Save Trip</button></div>`) : 'save';
     if (r === 'keep' || r === '' || r == null) { watchOn(); render(); return; }
     if (r === 'discard') { if (typeof confirmBox !== 'function' || await confirmBox('Discard this trip?', 'Discard')) { db.active = null; save(); render(); toast('Trip discarded', 2000); } else { watchOn(); render(); } return; }
@@ -130,7 +130,7 @@
     for (;;) {
       const recent = db.trips.slice(0, 30);
       const r = await openDialog(`<h2>${NAME}</h2>
-        ${db.trips.length ? '' : '<p>No trips saved yet. Tap Start trip when you set off.</p>'}
+        ${db.trips.length ? '' : '<p>No trips saved yet. Tap Start Trip when you set off.</p>'}
         ${totTable(totals(false).slice(0, 12), 'By month', false)}${totTable(totals(true), 'By year', true)}
         ${recent.length ? `<p class="gh"><b>Recent Trips</b></p><div class="tl-list">${recent.map((tr, i) => `<button type="button" value="t${i}"><b>${esc(new Date(tr.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</b> \u00b7 ${mi(tr.miles)} ${U.du} \u00b7 <span class="tl-${tr.tag}">${tr.tag === 'business' ? 'Business' : 'Personal'}</span>${tr.note ? ' \u00b7 ' + esc(tr.note) : ''}</button>`).join('')}</div>` : ''}
         <p class="hint">${U.metric() ? 'Kilometres' : 'Miles'} are GPS estimates, so check them against your odometer. Trips stay on this phone and aren\u2019t sent anywhere.</p>
@@ -146,8 +146,8 @@
   const panel = document.createElement('div');
   panel.id = 'tripTools'; panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', NAME); panel.hidden = true;
   panel.innerHTML = `<p class="tt-h">${NAME}</p>
-    <button type="button" id="tlGo"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#1565c0"/><path d="M10 8l6 4-6 4Z" fill="#fff"/></svg><span>Start trip</span></button>
-    <button type="button" id="tlList"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#1565c0" stroke-width="1.8"/></svg><span>Trips and totals</span></button>`;
+    <button type="button" id="tlGo"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#1565c0"/><path d="M10 8l6 4-6 4Z" fill="#fff"/></svg><span>Start Trip</span></button>
+    <button type="button" id="tlList"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#1565c0" stroke-width="1.8"/></svg><span>Trips and Totals</span></button>`;
   document.body.appendChild(panel);
   L.DomEvent.disableClickPropagation(panel);
   panel.querySelector('#tlGo').addEventListener('click', () => db.active ? (t.watch == null ? (watchOn(), render(), toast('Trip resumed', 1800)) : stopTrip()) : startTrip());
@@ -155,7 +155,7 @@
   // the same Start / Stop trip button, in the New England Trucking Map panel
   const goTrk = document.createElement('button');
   goTrk.type = 'button'; goTrk.id = 'tlGoTrk'; goTrk.hidden = true;
-  goTrk.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"></svg><span>Start trip</span>';
+  goTrk.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"></svg><span>Start Trip</span>';
   goTrk.addEventListener('click', () => panel.querySelector('#tlGo').click());
   function placeTrk() {
     const tp = document.getElementById('trkTools');
@@ -164,7 +164,7 @@
   function render() {
     const cur = curMapNow(), on = cur === ID, trk = cur === TRK; panel.hidden = !on;
     const go = panel.querySelector('#tlGo'), a = db.active;
-    go.querySelector('span').textContent = !a ? 'Start trip' : t.watch == null ? `Resume trip (${mi(a.miles)} ${U.du})` : `Stop trip: ${mi(a.miles)} ${U.du}`;
+    go.querySelector('span').textContent = !a ? 'Start Trip' : t.watch == null ? `Resume Trip (${mi(a.miles)} ${U.du})` : `Stop Trip: ${mi(a.miles)} ${U.du}`;
     go.classList.toggle('live', !!a && t.watch != null); go.setAttribute('aria-pressed', !!a);
     go.querySelector('svg').innerHTML = a && t.watch != null ? '<circle cx="12" cy="12" r="9" fill="#d93025"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="#fff"/>' : '<circle cx="12" cy="12" r="9" fill="#1565c0"/><path d="M10 8l6 4-6 4Z" fill="#fff"/>';
     placeTrk(); goTrk.hidden = !trk;

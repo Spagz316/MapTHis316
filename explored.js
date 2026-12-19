@@ -253,7 +253,7 @@
       <div class="xp-acts">
         <button type="button" id="xpImport">Import GPX Files</button>
         <button type="button" id="xpCrumbs">Add My Breadcrumb Trail</button>
-        <button type="button" id="xpExport">Export As GPX</button>
+        <button type="button" id="xpExport">Export as GPX</button>
         <button type="button" id="xpClear" class="danger">Clear Everything Uncovered</button>
       </div>
       <input type="file" id="xpFile" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
