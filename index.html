@@ -4372,7 +4372,7 @@ document.addEventListener('mapthis316:units', () => {
   try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
   try { lowbRedraw(); } catch { }
 });
-window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   openDialog, confirmBox, editLayer, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
@@ -4407,6 +4407,7 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="dir-sheet.js"></script>
 <script src="explored.js"></script>
 <script src="headsup.js"></script>
+<script src="nav.js"></script>
 <script>window.mapthis316 && window.mapthis316.trkOnly && window.mapthis316.trkOnly();</script>
 <script src="menu-groups.js"></script>
 <script src="menu-fit.js"></script>

@@ -1,0 +1,235 @@
+// MapTHis316 add-on: turn-by-turn navigation (MJ, Dec 18). Start in the directions bar: the map follows you (the
+// 3D drive view for Car and Truck), a banner shows the next turn and how far it is, the phone's own voice calls the
+// turns, and a new route is found when you leave this one. Mute silences the voice and is remembered. Works for
+// Car, Truck, Walk and Bike. Nothing goes to Google: routes come from the OpenStreetMap route services the map
+// already uses, and the voice is the phone's own.
+(() => {
+  const app = window.mapthis316;
+  const bar = document.getElementById('dirbar');
+  if (!app || !app.map || !bar || !window.L) return;
+  const { map } = app;
+  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const MUTE_KEY = 'myMapNavMute';
+  const FT = 3.28084, MI = 1609.344;
+  const nv = { on: false, watch: null, route: null, cum: null, stepAt: [], said: new Set(), off: 0, rerouting: false, last: null, wake: null, used3d: false, arrived: false, seq: 0 };
+  let muted = store.get(MUTE_KEY) === '1';
+
+  // ---------- how far, in words a driver hears ----------
+  function fmtDist(m, spoken) {
+    if (window.MT_UNITS && MT_UNITS.metric()) {   // Units in the three dots menu: metres and kilometres
+      if (m < 950) { const r = Math.max(50, Math.round(m / 50) * 50); return spoken ? `${r} metres` : `${r} m`; }
+      const k = m / 1000, r = k < 10 ? Math.round(k * 10) / 10 : Math.round(k);
+      return spoken ? `${r} ${r === 1 ? 'kilometre' : 'kilometres'}` : `${r} km`;
+    }
+    if (m < 160) { const ft = Math.max(50, Math.round(m * FT / 50) * 50); return spoken ? `${ft} feet` : `${ft} ft`; }
+    const mi = m / MI;
+    if (mi < 0.95) { const q = Math.max(0.1, Math.round(mi * 10) / 10); return spoken ? (q === 0.5 ? 'half a mile' : q === 0.25 ? 'a quarter mile' : `${q} miles`) : `${q} mi`; }
+    const r = mi < 10 ? Math.round(mi * 10) / 10 : Math.round(mi);
+    return spoken ? `${r} ${r === 1 ? 'mile' : 'miles'}` : `${r} mi`;
+  }
+  const fmtMin = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+  const clock = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+  // ---------- the voice ----------
+  function speak(text) {
+    if (muted || !text) return;
+    try {
+      if (typeof app.speak === 'function' && app.speak !== speak) { app.speak(text); return; }
+      if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+        const u = new SpeechSynthesisUtterance(text); u.rate = 1;
+        const want = store.get('myMapNavVoice'), v = want && speechSynthesis.getVoices().find(x => x.name === want);
+        if (v) u.voice = v;
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+      }
+    } catch { }
+  }
+
+  // ---------- the route as distances along it ----------
+  const ll = a => L.latLng(a[0], a[1]);
+  function prep(r) {
+    const c = r.coords.map(ll), cum = [0];
+    for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + c[i - 1].distanceTo(c[i]));
+    // where each turn sits along the route: OSRM gives the turn's spot; otherwise add up the step lengths
+    let acc = 0; const at = r.steps.map((st, i) => {
+      let d = null;
+      const loc = st.maneuver && st.maneuver.location;
+      if (loc) d = along(c, cum, L.latLng(loc[1], loc[0]), 0).d;
+      if (d == null) d = acc;
+      acc += st.distance || 0;
+      return d;
+    });
+    return { c, cum, at };
+  }
+  // nearest point on the route to p, looking from segment `from` on (keeps a looped road from jumping back)
+  function along(c, cum, p, from) {
+    let best = { dist: Infinity, d: 0, i: 0 };
+    const cosL = Math.cos(p.lat * Math.PI / 180), M = 111320;
+    for (let i = Math.max(0, from); i < c.length - 1; i++) {
+      const ax = (c[i].lng - p.lng) * M * cosL, ay = (c[i].lat - p.lat) * M, bx = (c[i + 1].lng - p.lng) * M * cosL, by = (c[i + 1].lat - p.lat) * M;
+      const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+      let t = L2 ? -(ax * dx + ay * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+      const x = ax + t * dx, y = ay + t * dy, dist = Math.hypot(x, y);
+      if (dist < best.dist) best = { dist, d: cum[i] + t * (cum[i + 1] - cum[i]), i };
+    }
+    return best;
+  }
+
+  // ---------- the screen while navigating: a banner on top, a slim bar at the bottom ----------
+  const css = document.createElement('style');
+  css.textContent = `
+  #navTop { position:absolute; z-index:1003; left:8px; right:8px; top:calc(8px + env(safe-area-inset-top)); display:none; gap:10px; align-items:center;
+    background:#0b6e3d; color:#fff; border-radius:14px; padding:10px 12px; box-shadow:var(--shadow); }
+  #navTop .na { width:44px; height:44px; flex:none; display:grid; place-items:center; }
+  #navTop .nd { font-size:24px; font-weight:700; line-height:1.1; } #navTop .nt { font-size:16px; line-height:1.25; }
+  #navTop .nthen { font-size:13px; opacity:.85; margin-top:2px; }
+  #navBot { position:absolute; z-index:1003; left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); display:none; align-items:center; gap:8px;
+    background:var(--bg); border-radius:14px; padding:8px 10px; box-shadow:var(--shadow); }
+  #navBot .ne { flex:1; min-width:0; } #navBot .ne b { font-size:18px; } #navBot .ne small { display:block; color:var(--muted); font-size:13px; }
+  #navBot button { border:1px solid var(--line, #dadce0); background:var(--bg); color:inherit; border-radius:18px; padding:7px 12px; font-weight:600; }
+  #navBot #navEnd { background:#c62828; border-color:#c62828; color:#fff; }
+  #navBot #navMute[aria-pressed="true"] { background:#5f6368; color:#fff; border-color:#5f6368; }
+  body.navigating #navTop, body.navigating #navBot { display:flex; }
+  body.navigating #dirbar, body.navigating .dock, body.navigating #searchForm, body.navigating #results, body.navigating #mapPill { display:none !important; }
+  #dirbar .ds-go { border:0; background:#0b6e3d; color:#fff; border-radius:16px; padding:5px 14px; font-weight:700; }
+  #dirbar .ds-go[hidden] { display:none; }`;
+  document.head.appendChild(css);
+  const top = document.createElement('div'); top.id = 'navTop'; top.setAttribute('role', 'status'); top.setAttribute('aria-live', 'polite');
+  top.innerHTML = '<div class="na" aria-hidden="true"></div><div><div class="nd"></div><div class="nt"></div><div class="nthen"></div></div>';
+  const bot = document.createElement('div'); bot.id = 'navBot';
+  bot.innerHTML = '<div class="ne"><b></b><small></small></div><button type="button" id="navMute"></button><button type="button" id="navVoice" aria-label="Pick the voice">Voice</button><button type="button" id="navEnd">End</button>';
+  document.body.appendChild(top); document.body.appendChild(bot);
+  [top, bot].forEach(el => { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
+  function paintMute() { const b = bot.querySelector('#navMute'); b.textContent = muted ? 'Unmute' : 'Mute'; b.setAttribute('aria-pressed', String(muted)); b.setAttribute('aria-label', muted ? 'Turn the voice back on' : 'Mute the voice'); }
+  bot.querySelector('#navMute').onclick = () => { muted = !muted; store.set(MUTE_KEY, muted ? '1' : '0'); paintMute(); if (muted) { try { speechSynthesis.cancel(); } catch { } } else speak('Voice on'); };
+  bot.querySelector('#navEnd').onclick = () => stop(true);
+  // pick which of the phone's own voices calls the turns
+  bot.querySelector('#navVoice').onclick = async () => {
+    const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).slice().sort((a, b) => (b.lang.startsWith('en') - a.lang.startsWith('en')) || a.name.localeCompare(b.name));
+    if (!vs.length || !app.openDialog) { toast('This phone has no other voices to pick from', 2600); return; }
+    const cur = store.get('myMapNavVoice') || '';
+    const r = await app.openDialog(`<h2>Voice</h2><p>The phone's own voices. The one you pick calls the turns.</p>
+      <select id="fVoice"><option value="">Phone's Default</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select>
+      <div class="row"><button type="button" id="fVoiceTry">Try It</button><button value="cancel">Cancel</button><button value="ok" class="go">Use This Voice</button></div>`, () => {
+      document.getElementById('fVoiceTry').onclick = () => { const sel = document.getElementById('fVoice').value; const was = store.get('myMapNavVoice'); store.set('myMapNavVoice', sel); const m = muted; muted = false; speak('In half a mile, turn left'); muted = m; store.set('myMapNavVoice', was || ''); };
+    });
+    if (r === 'ok') { const sel = (document.getElementById('fVoice') || {}).value || ''; store.set('myMapNavVoice', sel); toast(sel ? 'Voice set' : 'Using the phone\u2019s default voice', 2000); }
+  };
+  paintMute();
+
+  // Start button up in the directions bar, beside Save and Share
+  const go = document.createElement('button'); go.type = 'button'; go.id = 'navStart'; go.className = 'ds-go'; go.textContent = 'Start'; go.hidden = true;
+  go.setAttribute('aria-label', 'Start turn-by-turn navigation');
+  go.onclick = () => start();
+  const dh = bar.querySelector('.dh'); dh.insertBefore(go, dh.querySelector('#dsSave') || dh.querySelector('#dirClose'));
+  new MutationObserver(() => { const has = !!bar.querySelector('#routes [data-r]'); if (go.hidden === has) go.hidden = !has; })
+    .observe(bar, { subtree: true, childList: true });
+
+  // ---------- turn arrows ----------
+  function arrow(st) {
+    const m = (st && st.maneuver) || {}, mod = (m.modifier || '').toLowerCase(), t = (st && st.text || '').toLowerCase();
+    const k = m.type === 'arrive' || (st && st.arrive) ? 'arrive' : /uturn/.test(mod) || /u-turn/.test(t) ? 'uturn'
+      : /sharp left|slight left|left/.test(mod) || /\bleft\b/.test(t) ? 'left' : /sharp right|slight right|right/.test(mod) || /\bright\b/.test(t) ? 'right'
+      : m.type === 'roundabout' || m.type === 'rotary' || /roundabout/.test(t) ? 'round' : 'straight';
+    const P = { straight: 'M12 21V5M6 11l6-6 6 6', left: 'M17 21v-8a4 4 0 0 0-4-4H5m5-5L5 9l5 5', right: 'M7 21v-8a4 4 0 0 1 4-4h8m-5-5 5 5-5 5',
+      uturn: 'M7 21V9a5 5 0 0 1 10 0v6m-4-3 4 4 4-4', round: 'M12 21v-6m0-6a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm0 0V3m-3 3 3-3 3 3', arrive: 'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12Zm0-9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z' };
+    return `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${'<path d="' + P[k] + '"/>'}</svg>`;
+  }
+  const text = st => { try { return app.stepText(st); } catch { return st.text || 'Continue'; } };
+
+  // ---------- following the route ----------
+  const slow = () => app.mode === 'foot' || app.mode === 'bike';
+  function load() {
+    const d = app.dir; const r = d && d.routes && d.routes[d.pick]; if (!r) return false;
+    nv.route = r; const p = prep(r); nv.c = p.c; nv.cum = p.cum; nv.stepAt = p.at; nv.seg = 0; nv.said = new Set(); nv.off = 0;
+    return true;
+  }
+  function start() {
+    if (!load()) { toast('Pick a route first'); return; }
+    nv.on = true; nv.arrived = false; nv.seq++;
+    document.body.classList.add('navigating');
+    if (!slow() && app.view && app.view.mode && app.view.mode() !== '3d') { try { app.view.setMode('3d', true); nv.used3d = true; } catch { } }
+    if (app.followMe && !app.followMe.following) { const b = document.getElementById('locate'); if (b) { b.click(); if (app.followMe.on && !app.followMe.following) b.click(); } }
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { }
+    try { nv.watch = navigator.geolocation.watchPosition(onPos, () => { }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }); } catch { }
+    render(0, null);
+    const first = nv.route.steps[0];
+    speak(first ? `Starting route to ${app.dir.name}. ${text(first)}` : `Starting route to ${app.dir.name}`);
+  }
+  function stop(say) {
+    if (!nv.on) return;
+    nv.on = false; nv.seq++;
+    document.body.classList.remove('navigating');
+    if (nv.watch != null) { try { navigator.geolocation.clearWatch(nv.watch); } catch { } } nv.watch = null;
+    if (nv.used3d && app.view) { try { app.view.setMode('2d'); } catch { } } nv.used3d = false;
+    try { nv.wake && nv.wake.release(); } catch { } nv.wake = null;
+    try { speechSynthesis.cancel(); } catch { }
+    if (say) toast('Navigation ended', 1800);
+  }
+  function render(cur, speedMs) {
+    const r = nv.route, steps = r.steps, total = nv.cum[nv.cum.length - 1];
+    let k = nv.stepAt.findIndex((d, i) => i > 0 && d > cur + 8); if (k < 0) k = steps.length - 1;
+    const st = steps[k], toNext = Math.max(0, nv.stepAt[k] - cur), left = Math.max(0, total - cur);
+    top.querySelector('.na').innerHTML = arrow(st);
+    top.querySelector('.nd').textContent = fmtDist(toNext);
+    top.querySelector('.nt').textContent = text(st);
+    const nx = steps[k + 1]; top.querySelector('.nthen').textContent = nx ? 'Then ' + text(nx).replace(/^./, c => c.toLowerCase()) : '';
+    const secLeft = r.time * (left / (total || 1));
+    bot.querySelector('.ne b').textContent = `Arrive ${clock(Date.now() + secLeft * 1000)}`;
+    bot.querySelector('.ne small').textContent = `${fmtMin(secLeft)} \u00b7 ${fmtDist(left)}`;
+    return { k, st, toNext, left };
+  }
+  function callouts(k, st, toNext, speedMs) {
+    const marks = slow() ? [250, 40] : [3200, 800, Math.max(120, (speedMs || 15) * 8)];
+    marks.forEach((m, j) => {
+      const key = k + ':' + j;
+      if (nv.said.has(key) || toNext > m) return;
+      // say each call once; a farther call is skipped when you're already past it
+      if (j < marks.length - 1 && toNext < marks[j + 1]) { nv.said.add(key); return; }
+      nv.said.add(key);
+      const t = text(st);
+      speak(j === marks.length - 1 ? t : `In ${fmtDist(toNext, true)}, ${t.replace(/^./, c => c.toLowerCase())}`);
+    });
+  }
+  function onPos(pos) {
+    if (!nv.on || nv.arrived) return;
+    const c = pos.coords; if (!c) return;
+    const p = L.latLng(c.latitude, c.longitude), at = pos.timestamp || Date.now();
+    const hit = along(nv.c, nv.cum, p, Math.max(0, nv.seg - 3));
+    const tol = slow() ? 35 : 60;
+    if (hit.dist > tol + Math.min(60, c.accuracy || 0)) { nv.off++; if (nv.off >= 3 && !nv.rerouting) reroute(p); return; }
+    nv.off = 0; nv.seg = hit.i;
+    const speedMs = typeof c.speed === 'number' && c.speed >= 0 ? c.speed : null;
+    const { k, st, toNext, left } = render(hit.d, speedMs);
+    if (left < (slow() ? 20 : 40)) { arrive(); return; }
+    callouts(k, st, toNext, speedMs);
+    nv.last = { p, at };
+  }
+  function arrive() {
+    if (nv.arrived) return; nv.arrived = true;
+    speak(`You have arrived at ${app.dir.name}`);
+    top.querySelector('.na').innerHTML = arrow({ arrive: true });
+    top.querySelector('.nd').textContent = 'Arrived'; top.querySelector('.nt').textContent = app.dir.name || ''; top.querySelector('.nthen').textContent = '';
+    const s = nv.seq; setTimeout(() => { if (nv.seq === s) stop(false); }, 12000);
+  }
+  // off the route: find a new one from where you are, then carry on with it
+  function reroute(p) {
+    nv.rerouting = true; const s = nv.seq;
+    speak('Finding a new route');
+    top.querySelector('.nd').textContent = 'New route'; top.querySelector('.nt').textContent = 'Finding a way from here\u2026'; top.querySelector('.nthen').textContent = '';
+    const before = app.dir.routes;
+    try { app.setStart(p, 'your location'); } catch { nv.rerouting = false; return; }
+    let tries = 0;
+    const wait = setInterval(() => {
+      tries++;
+      if (nv.seq !== s) { clearInterval(wait); nv.rerouting = false; return; }
+      const d = app.dir;
+      if (d.routes && d.routes.length && d.routes !== before) { clearInterval(wait); nv.rerouting = false; load(); render(0, null); const st = nv.route.steps[0]; if (st) speak(text(st)); return; }
+      if (tries > 40) { clearInterval(wait); nv.rerouting = false; nv.off = 0; top.querySelector('.nt').textContent = 'No new route yet. Keep going, I\u2019ll try again.'; }
+    }, 500);
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && nv.on && navigator.wakeLock && !nv.wake) { try { navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { } } });
+  // closing directions ends navigation
+  new MutationObserver(() => { if (bar.hidden && nv.on) stop(false); }).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
+
+  app.nav = { start, stop, onPos, get on() { return nv.on; }, get muted() { return muted; }, speak, fmtDist, state: nv };
+})();
