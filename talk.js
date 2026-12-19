@@ -383,6 +383,46 @@
   function flashMsg(t) { flash = t; clearTimeout(flashT); flashT = setTimeout(() => { flash = ''; render(); }, 1800); render(); }
   const flashBusy = () => flashMsg(floor && floor.tag !== tag ? floor.call : 'Busy');
 
+  // ---------- Weather Radio (MJ, Dec 19): NWS alerts and forecast, read aloud ----------
+  // NOAA's radio stations don't stream on the internet themselves, so this reads the same National Weather Service
+  // alerts and forecast (api.weather.gov, free open data, no key) in the phone's voice. Nothing runs until you tap Play.
+  const wx = { busy: false, playing: false, t: null };
+  function wxSay(text) {
+    if (typeof app.speak === 'function') { app.speak(text); return; }
+    if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.onend = () => { wx.playing = false; render(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+  }
+  function wxStop() { wx.playing = false; clearTimeout(wx.t); try { window.speechSynthesis && speechSynthesis.cancel(); } catch { } if (typeof app.speak === 'function') { try { app.speak(' '); } catch { } } render(); }
+  const wxWhere = () => new Promise(res => {
+    const lc = app.liveCoords && app.liveCoords.state && app.liveCoords.state.fix; if (lc) return res(lc);
+    try { navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(app.map ? app.map.getCenter() : null), { timeout: 8000, maximumAge: 300000 }); }
+    catch { res(app.map ? app.map.getCenter() : null); }
+  });
+  async function wxPlay() {
+    if (wx.playing) { wxStop(); return; }
+    if (wx.busy) return;
+    wx.busy = true; render();
+    const out = $('.tk-wxt');
+    try {
+      const ll = await wxWhere(); if (!ll) throw new Error('where');
+      const lat = (+ll.lat).toFixed(4), lng = (+ll.lng).toFixed(4), H = { headers: { Accept: 'application/geo+json' } };
+      const pt = await (await fetch(`https://api.weather.gov/points/${lat},${lng}`, H)).json();
+      const p = pt && pt.properties; if (!p || !p.forecast) throw new Error('us');
+      const rl = p.relativeLocation && p.relativeLocation.properties, place = rl ? `${rl.city}, ${rl.state}` : 'your area';
+      const [fc, al] = await Promise.all([fetch(p.forecast, H).then(r => r.json()).catch(() => null), fetch(`https://api.weather.gov/alerts/active?point=${lat},${lng}`, H).then(r => r.json()).catch(() => null)]);
+      const alerts = (al && al.features || []).map(f => f.properties).filter(Boolean);
+      const periods = (fc && fc.properties && fc.properties.periods || []).slice(0, 3);
+      const parts = [`MapTHis316 Weather Radio, for ${place}.`];
+      parts.push(alerts.length ? `${alerts.length} active alert${alerts.length === 1 ? '' : 's'}. ` + alerts.slice(0, 3).map(a => `${a.event}. ${(a.headline || '').replace(/\s+/g, ' ')}`).join(' ') : 'No active weather alerts.');
+      periods.forEach(q => parts.push(`${q.name}: ${q.detailedForecast}`));
+      const text = parts.join(' ');
+      if (out) out.textContent = text;
+      wx.playing = true; wxSay(text);
+      clearTimeout(wx.t); wx.t = setTimeout(() => { wx.playing = false; render(); }, Math.min(240000, text.length * 75));
+    } catch (e) {
+      if (out) out.textContent = e && e.message === 'us' ? 'Weather Radio covers the United States only.' : navigator.onLine === false ? 'Weather Radio needs a signal.' : 'The weather service didn\u2019t answer. Try again in a minute.';
+    } finally { wx.busy = false; render(); }
+  }
+
   // ---------- Parrot Test: your own transmission played back by the relay (MJ, Dec 19) ----------
   let parrotPlaying = false;
   function startParrot() {
@@ -599,7 +639,8 @@
     { id: 'call', name: 'Call Sign' },
     { id: 'chan', name: 'Channel' },
     { id: 'here', name: 'Here Now' },
-    { id: 'set', name: 'Settings' }];
+    { id: 'set', name: 'Settings' },
+    { id: 'wx', name: 'Weather Radio' }];
   const chev = '<svg class="tk-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const chOpts = Array.from({ length: 40 }, (_, i) => `<option value="${i + 1}"${i + 1 === 19 ? ' class="tk-c19"' : i + 1 === 9 ? ' class="tk-c9"' : ''}>Channel ${i + 1}${i + 1 === 19 ? ' (Truckers)' : i + 1 === 9 ? ' (Emergency)' : ''}</option>`).join('') + '<option value="p">Private Channel</option>';
   const swBtn = (id, label) => `<button type="button" class="tk-sw" id="${id}" aria-pressed="false"><span>${label}</span><i aria-hidden="true"></i></button>`;
@@ -612,6 +653,8 @@
       <p class="tk-help tk-ch9" hidden>Channel 9 reaches other MapTHis316 drivers on it. It doesn\u2019t call 911.</p>
       <button type="button" class="tk-act" id="tkParrot">Parrot Test</button><p class="tk-help">Hear yourself the way others do: hold to talk, let go, and it plays back.</p></div>`,
     here: `<ul class="tk-list"></ul>`,
+    wx: `<p class="tk-help">The latest National Weather Service alerts and forecast for where you are, read aloud like weather radio. It only downloads when you tap Play.</p>
+      <button type="button" class="tk-act" id="tkWxPlay">Play Weather Radio</button><p class="tk-wxt" aria-live="polite"></p>`,
     set: `<div class="tk-set">${swBtn('tkAlertOn', 'Alert Sound')}
       <p class="tk-help">A loud two-tone squawk and a buzz when someone starts talking after a quiet spell. In a back-and-forth (the same call sign again within 10 seconds) only the short beep plays.</p></div>
       <div class="tk-set"><label for="tkAlertVol">Alert Volume</label><input type="range" id="tkAlertVol" min="0" max="100" step="5"></div>
@@ -655,6 +698,7 @@
   $('#tkEndCall').addEventListener('click', () => chan.kind === 'echo' ? endParrot() : endCall(true));
   $('#tkParrot').addEventListener('click', () => startParrot());
   $('#tkTestAudio').addEventListener('click', () => startParrot());
+  $('#tkWxPlay').addEventListener('click', () => wxPlay());
   $('#tkBtMode').addEventListener('change', e => { ls.set(K.btMode, e.target.value); render(); });
   $('#tkSetPtt').addEventListener('click', () => {
     natListen(); pb.learning = true; render();
@@ -802,6 +846,7 @@
     else if (d) setT($('.tk-dw'), `Private Call With ${who(chan.peer.call, chan.peer.tag)}`);
     setT($('#tkEndCall'), pe ? 'End Parrot Test' : 'End Call');
     $('.tk-ch9').hidden = !(chan.kind === 'pub' && chan.n === 9);
+    setT($('#tkWxPlay'), wx.busy ? 'Getting the Weather\u2026' : wx.playing ? 'Stop Weather Radio' : 'Play Weather Radio');
     const sel = $('#tkChSel'), sv = chan.kind === 'pub' ? String(chan.n) : 'p';
     { const want = chanCls(chan); sel.classList.toggle('tk-c19', want === 'tk-c19'); sel.classList.toggle('tk-c9', want === 'tk-c9');
       const hn = ui.querySelector('.tk-sec[data-s="chan"] .tk-n'); hn.classList.toggle('tk-c19', want === 'tk-c19'); hn.classList.toggle('tk-c9', want === 'tk-c9'); }
@@ -917,6 +962,8 @@
   .tk-c19 { color:#188038 !important; font-weight:700; } .tk-c9 { color:#d93025 !important; font-weight:700; }
   body.dark .tk-c19 { color:#81c995 !important; } body.dark .tk-c9 { color:#f28b82 !important; }
   #tkChSel option { color:var(--text, inherit); font-weight:400; } #tkChSel option.tk-c19 { color:#188038; font-weight:700; } #tkChSel option.tk-c9 { color:#d93025; font-weight:700; }
+  .tk-wxt { margin:6px 0 0; font-size:13px; line-height:1.35; max-height:30vh; overflow:auto; }
+  .tk-wxt:empty { display:none; }
   .tk-gv { font-weight:700; margin-left:6px; color:var(--accent, #1a73e8); }
   .tk-meter { height:8px; border-radius:4px; background:var(--line, #dadce0); overflow:hidden; margin:6px 0 2px; }
   .tk-meter i { display:block; height:100%; width:0; background:#1e8e3e; transition:width .1s linear; }

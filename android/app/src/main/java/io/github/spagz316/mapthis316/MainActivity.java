@@ -67,6 +67,8 @@ public class MainActivity extends BridgeActivity {
         WalkiePlugin w = WalkiePlugin.instance;
         if (w != null && w.handleKey(event)) return true;
         return super.dispatchKeyEvent(event);
+    }
+
     private String version() { try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; } }
     private File crashFile() { return new File(getFilesDir(), "last-crash.txt"); }
     private void writeCrash(String text) {
