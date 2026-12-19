@@ -19,6 +19,22 @@ https://spagz316.github.io read the answers.
 
 The free plan allows 100,000 requests a day. The map asks about every 12 seconds while Live planes is on.
 
+## Let Cloudflare update it from GitHub (no pasting)
+
+Once the `planes` Worker exists, Cloudflare can pull the code straight from this repo whenever `relay/` changes on
+main. `relay/wrangler.toml` tells it what to deploy; its `name` must stay `planes`, the same as the Worker.
+
+1. In Cloudflare, open **Workers & Pages** and tap the **planes** Worker.
+2. Tap **Settings**, then **Build** (also called Builds), then **Connect**.
+3. The first time, GitHub asks you to install and authorize the **Cloudflare Workers and Pages** app. Picking
+   **Only select repositories** with `MapTHis316` is enough.
+4. Pick your GitHub account, the `MapTHis316` repository and the `main` branch.
+5. Set **Root directory** to `relay`. Leave **Build command** empty and **Deploy command** as `npx wrangler deploy`.
+6. Save (or **Connect**). Cloudflare deploys it straight away, and again after every push that changes the relay.
+7. Optional, to skip builds when only the map changes: under **Build watch paths**, set **Include paths** to `relay/*`.
+
+The address stays the same, so nothing changes on the map.
+
 # Walkie-Talkie relay (Cloudflare Worker)
 
 The Walkie-Talkie on the New England Trucking Map passes voice between phones on the same channel. It needs a small
