@@ -35,7 +35,7 @@
   const K = { on: 'myMapTalkOn', call: 'myMapTalkCall', tag: 'myMapTalkTag', ch: 'myMapTalkCh', relay: 'myMapTalkRelay', mic: 'myMapTalkMic',
     bt: 'myMapTalkBt', vol: 'myMapTalkVol', muteIn: 'myMapTalkMuteIn', muted: 'myMapTalkMuted', sec: 'myMapTalkSec',
     alert: 'myMapTalkAlert', alertVol: 'myMapTalkAlertVol', notify: 'myMapTalkNotify', air: 'myMapTalkAir',
-    agc: 'myMapTalkAgc', gainDb: 'myMapTalkGainDb', ns: 'myMapTalkNs' };
+    agc: 'myMapTalkAgc', gainDb: 'myMapTalkGainDb', ns: 'myMapTalkNs', btMode: 'myMapTalkBtMode' };
   const cfg = { maxMs: 30000, jitter: 0.2, hiddenMs: 120000, frameMs: 100, alertGapMs: 10000, noticeMs: 4000 };
   const RATE = 8000, FRAME = RATE * cfg.frameMs / 1000;
   const isTrk = () => app.curMap === 'trk';
@@ -383,6 +383,46 @@
   function flashMsg(t) { flash = t; clearTimeout(flashT); flashT = setTimeout(() => { flash = ''; render(); }, 1800); render(); }
   const flashBusy = () => flashMsg(floor && floor.tag !== tag ? floor.call : 'Busy');
 
+  // ---------- Weather Radio (MJ, Dec 19): NWS alerts and forecast, read aloud ----------
+  // NOAA's radio stations don't stream on the internet themselves, so this reads the same National Weather Service
+  // alerts and forecast (api.weather.gov, free open data, no key) in the phone's voice. Nothing runs until you tap Play.
+  const wx = { busy: false, playing: false, t: null };
+  function wxSay(text) {
+    if (typeof app.speak === 'function') { app.speak(text); return; }
+    if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.onend = () => { wx.playing = false; render(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+  }
+  function wxStop() { wx.playing = false; clearTimeout(wx.t); try { window.speechSynthesis && speechSynthesis.cancel(); } catch { } if (typeof app.speak === 'function') { try { app.speak(' '); } catch { } } render(); }
+  const wxWhere = () => new Promise(res => {
+    const lc = app.liveCoords && app.liveCoords.state && app.liveCoords.state.fix; if (lc) return res(lc);
+    try { navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(app.map ? app.map.getCenter() : null), { timeout: 8000, maximumAge: 300000 }); }
+    catch { res(app.map ? app.map.getCenter() : null); }
+  });
+  async function wxPlay() {
+    if (wx.playing) { wxStop(); return; }
+    if (wx.busy) return;
+    wx.busy = true; render();
+    const out = $('.tk-wxt');
+    try {
+      const ll = await wxWhere(); if (!ll) throw new Error('where');
+      const lat = (+ll.lat).toFixed(4), lng = (+ll.lng).toFixed(4), H = { headers: { Accept: 'application/geo+json' } };
+      const pt = await (await fetch(`https://api.weather.gov/points/${lat},${lng}`, H)).json();
+      const p = pt && pt.properties; if (!p || !p.forecast) throw new Error('us');
+      const rl = p.relativeLocation && p.relativeLocation.properties, place = rl ? `${rl.city}, ${rl.state}` : 'your area';
+      const [fc, al] = await Promise.all([fetch(p.forecast, H).then(r => r.json()).catch(() => null), fetch(`https://api.weather.gov/alerts/active?point=${lat},${lng}`, H).then(r => r.json()).catch(() => null)]);
+      const alerts = (al && al.features || []).map(f => f.properties).filter(Boolean);
+      const periods = (fc && fc.properties && fc.properties.periods || []).slice(0, 3);
+      const parts = [`MapTHis316 Weather Radio, for ${place}.`];
+      parts.push(alerts.length ? `${alerts.length} active alert${alerts.length === 1 ? '' : 's'}. ` + alerts.slice(0, 3).map(a => `${a.event}. ${(a.headline || '').replace(/\s+/g, ' ')}`).join(' ') : 'No active weather alerts.');
+      periods.forEach(q => parts.push(`${q.name}: ${q.detailedForecast}`));
+      const text = parts.join(' ');
+      if (out) out.textContent = text;
+      wx.playing = true; wxSay(text);
+      clearTimeout(wx.t); wx.t = setTimeout(() => { wx.playing = false; render(); }, Math.min(240000, text.length * 75));
+    } catch (e) {
+      if (out) out.textContent = e && e.message === 'us' ? 'Weather Radio covers the United States only.' : navigator.onLine === false ? 'Weather Radio needs a signal.' : 'The weather service didn\u2019t answer. Try again in a minute.';
+    } finally { wx.busy = false; render(); }
+  }
+
   // ---------- Parrot Test: your own transmission played back by the relay (MJ, Dec 19) ----------
   let parrotPlaying = false;
   function startParrot() {
@@ -487,6 +527,8 @@
       // Stop on the notification: Stay On Air goes off, the Walkie-Talkie stays on while the map is open
       n.addListener('onAirStopped', () => { airUp = false; airKey = ''; ls.set(K.air, '0'); render(); toast('Stay On Air stopped', 2500); if (document.visibilityState === 'hidden') hiddenTimer(); });
       n.addListener('openHere', () => openHere());
+      n.addListener('ptt', e => onPtt(e));
+      n.addListener('pttLearned', e => { pb.learning = false; pb.name = (e && e.name) || ''; pb.t = 0; btSync(); toast(`PTT Button set: ${pb.name}`, 2600); render(); });
     } catch { }
   }
 
@@ -519,7 +561,23 @@
     if (btEl) { try { btEl.pause(); } catch { } }
   }
   const btWanted = () => ls.get(K.bt) === '1';
-  function btSync() { if (on && isTrk() && btWanted()) btOn(); else btOff(); }
+  // In the Android app the phone itself reads the button, so a press-and-hold works (MJ, Dec 19), and any button can be
+  // taught with Set PTT Button. The website keeps the one-press way above.
+  const natPtt = () => { const n = nat(); return !!(n && typeof n.setPtt === 'function'); };
+  const btMode = () => ls.get(K.btMode) === 'tap' ? 'tap' : 'hold';
+  let pb = { name: '', learning: false, on: false, t: 0 };
+  function pttSync() {
+    const want = on && isTrk() && btWanted();
+    if (want === pb.on && pb.t) return; pb.on = want; pb.t = Date.now();
+    const p = natCall('setPtt', { on: want }); if (p) p.then(r => { if (r) pb.name = r.name || ''; render(); }).catch(() => { });
+  }
+  function onPtt(e) {
+    if (!on || !isTrk()) return;
+    const down = !!(e && e.down);
+    if (btMode() === 'hold') { if (down) startTalk(false); else if (tx.want) stopTalk(); }
+    else if (down) btToggle();
+  }
+  function btSync() { if (natPtt()) { btOff(); pttSync(); return; } if (on && isTrk() && btWanted()) btOn(); else btOff(); }
   // the Android app sets window.mapthis316.talk.onBluetooth to route sound to a Bluetooth headset (SCO)
   function hook(ev) { const f = api && api.onBluetooth; if (typeof f === 'function') { try { f({ event: ev, channel: roomOf(chan), call, tag }); } catch { } } }
 
@@ -581,7 +639,8 @@
     { id: 'call', name: 'Call Sign' },
     { id: 'chan', name: 'Channel' },
     { id: 'here', name: 'Here Now' },
-    { id: 'set', name: 'Settings' }];
+    { id: 'set', name: 'Settings' },
+    { id: 'wx', name: 'Weather Radio' }];
   const chev = '<svg class="tk-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const chOpts = Array.from({ length: 40 }, (_, i) => `<option value="${i + 1}"${i + 1 === 19 ? ' class="tk-c19"' : i + 1 === 9 ? ' class="tk-c9"' : ''}>Channel ${i + 1}${i + 1 === 19 ? ' (Truckers)' : i + 1 === 9 ? ' (Emergency)' : ''}</option>`).join('') + '<option value="p">Private Channel</option>';
   const swBtn = (id, label) => `<button type="button" class="tk-sw" id="${id}" aria-pressed="false"><span>${label}</span><i aria-hidden="true"></i></button>`;
@@ -594,12 +653,16 @@
       <p class="tk-help tk-ch9" hidden>Channel 9 reaches other MapTHis316 drivers on it. It doesn\u2019t call 911.</p>
       <button type="button" class="tk-act" id="tkParrot">Parrot Test</button><p class="tk-help">Hear yourself the way others do: hold to talk, let go, and it plays back.</p></div>`,
     here: `<ul class="tk-list"></ul>`,
+    wx: `<p class="tk-help">The latest National Weather Service alerts and forecast for where you are, read aloud like weather radio. It only downloads when you tap Play.</p>
+      <button type="button" class="tk-act" id="tkWxPlay">Play Weather Radio</button><p class="tk-wxt" aria-live="polite"></p>`,
     set: `<div class="tk-set">${swBtn('tkAlertOn', 'Alert Sound')}
       <p class="tk-help">A loud two-tone squawk and a buzz when someone starts talking after a quiet spell. In a back-and-forth (the same call sign again within 10 seconds) only the short beep plays.</p></div>
       <div class="tk-set"><label for="tkAlertVol">Alert Volume</label><input type="range" id="tkAlertVol" min="0" max="100" step="5"></div>
       <div class="tk-set">${swBtn('tkAgc', 'Auto Mic Level')}<p class="tk-help">The phone keeps your voice at an even level. Turn it off to set your own with Mic Gain.</p></div>
       <div class="tk-set">${swBtn('tkBt', 'Bluetooth Button Talks')}
       <p class="tk-help">One press of your headset or steering-wheel play/pause button starts talking, the next press stops (30 seconds at most). Web pages can\u2019t see a press-and-hold, so it works on, then off. A Bluetooth headset or the truck\u2019s Bluetooth plays what you hear; pick the headset under Microphone to talk through it.</p></div>
+      <div class="tk-set tk-natptt" hidden><label for="tkBtMode">Button Mode</label><select id="tkBtMode"><option value="hold">Hold to Talk</option><option value="tap">Tap to Talk</option></select>
+      <p class="tk-help">Hold to Talk: talk while you hold the button, like a radio. Tap to Talk: one press on, the next press off.</p></div>
       <div class="tk-set"><label for="tkVol">Incoming Volume</label><input type="range" id="tkVol" min="0" max="100" step="5"></div>
       <div class="tk-set tk-gainset"><label for="tkGain">Mic Gain <b class="tk-gv"></b></label><input type="range" id="tkGain" min="-6" max="18" step="1">
       <div class="tk-meter" aria-hidden="true"><i></i></div><p class="tk-help" id="tkGainHelp"></p></div>
@@ -609,6 +672,8 @@
       <div class="tk-set">${swBtn('tkNotify', 'Phone Notifications')}<p class="tk-help" id="tkNotifyHelp"></p></div>
       <div class="tk-set"><label for="tkRelay">Relay Address</label><div class="tk-rowi"><input type="url" id="tkRelay" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="wss://mapthis316-talk.yourname.workers.dev"><button type="button" class="tk-act" id="tkRelaySave">Save</button></div>
       <p class="tk-help">Your own Walkie-Talkie relay on Cloudflare. Kept only on this phone. How to set one up: relay/README.md in the MapTHis316 repo, \u201cWalkie-Talkie relay\u201d.</p></div>
+      <div class="tk-set tk-natptt" hidden><button type="button" class="tk-act" id="tkSetPtt">Set PTT Button</button> <button type="button" class="tk-act" id="tkClearPtt" hidden>Use Headset Button</button>
+      <p class="tk-help" id="tkPttHelp"></p></div>
       <div class="tk-set tk-air" hidden>${swBtn('tkAir', 'Stay On Air')}
       <p class="tk-help">Keeps the Walkie-Talkie listening, with its alert, when the screen is off or you\u2019re in another app. A notification shows the whole time, with Stop on it. Uses more battery.</p></div>
       <div class="tk-set"><button type="button" class="tk-act" id="tkTestAudio">Test Audio</button><p class="tk-help">Starts the Parrot Test: hold to talk, let go, and your own words play back through your relay. Nobody else hears it.</p></div>`
@@ -633,6 +698,15 @@
   $('#tkEndCall').addEventListener('click', () => chan.kind === 'echo' ? endParrot() : endCall(true));
   $('#tkParrot').addEventListener('click', () => startParrot());
   $('#tkTestAudio').addEventListener('click', () => startParrot());
+  $('#tkWxPlay').addEventListener('click', () => wxPlay());
+  $('#tkBtMode').addEventListener('change', e => { ls.set(K.btMode, e.target.value); render(); });
+  $('#tkSetPtt').addEventListener('click', () => {
+    natListen(); pb.learning = true; render();
+    const p = natCall('learnPtt', { on: true }); if (p) p.catch(() => { });
+    toast('Press the button you want to use', 4000);
+    setTimeout(() => { if (pb.learning) { pb.learning = false; const q = natCall('learnPtt', { on: false }); if (q) q.catch(() => { }); pb.t = 0; btSync(); render(); } }, 15000);
+  });
+  $('#tkClearPtt').addEventListener('click', () => { const p = natCall('clearPtt'); if (p) p.then(() => { pb.name = ''; render(); }).catch(() => { }); toast('Back to the headset\u2019s own button', 2200); });
   const micChanged = () => { micGainNow = gainLin(); if (mic.stream && !tx.want) micStopNow(); render(); };   // picked up on the next press
   $('#tkAgc').addEventListener('click', () => { ls.set(K.agc, agcOn() ? '0' : '1'); micChanged(); });
   $('#tkNs').addEventListener('click', () => { ls.set(K.ns, nsOn() ? '0' : '1'); micChanged(); });
@@ -772,6 +846,7 @@
     else if (d) setT($('.tk-dw'), `Private Call With ${who(chan.peer.call, chan.peer.tag)}`);
     setT($('#tkEndCall'), pe ? 'End Parrot Test' : 'End Call');
     $('.tk-ch9').hidden = !(chan.kind === 'pub' && chan.n === 9);
+    setT($('#tkWxPlay'), wx.busy ? 'Getting the Weather\u2026' : wx.playing ? 'Stop Weather Radio' : 'Play Weather Radio');
     const sel = $('#tkChSel'), sv = chan.kind === 'pub' ? String(chan.n) : 'p';
     { const want = chanCls(chan); sel.classList.toggle('tk-c19', want === 'tk-c19'); sel.classList.toggle('tk-c9', want === 'tk-c9');
       const hn = ui.querySelector('.tk-sec[data-s="chan"] .tk-n'); hn.classList.toggle('tk-c19', want === 'tk-c19'); hn.classList.toggle('tk-c9', want === 'tk-c9'); }
@@ -787,6 +862,11 @@
     // settings
     $('#tkBt').setAttribute('aria-pressed', String(btWanted()));
     $('#tkMuteIn').setAttribute('aria-pressed', String(ls.get(K.muteIn) === '1'));
+    { const np = natPtt(); ui.querySelectorAll('.tk-natptt').forEach(el => { el.hidden = !np; });
+      if (np) { const bm = $('#tkBtMode'); if (document.activeElement !== bm) bm.value = btMode();
+        setT($('#tkSetPtt'), pb.learning ? 'Press Your Button Now\u2026' : 'Set PTT Button');
+        $('#tkClearPtt').hidden = !pb.name;
+        setT($('#tkPttHelp'), pb.name ? `Your PTT button: ${pb.name}. Bluetooth Button Talks has to be on.` : 'Using your headset\u2019s play/pause button. Tap Set PTT Button, then press any button on a headset, remote or PTT accessory to use that one instead.'); } }
     $('#tkAgc').setAttribute('aria-pressed', String(agcOn())); $('#tkNs').setAttribute('aria-pressed', String(nsOn()));
     { const g = $('#tkGain'), db = gainDb(); if (document.activeElement !== g) g.value = String(db); g.disabled = agcOn();
       setT($('.tk-gv'), agcOn() ? 'Auto' : (db > 0 ? '+' : '') + db + ' dB');
@@ -882,6 +962,8 @@
   .tk-c19 { color:#188038 !important; font-weight:700; } .tk-c9 { color:#d93025 !important; font-weight:700; }
   body.dark .tk-c19 { color:#81c995 !important; } body.dark .tk-c9 { color:#f28b82 !important; }
   #tkChSel option { color:var(--text, inherit); font-weight:400; } #tkChSel option.tk-c19 { color:#188038; font-weight:700; } #tkChSel option.tk-c9 { color:#d93025; font-weight:700; }
+  .tk-wxt { margin:6px 0 0; font-size:13px; line-height:1.35; max-height:30vh; overflow:auto; }
+  .tk-wxt:empty { display:none; }
   .tk-gv { font-weight:700; margin-left:6px; color:var(--accent, #1a73e8); }
   .tk-meter { height:8px; border-radius:4px; background:var(--line, #dadce0); overflow:hidden; margin:6px 0 2px; }
   .tk-meter i { display:block; height:100%; width:0; background:#1e8e3e; transition:width .1s linear; }
