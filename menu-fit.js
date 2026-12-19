@@ -82,6 +82,40 @@
   const lm0 = document.querySelector('.layers .lmenu');
   if (lm0) new MutationObserver(() => setTimeout(fitOpen, 0)).observe(lm0, { attributes: true, attributeFilter: ['hidden'] });
 
+  // ---------- 2b. nothing opens underneath the tools bar ----------
+  // MJ (Dec 19): a panel opened from the tools bar was partly underneath it and couldn't be read. Any panel or menu
+  // that starts at the left edge moves to the right of the tools bar while the bar is showing, and sits above it.
+  const PANELS = ['dirbar', 'nearbar', 'brandbar', 'corrbar', 'trackbar', 'hosbar', 'goldbar', 'talkPanel'];
+  const shown = e => e && !e.hidden && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+  function clearDock() {
+    const dk = document.querySelector('.dock');
+    const dr = shown(dk) ? dk.getBoundingClientRect() : null;
+    const edge = dr && dr.width ? Math.round(dr.right + 8) : 0;
+    PANELS.forEach(id => {
+      const e = document.getElementById(id); if (!e) return;
+      if (!edge || !shown(e)) { if (e.dataset.mfLeft) { e.style.left = ''; e.style.maxWidth = ''; e.style.zIndex = ''; delete e.dataset.mfLeft; } return; }
+      if (e.dataset.mfLeft === String(edge)) return;
+      e.dataset.mfLeft = String(edge);
+      e.style.left = edge + 'px'; e.style.maxWidth = `calc(100% - ${edge + 12}px)`; e.style.zIndex = '1002';
+    });
+    // menus that sit beside the bar (More, colours, drawing) stay above it and start right of it
+    document.querySelectorAll('.pop-up').forEach(e => {
+      if (!edge || !shown(e)) return;
+      const r = e.getBoundingClientRect();
+      if (r.left < edge) e.style.left = edge + 'px';
+    });
+    // the layers menu opens from the right; keep its left edge clear of the bar
+    const lm = document.querySelector('.layers .lmenu');
+    if (lm && shown(lm)) {
+      const sc = document.body.classList.contains('bigmap') ? 1.2 : 1;
+      const room = Math.floor((lm.getBoundingClientRect().right - (edge || 8)) / sc);
+      const want = room > 150 ? room + 'px' : '';
+      if (lm.style.maxWidth !== want) lm.style.maxWidth = want;
+    }
+  }
+  setInterval(clearDock, 400);
+  ['click', 'transitionend'].forEach(ev => document.addEventListener(ev, () => setTimeout(clearDock, 30), true));
+
   // ---------- 3. the More menu in foldable sections ----------
   const menu = document.getElementById('menu');
   if (!menu) { fit(); return; }
