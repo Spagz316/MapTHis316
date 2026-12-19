@@ -61,7 +61,7 @@
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m === 1 ? '1 min ago' : `${m} min ago`; };
   function popupHtml(s) {
     const kd = kind(s.type);
-    const spd = s.sog != null ? `${s.sog.toFixed(1)} knots (${Math.round(s.sog * 1.15078)} mph)` : 'not reported';
+    const spd = s.sog != null ? `${s.sog.toFixed(1)} knots (${window.MT_UNITS.speed(s.sog * 1.15078)} ${window.MT_UNITS.su})` : 'not reported';
     const course = s.hdg != null ? `${Math.round(s.hdg)}\u00b0` : s.cog != null ? `${Math.round(s.cog)}\u00b0` : null;
     return `<div class="pop"><b>${esc(s.name || 'MMSI ' + s.mmsi)}</b><p>${esc(kd.label)}${s.name ? ' \u00b7 MMSI ' + s.mmsi : ''}${s.call ? ' \u00b7 ' + esc(s.call) : ''}</p>
       <p>Speed: ${spd}${course ? `<br>Heading: ${course}` : ''}${s.nav != null && NAV[s.nav] ? `<br>${NAV[s.nav]}` : ''}${s.dest ? `<br>Destination: ${esc(s.dest)}` : ''}<br>Heard ${ago(s.t)}</p>

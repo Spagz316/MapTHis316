@@ -12,6 +12,7 @@
   const { map } = app;
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
+  const U = window.MT_UNITS;   // Units in the three dots menu (settings stay stored in miles, gallons and mpg)
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const MI = 1609.344;
   const K = { gal: 'myMapFuelGal', mpg: 'myMapMpg', ring: 'myMapFuelRing', exit: 'myMapLastExit', gap: 'myMapGapMi' };
@@ -20,7 +21,8 @@
   const curMapNow = () => { return app.curMap || 'main'; };
   const truckMode = () => { return app.mode === 'truck'; };
   const fuelPois = () => { try { return typeof tkm !== 'undefined' ? tkm.pois.filter(p => FUEL_KINDS.includes(p.kind)) : []; } catch { return []; } };
-  const miles = m => (m / MI).toFixed(m < 10 * MI ? 1 : 0);
+  const miles = m => U.distTxt(m);   // miles or km, no unit
+  const gapTxt = () => `${Math.round(U.fromMi(ex.gap))} ${U.du}`;   // the gap setting, kept in miles
   const num = (v, d) => { const n = parseFloat(v); return isFinite(n) && n > 0 ? n : d; };
 
   // ---------- GPS: one fix when asked; a watch only while Last good exit needs it ----------
@@ -53,20 +55,22 @@
   // ---------- fuel range ring ----------
   const fr = { layer: L.layerGroup(), center: null, miles: 0, fromGps: false };
   async function fuelDialog() {
-    const g0 = store.get(K.gal) || '', fe = app.fuelEco && app.fuelEco.avg(truckMode() ? 'truck' : 'car'), m0 = fe ? fe.toFixed(1) : store.get(K.mpg) || (truckMode() ? '6.5' : '25');
+    const g0s = store.get(K.gal) || '', fe = app.fuelEco && app.fuelEco.avg(truckMode() ? 'truck' : 'car'), mpg0 = fe || +(store.get(K.mpg) || (truckMode() ? '6.5' : '25'));
+    const met = U.metric(), g0 = g0s && +g0s > 0 ? String(+U.volN(+g0s).toFixed(1)) : '', m0 = mpg0 > 0 ? U.econN(mpg0).toFixed(1) : '';
+    const EW = met ? 'Litres per 100 km' : 'Miles per gallon';
     let r;
     if (typeof openDialog === 'function') {
-      r = await openDialog(`<h2>Fuel range</h2><p>Draws a circle of how far your fuel reaches from where you are. It\u2019s straight-line distance, not road miles, so plan to fuel well inside it.</p>
-        <label for="frGal">Fuel left (gallons)</label><input type="number" id="frGal" inputmode="decimal" min="0" step="any" value="${esc(g0)}" placeholder="e.g. 60">
-        <label for="frMpg">Miles per gallon</label><input type="number" id="frMpg" inputmode="decimal" min="0" step="any" value="${esc(m0)}">
-        <p class="hint">${fe ? 'Miles per gallon is your average from the fill-ups you logged.' : 'Miles per gallon is saved on this phone.'}</p>
+      r = await openDialog(`<h2>Fuel range</h2><p>Draws a circle of how far your fuel reaches from where you are. It\u2019s straight-line distance, not road ${U.duWord}, so plan to fuel well inside it.</p>
+        <label for="frGal">Fuel left (${U.vuWord})</label><input type="number" id="frGal" inputmode="decimal" min="0" step="any" value="${esc(g0)}" placeholder="e.g. ${met ? 225 : 60}">
+        <label for="frMpg">${EW}</label><input type="number" id="frMpg" inputmode="decimal" min="0" step="any" value="${esc(m0)}">
+        <p class="hint">${fe ? `${EW} is your average from the fill-ups you logged.` : `${EW} is saved on this phone.`}</p>
         <div class="row">${fr.center ? '<button value="clear">Remove ring</button>' : '<button value="cancel">Cancel</button>'}<button value="ok" class="go">Show range</button></div>`, () => { const i = document.getElementById('frGal'); i && i.focus(); });
     } else r = 'ok';
     if (r === 'clear') { clearRing(); return; }
     if (r !== 'ok') return;
     const gEl = document.getElementById('frGal'), mEl = document.getElementById('frMpg');
-    const gal = num(gEl && gEl.value, 0), mpg = num(mEl && mEl.value, 0);
-    if (!gal || !mpg) { toast('Enter the fuel left and miles per gallon', 3000); return; }
+    const gal = U.toGal(num(gEl && gEl.value, 0)), mpg = U.toMpg(num(mEl && mEl.value, 0));
+    if (!gal || !mpg) { toast(`Enter the fuel left and ${met ? 'litres per 100 km' : 'miles per gallon'}`, 3000); return; }
     store.set(K.gal, String(gal)); store.set(K.mpg, String(mpg));
     await drawRing(gal * mpg);
   }
@@ -75,7 +79,7 @@
     fr.center = ll || map.getCenter(); fr.fromGps = !!ll; fr.miles = rangeMi;
     store.set(K.ring, JSON.stringify({ lat: fr.center.lat, lng: fr.center.lng, mi: rangeMi, gps: fr.fromGps, at: Date.now() }));
     renderRing(true);
-    toast(`${Math.round(rangeMi)} mi of fuel, straight line${fr.fromGps ? ' from where you are' : ' from the map centre (no GPS fix)'}. Roads are longer than the ring shows.`, 5000);
+    toast(`${Math.round(U.fromMi(rangeMi))} ${U.du} of fuel, straight line${fr.fromGps ? ' from where you are' : ' from the map centre (no GPS fix)'}. Roads are longer than the ring shows.`, 5000);
   }
   function renderRing(fit) {
     fr.layer.clearLayers();
@@ -83,10 +87,10 @@
     const r = fr.miles * MI;
     L.circle(fr.center, { radius: r, color: '#000', weight: 7, opacity: .45, fill: false, interactive: false, pmIgnore: true, className: 'fr-case' }).addTo(fr.layer);
     const ring = L.circle(fr.center, { radius: r, color: '#00c853', weight: 4, opacity: 1, fillColor: '#00c853', fillOpacity: .06, pmIgnore: true, className: 'fr-ring' }).addTo(fr.layer);
-    ring.bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b>Fuel range: about ${Math.round(fr.miles)} mi</b><p>Straight-line distance from ${fr.fromGps ? 'where you were' : 'the map centre'} when you drew it. Road miles are longer, often by a fifth or more, so plan to fuel well inside the ring. It doesn\u2019t shrink as you drive: redraw it with what\u2019s left.</p><div class="row"><button type="button" data-fr="redo">Update</button><button type="button" data-fr="clear">Remove</button></div>`;
+    ring.bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b>Fuel range: about ${Math.round(U.fromMi(fr.miles))} ${U.du}</b><p>Straight-line distance from ${fr.fromGps ? 'where you were' : 'the map centre'} when you drew it. Road distances are longer, often by a fifth or more, so plan to fuel well inside the ring. It doesn\u2019t shrink as you drive: redraw it with what\u2019s left.</p><div class="row"><button type="button" data-fr="redo">Update</button><button type="button" data-fr="clear">Remove</button></div>`;
       d.addEventListener('click', e => { const b = e.target.closest('[data-fr]'); if (!b) return; map.closePopup(); b.dataset.fr === 'clear' ? clearRing() : fuelDialog(); }); return d; });
     const top = L.latLng(fr.center.lat + (r / 111320), fr.center.lng);
-    L.marker(top, { icon: L.divIcon({ className: '', iconSize: [120, 22], iconAnchor: [60, 11], html: `<span class="frtag">\u26fd ${Math.round(fr.miles)} mi, straight line</span>` }), interactive: false, keyboard: false, pmIgnore: true }).addTo(fr.layer);
+    L.marker(top, { icon: L.divIcon({ className: '', iconSize: [120, 22], iconAnchor: [60, 11], html: `<span class="frtag">\u26fd ${Math.round(U.fromMi(fr.miles))} ${U.du}, straight line</span>` }), interactive: false, keyboard: false, pmIgnore: true }).addTo(fr.layer);
     L.circleMarker(fr.center, { radius: 5, color: '#000', weight: 2, fillColor: '#00c853', fillOpacity: 1, interactive: false, pmIgnore: true }).addTo(fr.layer);
     if (!map.hasLayer(fr.layer)) fr.layer.addTo(map);
     if (fit) map.fitBounds(ring.getBounds(), { padding: [30, 30] });
@@ -102,7 +106,7 @@
     if (!ll) { toast('No GPS fix, so there\u2019s nothing to share yet. Check that location is allowed for this page.', 4500); return; }
     const lat = ll.lat.toFixed(5), lng = ll.lng.toFixed(5);
     const url = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-    const acc = gps.acc ? ` (\u00b1 ${Math.round(gps.acc * 3.28084)} ft)` : '';
+    const acc = gps.acc ? ` (\u00b1 ${U.len(gps.acc)})` : '';
     const text = `My location: ${lat}, ${lng}${acc}`;
     if (navigator.share) {
       try { await navigator.share({ title: 'My location', text, url }); return; }
@@ -148,7 +152,7 @@
     const g = findGaps(stops, ex.cum[ex.cum.length - 1], ex.gap);
     ex.alerts = g.alerts; ex.startGap = g.startGap; ex.stopsOnRoute = stops.length;
     ex.alerts.forEach(a => {
-      L.marker([a.stop.p.lat, a.stop.p.lng], { icon: L.divIcon({ className: '', iconSize: [150, 26], iconAnchor: [75, 40], html: `<span class="lgetag">Last stop for ${miles(a.len)} mi</span>` }), keyboard: false, pmIgnore: true, zIndexOffset: 600,
+      L.marker([a.stop.p.lat, a.stop.p.lng], { icon: L.divIcon({ className: '', iconSize: [150, 26], iconAnchor: [75, 40], html: `<span class="lgetag">Last stop for ${miles(a.len)} ${U.du}</span>` }), keyboard: false, pmIgnore: true, zIndexOffset: 600,
         title: `Last good exit: ${a.stop.p.name}` }).bindPopup(() => popup(a)).addTo(ex.layer);
       L.circleMarker([a.stop.p.lat, a.stop.p.lng], { radius: 15, color: '#000', weight: 3, fill: false, interactive: false, pmIgnore: true, className: 'lge-ring' }).addTo(ex.layer);
     });
@@ -157,19 +161,19 @@
   }
   function popup(a) {
     const d = document.createElement('div'); d.className = 'pop';
-    d.innerHTML = `<b>Last good exit: ${esc(a.stop.p.name || 'Truck stop')}</b><p>No truck stop or service plaza on the route for the next ${miles(a.len)} mi${a.toEnd ? ', to the end of the route' : ''}. Mile ${miles(a.stop.d)} of the route.</p><p class="n">From OpenStreetMap, so a stop may be missing. Your gap setting is ${ex.gap} mi.</p>`;
+    d.innerHTML = `<b>Last good exit: ${esc(a.stop.p.name || 'Truck stop')}</b><p>No truck stop or service plaza on the route for the next ${miles(a.len)} ${U.du}${a.toEnd ? ', to the end of the route' : ''}. ${U.duOne} ${miles(a.stop.d)} of the route.</p><p class="n">From OpenStreetMap, so a stop may be missing. Your gap setting is ${gapTxt()}.</p>`;
     return d;
   }
   function renderExitBox(msg) {
     const box = document.getElementById('lgeBox'); if (!box) return;
     box.hidden = !ex.on || curMapNow() !== 'trk' || !ex.route;
     const p = box.querySelector('.msg'), ol = box.querySelector('ol');
-    box.querySelector('.gh small').textContent = `gaps of ${ex.gap} mi or more`;
+    box.querySelector('.gh small').textContent = `gaps of ${gapTxt()} or more`;
     if (msg) { p.textContent = msg; ol.innerHTML = ''; return; }
     const lines = [];
-    if (ex.startGap) lines.push(`<li><b>From the start</b> \u00b7 no truck stop for the first ${miles(ex.startGap)} mi. Fuel before you leave.</li>`);
-    ex.alerts.forEach((a, k) => lines.push(`<li><button type="button" data-a="${k}"><b>Mile ${miles(a.stop.d)}: ${esc(a.stop.p.name || 'Truck stop')}</b> \u00b7 then none for ${miles(a.len)} mi${a.toEnd ? ' (to the end)' : ''}</button></li>`));
-    p.textContent = lines.length ? `${ex.stopsOnRoute} truck stop${ex.stopsOnRoute === 1 ? '' : 's'} or plazas on this route.` : `No gaps of ${ex.gap} mi or more between truck stops on this route.`;
+    if (ex.startGap) lines.push(`<li><b>From the start</b> \u00b7 no truck stop for the first ${miles(ex.startGap)} ${U.du}. Fuel before you leave.</li>`);
+    ex.alerts.forEach((a, k) => lines.push(`<li><button type="button" data-a="${k}"><b>${U.duOne} ${miles(a.stop.d)}: ${esc(a.stop.p.name || 'Truck stop')}</b> \u00b7 then none for ${miles(a.len)} ${U.du}${a.toEnd ? ' (to the end)' : ''}</button></li>`));
+    p.textContent = lines.length ? `${ex.stopsOnRoute} truck stop${ex.stopsOnRoute === 1 ? '' : 's'} or plazas on this route.` : `No gaps of ${gapTxt()} or more between truck stops on this route.`;
     ol.innerHTML = lines.join('');
   }
   function placeExitBox() {
@@ -205,8 +209,8 @@
       const a = ex.alerts.find(x => x.stop.d >= here - 200 && x.stop.d - here <= 15 * MI);
       if (!a) { hideBanner(); return; }
       const away = Math.max(0, a.stop.d - here);
-      showBanner(`Last truck stop for ${miles(a.len)} mi: ${a.stop.p.name || 'truck stop'}, ${away < 0.3 * MI ? 'here' : 'in ' + miles(away) + ' mi'}`);
-      warnOnce('r' + ex.alerts.indexOf(a), `Last good exit: ${a.stop.p.name || 'truck stop'}. Nothing for ${miles(a.len)} mi after it.`);
+      showBanner(`Last truck stop for ${miles(a.len)} ${U.du}: ${a.stop.p.name || 'truck stop'}, ${away < 0.3 * MI ? 'here' : 'in ' + miles(away) + ' ' + U.du}`);
+      warnOnce('r' + ex.alerts.indexOf(a), `Last good exit: ${a.stop.p.name || 'truck stop'}. Nothing for ${miles(a.len)} ${U.du} after it.`);
       return;
     }
     // no route: look ahead in the direction you're driving (straight line, approximate)
@@ -216,12 +220,12 @@
     const ahead = pois.map(p => { const ll = L.latLng(p.lat, p.lng); return { p, ll, d: gps.ll.distanceTo(ll), b: bearing(gps.ll, ll) }; })
       .filter(x => x.d > 150 && x.d < gap * 1.5 && angDiff(x.b, h) <= 30).sort((a, b) => a.d - b.d);
     const next = ahead[0];
-    if (!next) { showBanner(`No truck stop within about ${ex.gap} mi ahead in this direction`); warnOnce('none' + Math.round(h / 45), `No truck stop within about ${ex.gap} mi ahead in this direction.`); return; }
+    if (!next) { showBanner(`No truck stop within about ${gapTxt()} ahead in this direction`); warnOnce('none' + Math.round(h / 45), `No truck stop within about ${gapTxt()} ahead in this direction.`); return; }
     if (next.d > 15 * MI) { hideBanner(); return; }
     const beyond = ahead.find(x => x !== next && next.ll.distanceTo(x.ll) < gap && angDiff(bearing(next.ll, x.ll), h) <= 35);
     if (beyond) { hideBanner(); return; }
-    showBanner(`Last truck stop for about ${ex.gap}+ mi this way: ${next.p.name || 'truck stop'}, ${miles(next.d)} mi`);
-    warnOnce('h' + next.p.lat + next.p.lng, `Last good exit ahead: ${next.p.name || 'truck stop'}, ${miles(next.d)} mi.`);
+    showBanner(`Last truck stop for about ${Math.round(U.fromMi(ex.gap))}+ ${U.du} this way: ${next.p.name || 'truck stop'}, ${miles(next.d)} ${U.du}`);
+    warnOnce('h' + next.p.lat + next.p.lng, `Last good exit ahead: ${next.p.name || 'truck stop'}, ${miles(next.d)} ${U.du}.`);
   }
   function warnOnce(key, msg) { if (ex.warned.has(key)) return; ex.warned.add(key); toast(msg, 5000); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch { } }
   function showBanner(text) {
@@ -233,14 +237,14 @@
     if (typeof openDialog !== 'function') return;
     const r = await openDialog(`<h2>Last good exit</h2><p>Warns before the last truck stop or service plaza ahead of a long stretch with none. With a route picked it follows the route. Without one it looks ahead in the direction you\u2019re driving, which is rougher.</p>
       <label><input type="checkbox" id="lgeOn" ${ex.on ? 'checked' : ''}> Warn me</label>
-      <label for="lgeGap">Warn when the next truck stop is this far or more (miles)</label><input type="number" id="lgeGap" inputmode="numeric" min="10" max="300" step="5" value="${ex.gap}">
+      <label for="lgeGap">Warn when the next truck stop is this far or more (${U.duWord})</label><input type="number" id="lgeGap" inputmode="numeric" min="${U.metric() ? 15 : 10}" max="${U.metric() ? 480 : 300}" step="5" value="${Math.round(U.fromMi(ex.gap))}">
       <p class="hint">Truck stops and plazas come from OpenStreetMap, so a few may be missing. Rest areas and weigh stations don\u2019t count because they don\u2019t sell fuel.</p>
       <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`);
     if (r !== 'ok') return;
-    ex.on = !!(document.getElementById('lgeOn') || {}).checked; ex.gap = Math.min(300, Math.max(10, Math.round(num((document.getElementById('lgeGap') || {}).value, ex.gap))));
+    ex.on = !!(document.getElementById('lgeOn') || {}).checked; { const typed = num((document.getElementById('lgeGap') || {}).value, 0); ex.gap = typed ? Math.min(300, Math.max(10, U.metric() ? +U.toMi(typed).toFixed(2) : Math.round(typed))) : ex.gap; }
     store.set(K.exit, ex.on ? '1' : '0'); store.set(K.gap, String(ex.gap));
     analyse(); updButtons(); watchIfAllowed(); exitCheck();
-    toast(ex.on ? `Last good exit on: warns before gaps of ${ex.gap} mi or more` : 'Last good exit off', 3000);
+    toast(ex.on ? `Last good exit on: warns before gaps of ${gapTxt()} or more` : 'Last good exit off', 3000);
   }
 
   // ---------- the New England Trucking Map panel ----------
@@ -263,8 +267,8 @@
     panel.querySelector('#ttShare').hidden = !trk;
     panel.querySelector('#ttExit').hidden = !trk;
     panel.querySelector('#ttExit').setAttribute('aria-pressed', ex.on);
-    panel.querySelector('#ttExit span').textContent = ex.on ? `Last good exit: ${ex.gap} mi` : 'Last good exit: off';
-    panel.querySelector('#ttFuel span').textContent = fr.center ? `Fuel range: ${Math.round(fr.miles)} mi` : 'Fuel range';
+    panel.querySelector('#ttExit span').textContent = ex.on ? `Last good exit: ${gapTxt()}` : 'Last good exit: off';
+    panel.querySelector('#ttFuel span').textContent = fr.center ? `Fuel range: ${Math.round(U.fromMi(fr.miles))} ${U.du}` : 'Fuel range';
     panel.querySelector('#ttFuel').setAttribute('aria-pressed', !!fr.center);
   }
   // follow map switches (main, New England Trucking Map, and the others)
@@ -278,6 +282,7 @@
     lastPois = n;
   }
   setInterval(tick, 1000);
+  U.on(() => { renderRing(false); updButtons(); if (curMapNow() === 'trk' && ex.route) analyse(); });
 
   const css = document.createElement('style');
   css.textContent = `

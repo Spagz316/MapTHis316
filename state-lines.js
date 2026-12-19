@@ -12,6 +12,7 @@
   const { map } = app;
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
+  const U = window.MT_UNITS;   // Units in the three dots menu: the tables show miles or km; the log and the CSV stay in miles (IFTA)
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const MI = 1609.344;
   const ALERT_KEY = 'myMapStateAlert', LOG_KEY = 'myMapIfta';
@@ -144,11 +145,12 @@
     log.trip = log.running ? { start: Date.now(), miles: {} } : null; saveLog();
   }
   const mi = m => (m / MI).toFixed(1);
+  const shown = m => U.distN(m).toFixed(1);
   const total = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
   const table = (o, cap) => {
     const rows = Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
-    if (!rows.length) return '<p class="hint">No miles yet.</p>';
-    return `<table class="ifta"><caption>${esc(cap)}</caption><tr><th>State</th><th>Miles</th></tr>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${mi(v)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${mi(total(o))}</td></tr></table>`;
+    if (!rows.length) return `<p class="hint">No ${U.duWord} yet.</p>`;
+    return `<table class="ifta"><caption>${esc(cap)}</caption><tr><th>State</th><th>${U.metric() ? 'Kilometres' : 'Miles'}</th></tr>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${shown(v)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${shown(total(o))}</td></tr></table>`;
   };
   function csv() {
     const out = ['Period,State,Miles'];
@@ -185,7 +187,7 @@
       const r = await openDialog(`<h2>State miles</h2><p>${log.running ? '<b>Counting now.</b> Keep this page open while you drive.' : 'Paused. Tap Start when you set off.'}</p>
         <div id="iftaLive">${body()}</div>
         ${others.length ? `<details><summary>Earlier quarters</summary>${others.map(k => table(log.quarters[k], k)).join('')}</details>` : ''}
-        <p class="hint">GPS estimates, so check them against your odometer. They stay on this phone and aren\u2019t sent anywhere. You still file IFTA yourself. Canadian provinces aren\u2019t outlined, so miles there show as Unknown.</p>
+        <p class="hint">GPS estimates, so check them against your odometer. They stay on this phone and aren\u2019t sent anywhere. You still file IFTA yourself. Canadian provinces aren\u2019t outlined, so ${U.duWord} there show as Unknown.${U.metric() ? ' Export CSV stays in miles, for IFTA.' : ''}</p>
         <div class="row">${log.running ? '<button value="stop">Pause</button>' : '<button value="start" class="go">Start</button>'}<button value="csv">Export CSV</button></div>
         <div class="row"><button value="trip">End trip</button><button value="clear" class="bad">Clear all</button><button value="close">Done</button></div>`);
       dlgOpen = false;

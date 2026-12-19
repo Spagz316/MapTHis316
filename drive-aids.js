@@ -13,6 +13,7 @@
   const { map } = app;
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
+  const U = window.MT_UNITS;   // Units in the three dots menu: mph or km/h, miles or km, feet or metres
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const GRADE_KEY = 'myMapGrades', SPEED_KEY = 'myMapSpeedo', ODO_KEY = 'myMapOdometer', TRUCK_KEY = 'myMapTruckMiles';
   const ELEV_URL = 'https://api.open-meteo.com/v1/elevation';
@@ -98,7 +99,7 @@
     return hills;
   }
   const pct = g => `${Math.round(g * 100)}%`;
-  const miles = m => (m / MI).toFixed(m < 10 * MI ? 1 : 0);
+  const miles = m => U.distTxt(m);   // miles or km, no unit
   function drawHills() {
     gr.layer.clearLayers();
     if (!gr.on) return;
@@ -109,8 +110,8 @@
         L.polyline(seg, { color: '#ffd600', weight: 6, opacity: 1, dashArray: '10 8', interactive: false, pmIgnore: true, className: 'gd-line' }).addTo(gr.layer);
       }
       L.marker(hl.from.ll, { icon: L.divIcon({ className: '', iconSize: [64, 24], iconAnchor: [32, 26], html: `<span class="gdtag">\u2198 ${pct(hl.grade)}</span>` }), pmIgnore: true, keyboard: false, zIndexOffset: 500,
-        title: `Steep downhill: ${miles(hl.len)} mi at ${pct(hl.grade)}` })
-        .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b>Steep downhill</b><p>${miles(hl.len)} mi at about ${pct(hl.grade)} down, dropping ${Math.round(hl.drop * 3.28084).toLocaleString()} ft${hl.steep > hl.grade + 0.01 ? `, steepest part about ${pct(hl.steep)}` : ''}. Starts at mile ${miles(hl.from.d)} of the route.</p><p class="n">Worked out from a terrain model, so it\u2019s approximate. Posted signs always win.</p>`; return d; })
+        title: `Steep downhill: ${miles(hl.len)} ${U.du} at ${pct(hl.grade)}` })
+        .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b>Steep downhill</b><p>${miles(hl.len)} ${U.du} at about ${pct(hl.grade)} down, dropping ${U.len(hl.drop)}${hl.steep > hl.grade + 0.01 ? `, steepest part about ${pct(hl.steep)}` : ''}. Starts at ${U.duOne.toLowerCase()} ${miles(hl.from.d)} of the route.</p><p class="n">Worked out from a terrain model, so it\u2019s approximate. Posted signs always win.</p>`; return d; })
         .addTo(gr.layer);
     });
     if (!map.hasLayer(gr.layer)) gr.layer.addTo(map);
@@ -122,7 +123,7 @@
     if (msg != null) { p.textContent = msg; p.hidden = !msg; ol.innerHTML = ''; return; }
     if (!gr.hills.length) { p.textContent = 'No long steep downhills found on this route.'; p.hidden = false; ol.innerHTML = ''; return; }
     p.textContent = `${gr.hills.length === 1 ? 'One steep downhill' : gr.hills.length + ' steep downhills'} on this route. Approximate, from a terrain model.`; p.hidden = false;
-    ol.innerHTML = gr.hills.map((hl, k) => `<li><button type="button" data-h="${k}"><b>Mile ${miles(hl.from.d)}</b> \u00b7 ${miles(hl.len)} mi at ${pct(hl.grade)} down${hl.steep > hl.grade + 0.01 ? ` (steepest ${pct(hl.steep)})` : ''}</button></li>`).join('');
+    ol.innerHTML = gr.hills.map((hl, k) => `<li><button type="button" data-h="${k}"><b>${U.duOne} ${miles(hl.from.d)}</b> \u00b7 ${miles(hl.len)} ${U.du} at ${pct(hl.grade)} down${hl.steep > hl.grade + 0.01 ? ` (steepest ${pct(hl.steep)})` : ''}</button></li>`).join('');
   }
   async function newRoute(latlngs) {
     const seq = ++gr.seq;
@@ -172,12 +173,12 @@
     const here = gr.cum[i];
     const next = gr.hills.find(hl => gr.cum[hl.from.i] >= here - 50 && gr.cum[hl.from.i] - here <= WARN_AHEAD);
     const inside = gr.hills.find(hl => here > gr.cum[hl.from.i] && here < gr.cum[Math.min(hl.to.i + 1, gr.cum.length - 1)]);
-    if (inside) { showBanner(`On a steep downhill: about ${pct(inside.grade)} for ${miles(gr.cum[Math.min(inside.to.i + 1, gr.cum.length - 1)] - here)} more mi`); return; }
+    if (inside) { showBanner(`On a steep downhill: about ${pct(inside.grade)} for ${miles(gr.cum[Math.min(inside.to.i + 1, gr.cum.length - 1)] - here)} more ${U.du}`); return; }
     if (!next) { hideBanner(); return; }
     const away = Math.max(0, gr.cum[next.from.i] - here);
-    showBanner(`Steep downhill in ${miles(away)} mi: ${miles(next.len)} mi at ${pct(next.grade)}`);
+    showBanner(`Steep downhill in ${miles(away)} ${U.du}: ${miles(next.len)} ${U.du} at ${pct(next.grade)}`);
     const k = gr.hills.indexOf(next);
-    if (!gr.warned.has(k)) { gr.warned.add(k); toast(`Steep downhill ahead: ${miles(next.len)} mi at ${pct(next.grade)}. Gear down before the top.`, 5000); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch { } }
+    if (!gr.warned.has(k)) { gr.warned.add(k); toast(`Steep downhill ahead: ${miles(next.len)} ${U.du} at ${pct(next.grade)}. Gear down before the top.`, 5000); try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch { } }
   }
   function showBanner(text) {
     if (!gr.banner) { gr.banner = document.createElement('div'); gr.banner.id = 'gradeBanner'; gr.banner.setAttribute('role', 'status'); document.body.appendChild(gr.banner); }
@@ -197,12 +198,12 @@
   // ---------- speedometer ----------
   const speedo = document.createElement('button');
   speedo.type = 'button'; speedo.id = 'speedo'; speedo.title = 'Speed and speed limit';
-  speedo.innerHTML = '<span class="sp-now"><b>--</b><small>mph</small></span><span class="sp-lim" hidden><small>SPEED<br>LIMIT</small><b></b><i class="sp-hgv" hidden></i></span>';
+  speedo.innerHTML = `<span class="sp-now"><b>--</b><small>${U.su}</small></span><span class="sp-lim" hidden><small>SPEED<br>LIMIT</small><b></b><i class="sp-hgv" hidden></i></span>`;
   // one box: speed and limit on the left, this week's and this month's miles on the right
   const spWrap = document.createElement('div'); spWrap.id = 'spWrap';
   const odoEl = document.createElement('button');
   odoEl.type = 'button'; odoEl.id = 'odo'; odoEl.title = 'Weekly, monthly and yearly miles';
-  odoEl.innerHTML = '<span class="od-row"><small>WEEK</small><b class="od-wk">0.0</b></span><span class="od-row"><small>MONTH</small><b class="od-mo">0.0</b></span><span class="od-row"><small>YEAR</small><b class="od-yr">0.0</b></span><span class="od-u">miles</span>';
+  odoEl.innerHTML = `<span class="od-row"><small>WEEK</small><b class="od-wk">0.0</b></span><span class="od-row"><small>MONTH</small><b class="od-mo">0.0</b></span><span class="od-row"><small>YEAR</small><b class="od-yr">0.0</b></span><span class="od-u">${U.duWord}</span>`;
   spWrap.appendChild(speedo); spWrap.appendChild(odoEl);
   document.body.appendChild(spWrap);
   // while you're following a route: its own speed limit sign for the road you're on, above the speedometer
@@ -210,11 +211,11 @@
   navLim.id = 'navLim'; navLim.hidden = true; navLim.setAttribute('role', 'status');
   navLim.innerHTML = '<small>SPEED<br>LIMIT</small><b>--</b><i class="nl-hgv" hidden></i>';
   document.body.appendChild(navLim);
-  navLim.addEventListener('click', e => { e.stopPropagation(); toast(sp.limit != null ? `Posted limit ${sp.limit} mph${sp.road ? ' on ' + sp.road : ''}, from OpenStreetMap. It updates as you drive. Signs always win.` : 'No speed limit is listed in OpenStreetMap for this road yet. Signs always win.', 3800); });
+  navLim.addEventListener('click', e => { e.stopPropagation(); toast(sp.limit != null ? `Posted limit ${U.limit(sp.limit)} ${U.su}${sp.road ? ' on ' + sp.road : ''}, from OpenStreetMap. It updates as you drive. Signs always win.` : 'No speed limit is listed in OpenStreetMap for this road yet. Signs always win.', 3800); });
   L.DomEvent.disableClickPropagation(spWrap);
   speedo.addEventListener('click', () => {
     if (sp.watch == null) { if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; } startGps(); toast('Speedometer: using GPS', 1800); return; }
-    toast(sp.limit != null ? `Posted limit ${sp.limit} mph${sp.road ? ' on ' + sp.road : ''}, from OpenStreetMap. Signs always win.${sp.hgv != null ? ` Trucks: ${sp.hgv} mph.` : ''}` : 'No speed limit listed in OpenStreetMap for this road.', 3800);
+    toast(sp.limit != null ? `Posted limit ${U.limit(sp.limit)} ${U.su}${sp.road ? ' on ' + sp.road : ''}, from OpenStreetMap. Signs always win.${sp.hgv != null ? ` Trucks: ${U.limit(sp.hgv)} ${U.su}.` : ''}` : 'No speed limit listed in OpenStreetMap for this road.', 3800);
   });
   function parseMax(v) {
     if (!v) return null;
@@ -293,7 +294,7 @@
     odoCount(d); odoDirty = true; odoLast = { ll, at };
     if (at - (odo.savedAt || 0) > 15000) { odo.savedAt = at; odoSave(); }
   }
-  const odoFmt = m => { const x = m / MI; return x < 1000 ? x.toFixed(1) : Math.round(x).toLocaleString(); };
+  const odoFmt = m => U.odo(m);   // miles or km
   // the box shows truck miles while the map is in Truck mode and every mile otherwise, so nothing extra goes on screen
   function renderOdo() {
     odoRoll();
@@ -302,26 +303,27 @@
     odoEl.querySelector('.od-wk').textContent = odoFmt(o.wk);
     odoEl.querySelector('.od-mo').textContent = odoFmt(o.mo);
     odoEl.querySelector('.od-yr').textContent = odoFmt(o.yr);
-    odoEl.querySelector('.od-u').textContent = tk ? 'truck miles' : 'miles';
-    odoEl.title = tk ? 'Weekly, monthly and yearly truck miles' : 'Weekly, monthly and yearly miles';
-    odoEl.setAttribute('aria-label', `${tk ? 'Truck miles: t' : 'T'}his week ${odoFmt(o.wk)} miles, this month ${odoFmt(o.mo)} miles, this year ${odoFmt(o.yr)} miles. Tap for resets.`);
+    const w = U.duWord;
+    odoEl.querySelector('.od-u').textContent = tk ? 'truck ' + w : w;
+    odoEl.title = tk ? `Weekly, monthly and yearly truck ${w}` : `Weekly, monthly and yearly ${w}`;
+    odoEl.setAttribute('aria-label', `${tk ? `Truck ${w}: t` : 'T'}his week ${odoFmt(o.wk)} ${w}, this month ${odoFmt(o.mo)} ${w}, this year ${odoFmt(o.yr)} ${w}. Tap for resets.`);
   }
   async function odoDialog() {
     const openDialog = app.openDialog, confirmBox = app.confirmBox;
     if (typeof openDialog !== 'function') return;
     odoRoll();
     const day = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-    const rows = o => `<p><b>This week:</b> ${odoFmt(o.wk)} mi, since ${day(o.wkStart)}${o.lastWk != null ? `<br>Last week: ${odoFmt(o.lastWk)} mi` : ''}</p>
-      <p><b>This month:</b> ${odoFmt(o.mo)} mi, since ${day(o.moStart)}${o.lastMo != null ? `<br>Last month: ${odoFmt(o.lastMo)} mi` : ''}</p>
-      <p><b>This year:</b> ${odoFmt(o.yr)} mi, since ${day(o.yrStart)}${o.lastYr != null ? `<br>Last year: ${odoFmt(o.lastYr)} mi` : ''}</p>`;
+    const u = U.du, rows = o => `<p><b>This week:</b> ${odoFmt(o.wk)} ${u}, since ${day(o.wkStart)}${o.lastWk != null ? `<br>Last week: ${odoFmt(o.lastWk)} ${u}` : ''}</p>
+      <p><b>This month:</b> ${odoFmt(o.mo)} ${u}, since ${day(o.moStart)}${o.lastMo != null ? `<br>Last month: ${odoFmt(o.lastMo)} ${u}` : ''}</p>
+      <p><b>This year:</b> ${odoFmt(o.yr)} ${u}, since ${day(o.yrStart)}${o.lastYr != null ? `<br>Last year: ${odoFmt(o.lastYr)} ${u}` : ''}</p>`;
     const tk = truckMode();
-    const r = await openDialog(`<h2>Weekly, monthly and yearly miles</h2>
-      <h3>Truck miles${tk ? ' (counting now)' : ''}</h3>${rows(truck)}
+    const r = await openDialog(`<h2>Weekly, monthly and yearly ${U.duWord}</h2>
+      <h3>Truck ${U.duWord}${tk ? ' (counting now)' : ''}</h3>${rows(truck)}
       <h3>All driving</h3>${rows(odo)}
       <p class="hint">Truck miles count only while the map is set to Truck, and they stay separate. All driving counts every mile, truck or car. The week starts again each Monday, the month on the 1st and the year on January 1. Miles count from GPS while the map is open on screen, because phones don’t give web pages GPS when they’re locked or in the background.</p>
-      <div class="row"><button value="cancel">Close</button><button value="truck" class="bad">Reset truck miles</button><button value="all" class="bad">Reset all-driving miles</button></div>`);
+      <div class="row"><button value="cancel">Close</button><button value="truck" class="bad">Reset truck ${U.duWord}</button><button value="all" class="bad">Reset all-driving ${U.duWord}</button></div>`);
     if (r !== 'truck' && r !== 'all') return;
-    const o = r === 'truck' ? truck : odo, set = r === 'truck' ? 'truck miles' : 'all-driving miles';
+    const o = r === 'truck' ? truck : odo, set = r === 'truck' ? `truck ${U.duWord}` : `all-driving ${U.duWord}`;
     const p = await openDialog(`<h2>Reset ${set}</h2><p>Which one goes back to zero?</p>
       <div class="row"><button value="cancel">Cancel</button><button value="wk" class="bad">This week</button><button value="mo" class="bad">This month</button><button value="yr" class="bad">This year</button></div>`);
     if (p !== 'wk' && p !== 'mo' && p !== 'yr') return;
@@ -342,13 +344,13 @@
     if (!show) return;
     const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000;
     const lim = fresh ? sp.limit : null, tk = app.mode === 'truck' && fresh && sp.hgv != null;
-    navLim.querySelector('b').textContent = lim != null ? lim : '--';
-    const h = navLim.querySelector('.nl-hgv'); h.hidden = !tk; h.textContent = tk ? `Trucks ${sp.hgv}` : '';
+    navLim.querySelector('b').textContent = lim != null ? U.limit(lim) : '--';
+    const h = navLim.querySelector('.nl-hgv'); h.hidden = !tk; h.textContent = tk ? `Trucks ${U.limit(sp.hgv)}` : '';
     const mph = fresh && sp.speed != null ? Math.round(sp.speed * MPH) : null;
     const top = tk ? sp.hgv : lim;
     navLim.classList.toggle('over', mph != null && top != null && mph > top);
     navLim.classList.toggle('none', lim == null);
-    navLim.setAttribute('aria-label', lim != null ? `Speed limit ${lim} mph${tk ? `, trucks ${sp.hgv}` : ''}${sp.road ? ' on ' + sp.road : ''}` : 'Speed limit not listed for this road');
+    navLim.setAttribute('aria-label', lim != null ? `Speed limit ${U.limit(lim)} ${U.su}${tk ? `, trucks ${U.limit(sp.hgv)}` : ''}${sp.road ? ' on ' + sp.road : ''}` : 'Speed limit not listed for this road');
   }
   function renderSpeed() {
     renderNavLim();
@@ -357,15 +359,18 @@
     if (!sp.on) return;
     const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000;
     const mph = fresh && sp.speed != null ? Math.max(0, Math.round(sp.speed * MPH)) : null;
-    speedo.querySelector('.sp-now b').textContent = mph == null ? '--' : mph;
+    const shown = fresh && sp.speed != null ? Math.max(0, U.speedMs(sp.speed)) : null;   // mph or km/h on screen; the limit check stays in mph
+    speedo.querySelector('.sp-now b').textContent = shown == null ? '--' : shown;
+    speedo.querySelector('.sp-now small').textContent = U.su;
     const lim = speedo.querySelector('.sp-lim'), hg = speedo.querySelector('.sp-hgv');
-    lim.hidden = sp.limit == null || !fresh; lim.querySelector('b').textContent = sp.limit != null ? sp.limit : '';
-    hg.hidden = sp.hgv == null; hg.textContent = sp.hgv != null ? `Trucks ${sp.hgv}` : '';
+    lim.hidden = sp.limit == null || !fresh; lim.querySelector('b').textContent = sp.limit != null ? U.limit(sp.limit) : '';
+    hg.hidden = sp.hgv == null; hg.textContent = sp.hgv != null ? `Trucks ${U.limit(sp.hgv)}` : '';
     const over = mph != null && sp.limit != null && mph > sp.limit;
     speedo.classList.toggle('over', over); spWrap.classList.toggle('over', over); speedo.classList.toggle('nogps', sp.watch == null);
-    speedo.setAttribute('aria-label', mph == null ? 'Speedometer: no GPS speed yet. Tap to use GPS.' : `Speed ${mph} mph${sp.limit != null ? `, limit ${sp.limit}` : ', limit not listed'}${over ? ', over the limit' : ''}`);
+    speedo.setAttribute('aria-label', mph == null ? 'Speedometer: no GPS speed yet. Tap to use GPS.' : `Speed ${shown} ${U.su}${sp.limit != null ? `, limit ${U.limit(sp.limit)}` : ', limit not listed'}${over ? ', over the limit' : ''}`);
   }
   setInterval(renderSpeed, 5000);
+  U.on(() => { renderSpeed(); if (gr.on && gr.route) { drawHills(); renderList(); } });
 
   // ---------- switches in the layers menu ----------
   function sw(id, label, icon, onClick) {
