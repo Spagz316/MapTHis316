@@ -2,7 +2,7 @@
 // "Not an icon, but so right below that trucking banner. Just a smaller image of a truck." ... "keep the scenery".
 // - Shows only on the New England Trucking Map, centred under the map name, whenever the banner shows.
 // - It folds away: the small arrow under the photo tucks it up, and the same arrow brings it back (myMapTrkPhoto).
-// - The licence plate is blurred in the image file itself, since the website is public.
+// - The licence plate is taken out of the image file itself (MJ, Dec 19), since the website is public.
 (() => {
   const KEY = 'myMapTrkPhoto';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
