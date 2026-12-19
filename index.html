@@ -4038,7 +4038,7 @@ try {
 map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
 openShared();
 // add-on layers that live in their own files (bridges.js: Low Clearance Bridges US) reach the map through this
-window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, dirRefit, shareRoute, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, dirRefit, shareRoute, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   openDialog, confirmBox, editLayer, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
@@ -4070,6 +4070,7 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, dirRefit
 <script src="live-timer.js"></script>
 <script src="dir-tidy.js"></script>
 <script src="dir-sheet.js"></script>
+<script src="nav.js"></script>
 <script src="headsup.js"></script>
 <script src="menu-groups.js"></script>
 </body>
