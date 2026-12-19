@@ -38,6 +38,8 @@
   .mapchoice button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:12px 14px; border:2px solid #dadce0; border-radius:12px; background:none; text-align:left; }
   .mapchoice button[aria-current=true] { border-color:var(--blue); background:#e8f0fe; }
   .mapchoice small { color:var(--muted); font-size:13px; }
+  dialog label.xp-opt { display:flex; align-items:center; gap:10px; min-height:40px; margin:4px 0; font-size:15px; font-weight:600; color:inherit; }
+  dialog label.xp-opt input { width:20px; height:20px; margin:0; } dialog label.xp-opt small { color:var(--muted); font-weight:400; font-size:13px; }
   .suppin { border-radius:5px; }
   .trkpin { width:24px; height:24px; border-radius:6px 6px 6px 0; font-size:12px; }
   .wtbadge { display:inline-block; padding:2px 5px; border-radius:4px; background:#d50000; color:#fff; border:2px solid #fff; font:800 11px/1.1 system-ui, sans-serif; box-shadow:0 1px 3px rgba(0,0,0,.5); white-space:nowrap; }
@@ -455,8 +457,8 @@
 
 <div class="pop-up" id="palette" role="radiogroup" aria-label="Colour for new shapes" hidden></div>
 <div class="pop-up" id="menu" hidden>
-  <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import a file<small class="mh">KML, KMZ, GPX or GeoJSON</small><input type="file" id="import" accept=".kml,.kmz,.gpx,.geojson,.json,.xml,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml,application/geo+json,application/json,text/xml,application/xml" hidden></label>
-  <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export<small class="mh">KML, GPX or GeoJSON</small></button>
+  <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export Map Data<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small></button>
+  <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import a File<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small><input type="file" id="import" accept=".csv,.kml,.kmz,.gpx,.geojson,.json,.xml,text/csv,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml,application/geo+json,application/json,text/xml,application/xml" hidden></label>
   <button type="button" id="mapsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5m6-11V20" stroke="currentColor" stroke-width="2"/></svg>Saved maps</button>
   <button type="button" id="radiusBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius circle</button>
   <button type="button" id="brandBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16l-1.5-5h-13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 10v9h13v-9M10 19v-5h4v5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Store pins by state</button>
@@ -1346,28 +1348,68 @@ function ringCoords(lng, lat, m) {
   for (let i = 0; i <= 72; i++) { const a = i / 72 * 2 * Math.PI; out.push([lng + (m * Math.sin(a)) / (111320 * Math.cos(lat * Math.PI / 180)), lat + (m * Math.cos(a)) / 111320]); }
   return out;
 }
-function buildKml() {
-  const body = drawn.toGeoJSON().features.map(f => {
-    const p = f.properties || {}, c = okColor(p.color);
+// a place's group name (pin-groups.js), for exports; saved routes with no group sit under "Saved Routes" like in the search bar
+const groupNameOf = p => (p && p.group && window.mapthis316?.pinGroups?.nameOf(p.group)) || '';
+const folderOf = p => groupNameOf(p) || (p && p.route ? 'Saved Routes' : '');
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+// breadcrumb trail and trip log tracks, only when ticked in the export picker; lines as [lng, lat]
+function exportTracks(opt = {}) {
+  const out = [], app = window.mapthis316 || {}, r6 = n => +(+n).toFixed(6), flip = ln => ln.map(c => [r6(c[1]), r6(c[0])]);
+  if (opt.crumbs && app.crumbs) {
+    const segs = app.crumbs.cr.segs.filter(sg => sg.length > 1);
+    if (segs.length) out.push({ name: 'Breadcrumb Trail', desc: 'Where you\u2019ve driven with the breadcrumb trail on', kind: 'breadcrumb', color: '#7b1fa2', lines: segs.map(flip) });
+  }
+  if (opt.trips && app.tripLog) [...app.tripLog.db.trips].filter(tr => Array.isArray(tr.path) && tr.path.length > 1).sort((x, y) => x.start - y.start).forEach(tr => {
+    const d = new Date(tr.start), mi = (tr.miles / 1609.344).toFixed(1), tag = tr.tag === 'personal' ? 'Personal' : 'Business';
+    out.push({ name: `Trip ${d.toLocaleDateString('en-CA')} ${d.toTimeString().slice(0, 5)}`, desc: [`${mi} mi`, tag, tr.note].filter(Boolean).join(' \u00b7 '), kind: 'trip', color: '#e65100',
+      start: new Date(tr.start).toISOString(), end: tr.end ? new Date(tr.end).toISOString() : null, miles: +mi, tag, lines: [flip(tr.path)] });
+  });
+  return out;
+}
+// opt.icon(colour) gives a pin picture's path inside a KMZ; opt.crumbs / opt.trips add those tracks
+function buildKml(opt = {}) {
+  const loose = [], folders = new Map();
+  drawn.toGeoJSON().features.forEach(f => {
+    const p = f.properties || {}, c = okColor(p.color), gn = groupNameOf(p);
+    const xd = (gn ? `<Data name="group"><value>${esc(gn)}</value></Data>` : '') + (p.route ? '<Data name="route"><value>1</value></Data>' : '');
+    let pm;
     if (p.radius > 0 && f.geometry.type === 'Point') {
       const [lng, lat] = f.geometry.coordinates;
-      return `
+      pm = `
   <Placemark><name>${esc(p.name || 'Radius')}</name><description>${esc(p.desc || '')}</description>
-    <ExtendedData><Data name="radius_m"><value>${p.radius}</value></Data><Data name="center"><value>${lng},${lat}</value></Data>${p.unit ? `<Data name="unit"><value>${esc(p.unit)}</value></Data>` : ''}</ExtendedData>
+    <ExtendedData><Data name="radius_m"><value>${p.radius}</value></Data><Data name="center"><value>${lng},${lat}</value></Data>${p.unit ? `<Data name="unit"><value>${esc(p.unit)}</value></Data>` : ''}${xd}</ExtendedData>
     <Style><LineStyle><color>${toKml(c)}</color><width>3</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>
     <Polygon><outerBoundaryIs><LinearRing><coordinates>${cs(ringCoords(lng, lat, p.radius))}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
-    }
-    return `
-  <Placemark><name>${esc(p.name || 'Untitled')}</name><description>${esc(p.desc || '')}</description>
-    <Style><IconStyle><color>${toKml(c)}</color></IconStyle><LineStyle><color>${toKml(c)}</color><width>4</width></LineStyle><PolyStyle><color>${toKml(c, '40')}</color></PolyStyle></Style>
+    } else {
+      const href = opt.icon && f.geometry.type === 'Point' ? opt.icon(c) : '';
+      const icon = href ? `<IconStyle><Icon><href>${esc(href)}</href></Icon><hotSpot x="0.5" y="0" xunits="fraction" yunits="fraction"/></IconStyle>` : `<IconStyle><color>${toKml(c)}</color></IconStyle>`;
+      const ext = xd || href ? `<ExtendedData>${xd}${href ? `<Data name="color"><value>${c}</value></Data>` : ''}</ExtendedData>` : '';
+      pm = `
+  <Placemark><name>${esc(p.name || 'Untitled')}</name><description>${esc(p.desc || '')}</description>${ext}
+    <Style>${icon}<LineStyle><color>${toKml(c)}</color><width>4</width></LineStyle><PolyStyle><color>${toKml(c, '40')}</color></PolyStyle></Style>
     ${geomKml(f.geometry)}</Placemark>`;
-  }).join('');
-  const folders = (typeof brands === 'undefined' || curMap !== 'main' ? [] : brands.sets).filter(s => !s.hidden).map(set => `
+    }
+    const fo = folderOf(p);
+    if (fo) { if (!folders.has(fo)) folders.set(fo, []); folders.get(fo).push(pm); } else loose.push(pm);
+  });
+  const trk = new Map();
+  exportTracks(opt).forEach(t => {
+    const fo = t.kind === 'trip' ? 'Trip Log' : t.name; if (!trk.has(fo)) trk.set(fo, []);
+    trk.get(fo).push(`
+  <Placemark><name>${esc(t.name)}</name><description>${esc(t.desc)}</description>${t.start ? `<TimeSpan><begin>${t.start}</begin>${t.end ? `<end>${t.end}</end>` : ''}</TimeSpan>` : ''}
+    <Style><LineStyle><color>${toKml(t.color)}</color><width>3</width></LineStyle></Style>
+    ${t.lines.length > 1 ? `<MultiGeometry>${t.lines.map(ln => geomKml({ type: 'LineString', coordinates: ln })).join('')}</MultiGeometry>` : geomKml({ type: 'LineString', coordinates: t.lines[0] })}</Placemark>`);
+  });
+  const groupFolders = [...[...folders].map(([name, pms]) => ({ name, pms })), ...[...trk].map(([name, pms]) => ({ name, pms }))].sort(byName)
+    .map(fo => `
+  <Folder><name>${esc(fo.name)}</name>${fo.pms.join('')}
+  </Folder>`).join('');
+  const storeFolders = (typeof brands === 'undefined' || curMap !== 'main' ? [] : brands.sets).filter(s => !s.hidden).map(set => `
   <Folder><name>${esc(set.brand)} in ${esc(STATES[set.state] || set.state)}</name>${storesOf(set).map(st => `
     <Placemark><name>${esc(st.name)}</name><description>${esc(st.addr || '')}</description><Style><IconStyle><color>${toKml(set.color)}</color></IconStyle></Style><Point><coordinates>${st.lng},${st.lat},0</coordinates></Point></Placemark>`).join('')}
   </Folder>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>MapTHis316${curMap === 'main' ? '' : ' ' + esc(MAP_NAMES[curMap])}</name>${body}${folders}${typeof atKml === 'function' ? atKml() : ''}${typeof supKml === 'function' ? supKml() : ''}${typeof trkKml === 'function' ? trkKml() : ''}${typeof radioKml === 'function' ? radioKml() : ''}
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>MapTHis316${curMap === 'main' ? '' : ' ' + esc(MAP_NAMES[curMap])}</name>${loose.join('')}${groupFolders}${storeFolders}${typeof atKml === 'function' ? atKml() : ''}${typeof supKml === 'function' ? supKml() : ''}${typeof trkKml === 'function' ? trkKml() : ''}${typeof radioKml === 'function' ? radioKml() : ''}
 </Document></kml>`;
 }
 function styleColor(xml, pm) {
@@ -1393,8 +1435,10 @@ function parseKml(text) {
   const features = [];
   xml.querySelectorAll('Placemark').forEach(pm => {
     const kid = n => [...pm.children].find(c => c.localName === n);
-    const props = { name: kid('name')?.textContent.trim() || 'Untitled', desc: kid('description')?.textContent.trim() || '', color: styleColor(xml, pm) };
     const data = n => [...pm.querySelectorAll('ExtendedData Data')].find(d => d.getAttribute('name') === n)?.querySelector('value')?.textContent.trim();
+    const dc = data('color'), props = { name: kid('name')?.textContent.trim() || 'Untitled', desc: kid('description')?.textContent.trim() || '', color: /^#[0-9a-f]{6}$/i.test(dc || '') ? dc.toLowerCase() : styleColor(xml, pm) };
+    if (data('group')) props.groupName = data('group');   // written by this app's own KML/KMZ export
+    if (data('route') === '1') props.route = 1;
     const rad = parseFloat(data('radius_m')), ctr = (data('center') || '').split(',').map(Number);
     if (rad > 0 && ctr.length === 2 && ctr.every(Number.isFinite)) { features.push({ type: 'Feature', properties: { ...props, radius: rad, unit: data('unit') === 'km' ? 'km' : 'mi' }, geometry: { type: 'Point', coordinates: ctr } }); return; }
     const add = g => features.push({ type: 'Feature', properties: { ...props }, geometry: g });
@@ -1406,21 +1450,23 @@ function parseKml(text) {
   return { type: 'FeatureCollection', features };
 }
 // GPX: waypoints for points, tracks for lines (GPX has no areas, so an area's outline goes in as a track)
-function buildGpx() {
+function buildGpx(opt = {}) {
   const pt = (tag, lat, lng, inner = '') => `<${tag} lat="${(+lat).toFixed(6)}" lon="${(+lng).toFixed(6)}">${inner}</${tag}>`;
-  const nd = (n, d) => `<name>${esc(n || 'Untitled')}</name>${d ? `<desc>${esc(d)}</desc>` : ''}`;
-  const trk = (n, d, lines) => `\n  <trk>${nd(n, d)}${lines.map(ln => `<trkseg>${ln.map(c => pt('trkpt', c[1], c[0])).join('')}</trkseg>`).join('')}</trk>`;
+  // <type> holds the place's group (this app reads it back from its own files)
+  const nd = (n, d, ty) => `<name>${esc(n || 'Untitled')}</name>${d ? `<desc>${esc(d)}</desc>` : ''}${ty ? `<type>${esc(ty)}</type>` : ''}`;
+  const trk = (n, d, lines, ty) => `\n  <trk>${nd(n, d, ty)}${lines.map(ln => `<trkseg>${ln.map(c => pt('trkpt', c[1], c[0])).join('')}</trkseg>`).join('')}</trk>`;
   let w = '', t = '';
   drawn.toGeoJSON().features.forEach(f => {
-    const p = f.properties || {}, g = f.geometry; if (!g) return;
-    if (p.radius > 0 && g.type === 'Point') { t += trk(p.name || 'Radius', `Radius ${fmtRadius(p.radius, p.unit)}`, [ringCoords(g.coordinates[0], g.coordinates[1], p.radius)]); return; }
-    if (g.type === 'Point') w += '\n  ' + pt('wpt', g.coordinates[1], g.coordinates[0], nd(p.name, p.desc));
-    else if (g.type === 'MultiPoint') g.coordinates.forEach(c => { w += '\n  ' + pt('wpt', c[1], c[0], nd(p.name, p.desc)); });
-    else if (g.type === 'LineString') t += trk(p.name, p.desc, [g.coordinates]);
-    else if (g.type === 'MultiLineString') t += trk(p.name, p.desc, g.coordinates);
-    else if (g.type === 'Polygon') t += trk(p.name, p.desc, [g.coordinates[0]]);
-    else if (g.type === 'MultiPolygon') t += trk(p.name, p.desc, g.coordinates.map(r => r[0]));
+    const p = f.properties || {}, g = f.geometry, ty = groupNameOf(p); if (!g) return;
+    if (p.radius > 0 && g.type === 'Point') { t += trk(p.name || 'Radius', `Radius ${fmtRadius(p.radius, p.unit)}`, [ringCoords(g.coordinates[0], g.coordinates[1], p.radius)], ty); return; }
+    if (g.type === 'Point') w += '\n  ' + pt('wpt', g.coordinates[1], g.coordinates[0], nd(p.name, p.desc, ty));
+    else if (g.type === 'MultiPoint') g.coordinates.forEach(c => { w += '\n  ' + pt('wpt', c[1], c[0], nd(p.name, p.desc, ty)); });
+    else if (g.type === 'LineString') t += trk(p.name, p.desc, [g.coordinates], ty);
+    else if (g.type === 'MultiLineString') t += trk(p.name, p.desc, g.coordinates, ty);
+    else if (g.type === 'Polygon') t += trk(p.name, p.desc, [g.coordinates[0]], ty);
+    else if (g.type === 'MultiPolygon') t += trk(p.name, p.desc, g.coordinates.map(r => r[0]), ty);
   });
+  exportTracks(opt).forEach(tk => { t += trk(tk.name, tk.desc, tk.lines); });
   if (curMap === 'main') (typeof brands === 'undefined' ? [] : brands.sets).filter(st => !st.hidden).forEach(set => storesOf(set).forEach(st => { w += '\n  ' + pt('wpt', st.lat, st.lng, nd(st.name, [st.addr, `${set.brand} in ${STATES[set.state] || set.state}`].filter(Boolean).join(' \u00b7 '))); }));
   if (curMap === 'at' && typeof at !== 'undefined' && at.chain) {
     t += trk('Appalachian Trail', 'From OpenStreetMap. Miles along the trail are approximate.', [at.chain.map(c => [c[1], c[0]]), ...at.extra.map(ln => ln.map(c => [c[1], c[0]]))]);
@@ -1430,9 +1476,9 @@ function buildGpx() {
   if (curMap === 'sup' && typeof sup !== 'undefined') supList().forEach(po => { w += '\n  ' + pt('wpt', po.lat, po.lng, nd(po.name, [SUP_KINDS[po.kind].label, po.addr, po.phone].filter(Boolean).join(' \u00b7 '))); });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MapTHis316" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>MapTHis316 ${esc(MAP_NAMES[curMap])}</name></metadata>${w}${t}\n</gpx>\n`;
 }
-function buildGeoJson() {
+function geoJsonData(opt = {}) {
   const gj = drawn.toGeoJSON();
-  gj.features.forEach(f => { const p = f.properties || {}; if (p.radius > 0) p.radius_m = p.radius; });
+  gj.features.forEach(f => { const p = f.properties || {}; if (p.radius > 0) p.radius_m = p.radius; const gn = groupNameOf(p); if (gn) p.group_name = gn; });
   if (curMap === 'main') (typeof brands === 'undefined' ? [] : brands.sets).filter(st => !st.hidden).forEach(set => storesOf(set).forEach(st => gj.features.push({ type: 'Feature', properties: { name: st.name, desc: st.addr || '', color: set.color, list: `${set.brand} in ${STATES[set.state] || set.state}` }, geometry: { type: 'Point', coordinates: [st.lng, st.lat] } })));
   if (curMap === 'at' && typeof at !== 'undefined' && at.chain) {
     gj.features.push({ type: 'Feature', properties: { name: 'Appalachian Trail', desc: 'From OpenStreetMap. Miles along the trail are approximate.', color: AT_COLOR }, geometry: { type: 'MultiLineString', coordinates: [at.chain.map(c => [c[1], c[0]]), ...at.extra.map(ln => ln.map(c => [c[1], c[0]]))] } });
@@ -1440,36 +1486,169 @@ function buildGeoJson() {
   }
   if (curMap === 'trk' && typeof tkm !== 'undefined') tkm.pois.forEach(po => gj.features.push({ type: 'Feature', properties: { name: po.name, desc: [TRK_KINDS[po.kind].label, po.addr, po.info].filter(Boolean).join(' \u00b7 '), type: TRK_KINDS[po.kind].label, color: TRK_KINDS[po.kind].color }, geometry: { type: 'Point', coordinates: [po.lng, po.lat] } }));
   if (curMap === 'sup' && typeof sup !== 'undefined') supList().forEach(po => gj.features.push({ type: 'Feature', properties: { name: po.name, desc: [SUP_KINDS[po.kind].label, po.addr, po.phone].filter(Boolean).join(' \u00b7 '), type: SUP_KINDS[po.kind].label, color: SUP_KINDS[po.kind].color }, geometry: { type: 'Point', coordinates: [po.lng, po.lat] } }));
-  return JSON.stringify(gj, null, 1);
+  exportTracks(opt).forEach(t => gj.features.push({ type: 'Feature', properties: { name: t.name, desc: t.desc, color: t.color, kind: t.kind, ...(t.kind === 'trip' ? { start: t.start, end: t.end, miles: t.miles, tag: t.tag } : {}) },
+    geometry: t.lines.length > 1 ? { type: 'MultiLineString', coordinates: t.lines } : { type: 'LineString', coordinates: t.lines[0] } }));
+  return gj;
 }
+const buildGeoJson = opt => JSON.stringify(geoJsonData(opt), null, 1);
+// CSV: points only (pins and saved places), one row each. A text cell that starts like a formula gets a leading ' so a
+// spreadsheet shows it as text; the import takes that ' off again.
+const csvCell = (v, text) => { let c = v == null ? '' : String(v); if (text && /^[=+\-@\t\r]/.test(c)) c = "'" + c; return /[",\r\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; };
+function buildCsv() {
+  const rows = [['Name', 'Group', 'Lat', 'Lon', 'Notes'].join(',')];
+  geoJsonData().features.forEach(f => {
+    const g = f.geometry, p = f.properties || {}; if (!g || p.radius > 0) return;
+    (g.type === 'Point' ? [g.coordinates] : g.type === 'MultiPoint' ? g.coordinates : []).forEach(c =>
+      rows.push([csvCell(p.name || 'Untitled', 1), csvCell(p.group_name || '', 1), (+c[1]).toFixed(6), (+c[0]).toFixed(6), csvCell(p.desc || '', 1)].join(',')));
+  });
+  return rows.length > 1 ? '\uFEFF' + rows.join('\r\n') + '\r\n' : '';
+}
+function csvRows(text) {
+  const first = text.slice(0, text.search(/\r?\n|$/)), sep = !first.includes(',') && first.includes(';') ? ';' : !first.includes(',') && first.includes('\t') ? '\t' : ',';
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"' && cell === '') q = true;
+    else if (ch === sep) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(c => c.trim()));
+}
+function parseCsv(text) {
+  const rows = csvRows(text.replace(/^\uFEFF/, '')); if (!rows.length) throw new Error('csvcols');
+  const h = rows[0].map(c => c.trim().toLowerCase().replace(/[^a-z]/g, ''));
+  const col = names => h.findIndex(x => names.includes(x));
+  const iLat = col(['lat', 'latitude', 'y']), iLon = col(['lon', 'lng', 'long', 'longitude', 'x']);
+  if (iLat < 0 || iLon < 0) throw new Error('csvcols');
+  const iName = col(['name', 'title', 'label', 'place']), iGrp = col(['group', 'folder', 'category', 'list']), iNote = col(['notes', 'note', 'desc', 'description', 'comment', 'comments']);
+  const val = (r, i) => { const c = i < 0 ? '' : String(r[i] || '').trim(); return /^'[=+\-@\t\r]/.test(c) ? c.slice(1) : c; };
+  const features = [];
+  rows.slice(1).forEach(r => {
+    const lat = parseFloat(val(r, iLat)), lon = parseFloat(val(r, iLon));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+    const props = { name: val(r, iName).slice(0, 200) || 'Untitled', desc: val(r, iNote) };
+    if (val(r, iGrp)) props.groupName = val(r, iGrp);
+    features.push({ type: 'Feature', properties: props, geometry: { type: 'Point', coordinates: [lon, lat] } });
+  });
+  return { type: 'FeatureCollection', features };
+}
+// KMZ: doc.kml and the pin pictures it uses, in a plain zip (stored, not compressed, so no library is needed)
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files, when = new Date()) {
+  const enc = new TextEncoder(), parts = [], dir = [];
+  const time = (when.getHours() << 11) | (when.getMinutes() << 5) | (when.getSeconds() >> 1), date = ((Math.max(1980, when.getFullYear()) - 1980) << 9) | ((when.getMonth() + 1) << 5) | when.getDate();
+  let off = 0;
+  files.forEach(f => {
+    const name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
+    const head = (sig, extra) => { const b = new DataView(new ArrayBuffer(extra)); b.setUint32(0, sig, true); return b; };
+    const lh = head(0x04034b50, 30); [[4, 20], [6, 0x0800], [8, 0], [10, time], [12, date]].forEach(([o, v]) => lh.setUint16(o, v, true));
+    lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    const ch = head(0x02014b50, 46); [[4, 20], [6, 20], [8, 0x0800], [10, 0], [12, time], [14, date]].forEach(([o, v]) => ch.setUint16(o, v, true));
+    ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    parts.push(new Uint8Array(lh.buffer), name, data); dir.push(new Uint8Array(ch.buffer), name);
+    off += 30 + name.length + data.length;
+  });
+  const dirLen = dir.reduce((n, u) => n + u.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, dirLen, true); end.setUint32(16, off, true);
+  const all = [...parts, ...dir, new Uint8Array(end.buffer)], out = new Uint8Array(all.reduce((n, u) => n + u.length, 0));
+  let at = 0; all.forEach(u => { out.set(u, at); at += u.length; });
+  return out;
+}
+// the map's pin (a teardrop with a white edge and a white dot), drawn straight into a small PNG for Google Earth and other
+// KMZ readers. Drawn by hand rather than with a canvas, which can be very slow to read back on a busy page.
+function pinPng(color) {
+  const W = 56, H = 82, S = 2, rgb = [1, 3, 5].map(i => parseInt(okColor(color).slice(i, i + 2), 16));
+  const C = [14, 13.8], tip = 39.5;
+  const inPin = (x, y, r) => {   // circle of radius r, or the cone from the tip to the circle's tangent points
+    const dx = x - C[0], dy = y - C[1]; if (dx * dx + dy * dy <= r * r) return true;
+    const D = tip - C[1], L = Math.sqrt(D * D - r * r), ax = 0, ay = -1, px = x - C[0], py = y - tip;
+    const along = px * ax + py * ay, side = Math.abs(px * ay - py * ax);
+    return along >= 0 && along <= L * L / D && side <= along * r / L;
+  };
+  const raw = new Uint8Array(H * (W * 4 + 1));
+  for (let j = 0; j < H; j++) {
+    raw[j * (W * 4 + 1)] = 0;
+    for (let i = 0; i < W; i++) {
+      let edge = 0, fill = 0, dot = 0;
+      for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) {
+        const x = (i + (sx + .5) / 4) / S, y = (j + (sy + .5) / 4) / S;
+        if (!inPin(x, y, 14)) continue;
+        if ((x - 14) ** 2 + (y - 14) ** 2 <= 25) dot++; else if (inPin(x, y, 12)) fill++; else edge++;
+      }
+      const a = edge + fill + dot, o = j * (W * 4 + 1) + 1 + i * 4;
+      if (!a) continue;
+      for (let k = 0; k < 3; k++) raw[o + k] = Math.round((rgb[k] * fill + 255 * (edge + dot)) / a);
+      raw[o + 3] = Math.round(a / 16 * 255);
+    }
+  }
+  const be = (n, v) => { const b = new Uint8Array(n); for (let k = 0; k < n; k++) b[k] = (v >>> (8 * (n - 1 - k))) & 255; return b; };
+  const cat = parts => { const out = new Uint8Array(parts.reduce((n, u) => n + u.length, 0)); let at = 0; parts.forEach(u => { out.set(u, at); at += u.length; }); return out; };
+  const chunk = (type, data) => { const td = cat([new TextEncoder().encode(type), data]); return cat([be(4, data.length), td, be(4, crc32(td))]); };
+  // zlib stream with stored (uncompressed) blocks
+  const blocks = []; for (let k = 0; k < raw.length || !blocks.length; k += 65535) { const part = raw.subarray(k, k + 65535), last = k + 65535 >= raw.length; blocks.push(new Uint8Array([last ? 1 : 0, part.length & 255, part.length >> 8, ~part.length & 255, (~part.length >> 8) & 255]), part); }
+  let s1 = 1, s2 = 0; for (let k = 0; k < raw.length; k++) { s1 = (s1 + raw[k]) % 65521; s2 = (s2 + s1) % 65521; }
+  const z = cat([new Uint8Array([0x78, 0x01]), ...blocks, be(4, ((s2 << 16) | s1) >>> 0)]);
+  return cat([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', cat([be(4, W), be(4, H), new Uint8Array([8, 6, 0, 0, 0])])), chunk('IDAT', z), chunk('IEND', new Uint8Array(0))]);
+}
+async function buildKmz(opt = {}) {
+  const used = new Set(); drawn.toGeoJSON().features.forEach(f => { if (f.geometry?.type === 'Point' && !(f.properties?.radius > 0)) used.add(okColor(f.properties?.color)); });
+  const icons = new Map();
+  for (const c of [...used].sort()) { const png = pinPng(c); if (png) icons.set(c, { path: `files/pin-${c.slice(1)}.png`, png }); }
+  const kml = buildKml({ ...opt, icon: c => icons.get(c)?.path || '' });
+  return zipStore([{ name: 'doc.kml', data: kml }, ...[...icons.values()].map(i => ({ name: i.path, data: i.png }))]);
+}
+// listed A to Z
 const FORMATS = {
-  kml: { label: 'KML', note: 'Google Earth, Google My Maps', type: 'application/vnd.google-earth.kml+xml', build: () => buildKml() },
-  gpx: { label: 'GPX', note: 'GPS units, Garmin, trail apps', type: 'application/gpx+xml', build: () => buildGpx() },
-  geojson: { label: 'GeoJSON', note: 'Mapping and GIS tools', type: 'application/geo+json', build: () => buildGeoJson() }
+  csv: { label: 'CSV', note: 'Spreadsheets. Points only: pins and saved places', type: 'text/csv', points: true, build: () => buildCsv() },
+  geojson: { label: 'GeoJSON', note: 'Mapping and GIS tools', type: 'application/geo+json', build: opt => buildGeoJson(opt) },
+  gpx: { label: 'GPX', note: 'GPS units, Garmin, trail apps', type: 'application/gpx+xml', build: opt => buildGpx(opt) },
+  kml: { label: 'KML', note: 'Google Earth, Google My Maps', type: 'application/vnd.google-earth.kml+xml', build: opt => buildKml(opt) },
+  kmz: { label: 'KMZ', note: 'Google Earth, with the pin pictures, in one zipped file', type: 'application/vnd.google-earth.kmz', bin: true, build: opt => buildKmz(opt) }
 };
-const fileBase = () => curMap === 'main' ? 'mapthis316' : 'mapthis316-' + MAP_NAMES[curMap].toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const fileBase = () => `mapthis316-${MAP_NAMES[curMap].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${new Date().toLocaleDateString('en-CA')}`;
+// Export Map Data: only map data (pins, shapes, saved places by group, saved routes, and the breadcrumb trail and trip
+// log tracks when ticked). Settings, keys, codes and tokens are never read here; the full backup is Back up my map data.
 $('export').onclick = async () => {
   closePopups();
+  const app = window.mapthis316 || {};
   const hasAt = curMap === 'at' && typeof at !== 'undefined' && at.chain;
   const hasSup = (curMap === 'sup' && typeof sup !== 'undefined' && sup.pois.size) || (curMap === 'trk' && typeof tkm !== 'undefined' && tkm.pois.length);
-  if (!drawn.getLayers().length && !hasAt && !hasSup && !(curMap === 'main' && brands.sets.some(s => !s.hidden))) { toast('Nothing to export yet'); return; }
-  const pick = await openDialog(`<h2>Export ${esc(MAP_NAMES[curMap])}</h2><p>Pick a file type.</p><div class="mapchoice">${Object.entries(FORMATS).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
-    <div class="row"><button value="cancel">Cancel</button></div>`);
+  const nCrumbs = app.crumbs ? app.crumbs.cr.segs.filter(sg => sg.length > 1).reduce((n, sg) => n + sg.length, 0) : 0;
+  const nTrips = app.tripLog ? app.tripLog.db.trips.filter(tr => Array.isArray(tr.path) && tr.path.length > 1).length : 0;
+  const hasMap = drawn.getLayers().length || hasAt || hasSup || (curMap === 'main' && typeof brands !== 'undefined' && brands.sets.some(st => !st.hidden));
+  if (!hasMap && !nCrumbs && !nTrips) { toast('Nothing to export yet'); return; }
+  const opt = { crumbs: false, trips: false };
+  const box = (id, label, n, what) => `<label class="xp-opt"><input type="checkbox" id="${id}"> ${label} <small>${n.toLocaleString()} ${what}</small></label>`;
+  const pick = await openDialog(`<h2>Export Map Data</h2><p>Pins, shapes, saved places and saved routes on ${esc(MAP_NAMES[curMap])}. Settings and keys are never included.</p>
+    ${nCrumbs ? box('xpCrumbs', 'Include Breadcrumb Trail', nCrumbs, nCrumbs === 1 ? 'point' : 'points') : ''}${nTrips ? box('xpTrips', 'Include Trip Log Tracks', nTrips, nTrips === 1 ? 'trip' : 'trips') : ''}
+    <div class="mapchoice">${Object.entries(FORMATS).sort((x, y) => x[1].label.localeCompare(y[1].label)).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
+    <div class="row"><button value="cancel">Cancel</button></div>`, () => {
+    [['xpCrumbs', 'crumbs'], ['xpTrips', 'trips']].forEach(([id, k]) => { const el = $(id); if (el) el.onchange = () => { opt[k] = el.checked; }; });
+  });
   const fmt = FORMATS[pick]; if (!fmt) return;
-  const text = fmt.build(), name = `${fileBase()}.${pick}`;
+  if (!hasMap && !(fmt.points ? false : (opt.crumbs || opt.trips))) { toast(fmt.points ? 'A CSV holds points only, and this map has none' : 'Tick the trail or trip log to export them', 3000); return; }
+  if (fmt.bin && inClaude) { toast('A KMZ can\u2019t be saved from this view. Pick KML instead.', 3500); return; }
+  let data; try { data = await fmt.build(opt); } catch { toast('That file couldn\u2019t be made', 3000); return; }
+  if (!data || !data.length) { toast(fmt.points ? 'A CSV holds points only, and this map has none' : 'Nothing to export yet', 3000); return; }
+  const name = `${fileBase()}.${pick}`;
   if (inClaude) {
     await openDialog(`<h2>Copy your ${fmt.label}</h2><p>Files can\u2019t be saved from this view. Copy this and paste it into a file named ${esc(name)}.</p>
       <textarea id="fKml" readonly style="min-height:150px;font-size:12px"></textarea>
       <div class="row"><button value="close">Close</button><button type="button" id="fCopy" class="go">Copy</button></div>`, () => {
-      const ta = $('fKml'); ta.value = text;
-      $('fCopy').onclick = async () => { try { await navigator.clipboard.writeText(text); toast(`${fmt.label} copied`); } catch { ta.focus(); ta.select(); toast('Select all and copy'); } };
+      const ta = $('fKml'); ta.value = data;
+      $('fCopy').onclick = async () => { try { await navigator.clipboard.writeText(data); toast(`${fmt.label} copied`); } catch { ta.focus(); ta.select(); toast('Select all and copy'); } };
     });
     return;
   }
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([text], { type: fmt.type }));
+  a.href = URL.createObjectURL(new Blob([data], { type: fmt.type }));
   a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`${name} saved to your downloads`, 3000);
 };
 function parseGpx(text) {
   const xml = new DOMParser().parseFromString(text, 'text/xml');
@@ -1478,8 +1657,10 @@ function parseGpx(text) {
   const kid = (el, n) => [...el.children].find(x => x.localName === n)?.textContent.trim() || '';
   const ll = el => [parseFloat(el.getAttribute('lon')), parseFloat(el.getAttribute('lat'))];
   const ok = c => c.every(Number.isFinite), features = [];
-  all(xml, 'wpt').forEach(w => { const c = ll(w); if (ok(c)) features.push({ type: 'Feature', properties: { name: kid(w, 'name') || 'Waypoint', desc: kid(w, 'desc') || kid(w, 'cmt') }, geometry: { type: 'Point', coordinates: c } }); });
-  all(xml, 'trk').forEach(t => all(t, 'trkseg').forEach(sg => { const c = all(sg, 'trkpt').map(ll).filter(ok); if (c.length > 1) features.push({ type: 'Feature', properties: { name: kid(t, 'name') || 'Track', desc: kid(t, 'desc') }, geometry: { type: 'LineString', coordinates: c } }); }));
+  // in this app's own GPX files <type> is the place's group
+  const ours = xml.documentElement.getAttribute('creator') === 'MapTHis316', grp = el => { const t = ours && kid(el, 'type'); return t ? { groupName: t } : {}; };
+  all(xml, 'wpt').forEach(w => { const c = ll(w); if (ok(c)) features.push({ type: 'Feature', properties: { name: kid(w, 'name') || 'Waypoint', desc: kid(w, 'desc') || kid(w, 'cmt'), ...grp(w) }, geometry: { type: 'Point', coordinates: c } }); });
+  all(xml, 'trk').forEach(t => all(t, 'trkseg').forEach(sg => { const c = all(sg, 'trkpt').map(ll).filter(ok); if (c.length > 1) features.push({ type: 'Feature', properties: { name: kid(t, 'name') || 'Track', desc: kid(t, 'desc'), ...grp(t) }, geometry: { type: 'LineString', coordinates: c } }); }));
   all(xml, 'rte').forEach(r => { const c = all(r, 'rtept').map(ll).filter(ok); if (c.length > 1) features.push({ type: 'Feature', properties: { name: kid(r, 'name') || 'Route', desc: kid(r, 'desc') }, geometry: { type: 'LineString', coordinates: c } }); });
   return { type: 'FeatureCollection', features };
 }
@@ -1493,6 +1674,8 @@ function parseGeoJson(text) {
     const g = f.geometry, pr = f.properties || {};
     const p = { name: String(pr.name || pr.title || pr.Name || 'Untitled'), desc: String(pr.desc || pr.description || ''), color: pr.color || pr.stroke || pr['marker-color'] };
     if (pr.radius_m > 0 || pr.radius > 0) { p.radius = +(pr.radius_m || pr.radius); p.unit = pr.unit === 'km' ? 'km' : 'mi'; }
+    if (pr.group_name && typeof pr.group_name === 'string') p.groupName = pr.group_name;   // from this app's own GeoJSON export
+    if (pr.route) p.route = 1;
     const parts = g.type === 'GeometryCollection' ? g.geometries || [] : [g];
     parts.forEach(q => {
       if (q.type === 'Point' && okC(q.coordinates)) push({ type: 'Point', coordinates: q.coordinates.slice(0, 2) }, { ...p });
@@ -1529,6 +1712,7 @@ async function parseAny(file) {
   const name = (file.name || '').toLowerCase();
   if (name.endsWith('.kmz')) return { gj: parseKml(await kmzText(await file.arrayBuffer())), kind: 'KMZ' };
   const text = await file.text(), head = text.slice(0, 2000).replace(/^\uFEFF/, '').trim();
+  if (name.endsWith('.csv') || file.type === 'text/csv') return { gj: parseCsv(text), kind: 'CSV' };
   if (name.endsWith('.geojson') || name.endsWith('.json') || head.startsWith('{')) return { gj: parseGeoJson(text), kind: 'GeoJSON' };
   if (name.endsWith('.gpx') || /<gpx[\s>]/i.test(head)) return { gj: parseGpx(text), kind: 'GPX' };
   return { gj: parseKml(text), kind: 'KML' };
@@ -1538,10 +1722,16 @@ $('import').onchange = async e => {
   const file = e.target.files[0]; if (!file) return;
   try {
     const { gj } = await parseAny(file);
-    gj.features.forEach(f => { f.properties = f.properties || {}; if (!f.properties.color || !/^#[0-9a-f]{6}$/i.test(f.properties.color)) f.properties.color = current; });
+    const pg = window.mapthis316?.pinGroups, had = pg ? pg.cfg.groups.length : 0;
+    gj.features.forEach(f => {
+      f.properties = f.properties || {}; if (!f.properties.color || !/^#[0-9a-f]{6}$/i.test(f.properties.color)) f.properties.color = current;
+      const gn = f.properties.groupName; delete f.properties.groupName; delete f.properties.group;
+      if (gn && pg) { const id = pg.add(gn); if (id) f.properties.group = id; }   // makes the group if it's new
+    });
+    const made = pg ? pg.cfg.groups.length - had : 0;
     if (!gj.features.length) toast('No points, lines or areas in that file');
-    else { load(gj); save(); fitAll(); toast(`Imported ${gj.features.length} place${gj.features.length > 1 ? 's' : ''} into ${MAP_NAMES[curMap]}`); }
-  } catch (err) { toast(err && err.message === 'method' ? 'This browser can\u2019t open that KMZ. Unzip it and import the KML inside.' : 'That file couldn\u2019t be read as KML, KMZ, GPX or GeoJSON', 3800); }
+    else { load(gj); save(); fitAll(); toast(`Imported ${gj.features.length} place${gj.features.length > 1 ? 's' : ''} into ${MAP_NAMES[curMap]}${made ? `, ${made} new group${made > 1 ? 's' : ''}` : ''}`, 3000); }
+  } catch (err) { toast(err && err.message === 'method' ? 'This browser can\u2019t open that KMZ. Unzip it and import the KML inside.' : err && err.message === 'csvcols' ? 'That CSV needs Lat and Lon columns' : 'That file couldn\u2019t be read as CSV, GeoJSON, GPX, KML or KMZ', 3800); }
   e.target.value = '';
 };
 $('clear').onclick = async () => {
