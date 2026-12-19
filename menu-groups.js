@@ -1,5 +1,5 @@
 // MapTHis316 add-on: sorts the layers menu (the stacked-squares button) into short groups that open one at a time.
-// - Map Style (Satellite, Satellite + Labels, Street, Terrain) is the first section, folded like the rest (MJ Dec 19:
+// - Map Style (Satellite, Satellite + Labels, Street, Terrain) is a section in its A to Z place (MJ Dec 19), folded like the rest (MJ Dec 19:
 //   "everything needs to be foldable collapsible"); its heading shows the style in use.
 // - Every other switch goes into a group with a heading. Tap a heading to open it; the one you opened last stays open
 //   next time (myMapMenuGroup). A heading shows how many of its switches are on, so nothing is lost when it's closed.
@@ -57,7 +57,7 @@
   const box = {};
   let open = ls.get(KEY) || '';
 
-  [...GROUPS].sort((a, b) => a.id === 'style' ? -1 : b.id === 'style' ? 1 : a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
+  [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
     const w = document.createElement('div'); w.className = 'lgrp'; w.dataset.g = g.id;
     w.innerHTML = `<button type="button" class="lg-h" aria-expanded="false"><svg class="lg-i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"></svg><span class="lg-t"></span><span class="lg-n" hidden></span><svg class="lg-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="lg-b" hidden></div>`;
     w.querySelector('.lg-t').textContent = g.name;
