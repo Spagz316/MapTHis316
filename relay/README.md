@@ -19,6 +19,24 @@ https://spagz316.github.io read the answers.
 
 The free plan allows 100,000 requests a day. The map asks about every 12 seconds while Live planes is on.
 
+## Let Cloudflare update it from GitHub (no pasting)
+
+Once the `planes` Worker exists, Cloudflare can pull the code straight from this repo whenever `relay/` changes on
+main. `relay/wrangler.toml` tells it what to deploy; its `name` must stay `planes`, the same as the Worker.
+
+1. In Cloudflare, open **Workers & Pages** and tap the **planes** Worker.
+2. Tap **Settings**, then **Build** (also called Builds), then **Connect**.
+3. The first time, GitHub asks you to install and authorize the **Cloudflare Workers and Pages** app. Picking
+   **Only select repositories** with `MapTHis316` is enough.
+4. Pick your GitHub account, the `MapTHis316` repository and the `main` branch.
+5. Set **Root directory** to `relay`. Leave **Build command** empty and **Deploy command** as `npx wrangler deploy`.
+6. Save (or **Connect**). Cloudflare deploys it straight away, and again after every push that changes the relay.
+7. Optional, to skip builds when only the map changes: under **Build watch paths**, set **Include paths** to `relay/*`.
+
+The address stays the same, so nothing changes on the map.
+
+Connected Dec 19, 2026: the planes Worker now deploys by itself from `relay/` on main.
+
 # Walkie-Talkie relay (Cloudflare Worker)
 
 The Walkie-Talkie on the New England Trucking Map passes voice between phones on the same channel. It needs a small
@@ -26,22 +44,32 @@ relay that runs free on your own Cloudflare account (the same account as the pla
 only between people on the same channel, at the moment they talk, and keeps nothing: no recordings, no logs, no
 accounts. People pick a call sign on their phone; there's no sign-up. Light use costs nothing on the free plan.
 
-## Set it up (about 10 minutes)
+## Set it up from your phone (about 5 minutes, no computer)
 
-The relay uses a Cloudflare feature called Durable Objects (one per channel), which needs a small settings file, so it's
-set up from a computer with Node.js rather than by pasting into the dashboard editor.
+Cloudflare builds it straight from this repo, using `relay/walkie/wrangler.toml` (Worker name `walkie`, one Durable
+Object per channel, the free-plan kind).
 
-1. Go to dash.cloudflare.com and sign in (or sign up with your email and confirm it).
-2. On a computer, download the MapTHis316 repo (on GitHub: **Code**, then **Download ZIP**) and unzip it.
-3. Open a terminal in the `relay` folder and run:
-   `npx wrangler login` (a browser window opens; tap **Allow**), then
-   `npx wrangler deploy -c talk-wrangler.toml`
-4. When it finishes it prints the Worker's address, like `https://mapthis316-talk.yourname.workers.dev`. Opening it
-   should say "MapTHis316 Walkie-Talkie relay is running."
-5. On the map, open the **New England Trucking Map**, open the layers menu, turn on **Walkie-Talkie** (Trucking section)
+1. In Cloudflare, open **Workers & Pages**, tap **Create application**, then **GitHub**.
+2. Pick the `MapTHis316` repository.
+3. Name the project `walkie` (it has to match the settings file).
+4. Set the root directory (path) to `relay/walkie`. Leave the build command empty and the deploy command as
+   `npx wrangler deploy`.
+5. Tap **Save and Deploy**. When it finishes, open the Worker's address, like `https://walkie.yourname.workers.dev`.
+   It should say "MapTHis316 Walkie-Talkie relay is running."
+6. On the map, open the **New England Trucking Map**, open the layers menu, turn on **Walkie-Talkie** (Trucking section)
    and pick your call sign. In the Walkie-Talkie chip, open **Settings**, paste the address into **Relay Address** and
    tap **Save**. `https://` is fine; the map turns it into `wss://`.
-6. Everyone who should hear each other puts the same relay address in their map.
+7. Everyone who should hear each other puts the same relay address in their map.
+
+After that, any change to the relay on main redeploys it by itself.
+
+## Or from a computer
+
+1. On a computer, download the MapTHis316 repo (on GitHub: **Code**, then **Download ZIP**) and unzip it.
+2. Open a terminal in the `relay` folder and run:
+   `npx wrangler login` (a browser window opens; tap **Allow**), then
+   `npx wrangler deploy -c talk-wrangler.toml`
+3. It prints the Worker's address. Then do steps 6 and 7 above.
 
 Free plan limits: 100,000 requests a day and a generous amount of Durable Object time. Each time someone joins a channel
 is one request, and voice only flows while someone holds the talk button, so a group of drivers stays well inside it.
