@@ -15,9 +15,11 @@
   const css = document.createElement('style');
   css.textContent = `
   body.directions:not(.sp-peek) #spWrap { display:none !important; }
-  #spTab { display:none; position:absolute; z-index:999; right:0; bottom:calc(196px + env(safe-area-inset-bottom)); width:34px; height:44px; padding:0; border:1px solid var(--line, #dadce0); border-right:0;
+  #spTab { display:none; position:absolute; z-index:999; right:0; bottom:calc(150px + env(safe-area-inset-bottom)); width:34px; height:44px; padding:0; border:1px solid var(--line, #dadce0); border-right:0;
     border-radius:10px 0 0 10px; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:0 1px 4px rgba(0,0,0,.25); place-items:center; cursor:pointer; }
   body.directions #spTab { display:grid; }
+  body.directions.sp-peek #spWrap { bottom:calc(150px + env(safe-area-inset-bottom)); }
+  body.directions.sp-peek #navLim { bottom:calc(150px + 92px + env(safe-area-inset-bottom)); }
   body.directions.sp-peek #spTab { right:auto; left:0; border-radius:0 10px 10px 0; border:1px solid var(--line, #dadce0); border-left:0; }
   body.directions #spWrap[hidden] ~ #spTab, body.directions:not(.has-speedo) #spTab { }`;
   document.head.appendChild(css);

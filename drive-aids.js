@@ -397,10 +397,10 @@
   // ---------- styles ----------
   const css = document.createElement('style');
   css.textContent = `
-  #spWrap { position:absolute; z-index:999; right:10px; bottom:calc(178px + env(safe-area-inset-bottom)); display:flex; align-items:stretch;
+  #spWrap { position:absolute; z-index:999; right:10px; bottom:calc(30px + env(safe-area-inset-bottom)); display:flex; align-items:stretch;
     border-radius:14px; overflow:hidden; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 1px 4px rgba(0,0,0,.3)); }
   #spWrap[hidden] { display:none; }
-  #navLim { position:absolute; z-index:999; right:10px; bottom:calc(178px + 92px + env(safe-area-inset-bottom)); width:64px; padding:5px 4px 6px;
+  #navLim { position:absolute; z-index:999; right:10px; bottom:calc(30px + 92px + env(safe-area-inset-bottom)); width:64px; padding:5px 4px 6px;
     display:flex; flex-direction:column; align-items:center; gap:2px; background:#fff; color:#000; border:3px solid #000; border-radius:8px;
     box-shadow:0 0 0 2px #fff, var(--shadow, 0 1px 4px rgba(0,0,0,.3)); cursor:pointer; text-align:center; }
   #navLim[hidden] { display:none; }

@@ -257,14 +257,16 @@
   panel.querySelector('#ttExit').addEventListener('click', exitSettings);
   function updButtons() {
     const m = curMapNow(), trk = m === 'trk';
-    panel.hidden = !(trk || m === 'main');
+    // MJ (Dec 19): Fuel range lives in Trip Planning in the layers menu, not on the map, so My map has no panel
+    panel.hidden = !trk;
     panel.classList.toggle('mainmap', !trk);
+    panel.querySelector('#ttFuel').hidden = true;
     panel.querySelector('.tt-h').hidden = !trk;
     panel.querySelector('#ttShare').hidden = !trk;
     panel.querySelector('#ttExit').hidden = !trk;
     panel.querySelector('#ttExit').setAttribute('aria-pressed', ex.on);
-    panel.querySelector('#ttExit span').textContent = ex.on ? `Last good exit: ${ex.gap} mi` : 'Last good exit: off';
-    panel.querySelector('#ttFuel span').textContent = fr.center ? `Fuel range: ${Math.round(fr.miles)} mi` : 'Fuel range';
+    panel.querySelector('#ttExit span').textContent = ex.on ? `Last Good Exit: ${ex.gap} mi` : 'Last Good Exit: Off';
+    panel.querySelector('#ttFuel span').textContent = fr.center ? `Fuel Range: ${Math.round(fr.miles)} mi` : 'Fuel Range';
     panel.querySelector('#ttFuel').setAttribute('aria-pressed', !!fr.center);
   }
   // follow map switches (main, New England Trucking Map, and the others)

@@ -3,6 +3,8 @@
 // - Every other switch goes into a group with a heading. Tap a heading to open it; the one you opened last stays open
 //   next time (myMapMenuGroup). A heading shows how many of its switches are on, so nothing is lost when it's closed.
 // - Switches that add-ons put in later land in their group too; anything new and unknown goes under "More".
+// - MJ's rules (Dec 18-19): sections and the switches in them are A to Z (More last), labels in Title Case, each
+//   heading has a small picture, and Land Nav & Trails shows only on the Land Nav & Trails Map.
 // Nothing about what a switch does changes: only where it sits.
 (() => {
   const menu = document.querySelector('.layers .lmenu');
@@ -10,25 +12,53 @@
   const KEY = 'myMapMenuGroup';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const GROUPS = [
-    { id: 'screen', name: 'Screen and battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'zoomBtnsBtn', 'screenOnBtn', 'bgTrackBtn'] },
-    { id: 'trip', name: 'Trip planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn'] },
-    { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn'] },
-    { id: 'landnav', name: 'Land Nav & Trails', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'crumbsBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
+    { id: 'screen', name: 'Screen & Battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'zoomBtnsBtn', 'screenOnBtn', 'bgTrackBtn'] },
+    { id: 'trip', name: 'Trip Planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn'] },
+    { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'camerasBtn'] },
+    // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
+    // stay on every map, in My Travels
+    { id: 'landnav', name: 'Land Nav & Trails', only: 'at', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
+    { id: 'travels', name: 'My Travels', ids: ['crumbsBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
-    { id: 'traffic', name: 'Traffic and weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
+    { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
+    { id: 'stores', name: 'Stores', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
     { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'hospBtn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn'] },
-    { id: 'lines', name: 'Lines and areas', ids: ['bndBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
-    { id: 'live', name: 'Live planes and ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
+    { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
+    { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
     { id: 'more', name: 'More', ids: [] }];
+  // a small picture for each section heading
+  const SICON = {
+    drive: '<path d="M5 17h14l-1.6-6.2A2 2 0 0 0 15.5 9h-7a2 2 0 0 0-1.9 1.8Z" fill="#1a73e8"/><circle cx="8" cy="17.5" r="2" fill="#263238"/><circle cx="16" cy="17.5" r="2" fill="#263238"/>',
+    landnav: '<path d="M3 19 9 8l4 6 3-4 5 9Z" fill="#2e7d32"/><circle cx="17" cy="6" r="2" fill="#f9a825"/>',
+    live: '<path d="M2 13l8-2 4-7h2l-2 7 6 1v2l-6 1 2 7h-2l-4-7-8-2Z" fill="#455a64"/>',
+    lines: '<path d="M3 18 9 6l5 9 3-5 4 8" fill="none" stroke="#6a1b9a" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>',
+    more: '<circle cx="6" cy="12" r="2" fill="#5f6368"/><circle cx="12" cy="12" r="2" fill="#5f6368"/><circle cx="18" cy="12" r="2" fill="#5f6368"/>',
+    places: '<path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" fill="#d93025"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>',
+    screen: '<rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="#37474f"/><rect x="8" y="5" width="8" height="12" rx="1" fill="#80cbc4"/>',
+    stores: '<path d="M4 9h16l-1 11H5Z" fill="#f57c00"/><path d="M8 9V7a4 4 0 0 1 8 0v2" fill="none" stroke="#f57c00" stroke-width="2"/>',
+    traffic: '<rect x="8" y="2.5" width="8" height="19" rx="3" fill="#263238"/><circle cx="12" cy="7" r="1.8" fill="#e53935"/><circle cx="12" cy="12" r="1.8" fill="#fdd835"/><circle cx="12" cy="17" r="1.8" fill="#43a047"/>',
+    travels: '<path d="M5 19c3-1 3-5 6-6s4-4 3-7" fill="none" stroke="#00897b" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2.5 3"/><circle cx="17.5" cy="5" r="2.5" fill="#00897b"/>',
+    trip: '<rect x="4" y="3" width="16" height="18" rx="2" fill="#5e35b1"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
+    truck: '<path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#e65100"/><circle cx="6" cy="17" r="2" fill="#263238"/><circle cx="17" cy="17" r="2" fill="#263238"/>' };
+  // MJ's rule: labels in Title Case (small joining words and units stay small)
+  const SMALL = new Set(['a', 'an', 'and', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'mi', 'ft', 'km', 'm', 'sq', 'mph', 'min', 'h']);
+  const title = t => t.replace(/[A-Za-z][A-Za-z']*/g, (w, i) => (i > 0 && SMALL.has(w.toLowerCase())) ? w : w[0].toUpperCase() + w.slice(1));
+  function titleLabel(el) {
+    if (el.tagName !== 'BUTTON') return; el.dataset.tc = '1';
+    const fix = n => { const t = title(n.textContent); if (t !== n.textContent) n.textContent = t; };
+    [...el.childNodes].forEach(n => { if (n.nodeType === 3 && /[a-z]/.test(n.textContent)) fix(n); });
+    el.querySelectorAll(':scope > span:not(.aa)').forEach(sp => { if (!sp.children.length && /[a-z]/.test(sp.textContent)) fix(sp); });
+  }
   const home = new Map(); GROUPS.forEach(g => g.ids.forEach((id, k) => home.set(id, { g, k })));
   const legend = menu.querySelector('#legend');
   const box = {};
   let open = ls.get(KEY) || '';
 
-  GROUPS.forEach(g => {
+  [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
     const w = document.createElement('div'); w.className = 'lgrp'; w.dataset.g = g.id;
-    w.innerHTML = `<button type="button" class="lg-h" aria-expanded="false"><span class="lg-t"></span><span class="lg-n" hidden></span><svg class="lg-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="lg-b" hidden></div>`;
+    w.innerHTML = `<button type="button" class="lg-h" aria-expanded="false"><svg class="lg-i" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"></svg><span class="lg-t"></span><span class="lg-n" hidden></span><svg class="lg-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><div class="lg-b" hidden></div>`;
     w.querySelector('.lg-t').textContent = g.name;
+    w.querySelector('.lg-i').innerHTML = SICON[g.id] || SICON.more;
     w.querySelector('.lg-h').addEventListener('click', e => { e.stopPropagation(); setOpen(open === g.id ? '' : g.id); });
     box[g.id] = { w, body: w.querySelector('.lg-b'), head: w.querySelector('.lg-h'), g };
     if (legend) menu.insertBefore(w, legend); else menu.appendChild(w);
@@ -36,9 +66,11 @@
 
   // where an item sits inside its group: in the order above; a block that follows a switch (like the clearance key
   // under Low Clearance Bridges) stays right after it
+  // a switch's place is its label, A to Z (the little picture in front of it doesn't count)
+  const label = el => [...el.childNodes].filter(n => !(n.classList && (n.classList.contains('aa') || n.tagName === 'svg'))).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim().toLowerCase();
   function rank(el) {
-    if (el.dataset.lgr) return +el.dataset.lgr;
-    const h = home.get(el.id); return h ? h.k : 1000;
+    if (el.dataset.lgr != null) return el.dataset.lgr;
+    return label(el);
   }
   function place(el) {
     if (!el || el.parentNode !== menu || el.classList.contains('lgrp') || el === legend) return;
@@ -49,8 +81,8 @@
       const prev = el._lgPrev || el.previousElementSibling, ph = prev && (prev.dataset.lgr != null || home.get(prev.id)) ? prev : null;
       if (ph && ph.parentNode === menu) place(ph);
       const host = ph && ph.closest('.lg-b');
-      target = host ? host : box.more.body; r = (ph ? rank(ph) : 1000) + 0.5;
-    } else { target = h ? box[h.g.id].body : box.more.body; r = h ? h.k : 1000; }
+      target = host ? host : box.more.body; r = (ph ? rank(ph) : '\uffff') + '\u0001';
+    } else { titleLabel(el); target = h ? box[h.g.id].body : box.more.body; r = label(el); }
     el.dataset.lgr = r;
     const after = [...target.children].find(c => rank(c) > r);
     target.insertBefore(el, after || null);
@@ -65,7 +97,7 @@
   function paint() {
     GROUPS.forEach(g => {
       const b = box[g.id], items = [...b.body.children].filter(c => !c.hidden);
-      setHidden(b.w, !items.length);
+      setHidden(b.w, !items.length || (g.only && g.only !== ((window.mapthis316 && window.mapthis316.curMap) || 'main')));
       const n = b.body.querySelectorAll('button[aria-pressed="true"]:not([hidden])').length;
       const ne = b.head.querySelector('.lg-n'), t = n ? `${n} on` : '';
       setHidden(ne, !n); if (ne.textContent !== t) ne.textContent = t;
@@ -88,6 +120,43 @@
     if (move) sweep(); else if (look) paint();
   }).observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'hidden'] });
   sweep();
+  // a switch that rewrites its own words later (Grid: lat-long, Fuel Range: 120 mi) stays in Title Case
+  let tcQ = false;
+  new MutationObserver(ms => {
+    if (tcQ) return;
+    if (!ms.some(m => { const n = m.target.nodeType === 3 ? m.target.parentElement : m.target; return n && n.closest && n.closest('.lg-b > button[data-tc]'); })) return;
+    tcQ = true; queueMicrotask(() => { tcQ = false; menu.querySelectorAll('.lg-b > button[data-tc]').forEach(titleLabel); });
+  }).observe(menu, { childList: true, subtree: true, characterData: true });
+  // switching saved maps shows or hides sections that belong to one map
+  // A section that belongs to one map takes its switches with it: leaving that map turns them off quietly and keeps a
+  // note of which were on; coming back turns those on again.
+  const ONLY_KEY = 'myMapOnlyOn';
+  function carry(m) {
+    const app = window.mapthis316 || {}, toast0 = app.toast;
+    let kept = {}; try { kept = JSON.parse(ls.get(ONLY_KEY) || '{}'); } catch { }
+    if (app.toast) app.toast = () => { };
+    try {
+      GROUPS.filter(g => g.only).forEach(g => {
+        const btns = g.ids.map(id => document.getElementById(id)).filter(b => b && !b.hidden);
+        if (m !== g.only) {
+          const on = btns.filter(b => b.getAttribute('aria-pressed') === 'true');
+          if (on.length) {
+            kept[g.id] = on.map(b => b.id === 'gridBtn' && app.grid ? 'gridBtn:' + app.grid.mode : b.id);
+            on.forEach(b => { if (b.id === 'gridBtn' && app.grid) app.grid.setMode('off', false); else b.click(); });
+          }
+        } else if (kept[g.id]) {
+          kept[g.id].forEach(k => {
+            const [id, mode] = k.split(':'), b = document.getElementById(id);
+            if (id === 'gridBtn' && app.grid) { if (app.grid.mode === 'off') app.grid.setMode(mode || 'll', false); return; }
+            if (b && b.getAttribute('aria-pressed') !== 'true') b.click();
+          });
+          delete kept[g.id];
+        }
+      });
+    } finally { if (app.toast) app.toast = toast0; }
+    ls.set(ONLY_KEY, JSON.stringify(kept));
+  }
+  let lastMap = null; setInterval(() => { const m = (window.mapthis316 && window.mapthis316.curMap) || 'main'; if (m !== lastMap) { lastMap = m; carry(m); paint(); } }, 800);
   if (document.readyState !== 'complete') addEventListener('load', () => setTimeout(sweep, 0));
 
   const css = document.createElement('style');
@@ -96,6 +165,7 @@
   .layers .lmenu .lgrp[hidden] { display:none; }
   .layers .lmenu .lg-h { font-weight:700; justify-content:space-between; min-height:40px; }
   .layers .lmenu .lg-h .lg-t { flex:1; }
+  .layers .lmenu .lg-h .lg-i { flex:none; margin-right:10px; }
   .layers .lmenu .lg-n { font:700 11px/1 system-ui, sans-serif; color:var(--blue, #1a73e8); background:rgba(26,115,232,.12); border-radius:9px; padding:3px 7px; }
   .layers .lmenu .lg-n[hidden] { display:none; }
   .layers .lmenu .lg-c { flex:none; transition:transform .15s; }

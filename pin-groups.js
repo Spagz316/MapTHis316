@@ -15,6 +15,19 @@
   const saveCfg = () => store.set(KEY, JSON.stringify(cfg));
   if (!cfg.starters) { STARTERS.forEach(g => { if (!cfg.groups.some(x => x.id === g.id || x.name.toLowerCase() === g.name.toLowerCase())) cfg.groups.push(g); }); cfg.starters = 1; saveCfg(); }
   const nameOf = id => (cfg.groups.find(g => g.id === id) || {}).name;
+  // MJ (Dec 19): every group has its own picture, shown in the search bar and on its places' pins
+  const ICON_DEFAULT = { home: 'home', work: 'briefcase', camping: 'tent', 'truck-stops': 'truckstop', customers: 'handshake', fuel: 'fuel', parking: 'parking' };
+  const ROUTES_ICON_KEY = 'myMapSavedRoutesIcon';
+  const iconOf = id => {
+    if (id === '_routes') return store.get(ROUTES_ICON_KEY) || 'route';
+    const g = cfg.groups.find(x => x.id === id); if (!g) return null;
+    return g.icon || ICON_DEFAULT[g.id] || ICON_DEFAULT[(g.name || '').toLowerCase().replace(/\s+/g, '-')] || 'pin';
+  };
+  function setIconOf(id, icon) {
+    if (id === '_routes') store.set(ROUTES_ICON_KEY, icon);
+    else { const g = cfg.groups.find(x => x.id === id); if (!g) return; g.icon = icon; saveCfg(); }
+    applyAll();
+  }
   function add(name) {
     name = String(name || '').trim().slice(0, 40); if (!name) return '';
     const have = cfg.groups.find(g => g.name.toLowerCase() === name.toLowerCase()); if (have) return have.id;
@@ -41,27 +54,60 @@
     const b = el.querySelector('b'); b && b.after(c);
   }
   const hiddenSet = () => new Set(cfg.hidden);
+  // a place in a group shows its group's picture inside the pin; a saved route gets a pin with it at its far end
+  const ends = window.L.layerGroup();
+  function decorate(l) {
+    const I = app.icons; if (!I || !app.map) return;
+    const p = (l.feature && l.feature.properties) || {};
+    const color = (window.mapthis316.okColor ? window.mapthis316.okColor(p.color) : p.color) || '#1a73e8';
+    if (l instanceof window.L.Marker && !(l.options && l.options.icon && /radius|circle/.test(l.options.icon.options.className || ''))) {
+      const ic = p.group ? iconOf(p.group) : null, el = l.getElement && l.getElement();
+      if (!ic) { if (l._pgIcon) { l._pgIcon = null; if (l._pgOrig) l.setIcon(l._pgOrig); } return; }
+      const key = ic + color;
+      if (l._pgIcon === key && el && el.classList.contains('pgi-pin')) return;
+      if (!l._pgIcon) l._pgOrig = l.options.icon;
+      l._pgIcon = key; l.setIcon(I.pinIcon(ic, color));
+    } else if (p.route && l.getLatLngs) {
+      const pts = l.getLatLngs(), end = pts.length ? pts[pts.length - 1] : null; if (!end || Array.isArray(end)) return;
+      const ic = p.group ? iconOf(p.group) : iconOf('_routes'), key = ic + color + end.lat + end.lng;
+      if (l._pgEnd && l._pgEnd._k === key) { if (!ends.hasLayer(l._pgEnd)) ends.addLayer(l._pgEnd); return; }
+      if (l._pgEnd) ends.removeLayer(l._pgEnd);
+      l._pgEnd = window.L.marker(end, { icon: I.pinIcon(ic, color), pmIgnore: true, keyboard: false, title: p.name || 'Saved route' }).on('click', () => l.openPopup && l.openPopup(end));
+      l._pgEnd._k = key; ends.addLayer(l._pgEnd);
+    }
+  }
   function apply(l, hs = hiddenSet()) {
+    decorate(l);
     const p = (l.feature && l.feature.properties) || {}, off = hs.has(p.group || NONE);
+    if (l._pgEnd) { const e = l._pgEnd.getElement && l._pgEnd.getElement(); if (e) e.classList.toggle('pg-hidden', off); }
     const el = l.getElement ? l.getElement() : l._icon || l._path;
     if (el) el.classList.toggle('pg-hidden', off);
     if (l._shadow) l._shadow.classList.toggle('pg-hidden', off);
     l._pgHidden = off;
   }
-  function applyAll() { if (!app.drawn) return; const hs = hiddenSet(); app.drawn.eachLayer(l => apply(l, hs)); }
+  function applyAll() {
+    if (!app.drawn) return; const hs = hiddenSet(), live = new Set();
+    if (app.map && !app.map.hasLayer(ends)) ends.addTo(app.map);
+    app.drawn.eachLayer(l => { apply(l, hs); if (l._pgEnd) live.add(l._pgEnd); });
+    ends.eachLayer(m => { if (!live.has(m)) ends.removeLayer(m); });
+  }
   function counts() {
     const c = {}; if (app.drawn) app.drawn.eachLayer(l => { const g = (l.feature && l.feature.properties && l.feature.properties.group) || NONE; c[g] = (c[g] || 0) + 1; }); return c;
   }
+  let pickFor = null;
   async function groupsBox() {
     if (typeof openDialog !== 'function') return;
     const c = counts(), hs = hiddenSet();
-    const row = (id, name, del) => `<label class="pgrow"><input type="checkbox" data-g="${esc(id)}" ${hs.has(id) ? '' : 'checked'}> <span>${esc(name)}</span> <small>${c[id] || 0}</small>${del ? `<button type="button" class="pgdel" data-del="${esc(id)}" aria-label="Delete group ${esc(name)}">Delete</button>` : ''}</label>`;
+    const row = (id, name, del) => `<label class="pgrow"><input type="checkbox" data-g="${esc(id)}" ${hs.has(id) ? '' : 'checked'}>${id !== NONE && app.icons ? `<button type="button" class="pgic" data-ic="${esc(id)}" aria-label="Pick the icon for ${esc(name)}">${app.icons.svg(iconOf(id), 22)}</button>` : ''} <span>${esc(name)}</span> <small>${c[id] || 0}</small>${del ? `<button type="button" class="pgdel" data-del="${esc(id)}" aria-label="Delete group ${esc(name)}">Delete</button>` : ''}</label>`;
     const r = await openDialog(`<h2>Place groups</h2><p>Untick a group to hide its places. Put a place in a group with Edit on its pin.</p>
-      <div id="pgList">${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => row(g.id, g.name, true)).join('')}${row(NONE, 'No group', false)}</div>
+      <div id="pgList">${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => row(g.id, g.name, true)).join('')}${row(NONE, 'No Group', false)}</div>
+      <p class="pgrt">${app.icons ? `<button type="button" class="pgic" data-ic="_routes" aria-label="Pick the icon for Saved Routes">${app.icons.svg(iconOf('_routes'), 22)}</button> Saved Routes icon` : ''}</p>
       <label for="pgNew">Add a group</label><input type="text" id="pgNew" placeholder="e.g. Shippers" autocomplete="off">
       <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => {
+      document.querySelectorAll('.pgic').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); pickFor = b.dataset.ic; const d = b.closest('dialog'); if (d) d.close('icon'); });
       document.querySelectorAll('#pgList .pgdel').forEach(b => b.onclick = e => { e.preventDefault(); const lab = b.closest('.pgrow'); lab.classList.toggle('pggone'); b.textContent = lab.classList.contains('pggone') ? 'Undo' : 'Delete'; });
     });
+    if (r === 'icon' && pickFor) { const id = pickFor; pickFor = null; const ic = await app.icons.pick(iconOf(id), `Icon for ${id === '_routes' ? 'Saved Routes' : nameOf(id)}`); if (ic) { setIconOf(id, ic); toast('Icon saved', 1600); } return groupsBox(); }
     if (r !== 'ok') return;
     const gone = [...document.querySelectorAll('#pgList .pggone [data-g]')].map(i => i.dataset.g);
     cfg.hidden = [...document.querySelectorAll('#pgList [data-g]')].filter(i => !i.checked && !gone.includes(i.dataset.g)).map(i => i.dataset.g);
@@ -90,6 +136,8 @@
   .pop p.pnotes { white-space:pre-line; border-left:3px solid #1a73e8; padding-left:7px; }
   .pgrow { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line, #dadce0); font-weight:600; }
   .pgrow small { color:var(--muted, #5f6368); font-weight:400; } .pgrow span { flex:1; }
+  .pgic { border:1px solid var(--line, #dadce0); background:var(--bg, #fff); color:inherit; border-radius:8px; width:34px; height:34px; display:grid; place-items:center; padding:0; flex:none; }
+  .pgrt { display:flex; align-items:center; gap:8px; font-weight:600; }
   .pgrow .pgdel { border:0; background:none; color:#c5221f; font-size:13px; }
   .pgrow.pggone span { text-decoration:line-through; opacity:.6; }
   body.dark .pgchip { background:#174ea6; color:#e8f0fe; }
@@ -99,6 +147,6 @@
 
   updBtn(); applyAll();
   // saved maps reload their places when you switch maps; keep hidden groups hidden
-  setInterval(() => { if (app.drawn && cfg.hidden.length) applyAll(); }, 1500);
-  app.pinGroups = { field, wire, read, chip, apply, applyAll, add, cfg, groupsBox, NONE, nameOf };
+  setInterval(() => { if (app.drawn) applyAll(); }, 1500);
+  app.pinGroups = { field, wire, read, chip, apply, applyAll, add, cfg, groupsBox, NONE, nameOf, iconOf, setIconOf };
 })();

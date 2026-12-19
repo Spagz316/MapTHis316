@@ -49,6 +49,7 @@
   #results .kind { color:var(--muted); font-size:14px; }
   #results .empty { padding:10px 16px; color:var(--muted); }
   #results .hd { padding:8px 16px 4px; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  #results .hd .hdi { display:inline-block; vertical-align:-3px; margin-right:6px; color:var(--blue, #1a73e8); }
   #results .attr { padding:6px 16px 2px; font-size:11px; color:var(--muted); }
   #results .nm small { display:block; font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
   #results .dot.geo { background:#e52592; border-radius:50% 50% 50% 0; transform:rotate(-45deg); }
@@ -152,7 +153,8 @@
   .start-dot { background:#188038; border:3px solid #fff; border-radius:50%; box-shadow:0 0 0 1px rgba(0,0,0,.3); }
 
   /* bottom dock */
-  .dock { position:absolute; z-index:1001; left:50%; transform:translateX(-50%); bottom:calc(52px + env(safe-area-inset-bottom));
+  /* MJ (Dec 19): the tools bar stands up the left side */
+  .dock { position:absolute; z-index:1001; left:8px; top:calc(150px + env(safe-area-inset-top)); flex-direction:column; max-height:calc(100% - 340px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y:auto; scrollbar-width:none;
           display:flex; gap:2px; padding:6px; background:var(--bg); border-radius:18px; box-shadow:var(--shadow); max-width:calc(100% - 16px); }
   .dock button { width:52px; height:54px; border:0; border-radius:12px; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:12px; color:var(--muted); }
   .dock button svg { width:22px; height:22px; }
@@ -162,6 +164,10 @@
   #colorBtn .chip { width:22px; height:22px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #9aa0a6; }
   @media (max-width: 420px) { .dock { padding:5px; gap:1px; } .dock button { width:38px; font-size:10.5px; letter-spacing:-.2px; } .dock .sep { margin:8px 1px; } }
   @media (max-width: 370px) { .dock { padding:4px; gap:0; } .dock button { width:35px; font-size:10px; } .dock .sep { margin:8px 0; } }
+  .dock .sep, .dock .sep[aria-hidden] { width:auto !important; height:1px; margin:3px 6px !important; flex:none; }
+  .dock button { flex:none; }
+  .dock #csClose { position:static !important; align-self:center; margin:0 0 4px !important; }
+  @media (max-width: 420px) { .dock button { width:48px; height:46px; font-size:10.5px; } }
   .dock button.rec { color:#c5221f; } .dock button.rec svg circle { animation:blink 1.2s infinite; }
   @keyframes blink { 50% { opacity:.25; } }
 
@@ -193,7 +199,7 @@
   .layers .lmenu .aa { width:26px; text-align:center; font-weight:700; flex:none; }
   .layers .lmenu button[aria-pressed="true"] { color:var(--blue); font-weight:600; }
 
-  .pop-up { position:absolute; z-index:1002; left:50%; transform:translateX(-50%); bottom:calc(122px + env(safe-area-inset-bottom));
+  .pop-up { position:absolute; z-index:1002; left:76px; top:calc(150px + env(safe-area-inset-top));
             background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px; }
   .pop-up[hidden] { display:none !important; }
   #palette { display:grid; grid-template-columns:repeat(4, 44px); gap:8px; }
@@ -936,7 +942,7 @@ const LayerCtl = L.Control.extend({
     const fitMenu = () => {
       if (menu.hidden) return;
       const sc = document.body.classList.contains('bigmap') ? 1.2 : 1, top = menu.getBoundingClientRect().top, dk = document.querySelector('.dock');
-      const bottom = dk && dk.getClientRects().length ? dk.getBoundingClientRect().top - 10 : innerHeight - 12;
+      const bottom = innerHeight - 12;   // the tools bar is down the left side, so the menu can use the full height
       menu.style.maxHeight = Math.max(150, (bottom - top) / sc) + 'px';
     };
     btn.onclick = () => { menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); fitMenu(); };
@@ -1178,7 +1184,10 @@ function showResults() {
     const pg = window.mapthis316 && window.mapthis316.pinGroups, gname = l => { const p = l.feature.properties, g = p.group; return g && pg ? (pg.nameOf(g) || g) : p.route ? 'Saved Routes' : ''; };
     const byGroup = new Map(); found.slice(0, 60).forEach(l => { const k = gname(l); if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(l); });
     const keys = [...byGroup.keys()].sort((a, b) => !a ? 1 : !b ? -1 : a.localeCompare(b));
-    html += keys.map(k => `<li class="hd">${k ? 'Your places \u00b7 ' + esc(k) : (keys.length > 1 ? 'Your places \u00b7 No Group' : 'Your places')}</li>` + byGroup.get(k).map(l => {
+    // MJ (Dec 19): each group heading shows the group's picture
+    const gid = k => { const l = byGroup.get(k)[0], p = l.feature.properties; return p.group || (p.route ? '_routes' : ''); };
+    const gic = k => { const id = gid(k), I = window.mapthis316 && window.mapthis316.icons; return id && I && pg && pg.iconOf ? `<span class="hdi">${I.svg(pg.iconOf(id), 16)}</span>` : ''; };
+    html += keys.map(k => `<li class="hd">${gic(k)}${k ? 'Your places \u00b7 ' + esc(k) : (keys.length > 1 ? 'Your places \u00b7 No Group' : 'Your places')}</li>` + byGroup.get(k).map(l => {
       const p = l.feature.properties;
       return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${isCircle(l) ? 'Circle' : KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`;
     }).join('')).join('');
@@ -4051,6 +4060,7 @@ window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, dirRefit
 <script src="trucking-tools.js"></script>
 <script src="state-lines.js"></script>
 <script src="trip-log.js"></script>
+<script src="icons.js"></script>
 <script src="pin-groups.js"></script>
 <script src="stop-cards.js"></script>
 <script src="trip-planning.js"></script>
