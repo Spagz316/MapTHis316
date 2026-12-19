@@ -13,7 +13,7 @@
     { id: 'screen', name: 'Screen and battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'zoomBtnsBtn', 'screenOnBtn', 'bgTrackBtn'] },
     { id: 'trip', name: 'Trip planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn'] },
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn'] },
-    { id: 'landnav', name: 'Land Nav & Trails', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'crumbsBtn', 'crumbsSetBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
+    { id: 'landnav', name: 'Land Nav & Trails', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'crumbsBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
     { id: 'traffic', name: 'Traffic and weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
     { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'hospBtn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn'] },
