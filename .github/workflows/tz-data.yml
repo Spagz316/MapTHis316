@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency: { group: tz-data, cancel-in-progress: true }
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,18 +14,18 @@ jobs:
     env:
       # metres: wiggles smaller than this are smoothed out of the zone lines
       INTERVAL: 400
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Download timezone-boundary-builder's latest release
+      - name: Download, keep North American zones, simplify, build tz/us-zones.json
         run: |
-          TAG=$(curl -sSfL -A 'MapTHis316-build' https://api.github.com/repos/evansiroky/timezone-boundary-builder/releases/latest | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).tag_name))')
-          echo "TAG=$TAG" >> $GITHUB_ENV; echo "release $TAG"
-          curl -sSfL -A 'MapTHis316-build' -o tz.zip "https://github.com/evansiroky/timezone-boundary-builder/releases/download/$TAG/timezones.geojson.zip"
-          mkdir -p src && unzip -o -q tz.zip -d src; find src -type f -exec ls -la {} +
-      - name: Keep North American zones and simplify
-        run: |
+          mkdir -p tz; exec > >(tee tz/build.log) 2>&1; set -euxo pipefail
+          TAG=$(gh release view --repo evansiroky/timezone-boundary-builder --json tagName -q .tagName)
+          echo "TAG=$TAG" >> $GITHUB_ENV
+          gh release download "$TAG" --repo evansiroky/timezone-boundary-builder --pattern 'timezones.geojson.zip' --dir dl --clobber
+          mkdir -p src && unzip -o -q dl/timezones.geojson.zip -d src; find src -type f -exec ls -la {} +
           F=$(find src -type f \( -name '*.json' -o -name '*.geojson' \) -printf '%s %p\n' | sort -n | tail -1 | cut -d' ' -f2-); echo "input $F"
           npx -y -p mapshaper@0.6 mapshaper-xl 8gb -i "$F" \
             -filter "(tzid.indexOf('America/')==0 && ['America/Nuuk','America/Danmarkshavn','America/Scoresbysund','America/Thule'].indexOf(tzid)<0) || tzid=='Pacific/Honolulu'" \
@@ -33,14 +34,13 @@ jobs:
             -filter-slivers min-area=2km2 \
             -o precision=0.001 na.json
           ls -la na.json
-      - name: Build tz/us-zones.json
-        run: |
-          mkdir -p tz && node tools/build-tz.mjs na.json tz/us-zones.json "$TAG" | tee tz/build.log
+          node tools/build-tz.mjs na.json tz/us-zones.json "$TAG"
           ls -la tz
-      - name: Save it on this branch
+      - name: Save it on this branch (with the build note, even when it failed)
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898+github-actions[bot]@users.noreply.github.com"
           git add tz
-          git commit -m "Time-zone areas from timezone-boundary-builder $TAG (interval $INTERVAL m)" || exit 0
+          git commit -m "Time-zone areas from timezone-boundary-builder ${TAG:-?} (interval $INTERVAL m)" || exit 0
           git push origin HEAD:tz-data-build
