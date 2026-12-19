@@ -28,7 +28,7 @@
     return out;
   }
   // colour ramp: blue, green, yellow, red
-  const ramp = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 1; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 256, 0);
+  const ramp = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 1; const g = c.getContext('2d'); if (!g) return new Uint8ClampedArray(1024); const gr = g.createLinearGradient(0, 0, 256, 0);
     gr.addColorStop(0.15, '#2962ff'); gr.addColorStop(0.45, '#00c853'); gr.addColorStop(0.7, '#ffd600'); gr.addColorStop(1, '#d50000'); g.fillStyle = gr; g.fillRect(0, 0, 256, 1); return g.getImageData(0, 0, 256, 1).data; })();
   const Heat = L.GridLayer.extend({
     createTile(coords) {
