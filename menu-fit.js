@@ -75,6 +75,23 @@
     outline:2px solid #1a73e8 !important; outline-offset:-2px; }`;
   document.head.appendChild(trim);
 
+  // MJ (Dec 19): every icon in the tools bar and in directions has its own colour (red stays for Delete and warnings)
+  const hues = document.createElement('style');
+  hues.textContent = `
+  .dock #tPoint svg { color:#1a73e8; } .dock #tLine svg { color:#188038; } .dock #tArea svg { color:#9334e6; } .dock #tMeasure svg { color:#e37400; }
+  .dock #tEdit svg { color:#0097a7; } .dock #tDelete svg { color:#d93025; } .dock #tTrack svg { color:#c2185b; } .dock #tCorr svg { color:#6d4c41; }
+  .dock #moreBtn svg { color:#3949ab; } .dock #csTools svg { color:#00897b; }
+  body.dark .dock #tPoint svg { color:#8ab4f8; } body.dark .dock #tLine svg { color:#81c995; } body.dark .dock #tArea svg { color:#c58af9; } body.dark .dock #tMeasure svg { color:#fdd663; }
+  body.dark .dock #tEdit svg { color:#78d9ec; } body.dark .dock #tDelete svg { color:#f28b82; } body.dark .dock #tTrack svg { color:#ff8bcb; } body.dark .dock #tCorr svg { color:#bcaaa4; }
+  body.dark .dock #moreBtn svg { color:#aecbfa; } body.dark .dock #csTools svg { color:#80cbc4; }
+  #dirbar .dh #dsSave::before { background:#e37400; } #dirbar .dh #dsShare::before { background:#188038; } #dirbar .dh #dirRoute::before { background:#9334e6; }
+  #dirbar .mode [data-mode="bike"]::before { background:#00897b; } #dirbar .mode [data-mode="car"]::before { background:#1a73e8; }
+  #dirbar .mode [data-mode="transit"]::before { background:#c2185b; } #dirbar .mode [data-mode="truck"]::before { background:#6d4c41; } #dirbar .mode [data-mode="foot"]::before { background:#3949ab; }
+  body.dark #dirbar .dh #dsSave::before { background:#fdd663; } body.dark #dirbar .dh #dsShare::before { background:#81c995; } body.dark #dirbar .dh #dirRoute::before { background:#c58af9; }
+  body.dark #dirbar .mode [data-mode="bike"]::before { background:#80cbc4; } body.dark #dirbar .mode [data-mode="car"]::before { background:#8ab4f8; }
+  body.dark #dirbar .mode [data-mode="transit"]::before { background:#ff8bcb; } body.dark #dirbar .mode [data-mode="truck"]::before { background:#bcaaa4; } body.dark #dirbar .mode [data-mode="foot"]::before { background:#aecbfa; }`;
+  document.head.appendChild(hues);
+
   // the layers menu works out its own height from the screen; give it the visible screen, not the whole page
   function fitOpen() {
     const lm = document.querySelector('.layers .lmenu');
