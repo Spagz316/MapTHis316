@@ -35,7 +35,7 @@ jobs:
           ls -la na.json
       - name: Build tz/us-zones.json
         run: |
-          node tools/build-tz.mjs na.json tz/us-zones.json "$TAG" | tee tz/build.log
+          mkdir -p tz && node tools/build-tz.mjs na.json tz/us-zones.json "$TAG" | tee tz/build.log
           ls -la tz
       - name: Save it on this branch
         run: |
