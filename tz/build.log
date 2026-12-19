@@ -20,12 +20,12 @@ Allocating 8 GB of heap memory
 [filter-slivers] Removed 9 slivers using 2+ sqkm variable threshold
 [o] Wrote na.json
 + ls -la na.json
--rw-r--r-- 1 runner runner 966185 Dec 19 00:54 na.json
+-rw-r--r-- 1 runner runner 966185 Dec 19 00:56 na.json
 + node tools/build-tz.mjs na.json tz/us-zones.json 2026f
-93 zones, 55507 points, 850794 bytes
+62 zones, 46909 points, 299978 bytes
 + ls -la tz
-total 844
-drwxr-xr-x  2 runner runner   4096 Dec 19 00:54 .
-drwxr-xr-x 11 runner runner   4096 Dec 19 00:54 ..
--rw-r--r--  1 runner runner   1590 Dec 19 00:54 build.log
--rw-r--r--  1 runner runner 850794 Dec 19 00:54 us-zones.json
+total 308
+drwxr-xr-x  2 runner runner   4096 Dec 19 00:56 .
+drwxr-xr-x 11 runner runner   4096 Dec 19 00:56 ..
+-rw-r--r--  1 runner runner   1590 Dec 19 00:56 build.log
+-rw-r--r--  1 runner runner 299978 Dec 19 00:56 us-zones.json
