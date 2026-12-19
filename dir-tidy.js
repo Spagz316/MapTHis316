@@ -34,7 +34,7 @@
   handle.addEventListener('click', e => { e.stopPropagation(); toggle(); });
   // when folded, a tap on the speed unfolds instead of doing the speedometer's own tap
   wrap.addEventListener('click', e => {
-    if (!folded() || e.target.closest('#spFold')) return;
+    if (!folded() || e.target.closest('#spFold, #liveWx')) return;
     e.stopPropagation(); e.preventDefault(); toggle();
   }, true);
   // leaving directions puts things back as you had them
@@ -50,8 +50,8 @@
     display:grid; place-items:center; cursor:pointer; }
   #spFold svg { transition:transform .2s; }
   body.sp-folded #spFold svg { transform:rotate(180deg); }
-  #spWrap > :not(#spFold):not(#speedo) { transition:max-width .25s ease, opacity .2s ease, padding .25s ease; max-width:220px; }
-  body.sp-folded #spWrap > :not(#spFold):not(#speedo) { max-width:0 !important; opacity:0; padding-left:0 !important; padding-right:0 !important; margin-left:0; margin-right:0; border-left:0; overflow:hidden; pointer-events:none; }
+  #spWrap > :not(#spFold):not(#speedo):not(#liveWx) { transition:max-width .25s ease, opacity .2s ease, padding .25s ease; max-width:220px; }
+  body.sp-folded #spWrap > :not(#spFold):not(#speedo):not(#liveWx) { max-width:0 !important; opacity:0; padding-left:0 !important; padding-right:0 !important; margin-left:0; margin-right:0; border-left:0; overflow:hidden; pointer-events:none; }
   body.sp-folded #speedo .sp-lim { display:none !important; }
   body.directions #spWrap { bottom:calc(150px + env(safe-area-inset-bottom)); }
   body.directions #navLim { bottom:calc(150px + 92px + env(safe-area-inset-bottom)); }

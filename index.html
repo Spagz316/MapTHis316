@@ -1867,8 +1867,8 @@ async function valhallaReq(body) {
   if (!r.ok || !j || !j.trip) { const e = new Error('val'); e.code = j && j.error_code; e.answered = !!j; throw e; }
   return [j, ...(j.alternates || [])].map(a => a.trip).filter(Boolean).map(t => {
     const lg = t.legs && t.legs[0];
-    return { dist: t.summary.length * 1000, time: t.summary.time, coords: decode6(lg.shape),
-      steps: (lg.maneuvers || []).map(m => ({ text: m.instruction, distance: (m.length || 0) * 1000, duration: isFinite(m.time) ? m.time : undefined, arrive: [4, 5, 6].includes(m.type) })) };
+    return { dist: t.summary.length * 1000, time: t.summary.time, coords: decode6(lg.shape), toll: !!t.summary.has_toll, ferry: !!t.summary.has_ferry,
+      steps: (lg.maneuvers || []).map(m => ({ text: m.instruction, distance: (m.length || 0) * 1000, duration: isFinite(m.time) ? m.time : undefined, arrive: [4, 5, 6].includes(m.type), roads: m.street_names || [] })) };
   });
 }
 async function truckRoutes(from, to) {
@@ -1933,7 +1933,8 @@ async function osrmAt(base, coords, avoid) {
       if (t === 'arrive' && li < legs.length - 1) return;
       steps.push(st);
     }));
-    return { dist: rt.distance, time: rt.duration, coords: rt.geometry.coordinates.map(c => [c[1], c[0]]), steps };
+    const cls = new Set(steps.flatMap(st => (st.intersections || []).flatMap(x => x.classes || [])));
+    return { dist: rt.distance, time: rt.duration, coords: rt.geometry.coordinates.map(c => [c[1], c[0]]), steps, toll: cls.has('toll'), ferry: cls.has('ferry') };
   });
 }
 async function osrm(coords) {
@@ -4472,7 +4473,7 @@ document.addEventListener('mapthis316:units', () => {
   try { lowbRedraw(); } catch { }
 });
 window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
-  openDialog, confirmBox, editLayer, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
+  openDialog, confirmBox, editLayer, fmtMin, fmtMi, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
 <script src="saver.js"></script>
@@ -4508,6 +4509,8 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="stores.js"></script>
 <script src="headsup.js"></script>
 <script src="nav.js"></script>
+<script src="live-wx.js"></script>
+<script src="route-menu.js"></script>
 <script src="talk.js"></script>
 <script src="help.js"></script>
 <script>window.mapthis316 && window.mapthis316.trkOnly && window.mapthis316.trkOnly();</script>

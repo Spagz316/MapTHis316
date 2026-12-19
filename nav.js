@@ -11,7 +11,7 @@
   const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
   const MUTE_KEY = 'myMapNavMute';
   const FT = 3.28084, MI = 1609.344;
-  const nv = { on: false, watch: null, route: null, cum: null, stepAt: [], said: new Set(), off: 0, rerouting: false, last: null, wake: null, used3d: false, arrived: false, seq: 0 };
+  const nv = { on: false, watch: null, route: null, cum: null, stepAt: [], said: new Set(), off: 0, rerouting: false, last: null, wake: null, used3d: false, arrived: false, seq: 0, over: false, overWas3d: false, autoZ: true, zWant: null, zSeen: 0, selfZoom: false };
   let muted = store.get(MUTE_KEY) === '1';
 
   // ---------- how far, in words a driver hears ----------
@@ -87,6 +87,8 @@
   #navBot .ne { flex:1; min-width:0; } #navBot .ne b { font-size:18px; } #navBot .ne small { display:block; color:var(--muted); font-size:13px; }
   #navBot button { border:1px solid var(--line, #dadce0); background:var(--bg); color:inherit; border-radius:18px; padding:7px 12px; font-weight:600; }
   #navBot #navEnd { background:#c62828; border-color:#c62828; color:#fff; }
+  #navBot #navOver[aria-pressed="true"] { background:#1a73e8; color:#fff; border-color:#1a73e8; }
+  @media (max-width: 430px) { #navBot { gap:6px; padding:8px; } #navBot button { padding:7px 9px; font-size:13px; } #navBot .ne b { font-size:16px; } }
   #navBot #navMute[aria-pressed="true"] { background:#5f6368; color:#fff; border-color:#5f6368; }
   body.navigating #navTop, body.navigating #navBot { display:flex; }
   body.navigating #dirbar, body.navigating .dock, body.navigating #searchForm, body.navigating #results, body.navigating #mapPill { display:none !important; }
@@ -96,12 +98,66 @@
   const top = document.createElement('div'); top.id = 'navTop'; top.setAttribute('role', 'status'); top.setAttribute('aria-live', 'polite');
   top.innerHTML = '<div class="na" aria-hidden="true"></div><div><div class="nd"></div><div class="nt"></div><div class="nthen"></div></div>';
   const bot = document.createElement('div'); bot.id = 'navBot';
-  bot.innerHTML = '<div class="ne"><b></b><small></small></div><button type="button" id="navMute"></button><button type="button" id="navVoice" aria-label="Pick the voice">Voice</button><button type="button" id="navEnd">End</button>';
+  bot.innerHTML = '<div class="ne"><b></b><small></small></div><button type="button" id="navOver" aria-label="Route menu: overview, description, weather and more">Route</button><button type="button" id="navMute"></button><button type="button" id="navVoice" aria-label="Pick the voice">Voice</button><button type="button" id="navEnd">End</button>';
   document.body.appendChild(top); document.body.appendChild(bot);
   [top, bot].forEach(el => { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
   function paintMute() { const b = bot.querySelector('#navMute'); b.textContent = muted ? 'Unmute' : 'Mute'; b.setAttribute('aria-pressed', String(muted)); b.setAttribute('aria-label', muted ? 'Turn the voice back on' : 'Mute the voice'); }
   bot.querySelector('#navMute').onclick = () => { muted = !muted; store.set(MUTE_KEY, muted ? '1' : '0'); paintMute(); if (muted) { try { speechSynthesis.cancel(); } catch { } } else speak('Voice on'); };
   bot.querySelector('#navEnd').onclick = () => stop(true);
+  bot.querySelector('#navOver').onclick = () => nv.over ? resume() : app.routeMenu ? app.routeMenu.toggle() : overview();
+
+  // ---------- zoom: in close by itself when you start, wider as you speed up (MJ, Dec 19) ----------
+  const posNow = () => (nv.last && nv.last.p) || (app.dir && app.dir.from) || null;
+  function zoomFor(speedMs) {
+    if (slow()) return 17;
+    if (speedMs == null) return 16;
+    return speedMs > 24 ? 15 : speedMs > 11 ? 16 : 17;     // over about 54 mph: 15; over about 25 mph: 16; slower: 17
+  }
+  function zoomTo(ll, z) {
+    if (!ll) return;
+    nv.selfZoom = true;
+    try { map.setView(ll, z, { animate: true }); } finally { setTimeout(() => { nv.selfZoom = false; }, 700); }
+  }
+  // a pinch or zoom button by you stops the automatic zoom until Resume or the next Start
+  let userAt = 0;   // only a zoom right after your own touch, wheel or zoom button counts as yours
+  ['pointerdown', 'wheel', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.leaflet-container, .leaflet-control-zoom, #zoomBtns, .zoom-btns')) userAt = Date.now(); }, { capture: true, passive: true }));
+  map.on('zoomstart', () => { if (nv.on && !nv.selfZoom && !nv.over && Date.now() - userAt < 1500) nv.autoZ = false; });
+  function autoZoom(ll, speedMs) {
+    if (!nv.autoZ || nv.over) return;
+    const want = zoomFor(speedMs);
+    if (want === map.getZoom()) { nv.zWant = null; return; }
+    if (want !== nv.zWant) { nv.zWant = want; nv.zSeen = 0; }
+    if (++nv.zSeen >= 3) { nv.zWant = null; zoomTo(ll, want); }   // wait for three fixes in a row so it doesn't bounce
+  }
+
+  // ---------- Route Overview: the rest of the trip at a glance, then Resume to drive on ----------
+  function overview() {
+    if (!nv.on || !nv.c) return;
+    nv.over = true; nv.overWas3d = !!(app.view && app.view.mode && app.view.mode() === '3d');
+    if (nv.overWas3d) { try { app.view.setMode('2d'); } catch { } }
+    const rest = nv.c.slice(Math.max(0, nv.seg));
+    const pts = rest.length > 1 ? rest : nv.c;
+    const tb = top.getBoundingClientRect(), bb = bot.getBoundingClientRect();
+    nv.selfZoom = true;
+    try { map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [24, Math.round(tb.bottom) + 16], paddingBottomRight: [24, Math.round(innerHeight - bb.top) + 16], maxZoom: 16 }); }
+    finally { setTimeout(() => { nv.selfZoom = false; }, 700); }
+    paintOver();
+  }
+  function resume() {
+    nv.over = false; nv.autoZ = true;
+    if (nv.overWas3d) { try { app.view.setMode('3d', true); } catch { } }
+    nv.overWas3d = false;
+    if (app.followMe && !app.followMe.following) { const b = document.getElementById('locate'); if (b) { b.click(); if (app.followMe.on && !app.followMe.following) b.click(); } }
+    zoomTo(posNow(), zoomFor(nv.last && nv.last.speed));
+    paintOver();
+  }
+  function paintOver() {
+    const b = bot.querySelector('#navOver');
+    b.textContent = nv.over ? 'Resume' : 'Route';
+    b.setAttribute('aria-pressed', String(nv.over));
+    b.setAttribute('aria-label', nv.over ? 'Resume: back to following you' : 'Route menu: overview, description, weather and more');
+    b.title = nv.over ? 'Back to following you' : 'Route menu';
+  }
   // pick which of the phone's own voices calls the turns
   bot.querySelector('#navVoice').onclick = async () => {
     const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).slice().sort((a, b) => (b.lang.startsWith('en') - a.lang.startsWith('en')) || a.name.localeCompare(b.name));
@@ -145,20 +201,21 @@
   }
   function start() {
     if (!load()) { toast('Pick a route first'); return; }
-    nv.on = true; nv.arrived = false; nv.seq++;
-    document.body.classList.add('navigating');
+    nv.on = true; nv.arrived = false; nv.seq++; nv.over = false; nv.overWas3d = false; nv.autoZ = true; nv.zWant = null;
+    document.body.classList.add('navigating'); paintOver();
     if (!slow() && app.view && app.view.mode && app.view.mode() !== '3d') { try { app.view.setMode('3d', true); nv.used3d = true; } catch { } }
     if (app.followMe && !app.followMe.following) { const b = document.getElementById('locate'); if (b) { b.click(); if (app.followMe.on && !app.followMe.following) b.click(); } }
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { }
     try { nv.watch = navigator.geolocation.watchPosition(onPos, () => { }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }); } catch { }
     render(0, null);
+    setTimeout(() => { if (nv.on && !nv.over) zoomTo(posNow() || (nv.c && nv.c[0]), zoomFor(null)); }, 350);   // zoom in on where you are once the drive view has settled
     const first = nv.route.steps[0];
     speak(first ? `Starting route to ${app.dir.name}. ${text(first)}` : `Starting route to ${app.dir.name}`);
   }
   function stop(say) {
     if (!nv.on) return;
-    nv.on = false; nv.seq++;
-    document.body.classList.remove('navigating');
+    nv.on = false; nv.seq++; nv.over = false; nv.overWas3d = false;
+    document.body.classList.remove('navigating'); paintOver();
     if (nv.watch != null) { try { navigator.geolocation.clearWatch(nv.watch); } catch { } } nv.watch = null;
     if (nv.used3d && app.view) { try { app.view.setMode('2d'); } catch { } } nv.used3d = false;
     try { nv.wake && nv.wake.release(); } catch { } nv.wake = null;
@@ -202,7 +259,8 @@
     const { k, st, toNext, left } = render(hit.d, speedMs);
     if (left < (slow() ? 20 : 40)) { arrive(); return; }
     callouts(k, st, toNext, speedMs);
-    nv.last = { p, at };
+    nv.last = { p, at, speed: speedMs };
+    autoZoom(p, speedMs);
   }
   function arrive() {
     if (nv.arrived) return; nv.arrived = true;
@@ -231,5 +289,5 @@
   // closing directions ends navigation
   new MutationObserver(() => { if (bar.hidden && nv.on) stop(false); }).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
 
-  app.nav = { start, stop, onPos, get on() { return nv.on; }, get muted() { return muted; }, speak, fmtDist, state: nv };
+  app.nav = { start, stop, onPos, overview, resume, get on() { return nv.on; }, get muted() { return muted; }, speak, fmtDist, state: nv };
 })();
