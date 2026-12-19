@@ -70,7 +70,7 @@
   }
   map.on('moveend', soon);
   map.on('locationfound', soon);
-  setInterval(soon, 15000);
+  setInterval(() => { if (!document.hidden) soon(); }, 15000);
   const css = document.createElement('style');
   css.textContent = `#liveLL .ll-elev { grid-column:1 / -1; font:700 12px/1.3 system-ui, sans-serif; color:#6d4c41; } #liveLL .ll-elev[hidden] { display:none; }
   body.dark #liveLL .ll-elev { color:#d7ccc8; }`;

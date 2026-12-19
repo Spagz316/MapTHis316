@@ -178,7 +178,10 @@
     if (!on && !trk && map.hasLayer(t.layer)) map.removeLayer(t.layer);
   }
   let lastMap = null;
-  setInterval(() => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; render(); } }, 1000);
+  // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off
+  const mapCheck = () => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; render(); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mapCheck, 0));
+  setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
   U.on(() => render());
   // a trip left running keeps counting after a reload only if the phone already allows location; otherwise tap Resume
   if (db.active) { db.active.last = null; (async () => { try { if (navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (db.active) { watchOn(); render(); } }); } catch { } render(); })(); }

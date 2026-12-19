@@ -82,14 +82,28 @@
   #navTop .na { width:44px; height:44px; flex:none; display:grid; place-items:center; }
   #navTop .nd { font-size:24px; font-weight:700; line-height:1.1; } #navTop .nt { font-size:16px; line-height:1.25; }
   #navTop .nthen { font-size:13px; opacity:.85; margin-top:2px; }
-  #navBot { position:absolute; z-index:1003; left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); display:none; align-items:center; gap:8px;
-    background:var(--bg); border-radius:14px; padding:8px 10px; box-shadow:var(--shadow); }
-  #navBot .ne { flex:1; min-width:0; } #navBot .ne b { font-size:18px; } #navBot .ne small { display:block; color:var(--muted); font-size:13px; }
-  #navBot button { border:1px solid var(--line, #dadce0); background:var(--bg); color:inherit; border-radius:18px; padding:7px 12px; font-weight:600; }
-  #navBot #navEnd { background:#c62828; border-color:#c62828; color:#fff; }
-  #navBot #navOver[aria-pressed="true"] { background:#1a73e8; color:#fff; border-color:#1a73e8; }
-  @media (max-width: 430px) { #navBot { gap:6px; padding:8px; } #navBot button { padding:7px 9px; font-size:13px; } #navBot .ne b { font-size:16px; } }
-  #navBot #navMute[aria-pressed="true"] { background:#5f6368; color:#fff; border-color:#5f6368; }
+  /* Driving panel, Look B (MJ, Dec 19): navy like the menus, blue trim, one clean row, red End Navigation bar */
+  #navBot { position:absolute; z-index:1003; left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); display:none; flex-direction:column; gap:8px;
+    background:#0c1f3a !important; --bg:#0c1f3a; color:#fff; border-radius:18px 18px 12px 12px; padding:6px 12px 10px; box-shadow:0 4px 18px rgba(0,0,0,.35); touch-action:none; }
+  body #navBot, body.dark #navBot { --bg:#0c1f3a; background-color:#0c1f3a !important; }
+  #navBot .nb-grip { display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer; }
+  #navBot .nb-grip i { display:block; width:38px; height:4px; border-radius:2px; background:#8ab4f8; opacity:.85; }
+  #navBot .nb-grip span { font-size:11px; font-weight:700; color:#8ab4f8; letter-spacing:.02em; }
+  #navBot .nb-grip span:empty { display:none; }
+  #navBot .nb-row { display:flex; align-items:center; gap:10px; }
+  #navBot .ne { flex:1; min-width:0; display:flex; align-items:center; gap:14px; cursor:pointer; }
+  #navBot .nb-flag { width:14px; height:14px; vertical-align:-2px; margin-right:4px; }
+  #navBot .nb-arr small { display:block; font-size:12px; font-weight:700; color:#c8d6ea; text-transform:none; }
+  #navBot .nb-arr b { display:block; font-size:26px; font-weight:800; line-height:1.05; color:#fff; white-space:nowrap; }
+  #navBot .nb-left b { display:block; font-size:17px; font-weight:800; color:#fff; white-space:nowrap; }
+  #navBot .nb-left span { display:block; font-size:14px; font-weight:700; color:#8ab4f8; white-space:nowrap; }
+  #navBot .nb-ic { flex:none; width:46px; height:46px; border-radius:50%; border:0; padding:0; display:grid; place-items:center; background:#1a73e8; color:#fff; }
+  #navBot .nb-ic svg { width:24px; height:24px; }
+  #navBot #navMute[aria-pressed="true"] { background:#5f6368; }
+  #navBot #navEnd { width:100%; border:0; border-radius:10px; padding:11px; background:#d32f2f; color:#fff; font-size:16px; font-weight:800; letter-spacing:.01em; }
+  body.hivis #navBot { outline-width:3px; } body.hivis #navBot .nb-arr b { font-size:28px; } body.hivis #navBot .nb-left span { color:#aecbfa; }
+  #navBot #navOver { display:none !important; }
+  @media (max-width: 380px) { #navBot .nb-arr b { font-size:22px; } #navBot .ne { gap:10px; } #navBot .nb-ic { width:42px; height:42px; } }
   body.navigating #navTop, body.navigating #navBot { display:flex; }
   body.navigating #dirbar, body.navigating .dock, body.navigating #searchForm, body.navigating #results, body.navigating #mapPill { display:none !important; }
   #dirbar .ds-go { border:0; background:#0b6e3d; color:#fff; border-radius:16px; padding:5px 14px; font-weight:700; }
@@ -98,13 +112,29 @@
   const top = document.createElement('div'); top.id = 'navTop'; top.setAttribute('role', 'status'); top.setAttribute('aria-live', 'polite');
   top.innerHTML = '<div class="na" aria-hidden="true"></div><div><div class="nd"></div><div class="nt"></div><div class="nthen"></div></div>';
   const bot = document.createElement('div'); bot.id = 'navBot';
-  bot.innerHTML = '<div class="ne"><b></b><small></small></div><button type="button" id="navOver" aria-label="Route menu: overview, description, weather and more">Route</button><button type="button" id="navMute"></button><button type="button" id="navVoice" aria-label="Pick the voice">Voice</button><button type="button" id="navEnd">End</button>';
+  const IC_VOL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  const IC_MUTED = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+  const IC_MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>';
+  bot.innerHTML = '<div class="nb-grip" aria-hidden="true"><i></i><span></span></div>'
+    + '<div class="nb-row"><div class="ne"><div class="nb-arr"><small><svg class="nb-flag" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13" stroke="#c8d6ea" stroke-width="1.6" stroke-linecap="round"/><rect x="3.8" y="2" width="10" height="7" rx=".6" fill="#fff"/><path fill="#0c1f3a" d="M3.8 2h2.5v1.75H3.8zM8.8 2h2.5v1.75H8.8zM6.3 3.75h2.5V5.5H6.3zM11.3 3.75h2.5V5.5h-2.5zM3.8 5.5h2.5v1.75H3.8zM8.8 5.5h2.5v1.75H8.8zM6.3 7.25h2.5V9H6.3zM11.3 7.25h2.5V9h-2.5z"/></svg>Arrive</small><b></b></div><div class="nb-left"><b></b><span></span></div></div>'
+    + '<button type="button" id="navMute" class="nb-ic"></button><button type="button" id="navVoice" class="nb-ic" aria-label="Pick the voice" title="Voice">' + IC_MIC + '</button></div>'
+    + '<button type="button" id="navEnd">End Navigation</button>'
+    + '<button type="button" id="navOver" hidden aria-label="Route menu">Route</button>';
   document.body.appendChild(top); document.body.appendChild(bot);
   [top, bot].forEach(el => { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
-  function paintMute() { const b = bot.querySelector('#navMute'); b.textContent = muted ? 'Unmute' : 'Mute'; b.setAttribute('aria-pressed', String(muted)); b.setAttribute('aria-label', muted ? 'Turn the voice back on' : 'Mute the voice'); }
+  function paintMute() { const b = bot.querySelector('#navMute'); b.innerHTML = muted ? IC_MUTED : IC_VOL; b.title = muted ? 'Unmute' : 'Mute'; b.setAttribute('aria-pressed', String(muted)); b.setAttribute('aria-label', muted ? 'Turn the voice back on' : 'Mute the voice'); }
   bot.querySelector('#navMute').onclick = () => { muted = !muted; store.set(MUTE_KEY, muted ? '1' : '0'); paintMute(); if (muted) { try { speechSynthesis.cancel(); } catch { } } else speak('Voice on'); };
   bot.querySelector('#navEnd').onclick = () => stop(true);
   bot.querySelector('#navOver').onclick = () => nv.over ? resume() : app.routeMenu ? app.routeMenu.toggle() : overview();
+  // MJ (Dec 19): the arrival panel is the one place for the route. Tap it or swipe it up and it opens into the route
+  // sheet with the full turn list; during Route Overview a tap goes back to following you. The Route button is gone.
+  const ne = bot.querySelector('.ne');
+  ne.setAttribute('role', 'button'); ne.tabIndex = 0;
+  const openRoute = () => { if (nv.over) { resume(); return; } const rm = app.routeMenu; if (!rm) { overview(); return; } if (rm.open) rm.hide(); else if (rm.openTurns) rm.openTurns(); else rm.toggle(); };
+  let ny = null;
+  bot.addEventListener('pointerdown', e => { if (!e.target.closest('button')) ny = e.clientY; });
+  addEventListener('pointerup', e => { if (ny == null) return; const dy = e.clientY - ny; ny = null; if (dy < -25 || (Math.abs(dy) < 8 && e.target.closest('.ne, .nb-grip'))) openRoute(); });
+  ne.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRoute(); } });
 
   // ---------- zoom: in close by itself when you start, wider as you speed up (MJ, Dec 19) ----------
   const posNow = () => (nv.last && nv.last.p) || (app.dir && app.dir.from) || null;
@@ -152,6 +182,8 @@
     paintOver();
   }
   function paintOver() {
+    const g = bot.querySelector('.nb-grip span'); if (g) g.textContent = nv.over ? 'Tap to Resume' : '';
+    bot.querySelector('.ne').setAttribute('aria-label', nv.over ? 'Resume: back to following you' : 'Open the route and the full turn list');
     const b = bot.querySelector('#navOver');
     b.textContent = nv.over ? 'Resume' : 'Route';
     b.setAttribute('aria-pressed', String(nv.over));
@@ -255,8 +287,10 @@
     top.querySelector('.nt').textContent = text(st);
     const nx = steps[k + 1]; top.querySelector('.nthen').textContent = nx ? 'Then ' + text(nx).replace(/^./, c => c.toLowerCase()) : '';
     const secLeft = r.time * (left / (total || 1));
-    bot.querySelector('.ne b').textContent = `Arrive ${clock(Date.now() + secLeft * 1000)}`;
-    bot.querySelector('.ne small').textContent = `${fmtMin(secLeft)} \u00b7 ${fmtDist(left)}`;
+    const tc = t => t.replace(/\b(min|h|mi|ft|km)\b/g, u => u === 'h' ? 'Hr' : u[0].toUpperCase() + u.slice(1));
+    bot.querySelector('.nb-arr b').textContent = clock(Date.now() + secLeft * 1000);
+    bot.querySelector('.nb-left b').textContent = tc(fmtMin(secLeft));
+    bot.querySelector('.nb-left span').textContent = tc(fmtDist(left));
     return { k, st, toNext, left };
   }
   function callouts(k, st, toNext, speedMs) {

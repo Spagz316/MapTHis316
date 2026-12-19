@@ -147,6 +147,7 @@
 
   updBtn(); applyAll();
   // saved maps reload their places when you switch maps; keep hidden groups hidden
-  setInterval(() => { if (app.drawn) applyAll(); }, 1500);
+  document.addEventListener('mapthis316:map', () => setTimeout(() => { if (app.drawn) applyAll(); }, 0));
+  setInterval(() => { if (app.drawn && !document.hidden) applyAll(); }, 10000);
   app.pinGroups = { field, wire, read, chip, apply, applyAll, add, cfg, groupsBox, NONE, nameOf, iconOf, setIconOf };
 })();

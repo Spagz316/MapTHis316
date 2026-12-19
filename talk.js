@@ -762,7 +762,7 @@
     else { clearTimeout(hideT); if (hiddenLong) { hiddenLong = false; if (on && isTrk() && call) connect(); } }
   });
   let lastTrk = null;
-  setInterval(() => {
+  const trkCheck = () => {
     const t = isTrk();
     if (t !== lastTrk) {
       lastTrk = t;
@@ -770,7 +770,12 @@
       else if (on && call) { connect(); hook('on'); }
       btSync(); render();
     }
-  }, 800);
+  };
+  // a map switch announces itself (mapthis316:map); the slow check is a safety net (was every 0.8 s)
+  document.addEventListener('mapthis316:map', () => setTimeout(trkCheck, 0));
+  document.addEventListener('mapthis316:mode', () => setTimeout(trkCheck, 0));
+  setInterval(() => { if (!document.hidden) trkCheck(); }, 10000);
+  setTimeout(trkCheck, 800);
 
   const css = document.createElement('style');
   css.textContent = `

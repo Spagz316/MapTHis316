@@ -283,7 +283,8 @@
     } else if (m === 'trk' && n !== lastPois && ex.route) analyse();
     lastPois = n;
   }
-  setInterval(tick, 1000);
+  document.addEventListener('mapthis316:map', () => setTimeout(tick, 0));
+  setInterval(() => { if (!document.hidden) tick(); }, 4000);   // map switches announce themselves; this also notices the trucking places arriving
   U.on(() => { renderRing(false); updButtons(); if (curMapNow() === 'trk' && ex.route) analyse(); });
 
   const css = document.createElement('style');

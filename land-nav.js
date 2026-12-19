@@ -38,7 +38,10 @@
     if (say) toast(on ? 'Hiking trails on. Marked routes show in colour; zoom in for more.' : 'Hiking trails off', 2800);
   }
   let lastMap = null;
-  setInterval(() => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } }, 1000);
+  // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off
+  const mapCheck = () => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; apply(); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mapCheck, 0));
+  setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
   apply();
   app.landNav = { setOn, layer, get on() { return st.on; } };
 })();

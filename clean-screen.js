@@ -163,7 +163,7 @@
   function stopGps() { if (st.watch != null) { try { navigator.geolocation.clearWatch(st.watch); } catch { } st.watch = null; } st.fastSince = 0; }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') stopGps(); else startGps(); });
   // 3D drive view and the parked timer don't need a new GPS fix to be noticed
-  setInterval(() => { refreshBusy(); decide(Date.now()); }, 1000);
+  setInterval(() => { if (document.hidden) return; refreshBusy(); decide(Date.now()); }, 1000);
   if (dock) new MutationObserver(refreshBusy).observe(dock, { subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'class', 'aria-expanded'] });
   ['drawbar', 'menu', 'palette', 'trackbar'].forEach(id => { const e = $(id); if (e) new MutationObserver(refreshBusy).observe(e, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); });
   refreshBusy();

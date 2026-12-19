@@ -379,7 +379,7 @@
     speedo.classList.toggle('over', over); spWrap.classList.toggle('over', over); speedo.classList.toggle('nogps', sp.watch == null);
     speedo.setAttribute('aria-label', mph == null ? 'Speedometer: no GPS speed yet. Tap to use GPS.' : `Speed ${shown} ${U.su}${sp.limit != null ? `, limit ${U.limit(sp.limit)}` : ', limit not listed'}${over ? ', over the limit' : ''}`);
   }
-  setInterval(renderSpeed, 5000);
+  setInterval(() => { if (!document.hidden) renderSpeed(); }, 5000);
   U.on(() => { renderSpeed(); if (gr.on && gr.route) { drawHills(); renderList(); } });
 
   // ---------- switches in the layers menu ----------

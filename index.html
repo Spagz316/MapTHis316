@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MapTHis316</title>
@@ -4104,7 +4105,7 @@ $('hosLim').onclick = async () => {
   } else return;
   hos.warned = {}; hosSave(); hosUi(); arriveUpd(); toast('Limits saved', 2000);
 };
-setInterval(() => { hosUi(); if (!$('dirbar').hidden) arriveUpd(); }, 1000 * 15);
+setInterval(() => { if (document.hidden) return; hosUi(); if (!$('dirbar').hidden) arriveUpd(); }, 1000 * 15);
 hosUi();
 
 // ---------- trucking-only tools: Driving hours and Truck parking show on the New England Trucking Map only ----------
@@ -4374,6 +4375,8 @@ function switchMap(id) {
   if (id === 'at') enterAT(true); else if (id === 'trk') enterTrk(true); else if (id === 'sup') { if (drawn.getLayers().length) fitAll(); enterSup(); } else fitAll();
   trkOnly();
   toast(`Now on ${MAP_NAMES[id]}`);
+  // tell the add-ons straight away, so none of them has to keep checking which map is on (battery)
+  document.dispatchEvent(new CustomEvent('mapthis316:map', { detail: id }));
 }
 async function mapsBox() {
   closePopups();

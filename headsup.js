@@ -417,7 +417,8 @@
     watchIfAllowed();
   }
   document.addEventListener('mapthis316:mode', () => setTimeout(follow, 0));
-  setInterval(follow, 1000);
+  document.addEventListener('mapthis316:map', () => setTimeout(follow, 0));
+  setInterval(() => { if (!document.hidden) follow(); }, 15000);   // map and Car / Truck switches announce themselves; safety net only
 
   // ---------- styles ----------
   const css = document.createElement('style');

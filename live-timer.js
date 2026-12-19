@@ -44,7 +44,7 @@
   // on load, keep the start time of a feed that was left on, so the time it was on before still counts
   feeds.forEach(f => { const s = f.get(); was[f.name] = false; if (s && s.on && !+store.get(f.at)) store.set(f.at, String(Date.now())); });
   setTimer(timerOn, false);
-  setInterval(check, 15000);
+  setInterval(() => { if (!document.hidden) check(); }, 15000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   app.liveTimer = { setTimer, check, LIMIT, get on() { return timerOn; } };
 })();

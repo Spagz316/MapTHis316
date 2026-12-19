@@ -35,7 +35,7 @@
   }
   addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300));
   if (window.visualViewport) visualViewport.addEventListener('resize', fit);
-  setInterval(fit, 1500);
+  setInterval(() => { if (!document.hidden) fit(); }, 5000);   // resizes call fit straight away; this is a safety net
 
   // ---------- 2. menus never run past the bottom ----------
   const css = document.createElement('style');
@@ -192,7 +192,8 @@
       if (lm.style.maxWidth !== want) lm.style.maxWidth = want;
     }
   }
-  setInterval(clearDock, 400);
+  setInterval(() => { if (!document.hidden) clearDock(); }, 2500);   // taps, transitions and panels opening call it straight away
+  { const mo = new MutationObserver(() => setTimeout(clearDock, 0)); const watch = () => { PANELS.forEach(id => { const e = document.getElementById(id); if (e && !e._mfWatch) { e._mfWatch = 1; mo.observe(e, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); } }); const dk = document.querySelector('.dock'); if (dk && !dk._mfWatch) { dk._mfWatch = 1; mo.observe(dk, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); } }; watch(); setTimeout(watch, 3000); new MutationObserver(watch).observe(document.body, { childList: true }); }
   ['click', 'transitionend'].forEach(ev => document.addEventListener(ev, () => setTimeout(clearDock, 30), true));
 
   // ---------- 3. the More menu in foldable sections ----------

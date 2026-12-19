@@ -167,7 +167,8 @@
     } finally { if (app.toast) app.toast = toast0; }
     ls.set(ONLY_KEY, JSON.stringify(kept));
   }
-  let lastMap = null; setInterval(() => { const m = (window.mapthis316 && window.mapthis316.curMap) || 'main'; if (m !== lastMap) { lastMap = m; carry(m); paint(); } }, 800);
+  let lastMap = null; const mgCheck = () => { const m = (window.mapthis316 && window.mapthis316.curMap) || 'main'; if (m !== lastMap) { lastMap = m; carry(m); paint(); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mgCheck, 0)); setInterval(() => { if (!document.hidden) mgCheck(); }, 15000);   // map switches announce themselves; this is a safety net
   if (document.readyState !== 'complete') addEventListener('load', () => setTimeout(sweep, 0));
 
   const css = document.createElement('style');

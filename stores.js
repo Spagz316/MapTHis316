@@ -64,7 +64,10 @@
     b.on = on; store.set(b.key, on ? '1' : '0'); apply(b).then(() => { if (say) toast(on ? `${b.name} on${b.count ? ': ' + b.count.toLocaleString() + ' stores in New England' : ''}` : `${b.name} off`, 2600); });
   }
   let lastMap = null;
-  setInterval(() => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; BRANDS.forEach(apply); } }, 1000);
+  // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off
+  const mapCheck = () => { const m = app.curMap || 'main'; if (m !== lastMap) { lastMap = m; BRANDS.forEach(apply); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mapCheck, 0));
+  setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
   const css = document.createElement('style'); css.textContent = `.store-ic { background:none; border:0; } .store-ic svg { filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35)); }`; document.head.appendChild(css);
   BRANDS.forEach(apply);
   app.stores = { BRANDS, setOn, load, get index() { return index; } };

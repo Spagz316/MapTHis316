@@ -232,12 +232,15 @@
       trk() && { id: 'rr', label: 'Road Restrictions', icon: IC.rr, count: n, sub: n == null ? 'Tap to check this route for your truck.' : n ? '' : 'Nothing found for your truck.', warn: !!n },
       { id: 'desc', label: 'Route Description', icon: IC.desc, sub: '' },
       { id: 'wx', label: 'Route Weather', icon: IC.wx, sub: temps.length ? `${Math.max(...temps)}\u00b0 / ${Math.min(...temps)}\u00b0 along the way` : live && U ? `${U.temp(live.f)} where you are` : 'Tap for the weather along the way.' },
+      // MJ (Dec 19): the full turn list lives here too, so the driving bar's arrival panel opens straight into it
+      { id: 'turns', label: 'Turn-by-Turn', icon: IC.desc, count: (() => { const ol = document.getElementById('steps'); return ol && ol.children.length || null; })(), sub: '' },
     ].filter(Boolean);
     return list.sort((a, b) => a.label.localeCompare(b.label));
   }
   function bodyOf(id) {
     const r = route();
     if (id === 'desc') return `<p class="rs-p">${esc(describe(r))}</p>`;
+    if (id === 'turns') { const ol = document.getElementById('steps'); return ol && ol.children.length ? `<ol class="rs-turns">${ol.innerHTML}</ol>` : '<p class="rs-p rs-m">No turns to list for this route.</p>'; }
     if (id === 'wx') { const l = $('wxList'); return l && l.children.length ? `<ol class="rm-wx">${l.innerHTML}</ol>` : `<p class="rs-p rs-m">Getting the weather along the way\u2026</p>`; }
     if (id === 'rr') {
       const l = $('rchkList'), m = $('rchkMsg');
@@ -420,7 +423,7 @@
   #routeMenu .rs-graph { width:100%; height:auto; display:block; color:var(--ink, #202124); }
   #routeMenu .rs-kv > div { display:flex; justify-content:space-between; gap:10px; padding:8px 2px; border-top:1px solid var(--line, #eee); font-size:14px; } #routeMenu .rs-kv b { text-align:right; }
   #routeMenu .rs-kv .rs-bad b { color:#b3261e; }
-  #routeMenu .rs-p { margin:4px 0; line-height:1.35; } #routeMenu .rs-m { color:var(--muted, #5f6368); } #routeMenu .rs-note { color:var(--muted, #5f6368); font-size:12px; margin:8px 0 2px; }
+  #routeMenu .rs-p { margin:4px 0; line-height:1.35; } #routeMenu .rs-m { color:var(--muted, #5f6368); } #routeMenu .rs-note { color:var(--muted, #5f6368); font-size:12px; margin:8px 0 2px; } #routeMenu .rs-turns { margin:4px 0; padding-left:22px; max-height:42vh; overflow:auto; line-height:1.35; } #routeMenu .rs-turns li { margin:3px 0; }
   #routeMenu .rs-d { border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:14px; margin:0 0 8px; padding:0 12px; }
   #routeMenu .rs-d summary { display:flex; justify-content:space-between; gap:8px; min-height:44px; align-items:center; font-weight:600; cursor:pointer; list-style:none; }
   #routeMenu .rs-d summary::-webkit-details-marker { display:none; } #routeMenu .rs-d summary b { font-weight:500; color:var(--muted, #5f6368); font-size:14px; }
@@ -434,5 +437,9 @@
   @media (max-width: 430px) { #dirbar .dh .ds-save, #dirbar .dh .ds-go { padding:4px 9px; } #dirbar .dh { gap:6px; } }
   body.dark #routeMenu { background:var(--bg, #202124); color:#e8eaed; } body.dark #routeMenu .rs-round { border-color:#e8eaed; background:#202124; }`;
   document.head.appendChild(css);
-  app.routeMenu = { show, hide, toggle: toggleMenu, describe, gpx, profile, waysOf, setTab: t => { tab = t; paint(); }, get open() { return !sheet.hidden; } };
+  function openTurns() {
+    open.clear(); open.add('turns'); tab = 'info'; show();
+    const row = sheet.querySelector('.rs-row[data-i="turns"]'); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+  }
+  app.routeMenu = { show, hide, toggle: toggleMenu, openTurns, describe, gpx, profile, waysOf, setTab: t => { tab = t; paint(); }, get open() { return !sheet.hidden; } };
 })();

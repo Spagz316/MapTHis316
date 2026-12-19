@@ -421,7 +421,10 @@
   document.head.appendChild(css);
 
   let lastMap = null;
-  setInterval(() => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; render(); pill(); watchIfAllowed(); } }, 1000);
+  // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off
+  const mapCheck = () => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; render(); pill(); watchIfAllowed(); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mapCheck, 0));
+  setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
   render(); pill(); watchIfAllowed();
   app.places = { db, get visits() { return visits; }, onFix, active, addPlace, editPlace, delPlace, listBox, visitsBox, hereBox, csv, exportCsv, render, pill, setOn,
     get on() { return st.on; }, st, rings: () => app.bgSources.find(s => s.id === 'places').rings() };

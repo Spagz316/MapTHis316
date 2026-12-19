@@ -89,15 +89,15 @@
       const p = rows[+m[1]].p; app.map.setView([p.lat, p.lng], 15);
     });
   }
-  // MJ (Dec 19): on the trucking map, a ghost of MJ's own truck photo behind Trip Planning, faded far back under the
+  // MJ (Dec 19): on the trucking map, a ghost of MJ's own truck photo behind Trip Planning, whole truck shown (MJ: "I want to see the whole truck"), faded far back under the
   // navy panel so every label stays easy to read. The same small picture as the trucking banner (12 KB, already cached).
   const ghost = document.createElement('style');
   ghost.textContent = `
   body.onmap-trk .layers .lgrp[data-g="trip"] .lg-b { position:relative; isolation:isolate; border-radius:10px; overflow:hidden; }
   body.onmap-trk .layers .lgrp[data-g="trip"] .lg-b::before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
-    background:url("img/truck-trk.webp") center 35%/cover no-repeat; opacity:.13; filter:grayscale(.35); }
-  body.dark.onmap-trk .layers .lgrp[data-g="trip"] .lg-b::before { opacity:.16; filter:grayscale(.35) brightness(.8); }
-  body.hivis.onmap-trk .layers .lgrp[data-g="trip"] .lg-b::before { opacity:.07; }`;
+    background:url("img/truck-trk.webp") center/contain no-repeat; opacity:.2; }
+  body.dark.onmap-trk .layers .lgrp[data-g="trip"] .lg-b::before { opacity:.24; filter:brightness(.9); }
+  body.hivis.onmap-trk .layers .lgrp[data-g="trip"] .lg-b::before { opacity:.11; }`;
   document.head.appendChild(ghost);
   // keep each entry's label, on/off state and visibility the same as the button it stands for
   const twins = [[fuel, 'ttFuel'], [stops, 'ttStops'], [exit, 'ttExit']];
@@ -118,7 +118,9 @@
     });
   }
   sync();
-  setInterval(sync, 1000);
+  // follows the map switch and the menu opening; a slow safety net otherwise (was every second)
+  document.addEventListener('mapthis316:map', () => setTimeout(sync, 0));
+  setInterval(() => { if (!document.hidden && !menu.hidden) sync(); }, 1000);   // only while the Layers menu is open
   const lb = menu.closest('.layers') && menu.closest('.layers').firstElementChild;
   if (lb) lb.addEventListener('click', () => setTimeout(sync, 0));
   app.tripPlanning = { sync };

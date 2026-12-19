@@ -230,7 +230,10 @@
     logBtn.setAttribute('aria-pressed', log.running);
   }
   let lastMap = null;
-  setInterval(() => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; updBtn(); watchIfAllowed(); } }, 1000);
+  // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off
+  const mapCheck = () => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; updBtn(); watchIfAllowed(); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(mapCheck, 0));
+  setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
 
   const css = document.createElement('style');
   css.textContent = `
