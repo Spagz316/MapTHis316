@@ -22,10 +22,10 @@ jobs:
           TAG=$(curl -sSfL -A 'MapTHis316-build' https://api.github.com/repos/evansiroky/timezone-boundary-builder/releases/latest | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).tag_name))')
           echo "TAG=$TAG" >> $GITHUB_ENV; echo "release $TAG"
           curl -sSfL -A 'MapTHis316-build' -o tz.zip "https://github.com/evansiroky/timezone-boundary-builder/releases/download/$TAG/timezones.geojson.zip"
-          unzip -o -q tz.zip; ls -la
+          mkdir -p src && unzip -o -q tz.zip -d src; find src -type f -exec ls -la {} +
       - name: Keep North American zones and simplify
         run: |
-          F=$(ls *.json | head -1); echo "input $F"
+          F=$(find src -type f \( -name '*.json' -o -name '*.geojson' \) -printf '%s %p\n' | sort -n | tail -1 | cut -d' ' -f2-); echo "input $F"
           npx -y -p mapshaper@0.6 mapshaper-xl 8gb -i "$F" \
             -filter "(tzid.indexOf('America/')==0 && ['America/Nuuk','America/Danmarkshavn','America/Scoresbysund','America/Thule'].indexOf(tzid)<0) || tzid=='Pacific/Honolulu'" \
             -clip bbox=-180,14,-50,72 \
@@ -34,7 +34,9 @@ jobs:
             -o precision=0.001 na.json
           ls -la na.json
       - name: Build tz/us-zones.json
-        run: node tools/build-tz.mjs na.json tz/us-zones.json "$TAG"
+        run: |
+          node tools/build-tz.mjs na.json tz/us-zones.json "$TAG" | tee tz/build.log
+          ls -la tz
       - name: Save it on this branch
         run: |
           git config user.name "github-actions[bot]"
