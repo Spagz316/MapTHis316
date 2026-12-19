@@ -1,0 +1,167 @@
+// MapTHis316 Walkie-Talkie relay: a Cloudflare Worker with one Durable Object per channel.
+// It passes voice between phones on the same channel, like a CB: one person talks at a time (the "floor"), everyone
+// else on the channel hears them. No accounts, no sign-up: people pick a call sign on the phone. Nothing is stored and
+// nothing is logged: voice is passed straight through and forgotten.
+//
+// Setup: see relay/README.md, "Walkie-Talkie relay". In short: npx wrangler deploy -c talk-wrangler.toml, then paste
+// the workers.dev address into the map (Walkie-Talkie > Settings > Relay Address).
+//
+// What it understands (JSON text messages; binary messages are voice):
+//   phone -> relay   {t:'hello', call, tag}        who I am (call sign, 4-character device tag)
+//                    {t:'key'}                      I want to talk
+//                    {t:'unkey'}                    I'm done talking
+//                    {t:'invite', to, n}            ask the phone with device tag `to` for a Private Call
+//                    {t:'accept'|'decline', to, n}  answer an invite
+//                    {t:'bye'}                      end a Private Call (sent on the call's own channel)
+//                    binary                          voice (8 kHz u-law), passed on only from the one holding the floor
+//   relay -> phone   {t:'here', list:[{call,tag}]}  who's on the channel
+//                    {t:'floor', tag, call}         who's talking now (tag null: nobody)
+//                    {t:'busy', tag, call}          someone else is talking; {t:'busy', slow:true}: wait a moment
+//                    {t:'invite'|'accept'|'decline'|'bye', from, call, n}
+//                    {t:'full'}                     the channel is full
+
+const ALLOW_ORIGINS = ['https://spagz316.github.io', 'https://localhost'];   // MJ's website and the Android app
+const MAX_PEOPLE = 50;          // on one channel
+const MAX_PEOPLE_DIRECT = 2;    // on a Private Call
+const MAX_TALK_MS = 30000;      // one press of the talk button
+const KEY_GAP_MS = 2000;        // at most one key-up every 2 seconds per phone
+const MAX_TEXT = 512;           // bytes in a control message
+const MAX_AUDIO = 4096;         // bytes in one voice frame (100 ms of 8 kHz u-law is 800)
+const MAX_FRAMES_PER_SEC = 30;  // voice frames per second from one phone
+
+const CHANNEL_RE = /^(ch(?:[1-9]|[1-3][0-9]|40)|p-[0-9a-f]{64}|d-[0-9a-f]{32})$/;
+const TAG_RE = /^[0-9A-Z]{4}$/;
+
+// a call sign: letters, digits, space and dash, 2 to 16 characters, upper case
+export function cleanCall(s) {
+  const c = String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9 -]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim();
+  return c.length >= 2 ? c : '';
+}
+export function cleanTag(s) { const t = String(s == null ? '' : s).toUpperCase(); return TAG_RE.test(t) ? t : ''; }
+const cleanNonce = s => (typeof s === 'string' && /^[0-9a-z]{6,16}$/.test(s)) ? s : '';
+
+const text = (status, body) => new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+
+export default {
+  async fetch(request, env) {
+    const origin = request.headers.get('Origin');
+    if (origin && !ALLOW_ORIGINS.includes(origin)) return text(403, 'This relay only serves the MapTHis316 map.');
+    const url = new URL(request.url);
+    const m = url.pathname.match(/^\/ch\/([a-z0-9-]{3,80})$/);
+    if (!m || !CHANNEL_RE.test(m[1])) return text(200, 'MapTHis316 Walkie-Talkie relay is running. Put this address in the map: Walkie-Talkie > Settings > Relay Address.');
+    if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return text(426, 'The Walkie-Talkie talks over a WebSocket. Open the map to use it.');
+    return env.TALK.get(env.TALK.idFromName(m[1])).fetch(request);
+  }
+};
+
+export class TalkChannel {
+  constructor(state, env) {
+    this.state = state; this.env = env;
+    this.floor = null;           // { ws, tag, call, since } while someone is talking
+    this.floorTimer = null;
+    this.now = () => Date.now();
+  }
+
+  async fetch(request) {
+    if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return text(426, 'WebSocket only.');
+    const name = new URL(request.url).pathname.slice(4);
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    this.join(server, name);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // a new phone on this channel
+  join(ws, name) {
+    const direct = String(name || '').startsWith('d-');
+    const full = this.people().length >= (direct ? MAX_PEOPLE_DIRECT : MAX_PEOPLE);
+    this.state.acceptWebSocket(ws);
+    ws.serializeAttachment({ call: '', tag: '', lastKey: 0, sec: 0, frames: 0, direct });
+    if (full) { this.send(ws, { t: 'full' }); try { ws.close(4001, 'full'); } catch { } }
+  }
+
+  sockets() { return this.state.getWebSockets(); }
+  info(ws) { try { return ws.deserializeAttachment() || {}; } catch { return {}; } }
+  people() { return this.sockets().filter(w => this.info(w).tag); }
+  send(ws, obj) { try { ws.send(JSON.stringify(obj)); } catch { } }
+  all(obj, except) { const s = JSON.stringify(obj); this.people().forEach(w => { if (w !== except) { try { w.send(s); } catch { } } }); }
+  byTag(tag) { return this.people().find(w => this.info(w).tag === tag); }
+  hereList() { return this.people().map(w => { const i = this.info(w); return { call: i.call, tag: i.tag }; }).sort((a, b) => a.call.localeCompare(b.call) || a.tag.localeCompare(b.tag)); }
+
+  // the floor goes back after 30 seconds, even if the phone never says it's done
+  releaseIfExpired() {
+    if (this.floor && this.now() - this.floor.since >= MAX_TALK_MS) this.release();
+  }
+  release() {
+    if (!this.floor) return;
+    this.floor = null;
+    if (this.floorTimer) { clearTimeout(this.floorTimer); this.floorTimer = null; }
+    this.all({ t: 'floor', tag: null, call: null });
+  }
+  floorMsg() { return this.floor ? { t: 'floor', tag: this.floor.tag, call: this.floor.call } : { t: 'floor', tag: null, call: null }; }
+
+  webSocketMessage(ws, msg) {
+    this.releaseIfExpired();
+    const me = this.info(ws);
+    if (typeof msg !== 'string') {
+      // voice: only from the one holding the floor, only to everyone else, never kept
+      const size = msg && (msg.byteLength != null ? msg.byteLength : msg.length);
+      if (!me.tag || !this.floor || this.floor.ws !== ws || !size || size > MAX_AUDIO) return;
+      const sec = Math.floor(this.now() / 1000);
+      if (me.sec !== sec) { me.sec = sec; me.frames = 0; }
+      if (++me.frames > MAX_FRAMES_PER_SEC) { ws.serializeAttachment(me); return; }
+      ws.serializeAttachment(me);
+      this.people().forEach(w => { if (w !== ws) { try { w.send(msg); } catch { } } });
+      return;
+    }
+    if (msg.length > MAX_TEXT) return;
+    let m; try { m = JSON.parse(msg); } catch { return; }
+    if (!m || typeof m.t !== 'string') return;
+
+    if (m.t === 'hello') {
+      const call = cleanCall(m.call), tag = cleanTag(m.tag);
+      if (!call || !tag) { this.send(ws, { t: 'error', why: 'call' }); return; }
+      // the same phone coming back (a quick reconnect): drop the old connection
+      const old = this.byTag(tag);
+      if (old && old !== ws) { if (this.floor && this.floor.ws === old) this.release(); try { old.close(4002, 'replaced'); } catch { } old.serializeAttachment({ ...this.info(old), tag: '' }); }
+      Object.assign(me, { call, tag }); ws.serializeAttachment(me);
+      this.send(ws, this.floorMsg());
+      this.all({ t: 'here', list: this.hereList() });
+      return;
+    }
+    if (!me.tag) return;   // nothing else until the phone says who it is
+
+    if (m.t === 'key') {
+      if (this.floor && this.floor.ws === ws) { this.send(ws, this.floorMsg()); return; }
+      if (this.floor) { this.send(ws, { t: 'busy', tag: this.floor.tag, call: this.floor.call }); return; }
+      const now = this.now();
+      if (now - (me.lastKey || 0) < KEY_GAP_MS) { this.send(ws, { t: 'busy', slow: true }); return; }
+      me.lastKey = now; ws.serializeAttachment(me);
+      this.floor = { ws, tag: me.tag, call: me.call, since: now };
+      if (this.floorTimer) clearTimeout(this.floorTimer);
+      this.floorTimer = setTimeout(() => { this.floorTimer = null; this.releaseIfExpired(); }, MAX_TALK_MS + 50);
+      this.all(this.floorMsg());
+      return;
+    }
+    if (m.t === 'unkey') { if (this.floor && this.floor.ws === ws) this.release(); return; }
+
+    if (m.t === 'invite' || m.t === 'accept' || m.t === 'decline') {
+      const to = cleanTag(m.to), n = cleanNonce(m.n);
+      if (!to || !n || to === me.tag) return;
+      const w = this.byTag(to); if (!w) { if (m.t === 'invite') this.send(ws, { t: 'decline', from: to, call: '', n, gone: true }); return; }
+      this.send(w, { t: m.t, from: me.tag, call: me.call, n });
+      return;
+    }
+    if (m.t === 'bye') { this.all({ t: 'bye', from: me.tag, call: me.call }, ws); return; }
+  }
+
+  webSocketClose(ws) { this.leave(ws); }
+  webSocketError(ws) { this.leave(ws); }
+  leave(ws) {
+    const had = this.info(ws).tag;
+    if (this.floor && this.floor.ws === ws) this.release();
+    try { ws.serializeAttachment({ ...this.info(ws), tag: '' }); } catch { }
+    try { ws.close(1000, 'bye'); } catch { }
+    if (had) this.all({ t: 'here', list: this.hereList() }, ws);
+  }
+}
