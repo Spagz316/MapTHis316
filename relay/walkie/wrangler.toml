@@ -1,0 +1,15 @@
+# MapTHis316 Walkie-Talkie relay, deployed by Cloudflare Workers Builds from this folder (root directory relay/walkie).
+# The name has to match the Worker on Cloudflare ("walkie"). No keys or secrets live here; the relay needs none.
+name = "walkie"
+main = "../talk-worker.js"
+compatibility_date = "2025-04-01"
+workers_dev = true
+
+# one Durable Object per channel; SQLite-backed Durable Objects work on Cloudflare's free Workers plan
+[[durable_objects.bindings]]
+name = "TALK"
+class_name = "TalkChannel"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TalkChannel"]
