@@ -35,6 +35,8 @@ main. `relay/wrangler.toml` tells it what to deploy; its `name` must stay `plane
 
 The address stays the same, so nothing changes on the map.
 
+Connected Dec 19, 2026: the planes Worker now deploys by itself from `relay/` on main.
+
 # Walkie-Talkie relay (Cloudflare Worker)
 
 The Walkie-Talkie on the New England Trucking Map passes voice between phones on the same channel. It needs a small
