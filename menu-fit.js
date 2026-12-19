@@ -64,6 +64,14 @@
   #menu .mh { max-width:46%; }`;
   document.head.appendChild(css);
 
+  // MJ (Dec 19): every menu and submenu gets a blue trim border. Drawn as an outline just inside the edge, so nothing
+  // moves or changes size; it follows each menu's rounded corners.
+  const trim = document.createElement('style');
+  trim.textContent = `
+  .layers .lmenu, .pop-up, dialog, #results, .dock, #dirbar, #nearbar, #brandbar, #corrbar, #trackbar, #hosbar, #goldbar, #tkPanel, #trkTools, #tripTools {
+    outline:2px solid #1a73e8 !important; outline-offset:-2px; }`;
+  document.head.appendChild(trim);
+
   // the layers menu works out its own height from the screen; give it the visible screen, not the whole page
   function fitOpen() {
     const lm = document.querySelector('.layers .lmenu');
