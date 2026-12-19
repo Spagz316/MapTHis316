@@ -413,7 +413,9 @@
   #wxList li { display:flex; gap:8px; padding:6px 0; border-bottom:1px solid #f1f3f4; align-items:baseline; }
   #wxList .t { flex:none; min-width:74px; max-width:130px; font-weight:600; font-variant-numeric:tabular-nums; }
   #wxList .w { flex:1; } #wxList .w small { display:block; color:var(--muted); font-size:13px; }
-  #dirbar .mode { display:flex; align-items:center; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }
+  #dirbar .mode { display:flex; align-items:center; justify-content:center; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }   /* MJ (Dec 19): centered under Start, Save, Share and Route */
+  #routes .tag-slow { color:#d93025; font-weight:700; }   /* MJ (Dec 19): anything that adds time shows in red */
+  body.dark #routes .tag-slow { color:#f28b82; }
   #dirbar .mode button { min-height:34px; padding:0 14px; border:1px solid var(--line); border-radius:17px; background:#fff; font-size:14px; }
   #dirbar .mode button[aria-checked="true"] { border-color:var(--blue); color:var(--blue); background:#e8f0fe; font-weight:600; }
   #dirbar .mode #vehBtn { margin-left:auto; color:var(--blue); border-color:transparent; text-decoration:underline; padding:0 4px; }
@@ -2135,7 +2137,7 @@ function drawRoutes(fit) {
   const fastest = dir.routes[0];
   $('routes').innerHTML = dir.routes.map((r, i) => `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
     <span class="sw2" style="background:${ROUTE_COLORS[i]}"></span><span class="tm">${fmtMin(r.time)}</span><span class="ds">${fmtMi(r.dist)}</span>
-    ${i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag" style="color:var(--muted)">+${fmtMin(r.time - fastest.time)}</span>`}</button></li>`).join('');
+    ${i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(r.time - fastest.time)}</span>`}</button></li>`).join('');
   renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset();
   $('wxBox').hidden = !sel;
   if (sel && wx.on) loadWeather();

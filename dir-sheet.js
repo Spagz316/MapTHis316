@@ -26,6 +26,7 @@
   #dsRoutes[hidden], body:not(.ds-min) #dsRoutes { display:none; }
   #dsRoutes button { flex:none; display:flex; align-items:center; gap:6px; border:1px solid var(--line, #dadce0); background:var(--bg); border-radius:16px; padding:5px 10px; font-size:13px; color:inherit; }
   #dsRoutes button[aria-pressed="true"] { border-color:var(--accent, #1a73e8); box-shadow:0 0 0 1px var(--accent, #1a73e8) inset; font-weight:600; }
+  #dsRoutes .ds-slow { color:#d93025; font-weight:700; } body.dark #dsRoutes .ds-slow { color:#f28b82; }
   #dsRoutes i { width:12px; height:12px; border-radius:50%; display:inline-block; }
   #dsApp { display:flex; align-items:center; gap:6px; margin:4px 0 2px; padding:5px 4px 5px 10px; border-radius:10px; background:var(--chip, rgba(127,127,127,.12)); font-size:13px; color:var(--muted); }
   #dsApp[hidden] { display:none; }
@@ -88,7 +89,7 @@
     if (sh.hidden !== !on) sh.hidden = !on;
     const all = [...bar.querySelectorAll('#routes [data-r]')];
     const ch = all.length > 1 ? all.map(b => { const sw = b.querySelector('.sw2'), col = sw ? sw.style.background : '#888';
-      return `<button type="button" data-pick="${b.dataset.r}" aria-pressed="${b.getAttribute('aria-pressed')}"><i style="background:${app.esc(col)}"></i>${app.esc(b.querySelector('.tm')?.textContent || '')}</button>`; }).join('') : '';
+      return `<button type="button" data-pick="${b.dataset.r}" aria-pressed="${b.getAttribute('aria-pressed')}"><i style="background:${app.esc(col)}"></i>${app.esc(b.querySelector('.tm')?.textContent || '')}${b.querySelector('.tag-slow') ? `<b class="ds-slow">${app.esc(b.querySelector('.tag-slow').textContent)}</b>` : ''}</button>`; }).join('') : '';
     if (chips.dataset.sig !== ch) { chips.dataset.sig = ch; chips.innerHTML = ch; }
     if (chips.hidden !== !ch) chips.hidden = !ch;
     if (on) {
