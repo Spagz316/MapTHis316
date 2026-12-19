@@ -1,5 +1,5 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
-const SHELL = 'mapthis316-shell-v34', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v35', TILES = 'mapthis316-tiles';
 const LIBS = [
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
@@ -24,7 +24,8 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   // the page itself: newest copy when online, kept copy when not
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(SHELL).then(c => c.put('./index.html', copy)); return r; })
+    // cache: 'no-cache' asks GitHub Pages whether the page changed, so a new version shows right away, not up to 10 minutes later
+    e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(r => { if (!r.ok) return fetch(req); const copy = r.clone(); caches.open(SHELL).then(c => c.put('./index.html', copy)); return r; })
       .catch(() => caches.match('./index.html').then(r => r || caches.match('./'))));
     return;
   }

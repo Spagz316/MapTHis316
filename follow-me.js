@@ -2,7 +2,7 @@
 // - Tap the locate button: your dot appears and keeps moving with you, and the map keeps you in view (the button turns blue).
 // - Drag the map to look around: the dot keeps moving, the map stops chasing it. Tap the button again to follow again.
 // - Tap it while it's following to turn live location off.
-// - It pauses while the map is off screen, and comes back on next time if you left it on (only if location is already allowed).
+// - It pauses while the map is off screen. Every time the map opens it finds you and follows you (MJ, Dec 19).
 // The 3D drive view keeps its own following; this one stands back while 3D is on. Nothing leaves the phone.
 (() => {
   const app = window.mapthis316;
@@ -29,8 +29,11 @@
     if (!st.follow || document.body.classList.contains('mt3d')) return;
     if (st.moving) return;   // a move is still under way: a second pan now lands in the wrong place
     st.moving = true;
-    if (st.first) { st.first = false; map.setView(ll, Math.max(map.getZoom(), 16), { animate: true }); }
-    else if (!map.getBounds().pad(-0.25).contains(ll) || map.getCenter().distanceTo(ll) > 8) map.panTo(ll, { animate: true, duration: 0.6 });
+    st.self = true;
+    try {
+      if (st.first) { st.first = false; map.setView(ll, Math.max(map.getZoom(), 16), { animate: true }); }
+      else if (!map.getBounds().pad(-0.25).contains(ll) || map.getCenter().distanceTo(ll) > 8) map.panTo(ll, { animate: true, duration: 0.6 });
+    } finally { st.self = false; }
     setTimeout(() => { st.moving = false; }, 900);
   }
   function onErr(e) {
@@ -58,7 +61,7 @@
       st.follow = true; paint();
       // jump back to the dot right away if we have one
       st.moving = true; setTimeout(() => { st.moving = false; }, 900);
-      map.eachLayer(l => { if (l instanceof L.Marker && l.options && l.options.title === 'My location') map.panTo(l.getLatLng(), { animate: true }); });
+      st.self = true; try { map.eachLayer(l => { if (l instanceof L.Marker && l.options && l.options.title === 'My location') map.panTo(l.getLatLng(), { animate: true }); }); } finally { st.self = false; }
       return;
     }
     stop(false);
@@ -67,7 +70,7 @@
   // stays on what you picked until you tap the locate button again. Zooming in or out where you are keeps following.
   function pause() { if (st.on && st.follow) { st.follow = false; paint(); } }
   const away = center => {
-    if (st.moving || !st.on || !st.follow || document.body.classList.contains('mt3d') || !center) return false;
+    if (st.self || !st.on || !st.follow || document.body.classList.contains('mt3d') || !center) return false;
     try { const a = map.latLngToContainerPoint(L.latLng(center)), b = map.latLngToContainerPoint(map.getCenter()); return a.distanceTo(b) > 40; } catch { return false; }
   };
   const setView0 = map.setView, flyTo0 = map.flyTo;
@@ -75,19 +78,24 @@
   map.flyTo = function (center, zoom, o) { if (away(center)) pause(); return flyTo0.call(this, center, zoom, o); };
   // you moved the map yourself: keep the dot live but stop chasing it
   map.on('dragstart', () => { if (st.on && st.follow && !st.moving) { st.follow = false; paint(); } });
+  // back on screen after a while away: find you again (unless directions are open)
+  let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') watchOff();
-    else if (st.on) watchOn();
+    if (document.visibilityState === 'hidden') { watchOff(); hiddenAt = Date.now(); return; }
+    if (st.on) {
+      if (hiddenAt && Date.now() - hiddenAt > 5 * 60000 && !document.body.classList.contains('directions')) { st.follow = true; st.first = true; paint(); }
+      watchOn();
+    }
   });
-  // left on last time: pick it back up, but only if location is already allowed (no surprise permission prompt)
-  if (ls.get(KEY) === '1') {
-    (async () => {
-      try {
-        if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') start(true);
-        else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (!st.on && ls.get(KEY) === '1') start(true); });
-      } catch { }
-    })();
-  }
+  // MJ (Dec 19): every time the map or the app opens, it finds you and follows you, without tapping Locate.
+  // A link that opens a shared spot or route shows that instead, with your dot live but not chased.
+  (async () => {
+    const shared = /(^|[#&])(r|p)=/.test(location.hash);
+    let state = 'prompt';
+    try { if (navigator.permissions && navigator.permissions.query) state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch { }
+    if (state === 'denied') { if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (!st.on) start(!shared); }); return; }
+    start(!shared);
+  })();
   app.followMe = { pause, get following() { return st.on && st.follow; }, get on() { return st.on; } };
   const css = document.createElement('style');
   css.textContent = '#locate.fm-on { color:var(--blue, #1a73e8); } #locate.fm-follow { background:var(--blue, #1a73e8); color:#fff; }';
