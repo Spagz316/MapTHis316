@@ -37,6 +37,7 @@
     head.setAttribute('aria-expanded', String(!folded));
     bodyEl.hidden = folded && v.length > 0;
     box.classList.toggle('wp-empty', !v.length);
+    box.hidden = app.mode === 'transit';   // transit goes straight from start to end
     const html = v.map((w, i) => `<li data-i="${i}"><span class="wp-g" aria-label="Drag to reorder" title="Drag to reorder">\u2261</span>
       <span class="wp-t"><b>${i + 1}.</b> ${esc(w.name || 'Waypoint ' + (i + 1))}${e[i] ? `<small>Arrive ${esc(clock(e[i]))}</small>` : ''}</span>
       <button type="button" class="wp-x" aria-label="Remove waypoint ${i + 1}">\u2715</button></li>`).join('');
@@ -120,6 +121,7 @@
   }).observe(dirTo, { childList: true, characterData: true, subtree: true });
   if (routesEl) new MutationObserver(paint).observe(routesEl, { childList: true });
   document.addEventListener('mapthis316:units', paint);
+  document.addEventListener('mapthis316:mode', paint);
   paint();
 
   const css = document.createElement('style');

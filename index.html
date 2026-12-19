@@ -521,7 +521,7 @@
 </div>
 <div id="dirbar" hidden aria-label="Directions">
   <div class="dh"><b id="dirTo">Directions</b><button type="button" class="x" id="dirClose" aria-label="Close directions">&times;</button></div>
-  <div class="mode" role="radiogroup" aria-label="Vehicle"><button type="button" role="radio" data-mode="bike" aria-checked="false" class="nontrk">Bike</button><button type="button" role="radio" data-mode="car" aria-checked="true">Car</button><button type="button" role="radio" data-mode="truck" aria-checked="false">Truck</button><button type="button" role="radio" data-mode="foot" aria-checked="false" class="nontrk">Walk</button><button type="button" id="vehBtn" hidden>Vehicle size</button></div>
+  <div class="mode" role="radiogroup" aria-label="Vehicle"><button type="button" role="radio" data-mode="bike" aria-checked="false" class="nontrk">Bike</button><button type="button" role="radio" data-mode="car" aria-checked="true">Car</button><button type="button" role="radio" data-mode="transit" aria-checked="false" class="nontrk">Transit</button><button type="button" role="radio" data-mode="truck" aria-checked="false">Truck</button><button type="button" role="radio" data-mode="foot" aria-checked="false" class="nontrk">Walk</button><button type="button" id="vehBtn" hidden>Vehicle size</button></div>
   <p class="tnote" id="truckNote" hidden></p>
   <div class="from">From <span id="dirFromLabel">your location</span> &middot; <button type="button" id="dirPick">Pick a start on the map</button></div>
   <div class="avoid"><label><input type="checkbox" id="avFerry"> Avoid Ferries</label><label><input type="checkbox" id="avHwy"> Avoid highways</label><label><input type="checkbox" id="avTolls"> Avoid tolls</label></div>
@@ -1849,9 +1849,9 @@ let avoidFailed = false;
 const VAL_URL = 'https://valhalla1.openstreetmap.de/route';
 const MODE_KEY = 'myMapMode', VEH_KEY = 'myMapVehicle';
 const VEH_DEFAULT = { h: 4.11, w: 2.59, l: 21.3, wt: 36.29, ax: 9.07, hz: false, metric: false };   // a typical 53 ft semi
-const MODES = ['car', 'truck', 'foot', 'bike'];   // MJ (Dec 18): Walk and Bike beside Car and Truck
+const MODES = ['car', 'truck', 'foot', 'bike', 'transit'];   // MJ (Dec 19): Transit, main map only   // MJ (Dec 18): Walk and Bike beside Car and Truck
 let mode = MODES.includes(store.get(MODE_KEY)) ? store.get(MODE_KEY) : 'car';
-const MODE_WORD = { car: 'Drive', truck: 'Truck route', foot: 'Walk', bike: 'Bike ride' };
+const MODE_WORD = { car: 'Drive', truck: 'Truck route', foot: 'Walk', bike: 'Bike ride', transit: 'Transit' };
 function veh() { try { return { ...VEH_DEFAULT, ...JSON.parse(store.get(VEH_KEY) || '{}') }; } catch { return { ...VEH_DEFAULT }; } }
 const M_FT = 3.28084, T_LB = 2204.62;
 const ftInUS = m => { let i = Math.round(m * 39.3701); return `${Math.floor(i / 12)} ft ${i % 12} in`; };
@@ -1863,11 +1863,12 @@ function vehSummary(v) {
 function modeUi() {
   document.querySelectorAll('#dirbar [data-mode]').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === mode));
   const truck = mode === 'truck';
-  const slow = mode === 'foot' || mode === 'bike';
+  const slow = mode === 'foot' || mode === 'bike' || mode === 'transit';
   $('vehBtn').hidden = !truck; $('truckNote').hidden = !truck; $('dirOpen').hidden = mode !== 'car';
   document.querySelector('#dirbar .avoid').hidden = slow;
   if (truck) $('truckNote').textContent = `Truck routes for ${vehSummary(veh())}. They use the height, weight and hazmat limits in OpenStreetMap, which are incomplete, so this doesn\u2019t replace certified truck GPS or posted signs.`;
-  $('dirAttr').innerHTML = truck ? 'Truck routes by Valhalla on FOSSGIS servers &middot; &copy; OpenStreetMap contributors' : `${mode === 'foot' ? 'Walking' : mode === 'bike' ? 'Biking' : 'Driving'} routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors`;
+  $('dirAttr').innerHTML = mode === 'transit' ? 'Transit routes by <a href="https://transitous.org/" target="_blank" rel="noopener">Transitous</a> (<a href="https://transitous.org/sources/" target="_blank" rel="noopener">timetable sources</a>) &middot; &copy; OpenStreetMap contributors'
+    : truck ? 'Truck routes by Valhalla on FOSSGIS servers &middot; &copy; OpenStreetMap contributors' : `${mode === 'foot' ? 'Walking' : mode === 'bike' ? 'Biking' : 'Driving'} routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors`;
 }
 function decode6(str) {
   const out = []; let i = 0, lat = 0, lng = 0;
@@ -2032,6 +2033,47 @@ function sameAs(a, b) {
   }
   return near / n > 0.85;
 }
+// MJ (Dec 19): Transit by Transitous (community-run, free, no key, public timetables). Only the start, the end and the
+// time go to it. Its rules: a visible link to its sources (in the attribution line) and no commercial use.
+const TRANSIT_URL = 'https://api.transitous.org/api/v6/plan';
+function decodeP(str, prec) {
+  const f = Math.pow(10, prec || 6), out = []; let i = 0, lat = 0, lng = 0;
+  while (i < str.length) {
+    for (const k of [0, 1]) {
+      let b, shift = 0, res = 0;
+      do { b = str.charCodeAt(i++) - 63; res |= (b & 0x1f) << shift; shift += 5; } while (b >= 0x20 && i <= str.length);
+      const d = (res & 1) ? ~(res >> 1) : (res >> 1);
+      if (k === 0) lat += d; else lng += d;
+    }
+    out.push([lat / f, lng / f]);
+  }
+  return out;
+}
+const TRANSIT_WORD = { BUS: 'Bus', COACH: 'Coach', TRAM: 'Tram', SUBWAY: 'Subway', METRO: 'Subway', FERRY: 'Ferry', RAIL: 'Train', REGIONAL_RAIL: 'Train', REGIONAL_FAST_RAIL: 'Train', SUBURBAN: 'Commuter Rail', HIGHSPEED_RAIL: 'Train', LONG_DISTANCE: 'Train', NIGHT_RAIL: 'Night Train', FUNICULAR: 'Funicular', AERIAL_LIFT: 'Cable Car', CABLE_CAR: 'Cable Car', AIRPLANE: 'Flight' };
+async function transitRoutes(from, to) {
+  const q = new URLSearchParams({ fromPlace: `${from.lat.toFixed(5)},${from.lng.toFixed(5)}`, toPlace: `${to.lat.toFixed(5)},${to.lng.toFixed(5)}`, numItineraries: '5', detailedTransfers: 'false', joinInterlinedLegs: 'true' });
+  if (dep.mode !== 'now') { q.set('time', new Date(dep.t).toISOString()); if (dep.mode === 'arrive') q.set('arriveBy', 'true'); }
+  const r = await fetch(TRANSIT_URL + '?' + q.toString());
+  let j = null; try { j = await r.json(); } catch { }
+  if (!r.ok || !j) { const e = new Error('transit'); e.down = true; throw e; }
+  const t = x => { const d = new Date(x); return isNaN(d) ? '' : tzClock(d, devZone()); };
+  return (j.itineraries || []).filter(it => (it.legs || []).some(l => l.mode !== 'WALK')).slice(0, 5).map(it => {
+    const coords = [], steps = []; let dist = 0;
+    (it.legs || []).forEach(l => {
+      const g = l.legGeometry && l.legGeometry.points ? decodeP(l.legGeometry.points, l.legGeometry.precision || 6) : [[l.from.lat, l.from.lon], [l.to.lat, l.to.lon]];
+      coords.push(...(coords.length ? g.slice(1) : g));
+      const len = l.distance || (g.length > 1 ? g.reduce((a, p, i) => i ? a + L.latLng(g[i - 1]).distanceTo(p) : 0, 0) : 0); dist += len;
+      const secs = l.duration || 0;
+      if (l.mode === 'WALK') { if (len > 30) steps.push({ text: `Walk ${fmtMi(len)} to ${l.to.name === 'END' ? dir.name : l.to.name}`, distance: len, duration: secs, transit: 'walk' }); return; }
+      const what = `${TRANSIT_WORD[l.mode] || 'Transit'} ${l.routeShortName || l.displayName || l.routeLongName || ''}`.trim();
+      const stops = (l.intermediateStops || []).length + 1;
+      steps.push({ text: `${t(l.startTime)} ${what}${l.headsign ? ' toward ' + l.headsign : ''} from ${l.from.name}. Get off at ${l.to.name} (${stops} ${stops === 1 ? 'stop' : 'stops'}, ${t(l.endTime)})${l.realTime ? '' : ''}`, distance: len, duration: secs, transit: 'ride', color: l.routeColor ? '#' + l.routeColor : '' });
+    });
+    steps.push({ text: `Arrive at ${dir.name} at ${t(it.endTime)}`, distance: 0, duration: 0, arrive: true });
+    return { dist, time: it.duration, coords, steps, transit: true, start: Date.parse(it.startTime), end: Date.parse(it.endTime), transfers: it.transfers || 0, legs: [{ dist, time: it.duration }] };
+  });
+}
+
 // MJ (Dec 19): Waypoints, as many as you like. The route services take a limited number of points at once, so a long
 // list goes in pieces of up to 24 stops, one after another, and the pieces are joined into one route. Each waypoint
 // gets its own line in the written directions, and the route keeps where each leg ends for arrival times.
@@ -2062,6 +2104,17 @@ async function viaRoute(pts) {
 }
 async function findRoutes() {
   const seq = ++dir.seq, from = L.latLng(dir.from), to = L.latLng(dir.to);
+  if (mode === 'transit') {
+    dirMsg('Finding transit\u2026'); $('routes').innerHTML = ''; dir.layers.clearLayers(); dir.routes = []; renderSteps(); clearWx();
+    let rs = [];
+    try { rs = await transitRoutes(from, to); }
+    catch (e) { if (seq !== dir.seq) return; dirMsg(inClaude ? 'Directions work at your GitHub Pages address.' : 'Transit times aren\u2019t reachable right now. Try again in a moment.'); return; }
+    if (seq !== dir.seq) return;
+    if (!rs.length) { dirMsg('No transit was found for this trip at this time. Try another time with Leaving Now, or drive or walk instead.'); return; }
+    dir.routes = rs; dir.pick = 0;
+    dirMsg(`${rs.length === 1 ? 'One transit option' : rs.length + ' transit options'}. Times come from published timetables and may not show delays.`);
+    drawRoutes(true); return;
+  }
   if (dir.vias.length) {
     dirMsg('Finding the route through your waypoints\u2026'); $('routes').innerHTML = ''; dir.layers.clearLayers(); dir.routes = []; renderSteps(); clearWx();
     let r = null;
@@ -2137,7 +2190,8 @@ function drawRoutes(fit) {
   const fastest = dir.routes[0];
   $('routes').innerHTML = dir.routes.map((r, i) => `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
     <span class="sw2" style="background:${ROUTE_COLORS[i]}"></span><span class="tm">${fmtMin(r.time)}</span><span class="ds">${fmtMi(r.dist)}</span>
-    ${i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(r.time - fastest.time)}</span>`}</button></li>`).join('');
+    ${r.transit ? `<span class="tag">Leave ${esc(tzClock(new Date(r.start), devZone()))}${r.transfers ? ` \u00b7 ${r.transfers} ${r.transfers === 1 ? 'change' : 'changes'}` : ''}</span>`
+      : i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(r.time - fastest.time)}</span>`}</button></li>`).join('');
   renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset();
   $('wxBox').hidden = !sel;
   if (sel && wx.on) loadWeather();
@@ -2307,7 +2361,7 @@ function openSharedRoute(q) {
   const pts = (q.get('r') || '').split(';').map(x => /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(x)).filter(Boolean).map(m => [+m[1], +m[2]]);
   if (!pts.length || pts.length > 52 || pts.some(([a, b]) => Math.abs(a) > 90 || Math.abs(b) > 180)) return false;
   dir.vias = pts.length > 2 ? pts.slice(1, -1).map((p, i) => ({ ll: p, name: `Waypoint ${i + 1}` })) : [];
-  let m = q.get('m'); if (m === 'truck' && curMap !== 'trk') m = 'car'; if ((m === 'foot' || m === 'bike') && curMap === 'trk') m = 'car'; if (MODES.includes(m) && m !== mode) { mode = m; store.set(MODE_KEY, mode); modeUi(); document.dispatchEvent(new CustomEvent('mapthis316:mode', { detail: mode })); }
+  let m = q.get('m'); if (m === 'truck' && curMap !== 'trk') m = 'car'; if ((m === 'foot' || m === 'bike' || m === 'transit') && curMap === 'trk') m = 'car'; if (MODES.includes(m) && m !== mode) { mode = m; store.set(MODE_KEY, mode); modeUi(); document.dispatchEvent(new CustomEvent('mapthis316:mode', { detail: mode })); }
   const to = pts[pts.length - 1], name = (q.get('n') || 'Shared place').slice(0, 80);
   if (pts.length >= 2) {
     dir.from = L.latLng(pts[0]); dir.fromLabel = 'the shared start';
@@ -3841,6 +3895,7 @@ const hosHr = n => `${+n}-hour`;
 const DEP_KEY = 'myMapDepart';
 let dep = (() => { try { const v = JSON.parse(store.get(DEP_KEY) || 'null'); if (v && (v.mode === 'leave' || v.mode === 'arrive') && isFinite(v.t) && v.t > Date.now() - 6 * 3600e3) return v; } catch { } return { mode: 'now' }; })();
 function departAt(r) {
+  if (r && r.transit && r.start) return r.start;   // transit leaves when the first bus or train does
   if (dep.mode === 'leave') return dep.t;
   if (dep.mode === 'arrive') return dep.t - (r ? r.time * 1000 : 0);
   return +nowTime();
@@ -4068,7 +4123,7 @@ function trkOnly() {
   // directions: Truck on the trucking map, Walk and Bike everywhere else
   document.querySelectorAll('#dirbar [data-mode="truck"]').forEach(b => { b.hidden = !trk; });
   document.querySelectorAll('#dirbar .nontrk').forEach(b => { b.hidden = trk; });
-  const want = trk ? (store.get(MODE_KEY) === 'truck' ? 'truck' : (mode === 'foot' || mode === 'bike') ? 'truck' : mode) : (mode === 'truck' ? 'car' : mode);
+  const want = trk ? (store.get(MODE_KEY) === 'truck' ? 'truck' : (mode === 'foot' || mode === 'bike' || mode === 'transit') ? 'truck' : mode) : (mode === 'truck' ? 'car' : mode);
   if (want !== mode) { mode = want; modeUi(); document.dispatchEvent(new CustomEvent('mapthis316:mode', { detail: mode })); }
   document.dispatchEvent(new CustomEvent('mapthis316:map', { detail: curMap }));
   hosUi(); arriveUpd();
