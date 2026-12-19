@@ -84,6 +84,8 @@
   #steps { margin:6px 0 0; padding-left:22px; font-size:14px; }
   #steps li { padding:5px 0; border-bottom:1px solid #f1f3f4; }
   #steps .sd { color:var(--muted); font-size:13px; }
+  #steps .sc { float:right; margin-left:8px; color:var(--muted); font-size:12px; font-variant-numeric:tabular-nums; }
+  #steps li.tzx { display:block; list-style:none; margin-left:-22px; padding-left:22px; font-weight:600; font-size:13px; color:var(--accent, #1a73e8); }
   .chips { display:flex; gap:6px; flex-wrap:wrap; padding:6px 12px 8px; }
   .chips button { min-height:36px; padding:0 12px; border:1px solid var(--line); border-radius:18px; background:#fff; font-size:14px; }
   .chips button:hover { background:#f1f3f4; }
@@ -381,7 +383,7 @@
   #wxBox select, dialog select { font:inherit; font-size:14px; padding:4px 6px; border:1px solid var(--line); border-radius:8px; background:#fff; }
   #wxList { list-style:none; margin:6px 0 0; padding:0; font-size:14px; }
   #wxList li { display:flex; gap:8px; padding:6px 0; border-bottom:1px solid #f1f3f4; align-items:baseline; }
-  #wxList .t { flex:none; width:74px; font-weight:600; font-variant-numeric:tabular-nums; }
+  #wxList .t { flex:none; min-width:74px; max-width:130px; font-weight:600; font-variant-numeric:tabular-nums; }
   #wxList .w { flex:1; } #wxList .w small { display:block; color:var(--muted); font-size:13px; }
   #dirbar .mode { display:flex; align-items:center; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }
   #dirbar .mode button { min-height:34px; padding:0 14px; border:1px solid var(--line); border-radius:17px; background:#fff; font-size:14px; }
@@ -746,66 +748,157 @@ function ohLine(h) {
   p.textContent = r.always ? 'Open 24 hours' : r.s === 'unknown' ? (h ? 'Hours: ' + h : 'Hours unknown') : (r.s === 'open' ? 'Open now' : 'Closed now') + ' \u00b7 ' + h;
   return p;
 }
-// ---------- time zones (offline, approximate) ----------
-const TZ_EC = [[49.5,-88.0],[47.0,-88.0],[45.6,-87.6],[41.8,-87.2],[41.79,-86.8],[40.9,-86.8],[40.89,-87.53],[38.4,-87.53],[38.39,-86.6],[37.95,-86.4],[36.6,-85.15],[35.0,-85.45],[34.98,-85.6],[32.9,-85.18],[31.0,-85.0],[30.7,-84.9],[30.1,-85.2],[29.8,-85.4],[24.0,-85.4]];
-const TZ_CM = [[49.5,-104.05],[47.75,-104.05],[47.7,-102.6],[47.3,-102.1],[46.8,-101.3],[46.0,-101.3],[45.94,-100.5],[44.6,-100.36],[44.3,-100.36],[44.0,-100.6],[43.95,-101.05],[43.0,-101.2],[42.0,-101.4],[41.0,-101.3],[40.01,-101.3],[40.0,-102.05],[39.57,-102.05],[39.56,-101.39],[38.7,-101.48],[37.74,-101.57],[37.73,-102.05],[37.0,-102.05],[36.99,-103.0],[32.0,-103.06],[31.99,-104.92],[25.0,-104.92]];
-const TZ_MP = [[49.5,-116.05],[48.0,-116.05],[47.5,-115.7],[47.0,-115.0],[46.6,-114.4],[45.55,-114.5],[45.45,-116.6],[44.3,-117.0],[44.29,-118.2],[42.01,-118.2],[42.0,-114.04],[37.0,-114.05],[36.1,-114.75],[35.0,-114.63],[34.3,-114.15],[33.0,-114.55],[32.72,-114.72],[31.0,-114.8]];
-const TZ_AKBC = [[60.3,-141.0],[59.8,-137.5],[59.5,-135.5],[58.0,-133.5],[57.0,-132.0],[56.0,-130.0],[54.7,-130.6]];
-const US48 = [[48.5,-125.5],[48.25,-124.0],[48.35,-123.2],[48.75,-123.0],[49.0,-123.05],[49.0,-95.15],[49.38,-95.15],[48.7,-94.6],[48.61,-93.5],[48.61,-93.2],[48.55,-92.6],[48.0,-89.6],[48.3,-88.4],[47.4,-86.4],[46.6,-84.8],[46.5,-84.15],[46.0,-83.5],[45.3,-82.5],[43.0,-82.42],[42.6,-82.6],[42.3,-83.08],[42.0,-83.1],[41.7,-82.6],[42.0,-81.0],[42.5,-79.8],[42.85,-78.9],[43.25,-79.05],[43.6,-78.0],[43.6,-76.6],[44.1,-76.4],[44.4,-75.9],[45.0,-74.75],[45.0,-71.5],[45.3,-71.08],[45.5,-70.8],[46.0,-70.3],[46.4,-70.05],[47.45,-69.22],[47.35,-68.3],[47.1,-67.8],[45.9,-67.78],[45.6,-67.43],[45.15,-67.2],[44.75,-66.95],[44.0,-66.5],[40.5,-68.0],[38.0,-73.5],[35.0,-74.5],[31.0,-79.0],[27.0,-79.7],[25.0,-79.85],[24.3,-80.2],[24.3,-82.2],[24.0,-84.0],[25.0,-90.0],[25.8,-96.5],[25.95,-97.15],[25.85,-97.5],[26.05,-98.3],[26.4,-99.1],[27.5,-99.5],[28.3,-100.3],[29.3,-100.9],[29.77,-101.4],[29.77,-102.4],[28.97,-103.1],[29.25,-103.8],[29.6,-104.4],[30.6,-104.9],[31.2,-105.6],[31.72,-106.35],[31.74,-106.53],[31.78,-108.2],[31.33,-108.2],[31.33,-111.07],[32.5,-114.8],[32.72,-114.72],[32.53,-117.12],[32.0,-118.0],[33.5,-121.0],[40.0,-125.5]];
-function tzLine(pts, lat) {
-  if (lat >= pts[0][0]) return pts[0][1];
-  for (let i = 1; i < pts.length; i++) {
-    const [a, b] = [pts[i - 1], pts[i]];
-    if (lat >= b[0]) return a[0] === b[0] ? b[1] : a[1] + (b[1] - a[1]) * (a[0] - lat) / (a[0] - b[0]);
-  }
-  return pts[pts.length - 1][1];
+// ---------- time zones (offline: tz/us-zones.json, zone lines from timezone-boundary-builder) ----------
+// MJ (Dec 19): arrival times, the written directions and route weather show the local time where you'll be.
+// Zones are IANA ids looked up on the phone; daylight saving comes from the phone's own time-zone rules through Intl.
+const tzData = { list: null, p: null, last: null, cache: new Map() };
+function tzLoad() {
+  if (tzData.list || tzData.p) return tzData.p;
+  tzData.p = fetch('tz/us-zones.json').then(r => { if (!r.ok) throw new Error('tz ' + r.status); return r.json(); }).then(j => {
+    // each ring comes as whole thousandths of a degree, the first point as is and then the step to each next point
+    const ring = d => { const o = new Float64Array(d.length); let x = 0, y = 0; for (let i = 0; i < d.length; i += 2) { x += d[i]; y += d[i + 1]; o[i] = x / 1000; o[i + 1] = y / 1000; } return o; };
+    tzData.list = Object.entries(j.zones || {}).map(([id, z]) => ({ id, b: z.b, r: j.v >= 2 ? z.r.map(ring) : z.r })); tzData.cache.clear();
+    document.dispatchEvent(new CustomEvent('mapthis316:tz'));
+  }).catch(() => { setTimeout(() => { tzData.p = null; }, 30000); });
+  return tzData.p;
 }
-function inPoly(lat, lng, poly) {
+// even-odd test over every ring of a zone (rings are flat [lng, lat, lng, lat, ...]), so holes and islands both work
+function tzIn(z, x, y) {
+  const b = z.b; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) return false;
   let ins = false;
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [yi, xi] = poly[i], [yj, xj] = poly[j];
-    if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) ins = !ins;
+  for (const r of z.r) for (let n = r.length, i = 0, j = n - 2; i < n; j = i, i += 2) {
+    const yi = r[i + 1], yj = r[j + 1];
+    if ((yi > y) !== (yj > y) && x < (r[j] - r[i]) * (y - yi) / (yj - yi) + r[i]) ins = !ins;
   }
   return ins;
 }
-// Returns an IANA zone for a US point, or '' when the point is outside the US.
+function tzFind(x, y) {
+  const last = tzData.last;
+  if (last && tzIn(last, x, y)) return last.id;
+  for (const z of tzData.list) if (z !== last && tzIn(z, x, y)) { tzData.last = z; return z.id; }
+  return '';
+}
+// Returns the IANA zone at a point in the US or a neighbouring country, or '' when it isn't known (or the zone file hasn't loaded yet).
 function tzAt(lat, lng) {
   if (!isFinite(lat) || !isFinite(lng)) return '';
-  if (lng > 180) lng -= 360;
-  if (lat > 51 && (lng > 170 || lng < -169.5)) return 'America/Adak';
-  if (lat > 51 && lng < -141) return 'America/Anchorage';
-  if (lat > 54.5 && lat < 60.4 && lng < -129.9 && lng >= -141 && lng < tzLine(TZ_AKBC, lat)) return 'America/Anchorage';
-  if (lat > 18.5 && lat < 22.6 && lng > -160.7 && lng < -154.5) return 'Pacific/Honolulu';
-  if (lat > 17.5 && lat < 18.8 && lng > -67.5 && lng < -64.4) return 'America/Puerto_Rico';
-  if (!inPoly(lat, lng, US48)) return '';
-  if (lng >= tzLine(TZ_EC, lat)) return 'America/New_York';
-  if (lng >= tzLine(TZ_CM, lat)) return 'America/Chicago';
-  if (lng >= tzLine(TZ_MP, lat)) return lat < 37 && lat > 31.2 && lng < -109.045 && lng > -114.9 ? 'America/Phoenix' : 'America/Denver';
-  return 'America/Los_Angeles';
+  lng = ((lng + 180) % 360 + 360) % 360 - 180;
+  if (!tzData.list) { tzLoad(); return ''; }
+  const key = Math.round(lat * 1000) + ',' + Math.round(lng * 1000);
+  if (tzData.cache.has(key)) return tzData.cache.get(key);
+  let z = tzFind(lng, lat);
+  // just offshore, or on a shore the simplified lines cut across: look a little way around
+  for (let k = 1; !z && k <= 3; k++) for (let a = 0; a < 8 && !z; a++) {
+    const d = 0.02 * k; z = tzFind(lng + d * Math.cos(a * Math.PI / 4) / Math.cos(lat * Math.PI / 180), lat + d * Math.sin(a * Math.PI / 4));
+  }
+  if (tzData.cache.size > 50000) tzData.cache.clear();
+  tzData.cache.set(key, z); return z;
 }
-const TZ_ABBR = { 'America/New_York': 'ET', 'America/Detroit': 'ET', 'America/Toronto': 'ET', 'America/Chicago': 'CT', 'America/Denver': 'MT', 'America/Phoenix': 'MST', 'America/Los_Angeles': 'PT', 'America/Anchorage': 'AKT', 'America/Adak': 'HT', 'Pacific/Honolulu': 'HT', 'America/Puerto_Rico': 'AT' };
-function tzAbbr(z, d) {
-  if (TZ_ABBR[z]) return TZ_ABBR[z];
-  try { return new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'short' }).formatToParts(d || new Date()).find(p => p.type === 'timeZoneName')?.value || ''; } catch { return ''; }
+function tzPart(z, d, kind) {
+  try { return new Intl.DateTimeFormat('en-US', { timeZone: z || undefined, timeZoneName: kind }).formatToParts(d || new Date()).find(p => p.type === 'timeZoneName')?.value || ''; } catch { return ''; }
+}
+// "CDT" in July, "CST" in January
+function tzAbbr(z, d) { return tzPart(z, d, 'short'); }
+// "Central Time"
+function tzName(z, d) {
+  let n = tzPart(z, d, 'longGeneric');
+  if (!n || /^GMT/.test(n)) n = tzPart(z, d, 'long').replace(/ (Standard|Daylight|Summer)( Time)/, '$2');
+  return n || z.split('/').pop().replace(/_/g, ' ') + ' time';
+}
+// minutes ahead of UTC in zone z at the moment d, read from the phone's own time-zone rules
+function tzOffset(z, d) {
+  try {
+    const t = Math.floor(+d / 1000) * 1000, p = new Intl.DateTimeFormat('en-US', { timeZone: z || undefined, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(t));
+    const g = k => +p.find(x => x.type === k).value;
+    return Math.round((Date.UTC(g('year'), g('month') - 1, g('day'), g('hour') % 24, g('minute'), g('second')) - t) / 60000);
+  } catch { return -new Date(d).getTimezoneOffset(); }
+}
+// "clocks go back 1 hour" for a step in offset of -60 minutes
+function tzShift(min) {
+  if (!min) return 'no clock change';
+  const a = Math.abs(min), h = Math.floor(a / 60), m = a % 60;
+  const amt = [h ? `${h} hour${h === 1 ? '' : 's'}` : '', m ? `${m} minutes` : ''].filter(Boolean).join(' ');
+  return `clocks go ${min < 0 ? 'back' : 'forward'} ${amt}`;
 }
 function tzClock(d, z, withDay) {
   const o = { hour: 'numeric', minute: '2-digit' }; if (z) o.timeZone = z;
-  let s; try { s = d.toLocaleTimeString('en-US', o); } catch { o.timeZone = undefined; s = d.toLocaleTimeString('en-US', o); }
-  if (withDay) { const w = { weekday: 'short' }; if (o.timeZone) w.timeZone = o.timeZone; s = d.toLocaleDateString('en-US', w) + ' ' + s; }
+  let s; try { s = d.toLocaleTimeString([], o); } catch { o.timeZone = undefined; s = d.toLocaleTimeString([], o); }
+  if (withDay) { const w = { weekday: 'short' }; if (o.timeZone) w.timeZone = o.timeZone; s = d.toLocaleDateString([], w) + ' ' + s; }
   return s;
 }
 function tzDayKey(d, z) { const o = { year: 'numeric', month: 'numeric', day: 'numeric' }; if (z) o.timeZone = z; try { return d.toLocaleDateString('en-US', o); } catch { return d.toDateString(); } }
 function devZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } }
-// "2:40 PM CT (3:40 PM your time)" for an arrival at `when` at point `ll`.
-function arriveText(ll, when, now) {
-  now = now || new Date();
-  const z = tzAt(ll.lat, ll.lng), me = devZone();
-  const dayThere = tzDayKey(when, z || me) !== tzDayKey(now, z || me);
+// "3:40 PM CDT", with "2:40 PM your time" when the phone's zone shows a different clock, for a moment `when` in zone z
+function tzWhen(when, z, now) {
+  now = now || new Date(); const me = devZone();
   const mine = tzClock(when, me, tzDayKey(when, me) !== tzDayKey(now, me));
   if (!z) return { main: mine + ' your time', other: '', zone: '' };
-  const there = tzClock(when, z, dayThere) + ' ' + tzAbbr(z, when);
-  const same = tzClock(when, z, false) === tzClock(when, me, false);
+  const there = tzClock(when, z, tzDayKey(when, z) !== tzDayKey(now, z)) + ' ' + tzAbbr(z, when);
+  const same = tzOffset(z, when) === tzOffset(me, when);
   return { main: there, other: same ? '' : mine + ' your time', zone: z };
+}
+// "2:40 PM CDT (3:40 PM your time)" for an arrival at `when` at point `ll`.
+function arriveText(ll, when, now) { return tzWhen(when, tzAt(ll.lat, ll.lng), now); }
+// Where a route runs through each time zone: [{ d0, d1, z }] by metres along the route (kept on the route; it doesn't change).
+function routeZones(r) {
+  if (r._tz && r._tz.ready === !!tzData.list) return r._tz;
+  const c = r.coords, cum = [0], R = 6371008.8, rad = Math.PI / 180;
+  for (let i = 1; i < c.length; i++) {
+    const a = c[i - 1], b = c[i], dl = (b[0] - a[0]) * rad, dn = (b[1] - a[1]) * rad;
+    const h = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(dn / 2) ** 2;
+    cum.push(cum[i - 1] + 2 * R * Math.asin(Math.min(1, Math.sqrt(h))));
+  }
+  const total = cum[cum.length - 1] || 0;
+  const at = d => {   // the point d metres along the route
+    let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= d) lo = m; else hi = m; }
+    const s = cum[hi] - cum[lo] || 1, f = Math.max(0, Math.min(1, (d - cum[lo]) / s)), a = c[lo], b = c[hi] || a;
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+  };
+  const zAt = d => { const p = at(d); return tzAt(p[0], p[1]); };
+  const out = { ready: !!tzData.list, total, at, segs: [] };
+  if (!out.ready || !c.length) { r._tz = out; return out; }
+  const n = Math.max(2, Math.min(4000, Math.ceil(total / 2000) + 1)), ds = [], zs = [];
+  for (let k = 0; k < n; k++) { ds.push(total * k / (n - 1)); zs.push(zAt(ds[k])); }
+  // a stretch with no zone (out at sea, say) keeps the zone before it
+  const first = zs.find(Boolean) || ''; let prev = first;
+  for (let k = 0; k < n; k++) { if (zs[k]) prev = zs[k]; else zs[k] = prev; }
+  let segStart = 0;
+  for (let k = 1; k < n; k++) {
+    if (zs[k] === zs[k - 1]) continue;
+    let lo = ds[k - 1], hi = ds[k];
+    while (hi - lo > 60) { const m = (lo + hi) / 2, zm = zAt(m) || zs[k - 1]; if (zm === zs[k - 1]) lo = m; else hi = m; }
+    out.segs.push({ d0: segStart, d1: hi, z: zs[k - 1] }); segStart = hi;
+  }
+  out.segs.push({ d0: segStart, d1: total, z: zs[n - 1] });
+  r._tz = out; return out;
+}
+// The clock along a route leaving at `leave`: when each step starts and in which zone, and each time-zone line it crosses.
+function routeClock(r, leave) {
+  const tz = routeZones(r), total = tz.total || r.dist || 1, steps = r.steps || [];
+  const sd = steps.reduce((a, s) => a + (s.distance || 0), 0) || 1, hasDur = steps.length && steps.every(s => isFinite(s.duration));
+  const st = hasDur ? steps.reduce((a, s) => a + s.duration, 0) || 1 : 0;
+  const knots = [[0, 0]]; let d = 0, t = 0;
+  if (hasDur) for (const s of steps) { d += (s.distance || 0) / sd * total; t += s.duration / st * r.time; knots.push([d, t]); }
+  else knots.push([total, r.time]);
+  const tAt = x => {   // seconds from leaving to x metres along
+    for (let i = 1; i < knots.length; i++) if (x <= knots[i][0] || i === knots.length - 1) {
+      const [d0, t0] = knots[i - 1], [d1, t1] = knots[i]; return d1 > d0 ? t0 + (t1 - t0) * Math.max(0, Math.min(1, (x - d0) / (d1 - d0))) : t1;
+    }
+    return r.time;
+  };
+  const zAtD = x => { const s = tz.segs.find(g => x < g.d1) || tz.segs[tz.segs.length - 1]; return s ? s.z : ''; };
+  let acc = 0;
+  const out = { zones: tz.ready, steps: steps.map((s, i) => {
+    const x = i === steps.length - 1 && (s.arrive || s.maneuver?.type === 'arrive') ? total : acc / sd * total; acc += s.distance || 0;
+    return { d: x, when: new Date(+leave + tAt(x) * 1000), z: zAtD(Math.min(x, total - 1)) };
+  }), cross: [] };
+  for (let i = 1; i < tz.segs.length; i++) {
+    const a = tz.segs[i - 1], b = tz.segs[i], when = new Date(+leave + tAt(b.d0) * 1000);
+    const shift = tzOffset(b.z, when) - tzOffset(a.z, when), name = tzName(b.z, when);
+    if (!shift && name === tzName(a.z, when)) continue;   // same clock and same name (New York to Detroit): nothing to say
+    let after = -1; for (let k = 0; k < out.steps.length; k++) if (out.steps[k].d <= b.d0) after = k;
+    out.cross.push({ d: b.d0, when, from: a.z, z: b.z, name, shift, after });
+  }
+  return out;
 }
 // ---------- hours-of-service planning timer ----------
 const HOS_DEF = { drive: 11, win: 14, brkAfter: 8, brkMin: 30, warn: 30, reset: 10 };
@@ -1573,7 +1666,7 @@ async function valhallaReq(body) {
   return [j, ...(j.alternates || [])].map(a => a.trip).filter(Boolean).map(t => {
     const lg = t.legs && t.legs[0];
     return { dist: t.summary.length * 1000, time: t.summary.time, coords: decode6(lg.shape),
-      steps: (lg.maneuvers || []).map(m => ({ text: m.instruction, distance: (m.length || 0) * 1000, arrive: [4, 5, 6].includes(m.type) })) };
+      steps: (lg.maneuvers || []).map(m => ({ text: m.instruction, distance: (m.length || 0) * 1000, duration: isFinite(m.time) ? m.time : undefined, arrive: [4, 5, 6].includes(m.type) })) };
   });
 }
 async function truckRoutes(from, to) {
@@ -1679,8 +1772,21 @@ function renderSteps() {
   $('stepsBox').hidden = !r || !r.steps.length;
   if (!r) return;
   $('stepsSum').textContent = `Turn-by-turn (${r.steps.length} steps)`;
-  $('steps').innerHTML = r.steps.map(st => `<li>${esc(stepText(st))}${st.distance > 30 && !(st.arrive || st.maneuver?.type === 'arrive') ? ` <span class="sd">then ${fmtMi(st.distance)}</span>` : ''}</li>`).join('');
+  // MJ (Dec 19): each step shows the clock time you'd get there, in that place's time zone, and a line where the route enters another zone
+  const k = routeClock(r, nowTime()), me = devZone(), meOff = w => tzOffset(me, w);
+  const clock = (w, z) => z ? `${tzClock(w, z, tzDayKey(w, z) !== tzDayKey(nowTime(), z))}${tzOffset(z, w) !== meOff(w) ? ' ' + tzAbbr(z, w) : ''}` : tzClock(w, me);
+  $('steps').innerHTML = r.steps.map((st, i) => {
+    const c = k.steps[i];
+    let h = `<li value="${i + 1}"><span class="sc">${esc(clock(c.when, c.z))}</span>${esc(stepText(st))}${st.distance > 30 && !(st.arrive || st.maneuver?.type === 'arrive') ? ` <span class="sd">then ${fmtMi(st.distance)}</span>` : ''}</li>`;
+    for (const x of k.cross) if (x.after === i) h += `<li class="tzx"><span class="sc">${esc(tzClock(x.when, x.z) + ' ' + tzAbbr(x.z, x.when))}</span>Entering ${esc(x.name)} (${esc(tzShift(x.shift))})</li>`;
+    return h;
+  }).join('');
 }
+// the zone file arrives after the first look: redo the times that depend on it
+document.addEventListener('mapthis316:tz', () => {
+  if (dir.routes && dir.routes[dir.pick]) { renderSteps(); arriveUpd(); if (wx.on && $('wxList').children.length) loadWeather(); }
+  if (typeof gold !== 'undefined' && gold.on) goldDraw();
+});
 // true when most of route a runs along route b
 function sameAs(a, b) {
   const step = Math.max(1, Math.floor(a.coords.length / 40)); let near = 0, n = 0;
@@ -1771,6 +1877,7 @@ function pickStart() {
   map.once('click', e => setStart(e.latlng, 'the point you picked'));
 }
 function openDirections(to, name) {
+  tzLoad();
   closePopups(); stopModes(); hideResults(); closeNearby();
   dir.to = L.latLng(to); dir.name = name || 'this spot';
   $('dirTo').textContent = `To ${dir.name}`;
@@ -1818,7 +1925,7 @@ const WMO = c => c === 0 ? ['\u2600\ufe0f', 'Clear'] : c <= 2 ? ['\u26c5', 'Part
   : c <= 86 ? ['\ud83c\udf28\ufe0f', 'Snow showers'] : ['\u26c8\ufe0f', 'Thunderstorms'];
 // active National Weather Service alerts at each point that are in force when you get there (US only, free, no key)
 async function wxAlerts(rows, seq) {
-  const fmt = t => { const d = new Date(t); return isNaN(d) ? '' : (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString([], { weekday: 'short' }) + ' ') + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
+  const fmt = (t, z) => { const d = new Date(t); return isNaN(d) ? '' : wxWhen(d, z); };
   await Promise.all(rows.map(async x => {
     try {
       const res = await fetch(`https://api.weather.gov/alerts/active?point=${x.p.ll.lat.toFixed(4)},${x.p.ll.lng.toFixed(4)}`, { headers: { Accept: 'application/geo+json' } });
@@ -1827,12 +1934,17 @@ async function wxAlerts(rows, seq) {
       x.alerts = (j.features || []).map(f => f.properties || {}).filter(a => {
         const from = Date.parse(a.onset || a.effective || '') || 0, to = Date.parse(a.ends || a.expires || '') || Infinity;
         return x.p.eta >= from && x.p.eta <= to;
-      }).map(a => ({ event: String(a.event || 'Weather alert').slice(0, 80), until: a.ends || a.expires ? fmt(a.ends || a.expires) : '' }))
+      }).map(a => ({ event: String(a.event || 'Weather alert').slice(0, 80), until: a.ends || a.expires ? fmt(a.ends || a.expires, x.p.z) : '' }))
         .filter((a, i, arr) => arr.findIndex(b => b.event === a.event) === i).slice(0, 4);
       x.alertsChecked = true;
       if (x.alerts.length && x.mk) { const sp = x.mk.getElement && x.mk.getElement()?.querySelector('span'); if (sp) { sp.classList.add('wxwarn'); sp.insertAdjacentText('afterbegin', '\u26a0\ufe0f '); } }
     } catch { }
   }));
+}
+// "Sat 3:40 PM CDT": a time at a spot on the route, in that spot's zone (zone shown when it isn't the phone's clock)
+function wxWhen(d, z) {
+  const me = devZone(), now = nowTime(); z = z || me;
+  return `${tzDayKey(d, z) === tzDayKey(now, z) ? '' : d.toLocaleDateString([], { weekday: 'short', timeZone: z }) + ' '}${tzClock(d, z)}${tzOffset(z, d) !== tzOffset(me, d) ? ' ' + tzAbbr(z, d) : ''}`;
 }
 function wxMsg(t) { $('wxMsg').hidden = !t; $('wxMsg').textContent = t || ''; }
 function clearWx() { wx.seq++; wx.layer.clearLayers(); $('wxList').innerHTML = ''; wxMsg(''); $('wxAttr').hidden = true; }
@@ -1850,8 +1962,8 @@ function routeSamples(r) {
 async function loadWeather() {
   const r = dir.routes[dir.pick]; if (!r) return;
   const seq = ++wx.seq; wx.layer.clearLayers(); $('wxList').innerHTML = ''; wxMsg('Getting the forecast\u2026');
-  const leave = Date.now() + (+$('wxLeave').value || 0) * 3600e3, pts = routeSamples(r);
-  pts.forEach(p => { p.eta = leave + r.time * p.frac * 1000; });
+  const leave = Date.now() + (+$('wxLeave').value || 0) * 3600e3, pts = routeSamples(r), tz = routeZones(r);
+  pts.forEach(p => { p.eta = leave + r.time * p.frac * 1000; const g = tz.segs.find(s => p.d < s.d1) || tz.segs[tz.segs.length - 1]; p.z = (g && g.z) || tzAt(p.ll.lat, p.ll.lng); });
   const url = `${WX_URL}?latitude=${pts.map(p => p.ll.lat.toFixed(3)).join(',')}&longitude=${pts.map(p => p.ll.lng.toFixed(3)).join(',')}`
     + '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,snowfall&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&forecast_days=7';
   let data;
@@ -1859,9 +1971,8 @@ async function loadWeather() {
   catch { if (seq === wx.seq) wxMsg(inClaude ? 'Weather works at your GitHub Pages address.' : 'The weather forecast isn\u2019t reachable right now. Try again in a moment.'); return; }
   if (seq !== wx.seq) return;
   const list = Array.isArray(data) ? data : [data];
-  const day = t => new Date(t).toDateString() === new Date().toDateString() ? '' : new Date(t).toLocaleDateString([], { weekday: 'short' }) + ' ';
   const rows = pts.map((p, i) => {
-    const h = list[i] && list[i].hourly, when = `${day(p.eta)}${new Date(p.eta).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+    const h = list[i] && list[i].hourly, when = wxWhen(new Date(p.eta), p.z);
     const where = i === 0 ? 'Start' : i === pts.length - 1 ? 'Arrive' : `Mile ${Math.round(p.d / 1609.344)}`;
     if (!h || !h.time || !h.time.length) return { p, when, where, none: true };
     let k = 0, best = Infinity; h.time.forEach((t, j) => { const dd = Math.abs(t * 1000 - p.eta); if (dd < best) { best = dd; k = j; } });
@@ -3445,7 +3556,7 @@ function arriveUpd() {
   const now = nowTime(), when = new Date(+now + r.time * 1000), a = arriveText(dir.to, when, now);
   let h = `Leaving now, arrive about <b>${esc(a.main)}</b>`;
   if (a.other) h += ` <span class="sub">(${esc(a.other)})</span>`;
-  if (!a.zone) h += ` <span class="sub">I can only tell the local time there for places in the US.</span>`;
+  if (!a.zone && tzData.list) h += ` <span class="sub">I can only tell the local time there for places in North America.</span>`;
   const c = hosCalc(hos, +now);
   if (c.active && curMap === 'trk') {
     const left = Math.min(c.drvLeft, c.winLeft), need = r.time * 1000;
@@ -4038,7 +4149,7 @@ try {
 map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
 openShared();
 // add-on layers that live in their own files (bridges.js: Low Clearance Bridges US) reach the map through this
-window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, dirRefit, shareRoute, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, dirRefit, shareRoute, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   openDialog, confirmBox, editLayer, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
