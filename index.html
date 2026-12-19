@@ -547,6 +547,7 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.js"></script>
+<script src="units.js"></script>
 <script>
 {
 // ---------- settings ----------
@@ -603,7 +604,7 @@ function coordRow(ll, label) {
   d.querySelector('button').onclick = () => copyText(fmtLL(ll), 'Coordinates copied');
   const tm = typeof atLine === 'function' ? atLine(ll) : '';
   if (tm) { const q = document.createElement('p'); q.className = 'trailmi'; q.textContent = tm; d.querySelector('span').appendChild(q); }
-  elevation(ll).then(m => { if (m != null) d.querySelector('small').textContent = `${fmtDMS(ll)} \u00b7 elevation ${Math.round(m * 3.28084).toLocaleString()} ft (${Math.round(m)} m)`; });
+  elevation(ll).then(m => { if (m != null) d.querySelector('small').textContent = `${fmtDMS(ll)} \u00b7 elevation ${MT_UNITS.metric() ? `${Math.round(m).toLocaleString()} m (${Math.round(m * 3.28084).toLocaleString()} ft)` : `${Math.round(m * 3.28084).toLocaleString()} ft (${Math.round(m)} m)`}`; });
   return d;
 }
 const elevCache = new Map();
@@ -961,7 +962,7 @@ const LayerCtl = L.Control.extend({
       if (e.target.closest('#powerBtn')) { setExtra(power, !power.on); return; }
       if (e.target.closest('#wtBtn')) { setExtra(wt, !wt.on); return; }
       if (e.target.closest('#radioBtn')) { setExtra(radio, !radio.on); return; }
-      if (e.target.closest('#lowbBtn')) { setExtra(lowb, !lowb.on); if (lowb.on) toast(`Red tags are lower than your vehicle (${ftIn(veh().h)}) plus 3 inches`, 3400); return; }
+      if (e.target.closest('#lowbBtn')) { setExtra(lowb, !lowb.on); if (lowb.on) toast(`Red tags are lower than your vehicle (${ftIn(veh().h)}) plus ${MT_UNITS.metric() ? '8 cm' : '3 inches'}`, 3400); return; }
       if (e.target.closest('#notrBtn')) { setExtra(notr, !notr.on); return; }
       if (e.target.closest('#tparkBtn')) { setExtra(tpark, !tpark.on); return; }
       if (e.target.closest('#trafBtn')) { trafToggle(); return; }
@@ -1548,10 +1549,11 @@ let mode = MODES.includes(store.get(MODE_KEY)) ? store.get(MODE_KEY) : 'car';
 const MODE_WORD = { car: 'Drive', truck: 'Truck route', foot: 'Walk', bike: 'Bike ride' };
 function veh() { try { return { ...VEH_DEFAULT, ...JSON.parse(store.get(VEH_KEY) || '{}') }; } catch { return { ...VEH_DEFAULT }; } }
 const M_FT = 3.28084, T_LB = 2204.62;
-const ftIn = m => { let i = Math.round(m * 39.3701); return `${Math.floor(i / 12)} ft ${i % 12} in`; };
+const ftInUS = m => { let i = Math.round(m * 39.3701); return `${Math.floor(i / 12)} ft ${i % 12} in`; };
+const ftIn = m => MT_UNITS.height(m);   // ft and in, or metres (Units in the three dots menu)
 function vehSummary(v) {
   return v.metric ? `${v.h.toFixed(2)} m tall, ${v.w.toFixed(2)} m wide, ${v.l.toFixed(1)} m long, ${v.wt.toFixed(1)} t${v.hz ? ', hazmat' : ''}`
-    : `${ftIn(v.h)} tall, ${ftIn(v.w)} wide, ${Math.round(v.l * M_FT)} ft long, ${Math.round(v.wt * T_LB).toLocaleString()} lb${v.hz ? ', hazmat' : ''}`;
+    : `${ftInUS(v.h)} tall, ${ftInUS(v.w)} wide, ${Math.round(v.l * M_FT)} ft long, ${Math.round(v.wt * T_LB).toLocaleString()} lb${v.hz ? ', hazmat' : ''}`;
 }
 function modeUi() {
   document.querySelectorAll('#dirbar [data-mode]').forEach(b => b.setAttribute('aria-checked', b.dataset.mode === mode));
@@ -1613,7 +1615,7 @@ async function vehicleBox() {
       : { h: (n('vHf') * 12 + (n('vHi') || 0)) / 39.3701, w: (n('vWf') * 12 + (n('vWi') || 0)) / 39.3701, l: n('vL') / M_FT, wt: n('vWt') / T_LB, ax: n('vAx') / T_LB };
     return Object.values(x).every(t => Number.isFinite(t) && t > 0) ? x : null;
   };
-  let unit = v.metric ? 'metric' : 'us', cur = { ...v };
+  let unit = (store.get(VEH_KEY) ? v.metric : MT_UNITS.metric()) ? 'metric' : 'us', cur = { ...v };   // a vehicle not saved yet starts in the Units choice
   const r = await openDialog(`<h2>Vehicle size</h2><p>Truck routes avoid roads whose posted limits this vehicle is over, where OpenStreetMap has them.</p>
     <label for="vUnit">Units</label><select id="vUnit"><option value="us">Feet, inches and pounds</option><option value="metric">Metres and tonnes</option></select>
     <div id="vFields">${fields(unit, cur)}</div>
@@ -1632,7 +1634,7 @@ async function vehicleBox() {
 const ROUTE_COLORS = ['#1a73e8', '#188038', '#e8710a', '#9334e6', '#d01884'];
 const dir = { to: null, name: '', from: null, fromLabel: 'your location', routes: [], pick: 0, layers: L.layerGroup().addTo(map), startMk: null, seq: 0 };
 const fmtMin = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
-const fmtMi = m => { const mi = m / 1609.344; return mi < 0.2 ? `${Math.round(m * 3.28084)} ft` : `${mi < 10 ? mi.toFixed(1) : Math.round(mi)} mi`; };
+const fmtMi = m => MT_UNITS.dist(m);   // miles and feet, or km and metres (Units in the three dots menu)
 function dirMsg(t) { $('dirMsg').hidden = !t; $('dirMsg').textContent = t || ''; }
 async function osrmAt(base, coords, avoid) {
   const url = base + coords.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=full&geometries=geojson&steps=true&alternatives=' + (coords.length === 2 ? 3 : 'false')
@@ -1871,7 +1873,7 @@ async function loadWeather() {
   const day = t => new Date(t).toDateString() === new Date().toDateString() ? '' : new Date(t).toLocaleDateString([], { weekday: 'short' }) + ' ';
   const rows = pts.map((p, i) => {
     const h = list[i] && list[i].hourly, when = `${day(p.eta)}${new Date(p.eta).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
-    const where = i === 0 ? 'Start' : i === pts.length - 1 ? 'Arrive' : `Mile ${Math.round(p.d / 1609.344)}`;
+    const where = i === 0 ? 'Start' : i === pts.length - 1 ? 'Arrive' : `${MT_UNITS.duOne} ${Math.round(MT_UNITS.distN(p.d))}`;
     if (!h || !h.time || !h.time.length) return { p, when, where, none: true };
     let k = 0, best = Infinity; h.time.forEach((t, j) => { const dd = Math.abs(t * 1000 - p.eta); if (dd < best) { best = dd; k = j; } });
     if (best > 2 * 3600e3) return { p, when, where, none: true };
@@ -1879,18 +1881,18 @@ async function loadWeather() {
     return { p, when, where, icon, word, t: Math.round(h.temperature_2m[k]), pp: h.precipitation_probability ? h.precipitation_probability[k] : null, wind: Math.round(h.wind_speed_10m[k]), snow };
   });
   // each icon sits on the route and opens what it'll be like when you get there, with any weather alert then
-  const wxPop = x => `<div class="pop wxpop"><b>${esc(x.where)}, ${esc(x.when)}</b><p class="wxbig">${x.icon} ${x.t}\u00b0F, ${esc(x.word.toLowerCase())}</p>`
-    + `<p>${x.pp != null ? `${x.snow ? 'Snow' : 'Rain'} chance ${x.pp}% \u00b7 ` : ''}Wind ${x.wind} mph</p>`
+  const wxPop = x => `<div class="pop wxpop"><b>${esc(x.where)}, ${esc(x.when)}</b><p class="wxbig">${x.icon} ${MT_UNITS.temp(x.t)}, ${esc(x.word.toLowerCase())}</p>`
+    + `<p>${x.pp != null ? `${x.snow ? 'Snow' : 'Rain'} chance ${x.pp}% \u00b7 ` : ''}Wind ${MT_UNITS.speed(x.wind)} ${MT_UNITS.su}</p>`
     + (x.alerts && x.alerts.length ? x.alerts.map(a => `<p class="wxal">\u26a0\ufe0f ${esc(a.event)}${a.until ? ` until ${esc(a.until)}` : ''}</p>`).join('') : (x.alertsChecked ? '<p class="wxok">No weather alerts here for that time.</p>' : ''))
     + '<p class="attr">Forecast by Open-Meteo.com. Alerts from the National Weather Service.</p></div>';
   rows.forEach(x => {
     if (x.none) return;
-    x.mk = L.marker(x.p.ll, { icon: L.divIcon({ className: 'wxmk', iconSize: [0, 0], html: `<span>${x.icon} ${x.t}\u00b0</span>` }), keyboard: false, pmIgnore: true, zIndexOffset: 300, title: `${x.where}, ${x.when}: ${x.word}, ${x.t} degrees` })
+    x.mk = L.marker(x.p.ll, { icon: L.divIcon({ className: 'wxmk', iconSize: [0, 0], html: `<span>${x.icon} ${MT_UNITS.tempN(x.t)}\u00b0</span>` }), keyboard: false, pmIgnore: true, zIndexOffset: 300, title: `${x.where}, ${x.when}: ${x.word}, ${MT_UNITS.temp(x.t)}` })
       .bindPopup(() => wxPop(x)).addTo(wx.layer);
   });
   wxAlerts(rows.filter(x => !x.none), seq);
   $('wxList').innerHTML = rows.map(x => `<li><span class="t">${esc(x.when)}</span><span class="w">${x.none ? `${esc(x.where)}: no forecast yet for this time`
-    : `${x.icon} ${x.t}\u00b0F, ${esc(x.word.toLowerCase())}<small>${esc(x.where)} \u00b7 ${x.pp != null ? `${x.snow ? 'snow' : 'rain'} ${x.pp}% \u00b7 ` : ''}wind ${x.wind} mph</small>`}</span></li>`).join('');
+    : `${x.icon} ${MT_UNITS.temp(x.t)}, ${esc(x.word.toLowerCase())}<small>${esc(x.where)} \u00b7 ${x.pp != null ? `${x.snow ? 'snow' : 'rain'} ${x.pp}% \u00b7 ` : ''}wind ${MT_UNITS.speed(x.wind)} ${MT_UNITS.su}</small>`}</span></li>`).join('');
   wxMsg(rows.every(x => x.none) ? 'No forecast is available yet for these times.' : ''); $('wxAttr').hidden = false;
 }
 $('wxBtn').onclick = () => {
@@ -1952,7 +1954,7 @@ window.addEventListener('hashchange', openShared);
 
 // ---------- radius circles: dashed rings with their distance on them ----------
 async function radiusBox(m, unit) {
-  unit = unit === 'km' ? 'km' : 'mi';
+  unit = unit === 'km' || (!unit && MT_UNITS.metric()) ? 'km' : 'mi';
   const val = m ? +(m / (unit === 'km' ? 1000 : 1609.344)).toFixed(2) : (+store.get('myMapRadius') || 1);
   const r = await openDialog(`<h2>Radius circle</h2>
     <label for="fRad">Distance from the centre</label>
@@ -2140,7 +2142,7 @@ function legendHtml() {
   if (curMap === 'sup' && typeof SUP_KINDS !== 'undefined') h += Object.values(SUP_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}</div>`).join('');
   if (curMap === 'trk' && typeof TRK_KINDS !== 'undefined') h += Object.values(TRK_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
   if (typeof wt !== 'undefined' && wt.on) h += row('#d50000', '', 5, 'Weight-limited road or bridge', '#fff') + row('#4a148c', '6 4', 4, 'No trucks', '#fff');
-  if (typeof lowb !== 'undefined' && lowb.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#c62828"/></svg>Lower than your vehicle (${ftIn(veh().h)}) plus 3 in</div><div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#546e7a"/></svg>Other posted clearances</div>`;
+  if (typeof lowb !== 'undefined' && lowb.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#c62828"/></svg>Lower than your vehicle (${ftIn(veh().h)}) plus ${MT_UNITS.inches(3)}</div><div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#546e7a"/></svg>Other posted clearances</div>`;
   if (typeof notr !== 'undefined' && notr.on) h += row('#ff6d00', '', 5, 'No trucks', '#fff') + row('#ff6d00', '7 5', 4, 'Trucks for local delivery only', '#fff') + row('#ff6d00', '1 5', 4, 'Trucks banned at some times', '#fff');
   if (typeof radar !== 'undefined' && radar.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="2" width="6" height="6" fill="#04e9e7"/><rect x="9" y="2" width="6" height="6" fill="#01c501"/><rect x="16" y="2" width="6" height="6" fill="#fdf802"/><rect x="23" y="2" width="6" height="6" fill="#fd0000"/></svg>Radar: light to heavy rain or snow</div>`;
   if (typeof l511 !== 'undefined' && l511.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="6" cy="5" r="4.5" fill="#c62828"/><circle cx="17" cy="5" r="4.5" fill="#ef6c00"/><circle cx="28" cy="5" r="4.5" fill="#4a148c"/></svg>511: crashes, roadwork, closures</div>`;
@@ -2159,7 +2161,7 @@ function legendHtml() {
   if (power.on && z < 11) notes.push('Zoom in a bit for power lines.'); else if (power.on && z < 14) notes.push('Zoom in closer for towers and smaller lines.');
   if (grn.on || areas.on || water.on) notes.push('Tap an outline or waterway to see its name.');
   if (grn.on && z >= 11 && z < 13) notes.push('Zoom in closer to add woods and forests.');
-  if (curMap === 'at' && typeof at !== 'undefined') { if (at.chain) notes.push(`The trail here measures about ${Math.round(at.total).toLocaleString()} miles. Tap the trail or any pin for its trail mile, which is approximate.`); if (z < 10) notes.push('Zoom in for shelters, campsites, trailheads and water.'); }
+  if (curMap === 'at' && typeof at !== 'undefined') { if (at.chain) notes.push(`The trail here measures about ${Math.round(MT_UNITS.fromMi(at.total)).toLocaleString()} ${MT_UNITS.duWord}. Tap the trail or any pin for its trail mile, which is approximate.`); if (z < 10) notes.push('Zoom in for shelters, campsites, trailheads and water.'); }
   if (curMap === 'sup') { if (z < 10) notes.push('Zoom in on an area to see its suppliers.'); notes.push('Suppliers come from OpenStreetMap, so coverage varies and some yards may be missing. Tap a pin for details.'); }
   if (curMap === 'trk') notes.push('Truck stops, weigh stations, scales and rest areas come from OpenStreetMap for CT, RI, MA, VT, NH and ME, so a few may be missing or out of date.');
   if (typeof wt !== 'undefined' && wt.on) { if (z < 11) notes.push('Zoom in a bit for weight limits.'); notes.push('Weight limits are approximate, from OpenStreetMap. Always follow posted signs. Each spring Maine posts state roads at 23,000 lb and New Hampshire posts state highways at 30,000 lb; Vermont towns post their own. CTDOT, RIDOT, MassDOT, VTrans, NHDOT and MaineDOT publish the official lists.'); }
@@ -2529,7 +2531,7 @@ function atLine(ll) {
   if (curMap !== 'at' || !at.chain) return '';
   const n = atNearest(L.latLng(ll)); if (!n) return '';
   const f = v => v.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return `Trail mile ${f(n.mi)} from Springer Mountain, ${f(Math.max(0, at.total - n.mi))} to Katahdin` + (n.off > 0.05 ? ` \u00b7 ${f(n.off)} mi off the trail` : '') + ' (approximate)';
+  return `Trail mile ${f(n.mi)} from Springer Mountain, ${f(Math.max(0, at.total - n.mi))} to Katahdin` + (n.off > 0.05 ? ` \u00b7 ${f(MT_UNITS.fromMi(n.off))} ${MT_UNITS.du} off the trail` : '') + ' (approximate)';
 }
 function atKml() {
   if (curMap !== 'at' || !at.chain) return '';
@@ -2784,7 +2786,7 @@ function wtParse(v) {
   const lb = u === 'st' || u.startsWith('ton') ? n * 2000 : u.startsWith('lb') ? n : u === 'kg' ? n * 2.20462 : n * 2204.62;
   return Math.round(lb);
 }
-const fmtLb = lb => lb >= 2000 ? `${(lb / 2000).toLocaleString(undefined, { maximumFractionDigits: 1 })} tons (${Math.round(lb).toLocaleString()} lb)` : `${Math.round(lb).toLocaleString()} lb`;
+const fmtLb = lb => MT_UNITS.weight(lb);   // tons and pounds, or tonnes and kg (Units in the three dots menu)
 var wt = { key: 'myMapWeight', btn: 'wtBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 11,
   query: bb => `[out:json][timeout:25];(way["highway"]["maxweight"](${bb});way["highway"]["maxweight:hgv"](${bb});way["highway"]["maxweightrating"](${bb});way["highway"]["maxweight:conditional"](${bb});way["highway"]["maxaxleload"](${bb});way["highway"~"^(primary|secondary|tertiary|unclassified|residential|trunk)$"]["hgv"="no"](${bb}););out geom(${bb});`,
   draw(el, layer) {
@@ -2806,7 +2808,7 @@ var wt = { key: 'myMapWeight', btn: 'wtBtn', on: false, layer: L.layerGroup(), c
     L.polyline(pts, { pane: 'trucks', color, weight: bridge ? 9 : 6, opacity: 1, dashArray: noTrucks ? '8 6' : null, pmIgnore: true, bubblingMouseEvents: false })
       .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = '<b></b><p class="l"></p><p class="n"></p>'; d.querySelector('b').textContent = (t.name || t.ref || 'Road') + (bridge ? ' (bridge)' : ''); d.querySelector('.l').textContent = lines.join(' \u00b7 '); d.querySelector('.n').textContent = 'From OpenStreetMap, approximate. Check posted signs and the state list.'; return d; })
       .addTo(layer);
-    if (bridge && lim != null) { const mid = pts[Math.floor(pts.length / 2)]; L.marker(mid, { icon: L.divIcon({ className: '', iconSize: [44, 20], html: `<span class="wtbadge">${lim >= 2000 ? (lim / 2000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + 'T' : Math.round(lim / 1000) + 'k'}</span>` }), interactive: false, keyboard: false, pmIgnore: true }).addTo(layer); }
+    if (bridge && lim != null) { const mid = pts[Math.floor(pts.length / 2)]; L.marker(mid, { icon: L.divIcon({ className: '', iconSize: [44, 20], html: `<span class="wtbadge">${MT_UNITS.metric() ? (lim * 0.45359237 / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + 't' : lim >= 2000 ? (lim / 2000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + 'T' : Math.round(lim / 1000) + 'k'}</span>` }), interactive: false, keyboard: false, pmIgnore: true }).addTo(layer); }
   } };
 extras.push(wt);
 
@@ -2861,12 +2863,12 @@ function htParse(v) {   // -> metres, or null
 }
 const clearOf = t => { const a = [t.maxheight, t['maxheight:physical']].map(htParse).filter(x => x != null); return a.length ? Math.min(...a) : null; };
 const LOWB_MARGIN = 0.0762;   // 3 inches
-const ftShort = m => { const i = Math.round(m * 39.3701); return `${Math.floor(i / 12)}'${i % 12}"`; };
+const ftShort = m => { if (MT_UNITS.metric()) return `${m.toFixed(2)} m`; const i = Math.round(m * 39.3701); return `${Math.floor(i / 12)}'${i % 12}"`; };
 function lowbVerdict(h) {
   const v = veh().h, spare = h - v, inch = Math.round(spare * 39.3701);
   if (spare < 0) return { low: true, text: `Your vehicle (${ftIn(v)}) won\u2019t fit under it.` };
-  if (spare < LOWB_MARGIN) return { low: true, text: `Only ${inch} in to spare with your vehicle (${ftIn(v)}).` };
-  return { low: false, text: `Your vehicle (${ftIn(v)}) should clear it by about ${inch >= 12 ? ftIn(spare) : inch + ' in'}.` };
+  if (spare < LOWB_MARGIN) return { low: true, text: `Only ${MT_UNITS.inches(inch)} to spare with your vehicle (${ftIn(v)}).` };
+  return { low: false, text: `Your vehicle (${ftIn(v)}) should clear it by about ${inch >= 12 ? ftIn(spare) : MT_UNITS.inches(inch)}.` };
 }
 const lowbIcon = it => L.divIcon({ className: '', iconSize: [50, 20], iconAnchor: [25, 10], html: `<span class="lbb${lowbVerdict(it.h).low ? ' low' : ''}">${ftShort(it.h)}</span>` });
 var lowb = { key: 'myMapLowBr', btn: 'lowbBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 10, items: new Map(),
@@ -3123,10 +3125,10 @@ async function rchkRun() {
   rchk.hits = merged;
   merged.forEach((h, i) => {
     h.mk = L.marker([h.lat, h.lng], { icon: L.divIcon({ className: '', iconSize: [24, 24], html: `<span class="rchk${h.sev === 'amber' ? ' amber' : ''}">!</span>` }), pmIgnore: true, keyboard: false, zIndexOffset: 800 })
-      .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = '<b></b><p class="k"></p><p class="n">The data has gaps, so posted signs always win.</p>'; d.querySelector('b').textContent = `${h.name} (mile ${h.along.toFixed(1)})`; d.querySelector('.k').textContent = h.text; return d; })
+      .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = '<b></b><p class="k"></p><p class="n">The data has gaps, so posted signs always win.</p>'; d.querySelector('b').textContent = `${h.name} (${MT_UNITS.duOne.toLowerCase()} ${MT_UNITS.fromMi(h.along).toFixed(1)})`; d.querySelector('.k').textContent = h.text; return d; })
       .addTo(rchk.layer);
   });
-  list.innerHTML = merged.map((h, i) => `<li><button type="button" data-h="${i}"><span class="rk${h.sev === 'amber' ? ' amber' : ''}"></span><span class="mi">mi ${h.along.toFixed(1)}</span><span><b>${esc(h.name)}</b><small>${esc(h.text)}</small></span></button></li>`).join('');
+  list.innerHTML = merged.map((h, i) => `<li><button type="button" data-h="${i}"><span class="rk${h.sev === 'amber' ? ' amber' : ''}"></span><span class="mi">${MT_UNITS.du} ${MT_UNITS.fromMi(h.along).toFixed(1)}</span><span><b>${esc(h.name)}</b><small>${esc(h.text)}</small></span></button></li>`).join('');
   const v = veh(), red = merged.filter(h => h.sev === 'red').length;
   msg.textContent = (offline ? 'I couldn\u2019t reach the map data, so this only checks what\u2019s already loaded on screen. ' : '') +
     (merged.length ? `${merged.length} thing${merged.length > 1 ? 's' : ''} to check on this route${red ? `, ${red} that may stop your vehicle` : ''} (${ftIn(v.h)}, ${fmtLb(v.wt * T_LB)}).` : `Nothing found that\u2019s too low, too heavy or closed to trucks for your vehicle (${ftIn(v.h)}, ${fmtLb(v.wt * T_LB)}).`) +
@@ -3369,7 +3371,7 @@ function dieselChip() {
 $('dieselChip').onclick = () => dieselBox();
 async function dieselBox() {
   const c0 = dslCache(), k0 = store.get(EIA_KEY) || '';
-  const body = c => c ? `<p class="dsl">$${c.v.toFixed(3)} a gallon</p><p class="hint">New England average for on-highway diesel, week of ${dslDate(c.period)}. Source: U.S. Energy Information Administration (EIA).${Date.now() - c.at > 8 * 864e5 ? ' This is the last price saved on this phone.' : ''}</p>` : `<p class="hint">${k0 ? 'Loading the latest weekly price\u2026' : 'Add your free EIA key to show the weekly New England diesel average here and on the trucking map.'}</p>`;
+  const body = c => c ? `<p class="dsl">${MT_UNITS.metric() ? `$${MT_UNITS.perVol(c.v).toFixed(3)} a litre ($${c.v.toFixed(3)} a gallon)` : `$${c.v.toFixed(3)} a gallon`}</p><p class="hint">New England average for on-highway diesel, week of ${dslDate(c.period)}. Source: U.S. Energy Information Administration (EIA).${Date.now() - c.at > 8 * 864e5 ? ' This is the last price saved on this phone.' : ''}</p>` : `<p class="hint">${k0 ? 'Loading the latest weekly price\u2026' : 'Add your free EIA key to show the weekly New England diesel average here and on the trucking map.'}</p>`;
   const r = await openDialog(`<h2>Diesel price</h2><div id="dslBody">${body(c0)}</div><p class="hint" id="dslErr" hidden></p>
     <label for="eiaKey">EIA key</label><input type="text" id="eiaKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key" value="${esc(k0)}">
     <p class="hint">Get a free key at eia.gov/opendata. It stays only on this phone, in this browser. This is a weekly regional average, not the price at any one station.</p>
@@ -3685,24 +3687,25 @@ function corrDraw() {
 }
 map.on('zoomend', () => { if (corr.band) corr.band.setStyle({ weight: corrWidth() }); });
 const corrMsg = t => { const m = $('corrMsg'); m.textContent = t || ''; m.hidden = !t; };
-const corrMiFmt = v => v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString();
-function corrChips() {
-  $('corrChips').innerHTML = [1, 2, 5, 10, 25].map(m => `<button type="button" data-mi="${m}" aria-pressed="${m === corr.miles}">${m} mi</button>`).join('');
+const corrMiFmt = v => { const x = MT_UNITS.fromMi(v); return x < 10 ? x.toFixed(1) : Math.round(x).toLocaleString(); };   // miles in, miles or km out
+const corrR = v => `${+MT_UNITS.fromMi(v).toFixed(1)} ${MT_UNITS.du}`;
+function corrChips() {   // 1, 2, 5, 10 and 25 in miles, or in km
+  $('corrChips').innerHTML = [1, 2, 5, 10, 25].map(m => `<button type="button" data-mi="${m}" aria-pressed="${Math.abs(MT_UNITS.toMi(m) - corr.miles) < 1e-6}">${m} ${MT_UNITS.du}</button>`).join('');
 }
 function closeCorr() { corr.seq++; corr.layer.clearLayers(); corr.band = null; corr.P = null; corr.res = []; $('corrbar').hidden = true; document.body.classList.remove('corridor'); $('tCorr').setAttribute('aria-pressed', false); }
 function corrRender(f) {
   const res = corr.res, list = $('corrList'), on = corrActive();
-  $('corrTitle').textContent = `${res.length.toLocaleString()} ${res.length === 1 ? 'pin' : 'pins'} within ${corr.miles} mi`;
+  $('corrTitle').textContent = `${res.length.toLocaleString()} ${res.length === 1 ? 'pin' : 'pins'} within ${corrR(corr.miles)}`;
   const notes = [];
   if (f.failed) notes.push(inClaude ? 'Live layers load at your GitHub Pages address, so this used what was already saved.' : 'Some layers couldn\u2019t load just now, so this used what\u2019s already saved on your phone.');
   const anyLayer = on.trk || on.sup || on.at || on.radio || on.wt || (on.brand && brands.sets.some(st => !st.hidden));
-  if (!res.length) notes.push(anyLayer ? `Nothing on your layers within ${corr.miles} mi of ${corr.label}.` : 'Switch on a layer first, like Weight limits or Radio repeaters, or open the trucking or suppliers map.');
-  else notes.push(`In order along ${corr.label} (${corrMiFmt(corr.P.len)} mi long).`);
+  if (!res.length) notes.push(anyLayer ? `Nothing on your layers within ${corrR(corr.miles)} of ${corr.label}.` : 'Switch on a layer first, like Weight limits or Radio repeaters, or open the trucking or suppliers map.');
+  else notes.push(`In order along ${corr.label} (${corrMiFmt(corr.P.len)} ${MT_UNITS.du} long).`);
   corrMsg(notes.join(' '));
   list.innerHTML = '';
   res.slice(0, 500).forEach((c, i) => {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.dataset.i = i;
-    b.innerHTML = `<span class="cdot" style="background:${okColor(c.color) === c.color ? c.color : c.color}">${esc(c.letter || '')}</span><span class="nm"><b></b><small></small></span><span class="ds">mile ${corrMiFmt(c.along)}<br>${c.off < 0.05 ? 'on the route' : corrMiFmt(c.off) + ' mi off'}</span>`;
+    b.innerHTML = `<span class="cdot" style="background:${okColor(c.color) === c.color ? c.color : c.color}">${esc(c.letter || '')}</span><span class="nm"><b></b><small></small></span><span class="ds">${MT_UNITS.duOne.toLowerCase()} ${corrMiFmt(c.along)}<br>${c.off < 0.05 ? 'on the route' : corrMiFmt(c.off) + ' ' + MT_UNITS.du + ' off'}</span>`;
     b.querySelector('b').textContent = c.name; b.querySelector('small').textContent = [c.type, c.info].filter(Boolean).join(' \u00b7 ');
     li.appendChild(b); list.appendChild(li);
   });
@@ -3715,7 +3718,7 @@ async function corrRun(lls, miles, label) {
   if (!$('nearbar').hidden) closeNearby(); if (!$('brandbar').hidden) closeBrands();
   corrDraw(); corrChips();
   $('corrbar').hidden = false; document.body.classList.add('corridor'); $('tCorr').setAttribute('aria-pressed', true);
-  $('corrTitle').textContent = 'Searching\u2026'; $('corrList').innerHTML = ''; corrMsg(`Looking within ${miles} mi of ${label}\u2026`);
+  $('corrTitle').textContent = 'Searching\u2026'; $('corrList').innerHTML = ''; corrMsg(`Looking within ${corrR(miles)} of ${label}\u2026`);
   try { map.fitBounds(corr.band.getBounds(), { paddingTopLeft: [20, 120], paddingBottomRight: [20, 140] }); } catch { }
   const f = await corrFetch(P, miles, seq); if (seq !== corr.seq) return;
   corr.res = corrFind(P, miles);
@@ -3723,7 +3726,7 @@ async function corrRun(lls, miles, label) {
   corrCachePut(keep);
   corrRender(f); updLegend();
 }
-$('corrChips').onclick = e => { const b = e.target.closest('button[data-mi]'); if (!b || !corr.P) return; corrRun(corr.P.pts, +b.dataset.mi, corr.label); };
+$('corrChips').onclick = e => { const b = e.target.closest('button[data-mi]'); if (!b || !corr.P) return; corrRun(corr.P.pts, MT_UNITS.toMi(+b.dataset.mi), corr.label); };
 $('corrClose').onclick = closeCorr;
 $('corrList').onclick = e => {
   const b = e.target.closest('button[data-i]'); if (!b) return;
@@ -3732,7 +3735,7 @@ $('corrList').onclick = e => {
   const d = document.createElement('div'); d.className = 'pop';
   d.innerHTML = '<b></b><p class="t"></p><p class="m"></p>';
   d.querySelector('b').textContent = c.name; d.querySelector('.t').textContent = [c.type, c.info].filter(Boolean).join(' \u00b7 ');
-  d.querySelector('.m').textContent = `Mile ${corrMiFmt(c.along)} along ${corr.label} \u00b7 ${c.off < 0.05 ? 'on the route' : corrMiFmt(c.off) + ' mi off it'}`;
+  d.querySelector('.m').textContent = `${MT_UNITS.duOne} ${corrMiFmt(c.along)} along ${corr.label} \u00b7 ${c.off < 0.05 ? 'on the route' : corrMiFmt(c.off) + ' ' + MT_UNITS.du + ' off it'}`;
   d.appendChild(coordRow(ll));
   L.popup({ offset: [0, -8] }).setLatLng(ll).setContent(d).openOn(map);
 };
@@ -3745,10 +3748,10 @@ $('tCorr').onclick = async () => {
   const r = await openDialog(`<h2>Search along a route</h2>
     <p>Shows every pin within this distance of the whole route or line, on the layers you have switched on, in order along the way.</p>
     <label for="cSrc">Search along</label><select id="cSrc" class="full">${opts}</select>
-    <label for="cMi">Distance either side, in miles</label><input type="number" id="cMi" inputmode="decimal" min="0.1" max="50" step="any" value="${corr.miles}">
+    <label for="cMi">Distance either side, in ${MT_UNITS.duWord}</label><input type="number" id="cMi" inputmode="decimal" min="0.1" max="${MT_UNITS.metric() ? 80 : 50}" step="any" value="${+MT_UNITS.fromMi(corr.miles).toFixed(2)}">
     <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Search</button></div>`);
   if (r !== 'ok') return;
-  const miles = Math.min(50, Math.max(0.1, parseFloat($('cMi').value) || 5)), src = $('cSrc').value;
+  const miles = Math.min(50, Math.max(0.1, MT_UNITS.toMi(parseFloat($('cMi').value)) || 5)), src = $('cSrc').value;
   if (src === 'route' && route) { const c = route.coords.slice(); corrRun(c, miles, 'your route'); return; }
   if (src[0] === 'l') { const l = lines[+src.slice(1)]; if (l) corrRun(l.getLatLngs(), miles, `the line \u201c${l.feature?.properties?.name || 'Untitled'}\u201d`); return; }
   const onCreate = e => {
@@ -3957,7 +3960,7 @@ map.on('locationfound', locationAllowed);
 // ---------- track recording ----------
 const TRACK_KEY = 'myMapTrack';
 const trk = { on: false, paused: false, watch: null, pts: [], dist: 0, ms: 0, since: 0, gap: false, line: null, tick: null, lock: null };
-const fmtDist = m => { const mi = m / 1609.344; return `${mi.toFixed(2)} mi (${(m / 1000).toFixed(2)} km)`; };
+const fmtDist = m => { const mi = m / 1609.344, km = m / 1000; return MT_UNITS.metric() ? `${km.toFixed(2)} km (${mi.toFixed(2)} mi)` : `${mi.toFixed(2)} mi (${km.toFixed(2)} km)`; };
 const fmtTime = ms => { const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
 const elapsed = () => trk.ms + (trk.on && !trk.paused ? Date.now() - trk.since : 0);
@@ -4047,6 +4050,13 @@ try {
 map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
 openShared();
 // add-on layers that live in their own files (bridges.js: Low Clearance Bridges US) reach the map through this
+// Units changed in the three dots menu: redraw what's on screen in the new units (popups use them next time they open)
+document.addEventListener('mapthis316:units', () => {
+  try { if (dir.routes.length && !$('dirbar').hidden) drawRoutes(false); else arriveUpd(); } catch { }
+  try { if (trk.on) trkUi(); } catch { }
+  try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
+  try { lowbRedraw(); } catch { }
+});
 window.mapthis316 = { map, store, toast, esc, coordRow, openDirections, dirRefit, shareRoute, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   openDialog, confirmBox, editLayer, overpassJSON, hosPlan, hosMarkFired, get curMap() { return curMap; }, get mode() { return mode; } };
 }

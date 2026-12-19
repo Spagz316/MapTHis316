@@ -7,6 +7,7 @@
   const { map } = app;
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
+  const U = window.MT_UNITS;   // Units in the three dots menu: feet or metres
   const ON_KEY = 'myMapLiveLL', FMT_KEY = 'myMapLiveLLFmt';
   const FORMATS = ['dec', 'dms', 'ddm'];
   const FMT_NAME = { dec: 'decimal degrees', dms: 'degrees, minutes and seconds', ddm: 'degrees and decimal minutes' };
@@ -51,7 +52,7 @@
     const live = st.fix && Date.now() - st.fixAt < STALE_MS, ll = current(), [a, b] = fmt(ll, st.fmt);
     $q('.ll-lat').textContent = a; $q('.ll-lng').textContent = b;
     let src;
-    if (live) src = 'GPS' + (st.acc != null ? ` \u00b1 ${Math.round(st.acc * 3.28084)} ft` : '') + (st.alt != null ? ` \u00b7 ${Math.round(st.alt * 3.28084).toLocaleString()} ft up` : '');
+    if (live) src = 'GPS' + (st.acc != null ? ` \u00b1 ${U.len(st.acc)}` : '') + (st.alt != null ? ` \u00b7 ${U.len(st.alt)} up` : '');
     else if (st.fix && ll === st.fix) src = `GPS, last fix ${Math.round((Date.now() - st.fixAt) / 1000)} s ago`;
     else src = st.denied ? 'Map centre (GPS not allowed)' : st.watch != null ? 'Map centre (waiting for GPS)' : 'Map centre (no GPS fix)';
     $q('.ll-src').textContent = src;
@@ -89,6 +90,7 @@
     } catch { }
   }
   // fixes from the Me button and other features count too
+  U.on(() => render());
   map.on('locationfound', e => { st.fix = e.latlng; st.fixAt = Date.now(); st.acc = e.accuracy; st.alt = typeof e.altitude === 'number' ? e.altitude : st.alt; render(); });
   map.on('move', () => { if (!(st.fix && Date.now() - st.fixAt < STALE_MS)) render(); });
   document.addEventListener('visibilitychange', () => {

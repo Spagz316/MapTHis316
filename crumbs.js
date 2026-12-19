@@ -14,6 +14,7 @@
   const toast = app.toast || (() => { });
   const ON_KEY = 'myMapCrumbs', TRAIL_KEY = 'myMapCrumbTrail';
   const MI = 1609.344;
+  const U = window.MT_UNITS;   // Units in the three dots menu: miles or km
   const MIN_STEP = 25;        // metres: ignore smaller moves (GPS jitter)
   const STRAIGHT_STEP = 300;  // metres: on a straight road keep a point this often
   const TURN = 12;            // degrees: a bend this sharp keeps a point sooner
@@ -152,7 +153,7 @@
     const n = count(), m = trailMiles();
     const since = cr.since ? new Date(cr.since).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : null;
     const r = await openDialog(`<h2>Breadcrumb trail</h2>
-      <p>${n > 1 ? `About ${Math.round(m / MI).toLocaleString()} miles of trail${since ? ` since ${since}` : ''}.` : 'No trail yet. It starts once you drive with the map open.'}</p>
+      <p>${n > 1 ? `About ${Math.round(U.distN(m)).toLocaleString()} ${U.duWord} of trail${since ? ` since ${since}` : ''}.` : 'No trail yet. It starts once you drive with the map open.'}</p>
       <p class="hint">It only grows while the map is open on screen, because phones don\u2019t give web pages GPS when they\u2019re locked or in the background. It stays on this phone, and Back up in the More menu saves it too.</p>
       <div class="row"><button value="cancel">Close</button>${n > 1 ? '<button value="show">Show whole trail</button><button value="clear" class="bad">Clear trail</button>' : ''}</div>`);
     if (r === 'show') { fitTrail(); return; }

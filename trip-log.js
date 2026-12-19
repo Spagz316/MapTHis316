@@ -17,7 +17,8 @@
   const MI = 1609.344, KEY = 'myMapTrips', TAG_KEY = 'myMapTripTag';
   const ID = 'trip', TRK = 'trk', NAME = 'Trip Log';
   const curMapNow = () => { return app.curMap || 'main'; };
-  const mi = m => (m / MI).toFixed(1);
+  const U = window.MT_UNITS;   // Units in the three dots menu: shown in miles or km; trips stay stored in metres and the CSV in miles
+  const mi = m => U.distN(m).toFixed(1), miCsv = m => (m / MI).toFixed(1);
 
   const db = (() => { try { const o = JSON.parse(store.get(KEY) || 'null'); if (o && Array.isArray(o.trips)) return o; } catch { } return { active: null, trips: [] }; })();
   const save = () => store.set(KEY, JSON.stringify(db));
@@ -57,7 +58,7 @@
     const a = db.active; if (!a) return;
     watchOff();
     const last = store.get(TAG_KEY) === 'personal' ? 'personal' : 'business';   // starts at Business, then remembers the last pick
-    const r = typeof openDialog === 'function' ? await openDialog(`<h2>Save this trip</h2><p>${mi(a.miles)} mi, ${new Date(a.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} to now.</p>
+    const r = typeof openDialog === 'function' ? await openDialog(`<h2>Save this trip</h2><p>${mi(a.miles)} ${U.du}, ${new Date(a.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} to now.</p>
       <label>This trip was</label><div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${last === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${last === 'personal' ? 'checked' : ''}> Personal</label></div>
       <label for="tlNote">Note (optional)</label><input type="text" id="tlNote" autocomplete="off" placeholder="e.g. client visit, Portland">
       <div class="row"><button value="discard" class="bad">Discard</button><button value="keep">Keep driving</button><button value="save" class="go">Save trip</button></div>`) : 'save';
@@ -68,7 +69,7 @@
     store.set(TAG_KEY, tag);
     db.trips.unshift({ id: a.start, start: a.start, end: Date.now(), miles: a.miles, tag, note, from: a.from, to: a.to, path: a.path, ...(a.map === TRK ? { map: TRK } : {}) });
     db.trips = db.trips.slice(0, 2000); db.active = null; save(); render();
-    toast(`Saved: ${mi(db.trips[0].miles)} mi, ${tag}`, 2500);
+    toast(`Saved: ${mi(db.trips[0].miles)} ${U.du}, ${tag}`, 2500);
   }
   const ym = (ts, year) => { const d = new Date(ts); return year ? String(d.getFullYear()) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
   const monthName = k => { const [y, m] = k.split('-'); return new Date(+y, +m - 1, 1).toLocaleDateString([], { month: 'long', year: 'numeric' }); };
@@ -77,19 +78,19 @@
     db.trips.forEach(tr => { const k = ym(tr.start, year); o[k] = o[k] || { business: 0, personal: 0, n: 0 }; o[k][tr.tag] += tr.miles; o[k].n++; });
     return Object.entries(o).sort((a, b) => b[0].localeCompare(a[0]));
   }
-  const totTable = (rows, cap, year) => rows.length ? `<table class="ifta"><caption>${cap}</caption><tr><th>${year ? 'Year' : 'Month'}</th><th>Business</th><th>Personal</th></tr>${rows.map(([k, v]) => `<tr><td>${year ? k : esc(monthName(k))}</td><td>${mi(v.business)}</td><td>${mi(v.personal)}</td></tr>`).join('')}</table>` : '';
+  const totTable = (rows, cap, year) => rows.length ? `<table class="ifta"><caption>${cap} (${U.du})</caption><tr><th>${year ? 'Year' : 'Month'}</th><th>Business</th><th>Personal</th></tr>${rows.map(([k, v]) => `<tr><td>${year ? k : esc(monthName(k))}</td><td>${mi(v.business)}</td><td>${mi(v.personal)}</td></tr>`).join('')}</table>` : '';
   function csv() {
     const q = s => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
     const ll = p => p ? `${p[0].toFixed(5)} ${p[1].toFixed(5)}` : '';
     const rows = ['Date,Start time,End time,Miles,Purpose,Note,Start (lat lng),End (lat lng)'];
     [...db.trips].sort((a, b) => a.start - b.start).forEach(tr => {
       const s = new Date(tr.start), e = new Date(tr.end);
-      rows.push([s.toLocaleDateString('en-CA'), s.toTimeString().slice(0, 5), e.toTimeString().slice(0, 5), mi(tr.miles), tr.tag === 'business' ? 'Business' : 'Personal', q(tr.note), ll(tr.from), ll(tr.to)].join(','));
+      rows.push([s.toLocaleDateString('en-CA'), s.toTimeString().slice(0, 5), e.toTimeString().slice(0, 5), miCsv(tr.miles), tr.tag === 'business' ? 'Business' : 'Personal', q(tr.note), ll(tr.from), ll(tr.to)].join(','));
     });
     rows.push('', 'Monthly totals', 'Month,Business miles,Personal miles,Trips');
-    totals(false).forEach(([k, v]) => rows.push(`${k},${mi(v.business)},${mi(v.personal)},${v.n}`));
+    totals(false).forEach(([k, v]) => rows.push(`${k},${miCsv(v.business)},${miCsv(v.personal)},${v.n}`));
     rows.push('', 'Yearly totals', 'Year,Business miles,Personal miles,Trips');
-    totals(true).forEach(([k, v]) => rows.push(`${k},${mi(v.business)},${mi(v.personal)},${v.n}`));
+    totals(true).forEach(([k, v]) => rows.push(`${k},${miCsv(v.business)},${miCsv(v.personal)},${v.n}`));
     rows.push('', 'GPS estimates from the MapTHis316 trip log. Check against your odometer before using them for taxes or reimbursement.');
     return rows.join('\n');
   }
@@ -107,7 +108,7 @@
     } catch { if (app.copyText) app.copyText(text, 'Trip log copied as CSV'); }
   }
   async function editTrip(tr) {
-    const r = await openDialog(`<h2>Trip on ${esc(new Date(tr.start).toLocaleDateString([], { dateStyle: 'medium' }))}</h2><p>${mi(tr.miles)} mi, ${esc(new Date(tr.start).toLocaleTimeString([], { timeStyle: 'short' }))} to ${esc(new Date(tr.end).toLocaleTimeString([], { timeStyle: 'short' }))}</p>
+    const r = await openDialog(`<h2>Trip on ${esc(new Date(tr.start).toLocaleDateString([], { dateStyle: 'medium' }))}</h2><p>${mi(tr.miles)} ${U.du}, ${esc(new Date(tr.start).toLocaleTimeString([], { timeStyle: 'short' }))} to ${esc(new Date(tr.end).toLocaleTimeString([], { timeStyle: 'short' }))}</p>
       <div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${tr.tag === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${tr.tag === 'personal' ? 'checked' : ''}> Personal</label></div>
       <label for="tlNote">Note</label><input type="text" id="tlNote" autocomplete="off" value="${esc(tr.note || '')}">
       <div class="row"><button value="del" class="bad">Delete</button><button value="show">Show on map</button><button value="ok" class="go">Save</button></div>`);
@@ -131,8 +132,8 @@
       const r = await openDialog(`<h2>${NAME}</h2>
         ${db.trips.length ? '' : '<p>No trips saved yet. Tap Start trip when you set off.</p>'}
         ${totTable(totals(false).slice(0, 12), 'By month', false)}${totTable(totals(true), 'By year', true)}
-        ${recent.length ? `<p class="gh"><b>Recent trips</b></p><div class="tl-list">${recent.map((tr, i) => `<button type="button" value="t${i}"><b>${esc(new Date(tr.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</b> \u00b7 ${mi(tr.miles)} mi \u00b7 <span class="tl-${tr.tag}">${tr.tag === 'business' ? 'Business' : 'Personal'}</span>${tr.note ? ' \u00b7 ' + esc(tr.note) : ''}</button>`).join('')}</div>` : ''}
-        <p class="hint">Miles are GPS estimates, so check them against your odometer. Trips stay on this phone and aren\u2019t sent anywhere.</p>
+        ${recent.length ? `<p class="gh"><b>Recent trips</b></p><div class="tl-list">${recent.map((tr, i) => `<button type="button" value="t${i}"><b>${esc(new Date(tr.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</b> \u00b7 ${mi(tr.miles)} ${U.du} \u00b7 <span class="tl-${tr.tag}">${tr.tag === 'business' ? 'Business' : 'Personal'}</span>${tr.note ? ' \u00b7 ' + esc(tr.note) : ''}</button>`).join('')}</div>` : ''}
+        <p class="hint">${U.metric() ? 'Kilometres' : 'Miles'} are GPS estimates, so check them against your odometer. Trips stay on this phone and aren\u2019t sent anywhere.</p>
         <div class="row"><button value="csv">Export CSV</button><button value="close" class="go">Done</button></div>`,
         () => { document.querySelectorAll('.tl-list button').forEach(b => b.onclick = () => { const d = document.getElementById('dlg'); d && d.close(b.value); }); });
       if (r && r[0] === 't' && db.trips[+r.slice(1)]) { const again = await editTrip(db.trips[+r.slice(1)]); if (again) continue; break; }
@@ -163,7 +164,7 @@
   function render() {
     const cur = curMapNow(), on = cur === ID, trk = cur === TRK; panel.hidden = !on;
     const go = panel.querySelector('#tlGo'), a = db.active;
-    go.querySelector('span').textContent = !a ? 'Start trip' : t.watch == null ? `Resume trip (${mi(a.miles)} mi)` : `Stop trip: ${mi(a.miles)} mi`;
+    go.querySelector('span').textContent = !a ? 'Start trip' : t.watch == null ? `Resume trip (${mi(a.miles)} ${U.du})` : `Stop trip: ${mi(a.miles)} ${U.du}`;
     go.classList.toggle('live', !!a && t.watch != null); go.setAttribute('aria-pressed', !!a);
     go.querySelector('svg').innerHTML = a && t.watch != null ? '<circle cx="12" cy="12" r="9" fill="#d93025"/><rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="#fff"/>' : '<circle cx="12" cy="12" r="9" fill="#1565c0"/><path d="M10 8l6 4-6 4Z" fill="#fff"/>';
     placeTrk(); goTrk.hidden = !trk;
@@ -178,6 +179,7 @@
   }
   let lastMap = null;
   setInterval(() => { const m = curMapNow(); if (m !== lastMap) { lastMap = m; render(); } }, 1000);
+  U.on(() => render());
   // a trip left running keeps counting after a reload only if the phone already allows location; otherwise tap Resume
   if (db.active) { db.active.last = null; (async () => { try { if (navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (db.active) { watchOn(); render(); } }); } catch { } render(); })(); }
 

@@ -9,6 +9,7 @@
   if (!app || !app.map || !menu || !window.L) return;
   const map = app.map, store = app.store, toast = app.toast || (() => { });
   const KEY = 'myMapElev', FT = 3.28084;
+  const U = window.MT_UNITS;   // Units in the three dots menu: feet or metres
   const st = { on: store.get(KEY) === '1', at: null, ft: null, t: 0, timer: null };
   if (!map.getPane('topo')) { const p = map.createPane('topo'); p.style.zIndex = 250; p.style.pointerEvents = 'none'; }
   const layer = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
@@ -44,14 +45,15 @@
       const r = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${p.lat.toFixed(5)}&longitude=${p.lng.toFixed(5)}`);
       const j = await r.json(), m = j && j.elevation && Number.isFinite(j.elevation[0]) ? j.elevation[0] : null;
       if (m == null) throw new Error('none');
-      st.at = p; st.ft = Math.round(m * FT);
+      st.at = p; st.ft = Math.round(m * FT); st.m = m;
     } catch { st.ft = null; }
     show(el);
   }
   function show(el) {
     el.hidden = !st.on;
-    el.textContent = st.ft == null ? 'Elevation: not available here' : `Elevation ${st.ft.toLocaleString()} ft`;
+    el.textContent = st.ft == null ? 'Elevation: not available here' : `Elevation ${U.metric() ? Math.round(st.m != null ? st.m : st.ft / FT).toLocaleString() + ' m' : st.ft.toLocaleString() + ' ft'}`;
   }
+  U.on(() => { const el = lineEl(); if (el && st.on) show(el); });
   const soon = () => { if (st.on && !st.timer) st.timer = setTimeout(lookup, 900); };
 
   function apply() {
@@ -64,7 +66,7 @@
   function setOn(on, say) {
     st.on = on; store.set(KEY, on ? '1' : '0'); apply();
     const lc = document.getElementById('liveLL');
-    if (say) toast(on ? (lc && !lc.hidden ? 'Elevation on: contour lines, hill shading, and elevation in the coordinates box.' : 'Elevation on. Turn on Live coordinates to see your elevation in feet.') : 'Elevation off', 3200);
+    if (say) toast(on ? (lc && !lc.hidden ? 'Elevation on: contour lines, hill shading, and elevation in the coordinates box.' : `Elevation on. Turn on Live coordinates to see your elevation in ${U.metric() ? 'metres' : 'feet'}.`) : 'Elevation off', 3200);
   }
   map.on('moveend', soon);
   map.on('locationfound', soon);

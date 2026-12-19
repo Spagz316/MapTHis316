@@ -44,7 +44,7 @@
   const durMin = m => dur(m * 60000);
   const tm = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const dy = t => new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' });
-  const ringTxt = r => `${r} m (${Math.round(r * FT).toLocaleString()} ft)`;
+  const ringTxt = r => window.MT_UNITS.metric() ? `${r} m` : `${r} m (${Math.round(r * FT).toLocaleString()} ft)`;   // Units in the three dots menu
   const freeTxt = m => m % 60 ? durMin(m) : `${m / 60} h`;
   const hasDet = p => p.tag !== 'personal' && p.det !== false;
 
