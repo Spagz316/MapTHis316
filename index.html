@@ -3163,7 +3163,11 @@ function trkBuild(els) {
 async function trkData(force) {
   try { const c = JSON.parse(store.get(TRK_KEY) || 'null'); if (!force && c && c.items && Date.now() - c.at < TRK_DAYS * 864e5) return c; } catch { }
   const q = `[out:json][timeout:120];area["ISO3166-2"~"^US-(CT|RI|MA|VT|NH|ME)$"]->.ne;(nwr["highway"~"^(rest_area|services|weigh_station)$"](area.ne);nwr["amenity"="weighbridge"](area.ne);nwr["amenity"="fuel"]["hgv"~"^(yes|designated)$"](area.ne);nwr["amenity"="fuel"]["fuel:HGV_diesel"="yes"](area.ne);nwr["amenity"="fuel"]["name"~"truck stop|travel cent|travel plaza|truck plaza|flying j|pilot|love's|petro|big stop|truckstop",i](area.ne);nwr["name"~"weigh station|truck scale|cat scale|inspection station",i](area.ne););out center tags;`;
-  const items = trkBuild(await overpass(q));
+  // MJ (Dec 19): the places are built ahead of time into trk/ne.json (tools/build-trk.mjs), so the map loads without the
+  // free map-data servers, which were often too busy for this big question. The live question is only the fallback.
+  let els = null;
+  try { const r = await fetch('trk/ne.json', { cache: force ? 'no-cache' : 'default' }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.elements) && j.elements.length) els = j.elements; } } catch { }
+  const items = trkBuild(els || await overpass(q));
   const d = { at: Date.now(), items };
   try { store.set(TRK_KEY, JSON.stringify(d)); } catch { }
   return d;
