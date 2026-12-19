@@ -13,7 +13,7 @@
   const KEY = 'myMapMenuGroup';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const GROUPS = [
-    { id: 'style', name: 'Map Style', ids: [] },
+    { id: 'style', name: 'Map Style', ids: ['hillBtn'] },
     { id: 'screen', name: 'Screen & Battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn'] },
     { id: 'trip', name: 'Trip Planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn'] },
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'camerasBtn'] },
