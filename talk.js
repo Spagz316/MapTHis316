@@ -73,6 +73,8 @@
   let chan = loadChan();
   const saveChan = () => { if (chan.kind === 'pub') ls.set(K.ch, String(chan.n)); else if (chan.kind === 'priv') ls.set(K.ch, 'p:' + chan.hash); };
   const roomOf = c => c.kind === 'pub' ? 'ch' + c.n : c.kind === 'priv' ? 'p-' + c.hash : c.kind === 'echo' ? 'e-' + c.id : 'd-' + c.id;
+  // MJ (Dec 19): Channel 19 (Truckers) shows green and Channel 9 (Emergency) red, wherever the channel shows
+  const chanCls = c => c && c.kind === 'pub' ? (c.n === 19 ? 'tk-c19' : c.n === 9 ? 'tk-c9' : '') : '';
   const chanName = c => c.kind === 'pub' ? `Ch ${c.n}` : c.kind === 'priv' ? 'Private Channel' : c.kind === 'echo' ? 'Parrot Test' : `Private Call \u00b7 ${c.peer.call}`;
   async function sha256hex(s) {
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
@@ -581,7 +583,7 @@
     { id: 'here', name: 'Here Now' },
     { id: 'set', name: 'Settings' }];
   const chev = '<svg class="tk-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const chOpts = Array.from({ length: 40 }, (_, i) => `<option value="${i + 1}">Channel ${i + 1}${i + 1 === 19 ? ' (Truckers)' : ''}</option>`).join('') + '<option value="p">Private Channel</option>';
+  const chOpts = Array.from({ length: 40 }, (_, i) => `<option value="${i + 1}"${i + 1 === 19 ? ' class="tk-c19"' : i + 1 === 9 ? ' class="tk-c9"' : ''}>Channel ${i + 1}${i + 1 === 19 ? ' (Truckers)' : i + 1 === 9 ? ' (Emergency)' : ''}</option>`).join('') + '<option value="p">Private Channel</option>';
   const swBtn = (id, label) => `<button type="button" class="tk-sw" id="${id}" aria-pressed="false"><span>${label}</span><i aria-hidden="true"></i></button>`;
   const body = {
     call: `<p class="tk-me"></p><button type="button" class="tk-act" id="tkCallChange">Change Call Sign</button>`,
@@ -589,6 +591,7 @@
       <div class="tk-pick"><label for="tkChSel">Channel</label><select id="tkChSel">${chOpts}</select>
       <div class="tk-priv" hidden><label for="tkCode">Join Code</label><div class="tk-rowi"><input type="text" id="tkCode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Same code as your group"><button type="button" class="tk-act" id="tkJoin">Join</button></div>
       <p class="tk-help">Anyone who types the same code is on the same Private Channel. The code itself never leaves this phone.</p></div>
+      <p class="tk-help tk-ch9" hidden>Channel 9 reaches other MapTHis316 drivers on it. It doesn\u2019t call 911.</p>
       <button type="button" class="tk-act" id="tkParrot">Parrot Test</button><p class="tk-help">Hear yourself the way others do: hold to talk, let go, and it plays back.</p></div>`,
     here: `<ul class="tk-list"></ul>`,
     set: `<div class="tk-set">${swBtn('tkAlertOn', 'Alert Sound')}
@@ -746,7 +749,8 @@
     if (!show) return;
     const n = here.length;
     const st = conn === 'open' ? `${chanName(chan)} \u00b7 ${n} Here` : conn === 'norelay' ? 'Needs Relay' : conn === 'reconnecting' ? 'Reconnecting\u2026' : conn === 'connecting' ? 'Connecting\u2026' : conn === 'full' ? `${chanName(chan)} Is Full` : 'Off';
-    setT($('.tk-ct'), `Walkie-Talkie \u00b7 ${st}`);
+    { const cls = (conn === 'open' || conn === 'full') ? chanCls(chan) : '', ct = $('.tk-ct'), key = st + '|' + cls;
+      if (ct._k !== key) { ct._k = key; ct.innerHTML = `Walkie-Talkie \u00b7 ${cls ? `<span class="${cls}">${esc(st)}</span>` : esc(st)}`; } }
     chip.setAttribute('aria-label', `Walkie-Talkie, ${st}, ${panel.hidden ? 'closed' : 'open'}`);
     const note = $('.tk-note');
     const noteT = conn === 'norelay' ? 'The Walkie-Talkie needs your relay address. Put it in Settings > Relay Address. The steps to set up your own free relay on Cloudflare are in relay/README.md in the MapTHis316 repo.'
@@ -767,7 +771,10 @@
     if (pe) setT($('.tk-dw'), parrotPlaying ? 'Parrot Test: Playing It Back' : 'Parrot Test: Hold to Talk, Let Go to Hear It');
     else if (d) setT($('.tk-dw'), `Private Call With ${who(chan.peer.call, chan.peer.tag)}`);
     setT($('#tkEndCall'), pe ? 'End Parrot Test' : 'End Call');
+    $('.tk-ch9').hidden = !(chan.kind === 'pub' && chan.n === 9);
     const sel = $('#tkChSel'), sv = chan.kind === 'pub' ? String(chan.n) : 'p';
+    { const want = chanCls(chan); sel.classList.toggle('tk-c19', want === 'tk-c19'); sel.classList.toggle('tk-c9', want === 'tk-c9');
+      const hn = ui.querySelector('.tk-sec[data-s="chan"] .tk-n'); hn.classList.toggle('tk-c19', want === 'tk-c19'); hn.classList.toggle('tk-c9', want === 'tk-c9'); }
     if (document.activeElement !== sel && sel.value !== sv && !(sel.value === 'p' && chan.kind !== 'priv' && !$('.tk-priv').hidden)) sel.value = sv;
     if (chan.kind === 'priv') $('.tk-priv').hidden = false;
     // who's here, A to Z
@@ -872,6 +879,9 @@
   .tk-bad { color:#c62828; } .tk-go { background:var(--blue) !important; color:#fff !important; border-color:var(--blue) !important; }
   .tk-me { margin:4px 0 8px; font-weight:700; font-size:16px; letter-spacing:.3px; }
   .tk-dw { margin:4px 0 8px; font-weight:700; }
+  .tk-c19 { color:#188038 !important; font-weight:700; } .tk-c9 { color:#d93025 !important; font-weight:700; }
+  body.dark .tk-c19 { color:#81c995 !important; } body.dark .tk-c9 { color:#f28b82 !important; }
+  #tkChSel option { color:var(--text, inherit); font-weight:400; } #tkChSel option.tk-c19 { color:#188038; font-weight:700; } #tkChSel option.tk-c9 { color:#d93025; font-weight:700; }
   .tk-gv { font-weight:700; margin-left:6px; color:var(--accent, #1a73e8); }
   .tk-meter { height:8px; border-radius:4px; background:var(--line, #dadce0); overflow:hidden; margin:6px 0 2px; }
   .tk-meter i { display:block; height:100%; width:0; background:#1e8e3e; transition:width .1s linear; }
