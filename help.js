@@ -54,7 +54,7 @@
     ['Driving', 'Speedometer', 'Your GPS speed, with the posted limit of the road you\u2019re on where OpenStreetMap lists it. Tap the little tab on its left to fold it down to just the speed.', LAY + ' \u203a Driving \u203a Speedometer', 'speedoBtn', 'speed mph limit fold'],
     ['Driving', 'Steep Downhill Warnings', 'When you pick a route, warns you before long steep downhill stretches on it.', LAY + ' \u203a Driving \u203a Steep Downhill Warnings', 'gradeBtn', 'grade hill'],
     ['Driving', 'State Line Alert', 'Tells you when you cross into a new state. Works with no signal.', LAY + ' \u203a Driving \u203a State Line Alert', 'stateAlertBtn', 'border state'],
-    ['Driving', 'Interstate Mile Markers', 'Green mile marker signs with the state\u2019s shape on top, New England for now.', LAY + ' \u203a Driving \u203a Interstate Mile Markers', 'mmBtn', 'mile marker mm interstate highway'],
+    ['Driving', 'Interstate Mile Markers', 'Green mile marker signs with the state\u2019s shape on top, every state, loaded only for the area you are looking at.', LAY + ' \u203a Driving \u203a Interstate Mile Markers', 'mmBtn', 'mile marker mm interstate highway'],
     ['Driving', 'Miles Counter', 'Counts your miles this week, month and year. Tap it for resets.', 'Miles box, bottom right', 'odo', 'odometer mileage week month year'],
 
     ['Land Nav & Trails', 'Grid', 'Tap to switch: off, latitude and longitude lines, or the military grid (MGRS / US National Grid).', LAY + ' \u203a Land Nav & Trails \u203a Grid (on the ' + LN + ')', 'gridBtn', 'mgrs utm lat long coordinates grid'],
