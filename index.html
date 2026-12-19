@@ -4523,7 +4523,7 @@ function stopTrack(keep = true) {
 function saveTrack(pts, dist, ms, color, ask) {
   const when = new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const l = L.polyline(pts, pathStyle(color));
-  l.feature = { type: 'Feature', properties: { name: `Track ${when}`, desc: `${fmtDist(dist)} in ${fmtTime(ms)}`, color: okColor(color) } };
+  l.feature = { type: 'Feature', properties: { name: `Track ${when}`, desc: `${fmtDist(dist)} in ${fmtTime(ms)}`, color: okColor(color), activity: { dist: Math.round(dist), ms: Math.round(ms), at: Date.now() } } };   // activity: for the Activities list (MJ)
   drawn.addLayer(l); setup(l); save();
   map.fitBounds(l.getBounds(), { maxZoom: 17, padding: [40, 40] });
   if (ask) editLayer(l, true);
@@ -4593,6 +4593,9 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script>window.mapthis316 && window.mapthis316.trkOnly && window.mapthis316.trkOnly();</script>
 <script src="trk-photo.js"></script>
 <script src="menu-groups.js"></script>
+<script src="activities.js"></script>
+<script src="measure.js"></script>
+<script src="heatmap.js"></script>
 <script src="menu-fit.js"></script>
 </body>
 </html>

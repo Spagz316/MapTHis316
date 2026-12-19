@@ -20,7 +20,7 @@
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
     // stay on every map, in My Travels
     { id: 'landnav', name: 'Land Nav & Trails', only: 'at', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
-    { id: 'travels', name: 'My Travels', ids: ['crumbsBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn'] },
+    { id: 'travels', name: 'My Travels', ids: ['crumbsBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn', 'talkBtn'] },
     { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
     { id: 'stores', name: 'Stores', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },

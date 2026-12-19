@@ -102,6 +102,8 @@
   #helpList .hc p { margin:4px 0 0; font-size:14.5px; line-height:1.4; }
   #helpList .hc .where { margin-top:6px; font-size:13.5px; color:var(--blue, #1a73e8); font-weight:600; }
   #helpList .hc button { margin-top:8px; min-height:34px; padding:0 14px; border:1px solid var(--blue, #1a73e8); border-radius:17px; background:none; color:var(--blue, #1a73e8); font-size:14px; }
+  #helpBox .help-contact { margin:0; padding:10px 14px calc(12px + env(safe-area-inset-bottom)); border-top:1px solid var(--line, #dadce0); font-size:14px; color:var(--muted, #5f6368); }
+  #helpBox .help-contact a { color:#1a73e8; }
   #helpList .none { margin:24px 4px; color:var(--muted, #5f6368); }
   .help-flash { outline:3px solid #f9ab00 !important; outline-offset:2px; animation:helpFlash .5s 5 alternate; }
   @keyframes helpFlash { from { outline-color:#f9ab00; } to { outline-color:transparent; } }`;
@@ -112,10 +114,17 @@
   btn.innerHTML = 'Help<small class="mh">What each feature does and where to tap</small>';
   const clearBtn = document.getElementById('clear');
   clearBtn ? menu.insertBefore(btn, clearBtn) : menu.appendChild(btn);
+  // MJ (Dec 19): the public contact address, on the Help page and behind Suggestions
+  const CONTACT = 'panel.whale.pine@staycloaked.com';
+  const sug = document.createElement('button');
+  sug.type = 'button'; sug.id = 'suggestBtn';
+  sug.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16v11H9l-5 4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 9h8M8 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Suggestions<small class="mh">Send an idea or a problem by email</small>';
+  sug.addEventListener('click', () => { menu.hidden = true; location.href = `mailto:${CONTACT}?subject=${encodeURIComponent('MapTHis316 Suggestion')}`; });
+  clearBtn ? menu.insertBefore(sug, clearBtn) : menu.appendChild(sug);
 
   const box = document.createElement('div');
   box.id = 'helpBox'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Help');
-  box.innerHTML = '<div class="hh"><h2>Help</h2><button type="button" class="x" aria-label="Close help">&times;</button></div><input type="search" id="helpQ" placeholder="Search, like hospitals or diesel" aria-label="Search help" autocomplete="off"><div id="helpList"></div>';
+  box.innerHTML = '<div class="hh"><h2>Help</h2><button type="button" class="x" aria-label="Close help">&times;</button></div><input type="search" id="helpQ" placeholder="Search, like hospitals or diesel" aria-label="Search help" autocomplete="off"><div id="helpList"></div><p class="help-contact">Contact: <a href="mailto:panel.whale.pine@staycloaked.com">panel.whale.pine@staycloaked.com</a></p>';
   document.body.appendChild(box);
   const list = box.querySelector('#helpList'), q = box.querySelector('#helpQ');
 

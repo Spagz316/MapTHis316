@@ -146,7 +146,7 @@
   const GROUPS = [
     { id: 'files', name: 'Files & Backup', ids: ['import', 'export', 'backupBtn', 'restoreBtn', 'clear', 'exportBtn', 'importBtn'] },
     { id: 'maps', name: 'Maps', ids: ['mapsBtn', 'offlineBtn'] },
-    { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn'] },
+    { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn', 'activitiesBtn'] },
     { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn'] },
     { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
     { id: 'truck', name: 'Trucking', ids: ['hosBtn'] },
