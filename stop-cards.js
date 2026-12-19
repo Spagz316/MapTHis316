@@ -33,9 +33,9 @@
     const last = (st.visits || []).slice(-1)[0];
     d.innerHTML = `<b>${esc(st.name || 'Stop')}</b>${st.btype ? `<span class="pgchip">${esc(st.btype)}</span>` : ''}
       <dl>${row('Dock hours', st.hours)}${row('Parking', [st.lot, st.park].filter(Boolean).join('. '))}${row('Loading', LOADING[st.loading] && st.loading !== 'other' ? LOADING[st.loading] : st.loadingOther || '')}${row('Check-in', st.checkin)}${row('Notes', st.notes)}</dl>
-      ${st.gate ? '<p class="scgate"><button type="button" data-a="gate">Show gate code</button><span hidden></span></p>' : ''}
+      ${st.gate ? '<p class="scgate"><button type="button" data-a="gate">Show Gate Code</button><span hidden></span></p>' : ''}
       <p class="n">${(st.visits || []).length ? `${st.visits.length} visit${st.visits.length === 1 ? '' : 's'}, last ${esc(day(last))}` : 'No visits logged yet'}</p>
-      <div class="acts"><button type="button" data-a="visit">Log visit today</button><button type="button" data-a="edit">Edit</button><button type="button" data-a="dir">Directions</button></div>`;
+      <div class="acts"><button type="button" data-a="visit">Log Visit Today</button><button type="button" data-a="edit">Edit</button><button type="button" data-a="dir">Directions</button></div>`;
     d.addEventListener('click', async e => {
       const b = e.target.closest('[data-a]'); if (!b) return;
       if (b.dataset.a === 'gate') { const sp = b.nextElementSibling; sp.textContent = st.gate; sp.hidden = !sp.hidden; b.textContent = sp.hidden ? 'Show gate code' : 'Hide gate code'; return; }
@@ -62,7 +62,7 @@
       <p class="hint">Gate codes stay on this phone. They\u2019re hidden on the map until you tap, and they\u2019re left out of backups unless you choose.</p>
       <label for="scNotes">Notes</label><textarea id="scNotes">${esc(st.notes || '')}</textarea>
       ${isNew ? '' : `<p class="hint">${(st.visits || []).length ? 'Visits: ' + st.visits.slice(-8).reverse().map(day).join(', ') + (st.visits.length > 8 ? ' \u2026' : '') : 'No visits logged yet.'}</p>`}
-      <div class="row">${isNew ? '<button value="cancel">Cancel</button>' : '<button value="del" class="bad">Delete</button><button value="here">Move here</button>'}<button value="ok" class="go">Save</button></div>`, () => {
+      <div class="row">${isNew ? '<button value="cancel">Cancel</button>' : '<button value="del" class="bad">Delete</button><button value="here">Move Here</button>'}<button value="ok" class="go">Save</button></div>`, () => {
       const l = document.getElementById('scLoad'), o = document.getElementById('scLoadOther'); l.onchange = () => { o.hidden = l.value !== 'other'; };
       document.getElementById('scName').focus();
     });
@@ -110,12 +110,12 @@
   async function listBox() {
     if (typeof openDialog !== 'function') return;
     const sorted = [...s.list].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
-    const r = await openDialog(`<h2>Stop cards</h2><p>Your private notes on shippers and receivers. They stay on this phone.</p>
+    const r = await openDialog(`<h2>Stop Cards</h2><p>Your private notes on shippers and receivers. They stay on this phone.</p>
       <label class="pgrow"><input type="checkbox" id="scOn" ${s.on ? 'checked' : ''}> <span>Show stop cards on the map</span> <small>${s.list.length}</small></label>
       ${sorted.length ? `<div class="tl-list">${sorted.map(st => `<button type="button" value="s${s.list.indexOf(st)}"><b>${esc(st.name || 'Stop')}</b>${st.btype ? ' \u00b7 ' + esc(st.btype) : ''}${(st.visits || []).length ? ' \u00b7 ' + st.visits.length + ' visit' + (st.visits.length === 1 ? '' : 's') : ''}</button>`).join('')}</div>` : '<p class="hint">No stop cards yet.</p>'}
-      <div class="row"><button value="gps" class="go">Add at my spot</button><button value="centre">Add at map centre</button></div>
+      <div class="row"><button value="gps" class="go">Add at My Spot</button><button value="centre">Add at Map Centre</button></div>
       <label class="pgrow"><input type="checkbox" id="scGateBk"> <span>Include gate codes in the backup file</span></label>
-      <div class="row"><button value="backup">Save backup file</button><button value="restore">Load backup</button><button value="close">Done</button></div>`,
+      <div class="row"><button value="backup">Save Backup File</button><button value="restore">Load Backup</button><button value="close">Done</button></div>`,
       () => { document.querySelectorAll('.tl-list button').forEach(b => b.onclick = () => { const d = document.getElementById('dlg'); d && d.close(b.value); }); });
     const onEl = document.getElementById('scOn'); if (onEl && onEl.checked !== s.on) setOn(onEl.checked);
     if (r && r[0] === 's' && s.list[+r.slice(1)]) { const st = s.list[+r.slice(1)]; map.setView([st.lat, st.lng], Math.max(map.getZoom(), 15)); await editStop(st); }

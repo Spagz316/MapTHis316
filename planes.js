@@ -118,7 +118,7 @@
   async function relayDialog() {
     if (typeof app.openDialog !== 'function') return;
     const cur = relayUrl();
-    const r = await app.openDialog(`<h2>Planes relay address</h2>
+    const r = await app.openDialog(`<h2>Planes Relay Address</h2>
       <p>The free plane feeds block maps on other websites. A small relay on your own free Cloudflare account fixes that. Paste its address here, for example https://planes.yourname.workers.dev</p>
       <label for="plRelay">Relay address</label><input id="plRelay" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://\u2026workers.dev" value="${esc(cur)}">
       <p class="n">Saved on this phone only. The map sends it nothing but the area you\u2019re looking at.</p>

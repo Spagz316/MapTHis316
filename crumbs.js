@@ -1,7 +1,7 @@
 // MapTHis316 add-on: breadcrumb trail.
 // A switch in the layers menu that can stay on. While it's on and the map is open, every place you drive is added to a
 // thin lasting line, so you can see where you've been and pick a different road next time. It shows on every map
-// (My map, New England Trucking Map and the rest).
+// (My Map, New England Trucking Map and the rest).
 // The trail is kept only on this phone (localStorage, key myMapCrumbTrail, so Back up / Restore includes it) and is never
 // sent anywhere. Points are thinned (about every 300 m on straight roads, closer on bends) and the oldest are dropped
 // past a limit, so the map stays quick. A web page can't use GPS while the phone is locked or the map is in the
@@ -152,10 +152,10 @@
     save();
     const n = count(), m = trailMiles();
     const since = cr.since ? new Date(cr.since).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : null;
-    const r = await openDialog(`<h2>Breadcrumb trail</h2>
+    const r = await openDialog(`<h2>Breadcrumb Trail</h2>
       <p>${n > 1 ? `About ${Math.round(U.distN(m)).toLocaleString()} ${U.duWord} of trail${since ? ` since ${since}` : ''}.` : 'No trail yet. It starts once you drive with the map open.'}</p>
       <p class="hint">It only grows while the map is open on screen, because phones don\u2019t give web pages GPS when they\u2019re locked or in the background. It stays on this phone, and Back up in the More menu saves it too.</p>
-      <div class="row"><button value="cancel">Close</button>${n > 1 ? '<button value="show">Show whole trail</button><button value="clear" class="bad">Clear trail</button>' : ''}</div>`);
+      <div class="row"><button value="cancel">Close</button>${n > 1 ? '<button value="show">Show Whole Trail</button><button value="clear" class="bad">Clear Trail</button>' : ''}</div>`);
     if (r === 'show') { fitTrail(); return; }
     if (r !== 'clear') return;
     if (typeof confirmBox === 'function' && !(await confirmBox('Clear your whole breadcrumb trail? This can\u2019t be undone unless you have a backup.', 'Clear trail'))) return;

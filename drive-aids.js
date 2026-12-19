@@ -111,7 +111,7 @@
       }
       L.marker(hl.from.ll, { icon: L.divIcon({ className: '', iconSize: [64, 24], iconAnchor: [32, 26], html: `<span class="gdtag">\u2198 ${pct(hl.grade)}</span>` }), pmIgnore: true, keyboard: false, zIndexOffset: 500,
         title: `Steep downhill: ${miles(hl.len)} ${U.du} at ${pct(hl.grade)}` })
-        .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b>Steep downhill</b><p>${miles(hl.len)} ${U.du} at about ${pct(hl.grade)} down, dropping ${U.len(hl.drop)}${hl.steep > hl.grade + 0.01 ? `, steepest part about ${pct(hl.steep)}` : ''}. Starts at ${U.duOne.toLowerCase()} ${miles(hl.from.d)} of the route.</p><p class="n">Worked out from a terrain model, so it\u2019s approximate. Posted signs always win.</p>`; return d; })
+        .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b>Steep Downhill</b><p>${miles(hl.len)} ${U.du} at about ${pct(hl.grade)} down, dropping ${U.len(hl.drop)}${hl.steep > hl.grade + 0.01 ? `, steepest part about ${pct(hl.steep)}` : ''}. Starts at ${U.duOne.toLowerCase()} ${miles(hl.from.d)} of the route.</p><p class="n">Worked out from a terrain model, so it\u2019s approximate. Posted signs always win.</p>`; return d; })
         .addTo(gr.layer);
     });
     if (!map.hasLayer(gr.layer)) gr.layer.addTo(map);
@@ -319,13 +319,13 @@
     const tk = truckMode();
     const r = await openDialog(`<h2>Weekly, monthly and yearly ${U.duWord}</h2>
       <h3>Truck ${U.duWord}${tk ? ' (counting now)' : ''}</h3>${rows(truck)}
-      <h3>All driving</h3>${rows(odo)}
+      <h3>All Driving</h3>${rows(odo)}
       <p class="hint">Truck miles count only while the map is set to Truck, and they stay separate. All driving counts every mile, truck or car. The week starts again each Monday, the month on the 1st and the year on January 1. Miles count from GPS while the map is open on screen, because phones don’t give web pages GPS when they’re locked or in the background.</p>
       <div class="row"><button value="cancel">Close</button><button value="truck" class="bad">Reset truck ${U.duWord}</button><button value="all" class="bad">Reset all-driving ${U.duWord}</button></div>`);
     if (r !== 'truck' && r !== 'all') return;
     const o = r === 'truck' ? truck : odo, set = r === 'truck' ? `truck ${U.duWord}` : `all-driving ${U.duWord}`;
     const p = await openDialog(`<h2>Reset ${set}</h2><p>Which one goes back to zero?</p>
-      <div class="row"><button value="cancel">Cancel</button><button value="wk" class="bad">This week</button><button value="mo" class="bad">This month</button><button value="yr" class="bad">This year</button></div>`);
+      <div class="row"><button value="cancel">Cancel</button><button value="wk" class="bad">This Week</button><button value="mo" class="bad">This Month</button><button value="yr" class="bad">This Year</button></div>`);
     if (p !== 'wk' && p !== 'mo' && p !== 'yr') return;
     const which = p === 'wk' ? 'week' : p === 'mo' ? 'month' : 'year';
     if (typeof confirmBox === 'function' && !(await confirmBox(`Reset this ${which}\u2019s ${set} to zero?`, `Reset ${which}`))) return;

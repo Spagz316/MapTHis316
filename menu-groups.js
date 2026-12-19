@@ -14,7 +14,7 @@
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const GROUPS = [
     { id: 'style', name: 'Map Style', ids: [] },
-    { id: 'screen', name: 'Screen & Battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'zoomBtnsBtn', 'screenOnBtn', 'bgTrackBtn'] },
+    { id: 'screen', name: 'Screen & Battery', ids: ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn'] },
     { id: 'trip', name: 'Trip Planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn'] },
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'camerasBtn'] },
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map

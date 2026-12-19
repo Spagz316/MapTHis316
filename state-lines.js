@@ -184,12 +184,12 @@
     for (;;) {
       dlgOpen = true;
       const others = Object.keys(log.quarters).filter(k => k !== qOf(Date.now())).sort().reverse();
-      const r = await openDialog(`<h2>State miles</h2><p>${log.running ? '<b>Counting now.</b> Keep this page open while you drive.' : 'Paused. Tap Start when you set off.'}</p>
+      const r = await openDialog(`<h2>State Miles</h2><p>${log.running ? '<b>Counting now.</b> Keep this page open while you drive.' : 'Paused. Tap Start when you set off.'}</p>
         <div id="iftaLive">${body()}</div>
-        ${others.length ? `<details><summary>Earlier quarters</summary>${others.map(k => table(log.quarters[k], k)).join('')}</details>` : ''}
+        ${others.length ? `<details><summary>Earlier Quarters</summary>${others.map(k => table(log.quarters[k], k)).join('')}</details>` : ''}
         <p class="hint">GPS estimates, so check them against your odometer. They stay on this phone and aren\u2019t sent anywhere. You still file IFTA yourself. Canadian provinces aren\u2019t outlined, so ${U.duWord} there show as Unknown.${U.metric() ? ' Export CSV stays in miles, for IFTA.' : ''}</p>
         <div class="row">${log.running ? '<button value="stop">Pause</button>' : '<button value="start" class="go">Start</button>'}<button value="csv">Export CSV</button></div>
-        <div class="row"><button value="trip">End trip</button><button value="clear" class="bad">Clear all</button><button value="close">Done</button></div>`);
+        <div class="row"><button value="trip">End Trip</button><button value="clear" class="bad">Clear All</button><button value="close">Done</button></div>`);
       dlgOpen = false;
       if (r === 'start') start();
       else if (r === 'stop') stop();

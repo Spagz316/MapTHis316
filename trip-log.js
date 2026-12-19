@@ -58,10 +58,10 @@
     const a = db.active; if (!a) return;
     watchOff();
     const last = store.get(TAG_KEY) === 'personal' ? 'personal' : 'business';   // starts at Business, then remembers the last pick
-    const r = typeof openDialog === 'function' ? await openDialog(`<h2>Save this trip</h2><p>${mi(a.miles)} ${U.du}, ${new Date(a.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} to now.</p>
+    const r = typeof openDialog === 'function' ? await openDialog(`<h2>Save This Trip</h2><p>${mi(a.miles)} ${U.du}, ${new Date(a.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} to now.</p>
       <label>This trip was</label><div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${last === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${last === 'personal' ? 'checked' : ''}> Personal</label></div>
       <label for="tlNote">Note (optional)</label><input type="text" id="tlNote" autocomplete="off" placeholder="e.g. client visit, Portland">
-      <div class="row"><button value="discard" class="bad">Discard</button><button value="keep">Keep driving</button><button value="save" class="go">Save trip</button></div>`) : 'save';
+      <div class="row"><button value="discard" class="bad">Discard</button><button value="keep">Keep Driving</button><button value="save" class="go">Save Trip</button></div>`) : 'save';
     if (r === 'keep' || r === '' || r == null) { watchOn(); render(); return; }
     if (r === 'discard') { if (typeof confirmBox !== 'function' || await confirmBox('Discard this trip?', 'Discard')) { db.active = null; save(); render(); toast('Trip discarded', 2000); } else { watchOn(); render(); } return; }
     const tagEl = document.querySelector('input[name="tlTag"]:checked'), tag = tagEl ? tagEl.value : last;
@@ -111,7 +111,7 @@
     const r = await openDialog(`<h2>Trip on ${esc(new Date(tr.start).toLocaleDateString([], { dateStyle: 'medium' }))}</h2><p>${mi(tr.miles)} ${U.du}, ${esc(new Date(tr.start).toLocaleTimeString([], { timeStyle: 'short' }))} to ${esc(new Date(tr.end).toLocaleTimeString([], { timeStyle: 'short' }))}</p>
       <div class="tl-tags"><label><input type="radio" name="tlTag" value="business" ${tr.tag === 'business' ? 'checked' : ''}> Business</label><label><input type="radio" name="tlTag" value="personal" ${tr.tag === 'personal' ? 'checked' : ''}> Personal</label></div>
       <label for="tlNote">Note</label><input type="text" id="tlNote" autocomplete="off" value="${esc(tr.note || '')}">
-      <div class="row"><button value="del" class="bad">Delete</button><button value="show">Show on map</button><button value="ok" class="go">Save</button></div>`);
+      <div class="row"><button value="del" class="bad">Delete</button><button value="show">Show on Map</button><button value="ok" class="go">Save</button></div>`);
     if (r === 'ok') { const tg = document.querySelector('input[name="tlTag"]:checked'); tr.tag = tg ? tg.value : tr.tag; tr.note = ((document.getElementById('tlNote') || {}).value || '').trim().slice(0, 200); save(); }
     else if (r === 'del') { if (typeof confirmBox !== 'function' || await confirmBox('Delete this trip?', 'Delete')) { db.trips = db.trips.filter(x => x !== tr); save(); toast('Trip deleted', 2000); } }
     else if (r === 'show') { showTrip(tr); return false; }
@@ -132,7 +132,7 @@
       const r = await openDialog(`<h2>${NAME}</h2>
         ${db.trips.length ? '' : '<p>No trips saved yet. Tap Start trip when you set off.</p>'}
         ${totTable(totals(false).slice(0, 12), 'By month', false)}${totTable(totals(true), 'By year', true)}
-        ${recent.length ? `<p class="gh"><b>Recent trips</b></p><div class="tl-list">${recent.map((tr, i) => `<button type="button" value="t${i}"><b>${esc(new Date(tr.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</b> \u00b7 ${mi(tr.miles)} ${U.du} \u00b7 <span class="tl-${tr.tag}">${tr.tag === 'business' ? 'Business' : 'Personal'}</span>${tr.note ? ' \u00b7 ' + esc(tr.note) : ''}</button>`).join('')}</div>` : ''}
+        ${recent.length ? `<p class="gh"><b>Recent Trips</b></p><div class="tl-list">${recent.map((tr, i) => `<button type="button" value="t${i}"><b>${esc(new Date(tr.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</b> \u00b7 ${mi(tr.miles)} ${U.du} \u00b7 <span class="tl-${tr.tag}">${tr.tag === 'business' ? 'Business' : 'Personal'}</span>${tr.note ? ' \u00b7 ' + esc(tr.note) : ''}</button>`).join('')}</div>` : ''}
         <p class="hint">${U.metric() ? 'Kilometres' : 'Miles'} are GPS estimates, so check them against your odometer. Trips stay on this phone and aren\u2019t sent anywhere.</p>
         <div class="row"><button value="csv">Export CSV</button><button value="close" class="go">Done</button></div>`,
         () => { document.querySelectorAll('.tl-list button').forEach(b => b.onclick = () => { const d = document.getElementById('dlg'); d && d.close(b.value); }); });

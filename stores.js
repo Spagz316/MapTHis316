@@ -1,5 +1,5 @@
 // MapTHis316 add-on: Stores (MJ, Dec 18). One switch per brand in a Stores section of the layers menu, off by default,
-// on My map and the New England Trucking Map. Each brand's stores are built ahead of time from OpenStreetMap
+// on My Map and the New England Trucking Map. Each brand's stores are built ahead of time from OpenStreetMap
 // (tools/build-stores.mjs on branch stores-data-build) and saved inside the map in stores/, so they need no signal and
 // no busy map servers; they freshen with each app update. Add a brand: add it to tools/build-stores.mjs and to BRANDS here.
 // Icons are our own drawings, no logos or lettering: Dunkin' is an orange cup with a white lid and three white swooshes,

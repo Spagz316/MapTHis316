@@ -99,7 +99,7 @@
     if (typeof openDialog !== 'function') return;
     const c = counts(), hs = hiddenSet();
     const row = (id, name, del) => `<label class="pgrow"><input type="checkbox" data-g="${esc(id)}" ${hs.has(id) ? '' : 'checked'}>${id !== NONE && app.icons ? `<button type="button" class="pgic" data-ic="${esc(id)}" aria-label="Pick the icon for ${esc(name)}">${app.icons.svg(iconOf(id), 22)}</button>` : ''} <span>${esc(name)}</span> <small>${c[id] || 0}</small>${del ? `<button type="button" class="pgdel" data-del="${esc(id)}" aria-label="Delete group ${esc(name)}">Delete</button>` : ''}</label>`;
-    const r = await openDialog(`<h2>Place groups</h2><p>Untick a group to hide its places. Put a place in a group with Edit on its pin.</p>
+    const r = await openDialog(`<h2>Place Groups</h2><p>Untick a group to hide its places. Put a place in a group with Edit on its pin.</p>
       <div id="pgList">${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => row(g.id, g.name, true)).join('')}${row(NONE, 'No Group', false)}</div>
       <p class="pgrt">${app.icons ? `<button type="button" class="pgic" data-ic="_routes" aria-label="Pick the icon for Saved Routes">${app.icons.svg(iconOf('_routes'), 22)}</button> Saved Routes icon` : ''}</p>
       <label for="pgNew">Add a group</label><input type="text" id="pgNew" placeholder="e.g. Shippers" autocomplete="off">

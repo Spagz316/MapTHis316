@@ -10,13 +10,13 @@
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const PREFIX = 'myMap', APP = 'MapTHis316', VERSION = 1;
   const NAMES = {   // what the main stored items hold, in plain words, for the restore summary
-    myMap: 'My map pins and shapes', myMapPinGroups: 'Place groups', myMapIfta: 'IFTA state miles log',
+    myMap: 'My Map pins and shapes', myMapPinGroups: 'Place groups', myMapIfta: 'IFTA state miles log',
     myMapStops: 'Shipper and receiver stop cards', myMapTrips: 'Trip log', myMapBrands: 'Store pins', myMapHos: 'Driving hours', myMapOdometer: 'Weekly, monthly and yearly miles', myMapFuelLog: 'Fuel economy fill-ups', myMapFuelOn: 'Fuel economy switch', myMapTrails: 'Hiking trails switch', myMapHospitals: 'Hospitals switch', myMapElev: 'Elevation switch', myMapMileMarkers: 'Interstate mile markers switch', myMapZoomBtns: 'Zoom buttons switch', myMapLiveTimer: 'Live feeds auto-off switch', myMapAtLine: 'Appalachian Trail layer', myMapAtStops: 'AT shelters and campsites layer', myMapAtHeads: 'AT trailheads layer', myMapAtWater: 'AT water sources layer',
     myMapCrumbTrail: 'Breadcrumb trail', myMapNavMute: 'Navigation voice muted', myMapNavVoice: 'Navigation voice', myMapExplored: 'Explored Map', myMapExploredOn: 'Explored Map switch', myMapPlaces: 'Geofence places', myMapPlaceVisits: 'Place visits',
     myMapStoreDunkin: "Dunkin' stores layer", myMapStoreHomeDepot: 'Home Depot stores layer',
     myMapUnitClock: 'Units: clock', myMapUnitMeas: 'Units: measurements', myMapUnitTemp: 'Units: temperature'
   };
-  const MAPS = { at: 'Land Nav & Trails Map (was Appalachian Trail)', sup: 'Materials suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
+  const MAPS = { at: 'Land Nav & Trails Map (was Appalachian Trail)', sup: 'Materials Suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
 
   const ls = () => { try { return window.localStorage; } catch { return null; } };
   function ours() {
@@ -64,7 +64,7 @@
     const html = `<h2>Restore this backup?</h2>
       <p>Backup from ${esc(when)}, ${kb(sizeOf(b.items))}. It holds:</p><ul class="bk-list">${list}</ul>
       <p>This replaces everything the map has saved on this phone now${nowCount ? ` (${nowCount} items)` : ''}. Anything saved since the backup will be lost. The page reloads when it\u2019s done.</p>
-      <div class="row"><button value="no">Cancel</button><button value="yes" class="bad">Replace and restore</button></div>`;
+      <div class="row"><button value="no">Cancel</button><button value="yes" class="bad">Replace and Restore</button></div>`;
     const ok = app.openDialog ? (await app.openDialog(html)) === 'yes' : window.confirm('Replace everything saved on this phone with this backup?');
     if (!ok) return;
     const s = ls(); if (!s) { toast('This browser won\u2019t let the map save anything', 3500); return; }

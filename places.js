@@ -1,7 +1,7 @@
 // MapTHis316 add-on: geofence places. You put a ring around a spot you go to (a shipper's dock, a yard, home) and the
 // map notices when you roll in and out.
 // - One list of places for the whole app (myMapPlaces). Each place is tagged Trucking, Personal or Both: Trucking places
-//   show and are watched only on the New England Trucking Map, Personal ones only on My map, Both on both, so a spot
+//   show and are watched only on the New England Trucking Map, Personal ones only on My Map, Both on both, so a spot
 //   like home is marked once.
 // - Add one with the Geofence button on a pin's pop-up (saved pins, dropped pins, search results, My location, a
 //   Radius circle), or from "Geofence places" in the layers menu (Places group). Edit or delete it from its ring.
@@ -196,10 +196,10 @@
       <label for="plName">Name</label><input type="text" id="plName" autocomplete="off" placeholder="e.g. Acme dock" value="${esc(p.name || '')}">
       <label for="plR">Ring size: <span id="plRv">${esc(ringTxt(p.r))}</span></label><input type="range" id="plR" min="${R_MIN}" max="${R_MAX}" step="25" value="${p.r}">
       <label>Show and watch it on</label><div class="tl-tags pl-tags">${Object.entries(TAGS).map(([k, v]) => `<label><input type="radio" name="plTag" value="${k}" ${p.tag === k ? 'checked' : ''}> ${v}</label>`).join('')}</div>
-      <p class="hint">Trucking: the New England Trucking Map. Personal: My map. Both: both maps.</p>
+      <p class="hint">Trucking: the New England Trucking Map. Personal: My Map. Both: both maps.</p>
       <div id="plDetBox" ${p.tag === 'personal' ? 'hidden' : ''}><label class="pgrow"><input type="checkbox" id="plDet" ${det ? 'checked' : ''}> <span>Detention clock on the trucking map</span></label>
       <label for="plFree">Free time before detention (hours)</label><input type="number" id="plFree" min="0" max="24" step="0.25" value="${+(p.free / 60).toFixed(2)}"></div>
-      <div class="row">${isNew ? '<button value="cancel">Cancel</button>' : '<button value="del" class="bad">Delete</button><button value="here">Move to map centre</button>'}<button value="ok" class="go">Save</button></div>`, () => {
+      <div class="row">${isNew ? '<button value="cancel">Cancel</button>' : '<button value="del" class="bad">Delete</button><button value="here">Move to Map Centre</button>'}<button value="ok" class="go">Save</button></div>`, () => {
       const rr = document.getElementById('plR'), rv = document.getElementById('plRv');
       rr.oninput = () => { rv.textContent = ringTxt(+rr.value); };
       // a new Trucking place gets the detention clock; Both and Personal start without it (tick it for a Both place if you want it)
@@ -216,7 +216,7 @@
     if (r === 'here') { const c = map.getCenter(); p.lat = +c.lat.toFixed(6); p.lng = +c.lng.toFixed(6); }
     if (isNew) db.places.push(p);
     save(); render(); pill(); watchIfAllowed();
-    const where = onMapFor(p) ? '' : p.tag === 'trucking' ? ' It shows on the New England Trucking Map.' : ' It shows on My map.';
+    const where = onMapFor(p) ? '' : p.tag === 'trucking' ? ' It shows on the New England Trucking Map.' : ' It shows on My Map.';
     toast((isNew ? `Place saved. The map will note when you roll in and out.` : 'Place updated.') + where, 3500);
     return p;
   }
@@ -227,7 +227,7 @@
     return true;
   }
   async function addPlace(o = {}) {
-    if (!['main', 'trk'].includes(curMapNow())) { toast('Geofence places work on My map and the New England Trucking Map', 3000); return null; }
+    if (!['main', 'trk'].includes(curMapNow())) { toast('Geofence places work on My Map and the New England Trucking Map', 3000); return null; }
     const ll = L.latLng(o.lat, o.lng);
     const p = { id: newId(), name: String(o.name || '').trim().slice(0, 80), lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), r: clampR(o.r || R_DEF),
       tag: o.tag || (curMapNow() === 'trk' ? 'trucking' : 'personal'), det: true, free: FREE_DEF, created: Date.now() };
@@ -291,7 +291,7 @@
       <table class="ifta"><tr><td>Arrived</td><td>${esc(tm(o.arrive))}, ${esc(dy(o.arrive))}</td></tr><tr><td>Inside</td><td>${esc(dur(inside))}</td></tr>
       ${hasDet(p) ? `<tr><td>Free time</td><td>${esc(freeTxt(p.free))}</td></tr><tr class="tot"><td>Detention</td><td>${left > 0 ? `starts at ${esc(tm(o.arrive + p.free * 60000))}` : esc(dur(-left))}</td></tr>` : ''}</table>
       <p class="hint">Times come from your GPS. When you roll out, the visit is saved to Place visits with its detention time.</p>
-      <div class="row"><button value="left">I\u2019ve left</button><button value="drop" class="bad">Not a stop</button><button value="close" class="go">Done</button></div>`);
+      <div class="row"><button value="left">I\u2019ve left</button><button value="drop" class="bad">Not a Stop</button><button value="close" class="go">Done</button></div>`);
     if (r === 'left') { st.hold[p.id] = true; leave(p, Date.now(), true); toast(`Visit to ${p.name} saved`, 2200); }
     else if (r === 'drop') { st.hold[p.id] = true; delete db.open[p.id]; save(); render(); pill(); toast('Visit dropped', 2000); }
   }
@@ -325,7 +325,7 @@
     const list = visits.filter(v => !only || v.place === only).slice(0, 60);
     const open = Object.entries(db.open).filter(([id]) => !only || id === only).map(([id, o]) => ({ p: byId(id), o })).filter(x => x.p);
     const r = await openDialog(`<h2>Place visits${only && byId(only) ? `: ${esc(byId(only).name)}` : ''}</h2>
-      ${open.length ? `<p class="gh"><b>Here now</b></p><div class="tl-list">${open.map(x => `<button type="button" value="h${esc(x.p.id)}"><b>${esc(x.p.name)}</b> \u00b7 since ${esc(tm(x.o.arrive))}</button>`).join('')}</div>` : ''}
+      ${open.length ? `<p class="gh"><b>Here Now</b></p><div class="tl-list">${open.map(x => `<button type="button" value="h${esc(x.p.id)}"><b>${esc(x.p.name)}</b> \u00b7 since ${esc(tm(x.o.arrive))}</button>`).join('')}</div>` : ''}
       ${list.length ? `<div class="tl-list">${list.map(v => visitRow(v, visits.indexOf(v))).join('')}</div>` : '<p class="hint">No visits saved yet. They\u2019re logged when you roll out of a place.</p>'}
       <p class="hint">Times come from GPS. Visits stay on this phone and aren\u2019t sent anywhere.</p>
       <div class="row"><button value="csv">Export CSV</button><button value="close" class="go">Done</button></div>`,
@@ -335,7 +335,7 @@
     else if (r && r[0] === 'v' && visits[+r.slice(1)]) {
       const v = visits[+r.slice(1)];
       const a = await openDialog(`<h2>${esc(v.name)}</h2><table class="ifta"><tr><td>Arrived</td><td>${esc(stamp(v.arrive))}</td></tr><tr><td>Left</td><td>${esc(stamp(v.leave))}</td></tr><tr><td>Inside</td><td>${esc(durMin(v.mins))}</td></tr>${v.det != null ? `<tr><td>Free time</td><td>${esc(freeTxt(v.free))}</td></tr><tr class="tot"><td>Detention</td><td>${esc(durMin(v.det))}</td></tr>` : ''}</table>
-        <div class="row"><button value="del" class="bad">Delete visit</button><button value="close" class="go">Done</button></div>`);
+        <div class="row"><button value="del" class="bad">Delete Visit</button><button value="close" class="go">Done</button></div>`);
       if (a === 'del' && (typeof confirmBox !== 'function' || await confirmBox('Delete this visit?', 'Delete'))) { visits = visits.filter(x => x !== v); saveVisits(); toast('Visit deleted', 2000); }
     }
   }
@@ -345,11 +345,11 @@
     if (typeof openDialog !== 'function') return;
     const m = curMapNow(), shown = active(m), other = db.places.filter(p => !onMapFor(p, m));
     const row = p => `<button type="button" value="p${esc(p.id)}"><b>${esc(p.name)}</b> \u00b7 <span class="pltag pl-${p.tag}">${TAGS[p.tag]}</span> \u00b7 ${p.r} m${db.open[p.id] ? ' \u00b7 <b>here now</b>' : ''}</button>`;
-    const r = await openDialog(`<h2>Geofence places</h2><p>Rings around places you go. The map notes when you roll in and out, and runs a detention clock at trucking places. Everything stays on this phone.</p>
+    const r = await openDialog(`<h2>Geofence Places</h2><p>Rings around places you go. The map notes when you roll in and out, and runs a detention clock at trucking places. Everything stays on this phone.</p>
       <label class="pgrow"><input type="checkbox" id="plOn" ${st.on ? 'checked' : ''}> <span>Show rings on the map</span> <small>${shown.length}</small></label>
       ${shown.length ? `<div class="tl-list">${shown.map(row).join('')}</div>` : '<p class="hint">No places on this map yet. Add one here, or tap any pin and pick Geofence.</p>'}
-      ${other.length ? `<details><summary>On the ${m === 'trk' ? 'My map' : 'trucking map'} only (${other.length})</summary><div class="tl-list">${other.map(row).join('')}</div></details>` : ''}
-      <div class="row"><button value="gps" class="go">Add at my spot</button><button value="centre">Add at map centre</button></div>
+      ${other.length ? `<details><summary>On the ${m === 'trk' ? 'My Map' : 'trucking map'} only (${other.length})</summary><div class="tl-list">${other.map(row).join('')}</div></details>` : ''}
+      <div class="row"><button value="gps" class="go">Add at My Spot</button><button value="centre">Add at Map Centre</button></div>
       <div class="row"><button value="visits">Place visits (${visits.length})</button><button value="close">Done</button></div>`,
       () => { document.querySelectorAll('.tl-list button').forEach(b => b.onclick = () => { const d = document.getElementById('dlg'); d && d.close(b.value); }); });
     const onEl = document.getElementById('plOn'); if (onEl && onEl.checked !== st.on) setOn(onEl.checked);

@@ -1,6 +1,6 @@
 // MapTHis316 add-on: Hospitals layer (MJ, Dec 18). Each hospital gets a red circle with a white H, and its grounds or
 // building are outlined in red. Data: OpenStreetMap (amenity=hospital) through the same Overpass servers the map
-// already uses; nothing from Google. Off by default; remembered in myMapHospitals. On My map and the
+// already uses; nothing from Google. Off by default; remembered in myMapHospitals. On My Map and the
 // New England Trucking Map only. Markers from zoom 9, outlines from zoom 13. Tap a hospital for its name,
 // whether OpenStreetMap lists an emergency room, its phone, and Directions.
 (() => {

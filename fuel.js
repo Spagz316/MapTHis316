@@ -5,7 +5,7 @@
 //   sits in the speedometer box, under the week, month and year miles: nothing new floats on the map.
 // - Tap the MPG row to log a fill-up, see your last tank and your average, and the log.
 // - The truck and the car each keep their own log and their own MPG: in Truck mode it's the truck's, otherwise the
-//   car's. The same display shows on My map and on the New England Trucking Map.
+//   car's. The same display shows on My Map and on the New England Trucking Map.
 // - Miles come from the odometer (the speedometer's GPS), which only counts while the map is open (or, in the Android
 //   app, while trip tracking runs). The miles box on the fill-up form can be corrected from the dash if they're short.
 // - "Filled to the top" (on by default) gives a true tank-to-tank MPG. A part fill is carried into the next full one.
@@ -107,9 +107,9 @@
       ${first ? '' : `<label for="fuMi">${m ? 'Kilometres' : 'Miles'} since the last fill-up</label><input type="number" id="fuMi" inputmode="decimal" min="0" step="any" value="${sinceShown.toFixed(1)}">
       <p class="hint">Tracked by the map. If it missed some driving, put in the ${U.duWord} from your trip meter.</p>`}
       <label class="pgrow"><input type="checkbox" id="fuFull" checked> <span>Filled to the top</span></label>
-      ${recent ? `<details><summary>Recent fill-ups</summary><ul class="fu-list">${recent}</ul><div class="row"><button type="button" id="fuCsv">Save as CSV</button><button value="undo" class="bad">Remove the last one</button></div></details>` : ''}
+      ${recent ? `<details><summary>Recent Fill-Ups</summary><ul class="fu-list">${recent}</ul><div class="row"><button type="button" id="fuCsv">Save as CSV</button><button value="undo" class="bad">Remove the Last One</button></div></details>` : ''}
       <p class="hint">The ${NAME[v]} keeps its own log${v === 'truck' ? ' (Truck mode)' : ' (Car mode)'}. Kept only on this phone.</p>
-      <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save fill-up</button></div>`,
+      <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save Fill-Up</button></div>`,
       () => { const g = document.getElementById('fuGal'); g && g.focus(); const c = document.getElementById('fuCsv'); if (c) c.onclick = () => exportCsv(v); });
     if (r === 'undo') { undo(v); return; }
     if (r !== 'ok') return;

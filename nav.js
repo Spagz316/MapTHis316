@@ -314,7 +314,7 @@
   function reroute(p) {
     nv.rerouting = true; const s = nv.seq;
     speak('Finding a new route');
-    top.querySelector('.nd').textContent = 'New route'; top.querySelector('.nt').textContent = 'Finding a way from here\u2026'; top.querySelector('.nthen').textContent = '';
+    top.querySelector('.nd').textContent = 'New Route'; top.querySelector('.nt').textContent = 'Finding a way from here\u2026'; top.querySelector('.nthen').textContent = '';
     const before = app.dir.routes;
     try { app.setStart(p, 'your location'); } catch { nv.rerouting = false; return; }
     let tries = 0;

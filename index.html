@@ -22,6 +22,8 @@
 
   /* search */
   .top { position:absolute; z-index:1001; top:calc(12px + env(safe-area-inset-top)); left:12px; width:min(400px, calc(100% - 24px)); }
+  /* MJ (Dec 19): the top bar is as wide as the screen on a phone, so its empty space was covering the Layers button (badly on the trucking map, where the truck photo makes it taller). Only its own parts take taps now. */
+  .top { pointer-events:none; } .top > * { pointer-events:auto; }
   .search { display:flex; align-items:center; gap:4px; height:50px; padding:0 4px 0 16px; background:var(--bg); border-radius:25px; box-shadow:var(--shadow); }
   .search svg { width:20px; height:20px; flex:none; }
   #q { flex:1; height:44px; border:0; outline:0; background:none; font-size:16px; }
@@ -481,15 +483,15 @@
 <div class="pop-up" id="menu" hidden>
   <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export Map Data<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small></button>
   <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import a File<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small><input type="file" id="import" accept=".csv,.kml,.kmz,.gpx,.geojson,.json,.xml,text/csv,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml,application/geo+json,application/json,text/xml,application/xml" hidden></label>
-  <button type="button" id="mapsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5m6-11V20" stroke="currentColor" stroke-width="2"/></svg>Saved maps</button>
-  <button type="button" id="radiusBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius circle</button>
-  <button type="button" id="brandBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16l-1.5-5h-13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 10v9h13v-9M10 19v-5h4v5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Store pins by state</button>
-  <button type="button" id="nearbyBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg>Nearby places</button>
+  <button type="button" id="mapsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5m6-11V20" stroke="currentColor" stroke-width="2"/></svg>Saved Maps</button>
+  <button type="button" id="radiusBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius Circle</button>
+  <button type="button" id="brandBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16l-1.5-5h-13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 10v9h13v-9M10 19v-5h4v5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Store Pins by State</button>
+  <button type="button" id="nearbyBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg>Nearby Places</button>
   <button type="button" id="hosBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2.5M9 2.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Driving hours<small class="mh">Countdown for drivers</small></button>
-  <button type="button" id="offlineBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Offline maps</button>
-  <button type="button" id="shareMe"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="2"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="currentColor" stroke-width="2"/></svg>Share my location</button>
-  <button type="button" id="shareView"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Share link to this spot</button>
-  <button type="button" id="clear" class="danger"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear map</button>
+  <button type="button" id="offlineBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Offline Maps</button>
+  <button type="button" id="shareMe"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="2"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="currentColor" stroke-width="2"/></svg>Share My Location</button>
+  <button type="button" id="shareView"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Share Link to This Spot</button>
+  <button type="button" id="clear" class="danger"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear Map</button>
 </div>
 <div class="pop-up" id="drawbar" hidden>
   <span id="drawMsg"></span>
@@ -501,53 +503,53 @@
 <div id="trackbar" hidden aria-live="polite">
   <div class="stat"><span class="live" aria-hidden="true"></span><b id="trkState">Recording</b><span id="trkDist">0.00 mi</span><span id="trkTime">0:00</span></div>
   <p class="tip">Keep this page open and on screen. Phones pause tracking when the screen locks or you switch apps.</p>
-  <div class="acts"><button type="button" id="trkPause">Pause</button><button type="button" id="trkStop" class="stop">Stop and save</button></div>
+  <div class="acts"><button type="button" id="trkPause">Pause</button><button type="button" id="trkStop" class="stop">Stop and Save</button></div>
 </div>
 <div id="goldbar" hidden aria-label="Golden hour">
-  <div class="dh"><b>Golden hour</b><button type="button" class="x" id="goldClose" aria-label="Close golden hour">&times;</button></div>
-  <div class="gd"><input type="date" id="gDate" aria-label="Date"><button type="button" id="gToday">Today</button><button type="button" id="gHere">Use map centre</button></div>
+  <div class="dh"><b>Golden Hour</b><button type="button" class="x" id="goldClose" aria-label="Close golden hour">&times;</button></div>
+  <div class="gd"><input type="date" id="gDate" aria-label="Date"><button type="button" id="gToday">Today</button><button type="button" id="gHere">Use Map Centre</button></div>
   <p id="gWhere"></p><div id="gRows"></div>
   <p class="attr">Drag the sun pin to move the point. Worked out on your phone, so it works offline. Golden hour is the sun from 4° below to 6° above the horizon; blue hour is 6° to 4° below.</p>
 </div>
 <div id="hosbar" hidden aria-label="Driving hours">
-  <div class="dh"><b>Driving hours</b><button type="button" class="x" id="hosClose" aria-label="Close driving hours">&times;</button></div>
+  <div class="dh"><b>Driving Hours</b><button type="button" class="x" id="hosClose" aria-label="Close driving hours">&times;</button></div>
   <p class="hst" id="hosSt" aria-live="polite">Off duty</p>
-  <div class="hb" role="group" aria-label="Duty status"><button type="button" data-hs="drive" aria-pressed="false">Drive</button><button type="button" data-hs="on" aria-pressed="false">On duty</button><button type="button" data-hs="brk" aria-pressed="false">Break</button><button type="button" data-hs="off" aria-pressed="false">End shift</button></div>
+  <div class="hb" role="group" aria-label="Duty status"><button type="button" data-hs="drive" aria-pressed="false">Drive</button><button type="button" data-hs="on" aria-pressed="false">On Duty</button><button type="button" data-hs="brk" aria-pressed="false">Break</button><button type="button" data-hs="off" aria-pressed="false">End Shift</button></div>
   <div class="hm" id="hmD"><div class="hl"><span id="hmDl">Driving</span><b></b></div><div class="bar"><i></i></div></div>
   <div class="hm" id="hmW"><div class="hl"><span id="hmWl">On-duty window</span><b></b></div><div class="bar"><i></i></div></div>
   <div class="hm" id="hmB"><div class="hl"><span id="hmBl">Break</span><b></b></div><div class="bar"><i></i></div></div>
-  <div class="foot"><button type="button" id="hosLim">Change limits</button><button type="button" id="hosReset">Reset</button></div>
+  <div class="foot"><button type="button" id="hosLim">Change Limits</button><button type="button" id="hosReset">Reset</button></div>
   <p class="attr">Planning aid only. This is not a legal log or an ELD, and it doesn’t replace your logbook. The starting limits follow the FMCSA hours-of-service rules for US property-carrying drivers.</p>
 </div>
 <div id="dirbar" hidden aria-label="Directions">
   <div class="dh"><b id="dirTo">Directions</b><button type="button" class="x" id="dirClose" aria-label="Close directions">&times;</button></div>
-  <div class="mode" role="radiogroup" aria-label="Vehicle"><button type="button" role="radio" data-mode="bike" aria-checked="false" class="nontrk">Bike</button><button type="button" role="radio" data-mode="car" aria-checked="true">Car</button><button type="button" role="radio" data-mode="transit" aria-checked="false" class="nontrk">Transit</button><button type="button" role="radio" data-mode="truck" aria-checked="false">Truck</button><button type="button" role="radio" data-mode="foot" aria-checked="false" class="nontrk">Walk</button><button type="button" id="vehBtn" hidden>Vehicle size</button></div>
+  <div class="mode" role="radiogroup" aria-label="Vehicle"><button type="button" role="radio" data-mode="bike" aria-checked="false" class="nontrk">Bike</button><button type="button" role="radio" data-mode="car" aria-checked="true">Car</button><button type="button" role="radio" data-mode="transit" aria-checked="false" class="nontrk">Transit</button><button type="button" role="radio" data-mode="truck" aria-checked="false">Truck</button><button type="button" role="radio" data-mode="foot" aria-checked="false" class="nontrk">Walk</button><button type="button" id="vehBtn" hidden>Vehicle Size</button></div>
   <p class="tnote" id="truckNote" hidden></p>
-  <div class="from">From <span id="dirFromLabel">your location</span> &middot; <button type="button" id="dirPick">Pick a start on the map</button></div>
-  <div class="avoid"><label><input type="checkbox" id="avFerry"> Avoid Ferries</label><label><input type="checkbox" id="avHwy"> Avoid highways</label><label><input type="checkbox" id="avTolls"> Avoid tolls</label></div>
+  <div class="from">From <span id="dirFromLabel">your location</span> &middot; <button type="button" id="dirPick">Pick a Start on the Map</button></div>
+  <div class="avoid"><label><input type="checkbox" id="avFerry"> Avoid Ferries</label><label><input type="checkbox" id="avHwy"> Avoid Highways</label><label><input type="checkbox" id="avTolls"> Avoid Tolls</label></div>
   <p class="msg" id="dirMsg" hidden></p>
   <ul id="routes" aria-label="Driving routes"></ul>
   <p id="arrive" hidden aria-live="polite"></p>
-  <div id="rchkBox" hidden><div class="rr"><button type="button" id="rchkBtn">Check this route for trucks</button><button type="button" id="rchkVeh">Vehicle size</button></div><p class="msg" id="rchkMsg" hidden></p><ol id="rchkList"></ol></div>
-  <details id="stepsBox" hidden><summary id="stepsSum">Turn-by-turn</summary><ol id="steps"></ol></details>
+  <div id="rchkBox" hidden><div class="rr"><button type="button" id="rchkBtn">Check This Route for Trucks</button><button type="button" id="rchkVeh">Vehicle Size</button></div><p class="msg" id="rchkMsg" hidden></p><ol id="rchkList"></ol></div>
+  <details id="stepsBox" hidden><summary id="stepsSum">Turn-By-Turn</summary><ol id="steps"></ol></details>
   <div id="wxBox" hidden>
-    <div class="wxh"><button type="button" id="wxBtn" aria-pressed="false">Weather along the way</button>
-      <label>Leaving <select id="wxLeave"><option value="0">now</option><option value="1">in 1 hour</option><option value="2">in 2 hours</option><option value="3">in 3 hours</option><option value="6">in 6 hours</option><option value="12">in 12 hours</option><option value="24">tomorrow, same time</option></select></label></div>
+    <div class="wxh"><button type="button" id="wxBtn" aria-pressed="false">Weather Along the Way</button>
+      <label>Leaving <select id="wxLeave"><option value="0">Now</option><option value="1">In 1 Hour</option><option value="2">In 2 Hours</option><option value="3">In 3 Hours</option><option value="6">In 6 Hours</option><option value="12">In 12 Hours</option><option value="24">Tomorrow, Same Time</option></select></label></div>
     <p class="msg" id="wxMsg" hidden></p>
     <ol id="wxList"></ol>
     <p class="attr" id="wxAttr" hidden>Weather forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></p>
   </div>
-  <div class="da"><button type="button" id="dirSave">Save this route</button><span id="dirOpen">Open In <a id="dirA" target="_blank" rel="noopener">Apple Maps</a> &middot; <a id="dirG" target="_blank" rel="noopener">Google Maps</a><span id="dirMWrap"> &middot; <a id="dirM" rel="noopener">Magic Earth</a></span> &middot; <a id="dirW" target="_blank" rel="noopener">Waze</a></span></div>
+  <div class="da"><button type="button" id="dirSave">Save This Route</button><span id="dirOpen">Open In <a id="dirA" target="_blank" rel="noopener">Apple Maps</a> &middot; <a id="dirG" target="_blank" rel="noopener">Google Maps</a><span id="dirMWrap"> &middot; <a id="dirM" rel="noopener">Magic Earth</a></span> &middot; <a id="dirW" target="_blank" rel="noopener">Waze</a></span></div>
   <p class="attr" id="dirAttr">Driving routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors</p>
 </div>
 <div id="brandbar" hidden aria-label="Store pins by state">
-  <div class="dh"><b>Store pins by state</b><button type="button" class="x" id="brandClose" aria-label="Close store pins">&times;</button></div>
+  <div class="dh"><b>Store Pins by State</b><button type="button" class="x" id="brandClose" aria-label="Close store pins">&times;</button></div>
   <ul id="brandSets"></ul>
   <form id="brandForm" class="bf">
-    <div class="bfrow"><label for="bName">Store or brand</label><input id="bName" type="text" autocomplete="off" placeholder="Dunkin'"></div>
+    <div class="bfrow"><label for="bName">Store or Brand</label><input id="bName" type="text" autocomplete="off" placeholder="Dunkin'"></div>
     <div class="bfrow"><label for="bState">State</label><select id="bState"></select></div>
-    <div class="bfrow"><label>Pin colour</label><div class="sws" id="bColors"></div></div>
-    <button type="submit" class="go" id="bGo">Add pins</button>
+    <div class="bfrow"><label>Pin Colour</label><div class="sws" id="bColors"></div></div>
+    <button type="submit" class="go" id="bGo">Add Pins</button>
   </form>
   <p class="msg" id="brandMsg" hidden></p>
   <p class="attr">Store locations from OpenStreetMap contributors, via the Overpass API. Volunteers keep this up, so a few new or closed stores may be missing or out of date. Tap a pin to fix, move or remove it.</p>
@@ -560,7 +562,7 @@
   <p class="attr">Places from OpenStreetMap contributors, via the Overpass API</p>
 </div>
 <div id="corrbar" hidden aria-label="Pins along a route">
-  <div class="dh"><b id="corrTitle">Along the route</b><button type="button" class="x" id="corrClose" aria-label="Close the corridor search">&times;</button></div>
+  <div class="dh"><b id="corrTitle">Along the Route</b><button type="button" class="x" id="corrClose" aria-label="Close the corridor search">&times;</button></div>
   <div class="chips" id="corrChips"></div>
   <p class="msg" id="corrMsg" hidden></p>
   <ul id="corrList"></ul>
@@ -579,7 +581,7 @@
 // ---------- settings ----------
 const COLORS = ['#1a73e8', '#d93025', '#188038', '#f9ab00', '#9334e6', '#12b5cb', '#e52592', '#3c4043'];
 const KEY = 'myMap', COLOR_KEY = 'myMapColor';   // same keys as before, so saved maps still load
-const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My map', at: 'Land Nav & Trails Map', sup: 'Materials suppliers', trk: 'New England Trucking Map' };   // Trip Log Itinerary was folded into the trucking map (Dec 18); the Appalachian Trail map became the Land Nav & Trails Map, same saved data (myMap@at), with the trail as layers (Dec 18)
+const MAPS_KEY = 'myMapMaps', MAP_NAMES = { main: 'My Map', at: 'Land Nav & Trails Map', sup: 'Materials Suppliers', trk: 'New England Trucking Map' };   // Trip Log Itinerary was folded into the trucking map (Dec 18); the Appalachian Trail map became the Land Nav & Trails Map, same saved data (myMap@at), with the trail as layers (Dec 18)
 const mapKey = id => id === 'main' ? KEY : KEY + '@' + id;
 const inClaude = !!window.claude;
 const KIND = { Point: 'Point', LineString: 'Line', Polygon: 'Area' };
@@ -1029,31 +1031,31 @@ const LayerCtl = L.Control.extend({
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m3 12.5 9 5 9-5M3 16.5l9 5 9-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       <div class="lmenu" role="radiogroup" aria-label="Map view" hidden>${Object.entries(bases).map(([k, b]) =>
         `<button type="button" role="radio" data-base="${k}"><span class="thumb" style="background:${b.thumb}"></span>${b.label}</button>`).join('')}
-        <hr><button type="button" id="bigText" aria-pressed="false"><span class="aa" aria-hidden="true">A+</span>Bigger map text</button>
+        <hr><button type="button" id="bigText" aria-pressed="false"><span class="aa" aria-hidden="true">A+</span>Bigger Map Text</button>
         <button type="button" id="nightBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor"/></svg></span><span id="nightLbl">Night mode: auto</span></button>
-        <button type="button" id="openBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#188038" stroke-width="2.2"/><path d="M12 7v5l3.5 2" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/></svg></span>Open now</button>
+        <button type="button" id="openBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#188038" stroke-width="2.2"/><path d="M12 7v5l3.5 2" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/></svg></span>Open Now</button>
         <button type="button" id="open24Btn" aria-pressed="false"><span class="aa" aria-hidden="true" style="font-size:12px;font-weight:700">24</span>24-hour only</button>
-        <button type="button" id="bndBtn" aria-pressed="false"><span class="aa" aria-hidden="true" style="letter-spacing:-1px">&middot;&middot;&middot;</span>Boundary lines</button>
-        <button type="button" id="hgvBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#212121" stroke-width="7" stroke-linecap="round"/><path d="M3 15h18" stroke="#ffea00" stroke-width="4" stroke-linecap="round"/></svg></span>Truck routes</button>
-        <button type="button" id="grnBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#43a047" fill-opacity=".3" stroke="#1b5e20" stroke-width="3"/></svg></span>Forests and reserves</button>
-        <button type="button" id="areaBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#64b5f6" fill-opacity=".3" stroke="#0d47a1" stroke-width="3"/></svg></span>Other outlined areas</button>
-        <button type="button" id="railBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#000" stroke-width="8" stroke-dasharray="1.5 3.5"/><path d="M2 12h20" stroke="#000" stroke-width="3"/></svg></span>Railroad tracks</button>
-        <button type="button" id="waterBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 14c3-4 6 4 10 0s7 4 10 0" fill="none" stroke="#005f8f" stroke-width="3.5" stroke-linecap="round"/></svg></span>Water in sea blue</button>
-        <button type="button" id="powerBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#1a1a1a" stroke-width="6"/><path d="M2 12h20" stroke="#ffea00" stroke-width="3.5"/><circle cx="6" cy="12" r="3" fill="#ffea00" stroke="#1a1a1a"/><circle cx="18" cy="12" r="3" fill="#ffea00" stroke="#1a1a1a"/></svg></span>Power lines</button>
-        <button type="button" id="wtBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#fff" stroke-width="8"/><path d="M2 12h20" stroke="#d50000" stroke-width="5"/><path d="M2 12h20" stroke="#ffeb3b" stroke-width="1.6" stroke-dasharray="3 3"/></svg></span>Weight limits</button>
-        <button type="button" id="radioBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 9v12M8 21h8" stroke="#004d40" stroke-width="2.5" stroke-linecap="round"/><path d="M7 5a7 7 0 0 0 0 9M17 5a7 7 0 0 1 0 9" fill="none" stroke="#004d40" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="9" r="2.5" fill="#004d40"/></svg></span>Radio repeaters</button>
-        <button type="button" id="lowbBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 20V11a9 7 0 0 1 18 0v9" fill="none" stroke="#c62828" stroke-width="2.4"/><path d="M12 9v9M9.5 11.5 12 9l2.5 2.5M9.5 15.5 12 18l2.5-2.5" fill="none" stroke="#c62828" stroke-width="1.8" stroke-linecap="round"/></svg></span>Low bridges</button>
+        <button type="button" id="bndBtn" aria-pressed="false"><span class="aa" aria-hidden="true" style="letter-spacing:-1px">&middot;&middot;&middot;</span>Boundary Lines</button>
+        <button type="button" id="hgvBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#212121" stroke-width="7" stroke-linecap="round"/><path d="M3 15h18" stroke="#ffea00" stroke-width="4" stroke-linecap="round"/></svg></span>Truck Routes</button>
+        <button type="button" id="grnBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#43a047" fill-opacity=".3" stroke="#1b5e20" stroke-width="3"/></svg></span>Forests and Reserves</button>
+        <button type="button" id="areaBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#64b5f6" fill-opacity=".3" stroke="#0d47a1" stroke-width="3"/></svg></span>Other Outlined Areas</button>
+        <button type="button" id="railBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#000" stroke-width="8" stroke-dasharray="1.5 3.5"/><path d="M2 12h20" stroke="#000" stroke-width="3"/></svg></span>Railroad Tracks</button>
+        <button type="button" id="waterBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 14c3-4 6 4 10 0s7 4 10 0" fill="none" stroke="#005f8f" stroke-width="3.5" stroke-linecap="round"/></svg></span>Water in Sea Blue</button>
+        <button type="button" id="powerBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#1a1a1a" stroke-width="6"/><path d="M2 12h20" stroke="#ffea00" stroke-width="3.5"/><circle cx="6" cy="12" r="3" fill="#ffea00" stroke="#1a1a1a"/><circle cx="18" cy="12" r="3" fill="#ffea00" stroke="#1a1a1a"/></svg></span>Power Lines</button>
+        <button type="button" id="wtBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#fff" stroke-width="8"/><path d="M2 12h20" stroke="#d50000" stroke-width="5"/><path d="M2 12h20" stroke="#ffeb3b" stroke-width="1.6" stroke-dasharray="3 3"/></svg></span>Weight Limits</button>
+        <button type="button" id="radioBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 9v12M8 21h8" stroke="#004d40" stroke-width="2.5" stroke-linecap="round"/><path d="M7 5a7 7 0 0 0 0 9M17 5a7 7 0 0 1 0 9" fill="none" stroke="#004d40" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="9" r="2.5" fill="#004d40"/></svg></span>Radio Repeaters</button>
+        <button type="button" id="lowbBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 20V11a9 7 0 0 1 18 0v9" fill="none" stroke="#c62828" stroke-width="2.4"/><path d="M12 9v9M9.5 11.5 12 9l2.5 2.5M9.5 15.5 12 18l2.5-2.5" fill="none" stroke="#c62828" stroke-width="1.8" stroke-linecap="round"/></svg></span>Low Bridges</button>
         <button type="button" id="notrBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9" fill="none" stroke="#ff6d00" stroke-width="2.6"/><path d="M5.6 5.6l12.8 12.8" stroke="#ff6d00" stroke-width="2.6"/></svg></span>No-truck roads</button>
-        <button type="button" id="tparkBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="4" y="4" width="16" height="16" rx="4" fill="#00838f"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3" fill="none" stroke="#fff" stroke-width="2.2"/></svg></span>Truck parking</button>
-        <button type="button" id="trafBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 7h18" stroke="#188038" stroke-width="3.2" stroke-linecap="round"/><path d="M3 12h18" stroke="#f9ab00" stroke-width="3.2" stroke-linecap="round"/><path d="M3 17h18" stroke="#c5221f" stroke-width="3.2" stroke-linecap="round"/></svg></span>Live traffic</button>
-        <button type="button" id="trafKeyBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12h9m-3 0v3m-3-3v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Traffic key</button>
-        <button type="button" id="dieselBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M7 8h5" fill="none" stroke="#37474f" stroke-width="2" stroke-linecap="round"/><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V9l-3-3" fill="none" stroke="#37474f" stroke-width="2" stroke-linecap="round"/></svg></span>Diesel price</button>
-        <button type="button" id="radarBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 15a5 5 0 0 1 4-8 6 6 0 0 1 11 2 4 4 0 0 1-1 8H7" fill="none" stroke="#0d47a1" stroke-width="2"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2" stroke="#1e88e5" stroke-width="2" stroke-linecap="round"/></svg></span>Weather radar</button>
+        <button type="button" id="tparkBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="4" y="4" width="16" height="16" rx="4" fill="#00838f"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3" fill="none" stroke="#fff" stroke-width="2.2"/></svg></span>Truck Parking</button>
+        <button type="button" id="trafBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 7h18" stroke="#188038" stroke-width="3.2" stroke-linecap="round"/><path d="M3 12h18" stroke="#f9ab00" stroke-width="3.2" stroke-linecap="round"/><path d="M3 17h18" stroke="#c5221f" stroke-width="3.2" stroke-linecap="round"/></svg></span>Live Traffic</button>
+        <button type="button" id="trafKeyBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12h9m-3 0v3m-3-3v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Traffic Key</button>
+        <button type="button" id="dieselBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M7 8h5" fill="none" stroke="#37474f" stroke-width="2" stroke-linecap="round"/><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V9l-3-3" fill="none" stroke="#37474f" stroke-width="2" stroke-linecap="round"/></svg></span>Diesel Price</button>
+        <button type="button" id="radarBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 15a5 5 0 0 1 4-8 6 6 0 0 1 11 2 4 4 0 0 1-1 8H7" fill="none" stroke="#0d47a1" stroke-width="2"/><path d="M9 19l-1 2M13 19l-1 2M17 19l-1 2" stroke="#1e88e5" stroke-width="2" stroke-linecap="round"/></svg></span>Weather Radar</button>
         <button type="button" id="b511Btn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="2" y="6" width="20" height="12" rx="3" fill="#2e7d32"/><text x="12" y="15.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">511</text></svg></span>511 traffic</button>
-        <button type="button" id="wikiBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9.5" fill="#202124"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Georgia,serif">W</text></svg></span>Wikipedia nearby</button>
-        <button type="button" id="goldBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 17h18" stroke="#e65100" stroke-width="2" stroke-linecap="round"/><path d="M7 17a5 5 0 0 1 10 0" fill="#f9a825"/><path d="M12 5v3M5.5 8.5l2 2M18.5 8.5l-2 2" stroke="#f9a825" stroke-width="2" stroke-linecap="round"/></svg></span>Golden hour</button>
-        <button type="button" id="vehLyrBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17" cy="17.5" r="1.8" fill="currentColor"/></svg></span>Vehicle size</button>
-        <button type="button" id="ctrBtn" aria-pressed="false"><span class="aa" aria-hidden="true">+</span>Centre coordinates</button>
+        <button type="button" id="wikiBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9.5" fill="#202124"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Georgia,serif">W</text></svg></span>Wikipedia Nearby</button>
+        <button type="button" id="goldBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 17h18" stroke="#e65100" stroke-width="2" stroke-linecap="round"/><path d="M7 17a5 5 0 0 1 10 0" fill="#f9a825"/><path d="M12 5v3M5.5 8.5l2 2M18.5 8.5l-2 2" stroke="#f9a825" stroke-width="2" stroke-linecap="round"/></svg></span>Golden Hour</button>
+        <button type="button" id="vehLyrBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6" cy="17.5" r="1.8" fill="currentColor"/><circle cx="17" cy="17.5" r="1.8" fill="currentColor"/></svg></span>Vehicle Size</button>
+        <button type="button" id="ctrBtn" aria-pressed="false"><span class="aa" aria-hidden="true">+</span>Centre Coordinates</button>
         <div class="legend" id="legend" hidden></div></div>`;
     L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
     const btn = box.firstElementChild, menu = box.querySelector('.lmenu');
@@ -1184,7 +1186,7 @@ function paint(l) {
 function popupFor(l) {
   const p = l.feature.properties, el = document.createElement('div'); el.className = 'pop';
   const circ = isCircle(l), pt = l instanceof L.Marker || circ;
-  el.innerHTML = `<b></b>${p.desc ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="edit">Edit</button>${circ ? '<button type="button" data-a="rad">Change radius</button>' : ''}<button type="button" data-a="dir">Directions</button>${l instanceof L.Marker ? '<button type="button" data-a="ring">Radius</button>' : ''}<button type="button" data-a="share">Share</button><button type="button" data-a="del">Delete</button></div>`;
+  el.innerHTML = `<b></b>${p.desc ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="edit">Edit</button>${circ ? '<button type="button" data-a="rad">Change Radius</button>' : ''}<button type="button" data-a="dir">Directions</button>${l instanceof L.Marker ? '<button type="button" data-a="ring">Radius</button>' : ''}<button type="button" data-a="share">Share</button><button type="button" data-a="del">Delete</button></div>`;
   el.querySelector('b').textContent = p.name; if (p.desc) { el.querySelector('p').textContent = p.desc; el.querySelector('p').className = 'pnotes'; }
   window.mapthis316?.pinGroups?.chip(el, p);
   if (pt) el.insertBefore(coordRow(l.getLatLng(), circ ? 'Centre' : ''), el.querySelector('.acts'));
@@ -1778,7 +1780,7 @@ async function sharePoint(ll, name) {
     catch (e) { if (e && e.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(url); toast('Link copied. Paste it in a message to share.'); return; } catch { }
-  await openDialog(`<h2>Share this link</h2><p>Copy the link and paste it in a message. It opens the map on this spot.</p>
+  await openDialog(`<h2>Share This Link</h2><p>Copy the link and paste it in a message. It opens the map on this spot.</p>
     <input type="text" id="fLink" readonly><div class="row"><button value="close" class="go">Done</button></div>`, () => { const i = $('fLink'); i.value = url; i.focus(); i.select(); });
 }
 $('shareView').onclick = () => sharePoint(map.getCenter(), '');
@@ -1809,7 +1811,7 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
     // MJ (Dec 18): pick a group as you save, so the place shows under it in the search bar
     const pg = window.mapthis316 && window.mapthis316.pinGroups; let group = '';
     if (pg && typeof openDialog === 'function') {
-      const r = await openDialog(`<h2>Save place</h2><p>${esc(name)}</p><label for="fGroup">Group</label>${pg.field('')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
+      const r = await openDialog(`<h2>Save Place</h2><p>${esc(name)}</p><label for="fGroup">Group</label>${pg.field('')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
       if (r !== 'ok') return; group = pg.read();
     }
     if (!tempMarker) return;
@@ -1932,7 +1934,7 @@ async function vehicleBox() {
     return Object.values(x).every(t => Number.isFinite(t) && t > 0) ? x : null;
   };
   let unit = (store.get(VEH_KEY) ? v.metric : MT_UNITS.metric()) ? 'metric' : 'us', cur = { ...v };   // a vehicle not saved yet starts in the Units choice
-  const r = await openDialog(`<h2>Vehicle size</h2><p>Truck routes avoid roads whose posted limits this vehicle is over, where OpenStreetMap has them.</p>
+  const r = await openDialog(`<h2>Vehicle Size</h2><p>Truck routes avoid roads whose posted limits this vehicle is over, where OpenStreetMap has them.</p>
     <label for="vUnit">Units</label><select id="vUnit"><option value="us">Feet, inches and pounds</option><option value="metric">Metres and tonnes</option></select>
     <div id="vFields">${fields(unit, cur)}</div>
     <label class="sw-row"><input type="checkbox" id="vHz" ${v.hz ? 'checked' : ''}> Carrying hazardous materials</label>
@@ -2007,7 +2009,7 @@ function renderSteps() {
   const r = dir.routes[dir.pick];
   $('stepsBox').hidden = !r || !r.steps.length;
   if (!r) return;
-  $('stepsSum').textContent = `Turn-by-turn (${r.steps.length} steps)`;
+  $('stepsSum').textContent = `Turn-By-Turn (${r.steps.length} Steps)`;
   // MJ (Dec 19): each step shows the clock time you'd get there, in that place's time zone, and a line where the route enters another zone
   const k = routeClock(r, new Date(departAt(r))), me = devZone(), meOff = w => tzOffset(me, w);
   const clock = (w, z) => z ? `${tzClock(w, z, tzDayKey(w, z) !== tzDayKey(nowTime(), z))}${tzOffset(z, w) !== meOff(w) ? ' ' + tzAbbr(z, w) : ''}` : tzClock(w, me);
@@ -2354,7 +2356,7 @@ async function shareRoute() {
     catch (e) { if (e && e.name === 'AbortError') return; }
   }
   try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Link copied. Paste it in a message to share the directions.'); return; } catch { }
-  await openDialog(`<h2>Share these directions</h2><p>Copy the link and paste it in a message. It opens this trip in MapTHis316.</p>
+  await openDialog(`<h2>Share These Directions</h2><p>Copy the link and paste it in a message. It opens this trip in MapTHis316.</p>
     <input type="text" id="fLink" readonly><div class="row"><button value="close" class="go">Done</button></div>`, () => { const i = $('fLink'); i.value = url; i.focus(); i.select(); });
 }
 function openSharedRoute(q) {
@@ -2380,7 +2382,7 @@ $('dirSave').onclick = async () => {
   // MJ (Dec 18): pick a group as you save a route; with none picked it goes in Saved Routes in the search bar
   const pg = window.mapthis316 && window.mapthis316.pinGroups; let group = '';
   if (pg && typeof openDialog === 'function') {
-    const res = await openDialog(`<h2>Save route</h2><p>${esc(name)} \u00b7 ${esc(fmtMi(r.dist))}</p><label for="fGroup">Group</label>${pg.field('').replace('<option value="">No group</option>', '<option value="">Saved Routes</option>')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
+    const res = await openDialog(`<h2>Save Route</h2><p>${esc(name)} \u00b7 ${esc(fmtMi(r.dist))}</p><label for="fGroup">Group</label>${pg.field('').replace('<option value="">No group</option>', '<option value="">Saved Routes</option>')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
     if (res !== 'ok') return; group = pg.read();
   }
   const l = L.polyline(r.coords, pathStyle(current));
@@ -2394,11 +2396,11 @@ window.addEventListener('hashchange', openShared);
 async function radiusBox(m, unit) {
   unit = unit === 'km' || (!unit && MT_UNITS.metric()) ? 'km' : 'mi';
   const val = m ? +(m / (unit === 'km' ? 1000 : 1609.344)).toFixed(2) : (+store.get('myMapRadius') || 1);
-  const r = await openDialog(`<h2>Radius circle</h2>
+  const r = await openDialog(`<h2>Radius Circle</h2>
     <label for="fRad">Distance from the centre</label>
     <div class="pair"><input type="number" id="fRad" min="0.01" max="5000" step="any" value="${val}" inputmode="decimal"><select id="fUnit" aria-label="Unit"><option value="mi">miles</option><option value="km">km</option></select></div>
     <div class="chips" id="fRadQuick" style="padding:8px 0 0">${[0.25, 0.5, 1, 5, 10, 25, 50, 100].map(v => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
-    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Draw circle</button></div>`, () => {
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Draw Circle</button></div>`, () => {
     $('fUnit').value = unit; $('fRad').focus(); $('fRad').select();
     $('fRadQuick').onclick = e => { const b = e.target.closest('[data-v]'); if (b) $('fRad').value = b.dataset.v; };
   });
@@ -2842,7 +2844,7 @@ function renderBrandSets() {
     const n = storesOf(set).length, e = set.edits || {}, fixes = (e.removed || []).length + Object.keys(e.moved || {}).length + Object.keys(e.renamed || {}).length + (e.added || []).length;
     return `<li data-set="${set.id}"><div class="bt"><span class="dot" style="background:${okColor(set.color)}"></span><b>${esc(set.brand)} in ${esc(STATES[set.state] || set.state)}</b></div>
       <div class="bs">${n.toLocaleString()} pins${fixes ? ` \u00b7 ${fixes} of your fixes kept` : ''}${set.at ? ` \u00b7 data from ${new Date(set.at).toLocaleDateString()}` : ''}</div>
-      <div class="ba"><button type="button" data-b="show">${set.hidden ? 'Show' : 'Hide'}</button><button type="button" data-b="fit">Zoom to</button><button type="button" data-b="add">Add a missing store</button><button type="button" data-b="refresh">Refresh</button><button type="button" data-b="del" class="bad">Delete list</button></div></li>`;
+      <div class="ba"><button type="button" data-b="show">${set.hidden ? 'Show' : 'Hide'}</button><button type="button" data-b="fit">Zoom to</button><button type="button" data-b="add">Add a Missing Store</button><button type="button" data-b="refresh">Refresh</button><button type="button" data-b="del" class="bad">Delete List</button></div></li>`;
   }).join('');
 }
 function brandMsg(t) { $('brandMsg').hidden = !t; $('brandMsg').textContent = t || ''; }
@@ -3109,14 +3111,14 @@ function supList() { return [...sup.pois.values()]; }
 function supKml() {
   if (curMap !== 'sup' || !sup.pois.size) return '';
   return `
-  <Folder><name>Materials suppliers</name><description>From OpenStreetMap. Only the areas you have viewed are included, and coverage varies.</description>${supList().map(po => `
+  <Folder><name>Materials Suppliers</name><description>From OpenStreetMap. Only the areas you have viewed are included, and coverage varies.</description>${supList().map(po => `
     <Placemark><name>${esc(po.name)}</name><description>${esc([SUP_KINDS[po.kind].label, po.addr, po.phone].filter(Boolean).join(' \u00b7 '))}</description><Style><IconStyle><color>${toKml(SUP_KINDS[po.kind].color)}</color></IconStyle></Style><Point><coordinates>${po.lng},${po.lat},0</coordinates></Point></Placemark>`).join('')}
   </Folder>`;
 }
 function setPill(id) {
   setTimeout(() => typeof dieselChip === 'function' && dieselChip(), 0);
   const p = $('mapPill'); p.hidden = id === 'main';
-  if (id !== 'main') { $('mapPillText').textContent = /(map|trails)$/i.test(MAP_NAMES[id]) ? MAP_NAMES[id] : MAP_NAMES[id] + ' map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : id === 'trip' ? '#1565c0' : '#1b5e20'; }
+  if (id !== 'main') { $('mapPillText').textContent = /(map|trails)$/i.test(MAP_NAMES[id]) ? MAP_NAMES[id] : MAP_NAMES[id] + ' Map'; p.style.background = id === 'sup' ? SUP_COLOR : id === 'trk' ? TRK_COLOR : id === 'trip' ? '#1565c0' : '#1b5e20'; }
   document.body.classList.toggle('onmap-at', id !== 'main');
 }
 function enterSup() {
@@ -3468,7 +3470,7 @@ async function box511() {
     <div id="s511Key"><label for="k511">Developer key</label><input type="text" id="k511" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"></div>
     <label class="ck"><input type="checkbox" id="o511"${l511.on || !l511.st ? ' checked' : ''}> Show events on the map</label>
     <p class="hint">Keys stay only on this phone, in this browser. They aren\u2019t part of the map\u2019s files.</p>
-    <div class="row"><button value="site" type="submit">Open state site</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
+    <div class="row"><button value="site" type="submit">Open State Site</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
     () => {
       const upd = () => {
         const S = S511[$('s511').value]; $('s511Key').hidden = !S.api; $('k511').value = S.api ? k[S.api] || '' : '';
@@ -3491,7 +3493,7 @@ if (store.get(ON511) === '1' && l511.st) set511(true);
 var rchk = { layer: L.layerGroup().addTo(map), seq: 0, hits: [] };
 function rchkReset() {
   if (!rchk) return; rchk.seq++; rchk.layer.clearLayers(); rchk.hits = [];
-  if ($('rchkList')) { $('rchkList').innerHTML = ''; $('rchkMsg').hidden = true; $('rchkBtn').disabled = false; $('rchkBtn').textContent = 'Check this route for trucks'; }
+  if ($('rchkList')) { $('rchkList').innerHTML = ''; $('rchkMsg').hidden = true; $('rchkBtn').disabled = false; $('rchkBtn').textContent = 'Check This Route for Trucks'; }
 }
 function dpSimplify(pts, tolM) {   // Douglas-Peucker on L.LatLng, tolerance in metres
   if (pts.length < 3) return pts.slice();
@@ -3571,7 +3573,7 @@ async function rchkRun() {
   msg.textContent = (offline ? 'I couldn\u2019t reach the map data, so this only checks what\u2019s already loaded on screen. ' : '') +
     (merged.length ? `${merged.length} thing${merged.length > 1 ? 's' : ''} to check on this route${red ? `, ${red} that may stop your vehicle` : ''} (${ftIn(v.h)}, ${fmtLb(v.wt * T_LB)}).` : `Nothing found that\u2019s too low, too heavy or closed to trucks for your vehicle (${ftIn(v.h)}, ${fmtLb(v.wt * T_LB)}).`) +
     ' The data has gaps, so posted signs always win.';
-  btn.disabled = false; btn.textContent = 'Check again';
+  btn.disabled = false; btn.textContent = 'Check Again';
 }
 $('rchkBtn').onclick = rchkRun;
 $('rchkVeh').onclick = () => vehicleBox();
@@ -3602,12 +3604,12 @@ function setTraf(on) {
 function trafToggle() { if (traf.on) { setTraf(false); return; } if (!traf.cfg.key) { closePopups(); $('layersMenu') && ($('layersMenu').hidden = true); trafSettings(true); return; } setTraf(true); }
 async function trafSettings(turnOn) {
   const c = traf.cfg;
-  const r = await openDialog(`<h2>Live traffic key</h2>
+  const r = await openDialog(`<h2>Live Traffic Key</h2>
     <p class="hint">Live traffic uses your own free key from TomTom (developer.tomtom.com) or HERE (developer.here.com). The key stays only on this phone, in this browser. It isn\u2019t part of the map\u2019s files.</p>
     <label for="tfProv">Provider</label><select id="tfProv"><option value="tomtom"${c.prov !== 'here' ? ' selected' : ''}>TomTom</option><option value="here"${c.prov === 'here' ? ' selected' : ''}>HERE</option></select>
     <label for="tfKey">Key</label><input type="text" id="tfKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key" value="${esc(c.key)}">
     <label class="ck"><input type="checkbox" id="tfInc"${c.inc ? ' checked' : ''}> Show crashes and roadwork (TomTom only)</label>
-    <div class="row"><button value="del">Remove key</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`);
+    <div class="row"><button value="del">Remove Key</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`);
   if (r === 'del') { traf.cfg = { ...c, key: '' }; store.set(TRAF_KEY, JSON.stringify(traf.cfg)); setTraf(false); toast('Traffic key removed from this phone'); return; }
   if (r !== 'ok') return;
   traf.cfg = { prov: $('tfProv').value, key: $('tfKey').value.trim(), inc: $('tfInc').checked }; store.set(TRAF_KEY, JSON.stringify(traf.cfg));
@@ -3810,10 +3812,10 @@ $('dieselChip').onclick = () => dieselBox();
 async function dieselBox() {
   const c0 = dslCache(), k0 = store.get(EIA_KEY) || '';
   const body = c => c ? `<p class="dsl">${MT_UNITS.metric() ? `$${MT_UNITS.perVol(c.v).toFixed(3)} a litre ($${c.v.toFixed(3)} a gallon)` : `$${c.v.toFixed(3)} a gallon`}</p><p class="hint">New England average for on-highway diesel, week of ${dslDate(c.period)}. Source: U.S. Energy Information Administration (EIA).${Date.now() - c.at > 8 * 864e5 ? ' This is the last price saved on this phone.' : ''}</p>` : `<p class="hint">${k0 ? 'Loading the latest weekly price\u2026' : 'Add your free EIA key to show the weekly New England diesel average here and on the trucking map.'}</p>`;
-  const r = await openDialog(`<h2>Diesel price</h2><div id="dslBody">${body(c0)}</div><p class="hint" id="dslErr" hidden></p>
+  const r = await openDialog(`<h2>Diesel Price</h2><div id="dslBody">${body(c0)}</div><p class="hint" id="dslErr" hidden></p>
     <label for="eiaKey">EIA key</label><input type="text" id="eiaKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key" value="${esc(k0)}">
     <p class="hint">Get a free key at eia.gov/opendata. It stays only on this phone, in this browser. This is a weekly regional average, not the price at any one station.</p>
-    <div class="row"><button value="del">Remove key</button><button value="cancel">Close</button><button value="ok" class="go">Save</button></div>`,
+    <div class="row"><button value="del">Remove Key</button><button value="cancel">Close</button><button value="ok" class="go">Save</button></div>`,
     () => { if (k0) dslFetch(true).then(c => { if (!$('dslBody')) return; $('dslBody').innerHTML = body(c); if (dsl.err) { $('dslErr').hidden = false; $('dslErr').textContent = dsl.err === 'key' ? 'EIA didn\u2019t accept the key.' : c ? 'Couldn\u2019t reach EIA, so this is the last saved price.' : 'Couldn\u2019t reach EIA just now.'; } }); });
   if (r === 'del') { store.set(EIA_KEY, ''); toast('EIA key removed from this phone'); dieselChip(); return; }
   if (r !== 'ok') return;
@@ -3924,7 +3926,7 @@ function depSel() {
   let o = sel.querySelector('option[value="custom"]');
   if (!o) { o = document.createElement('option'); o.value = 'custom'; sel.appendChild(o); }
   const r = dir.routes && dir.routes[dir.pick];
-  o.textContent = dep.mode === 'now' ? 'at a custom time\u2026' : `at ${tzClock(new Date(departAt(r)), devZone(), tzDayKey(new Date(departAt(r)), devZone()) !== tzDayKey(nowTime(), devZone()))} (custom)`;
+  o.textContent = dep.mode === 'now' ? 'At a Custom Time\u2026' : `at ${tzClock(new Date(departAt(r)), devZone(), tzDayKey(new Date(departAt(r)), devZone()) !== tzDayKey(nowTime(), devZone()))} (custom)`;
   if (dep.mode !== 'now') sel.value = 'custom'; else if (sel.value === 'custom') sel.value = '0';
 }
 async function depDialog() {
@@ -4087,10 +4089,10 @@ $('hosReset').onclick = async () => {
 };
 $('hosLim').onclick = async () => {
   const L = hos.lim, f = (id, lab, v, step) => `<div><label for="${id}">${lab}</label><input type="number" id="${id}" inputmode="decimal" min="0" step="${step}" value="${v}"></div>`;
-  const r = await openDialog(`<h2>Driving hours limits</h2>
+  const r = await openDialog(`<h2>Driving Hours Limits</h2>
     <p>These start at the FMCSA rules for US property-carrying drivers. Change them if your rules are different.</p>
     <div class="hosg">${f('hlD', 'Driving hours', L.drive, 'any')}${f('hlW', 'On-duty window, hours', L.win, 'any')}${f('hlB', 'Break after this many hours driving', L.brkAfter, 'any')}${f('hlBm', 'Break length, minutes', L.brkMin, '1')}${f('hlR', 'Hours off that start a new shift', L.reset, 'any')}${f('hlWn', 'Heads-up, minutes before a limit', L.warn, '1')}</div>
-    <div class="row"><button value="def">Use FMCSA defaults</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`);
+    <div class="row"><button value="def">Use FMCSA Defaults</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`);
   if (r === 'def') hos.lim = { ...HOS_DEF };
   else if (r === 'ok') {
     const g = (id, d, lo, hi) => { const v = parseFloat($(id).value); return isFinite(v) && v >= lo && v <= hi ? v : d; };
@@ -4291,7 +4293,7 @@ $('tCorr').onclick = async () => {
   const route = dir.routes?.[dir.pick]?.coords?.length > 1 ? dir.routes[dir.pick] : null;
   const lines = []; drawn.eachLayer(l => { if (l instanceof L.Polyline && !(l instanceof L.Polygon)) lines.push(l); }); lines.reverse();
   const opts = [route ? '<option value="route">Your current route</option>' : '', ...lines.map((l, i) => `<option value="l${i}">Line: ${esc(l.feature?.properties?.name || 'Untitled')}</option>`), '<option value="new">Draw a new line</option>'].join('');
-  const r = await openDialog(`<h2>Search along a route</h2>
+  const r = await openDialog(`<h2>Search Along a Route</h2>
     <p>Shows every pin within this distance of the whole route or line, on the layers you have switched on, in order along the way.</p>
     <label for="cSrc">Search along</label><select id="cSrc" class="full">${opts}</select>
     <label for="cMi">Distance either side, in ${MT_UNITS.duWord}</label><input type="number" id="cMi" inputmode="decimal" min="0.1" max="${MT_UNITS.metric() ? 80 : 50}" step="any" value="${+MT_UNITS.fromMi(corr.miles).toFixed(2)}">
@@ -4371,10 +4373,10 @@ function switchMap(id) {
 }
 async function mapsBox() {
   closePopups();
-  const pick = await openDialog(`<h2>Saved maps</h2><p>Each map keeps its own places. Imports and new shapes go into the one you\u2019re on.</p>
-    <div class="mapchoice"><button value="main" aria-current="${curMap === 'main'}"><b>My map</b><small>Your places, store pins and routes</small></button>
+  const pick = await openDialog(`<h2>Saved Maps</h2><p>Each map keeps its own places. Imports and new shapes go into the one you\u2019re on.</p>
+    <div class="mapchoice"><button value="main" aria-current="${curMap === 'main'}"><b>My Map</b><small>Your places, store pins and routes</small></button>
     <button value="at" aria-current="${curMap === 'at'}"><b>Land Nav &amp; Trails Map</b><small>Grid, coordinates, breadcrumbs, elevation and hiking trails, with the Appalachian Trail, its shelters, campsites, trailheads and water as layers you switch on</small></button>
-    <button value="sup" aria-current="${curMap === 'sup'}"><b>Materials suppliers</b><small>Lumber, building supply, hardware, stone, concrete, quarries and asphalt</small></button>
+    <button value="sup" aria-current="${curMap === 'sup'}"><b>Materials Suppliers</b><small>Lumber, building supply, hardware, stone, concrete, quarries and asphalt</small></button>
     <button value="trk" aria-current="${curMap === 'trk'}"><b>New England Trucking Map</b><small>Truck stops, weigh stations, scales, rest areas, weight limits, and the trip log: each drive as business or personal, with monthly and yearly miles</small></button></div>
     <div class="row"><button value="cancel">Close</button></div>`);
   if (MAP_NAMES[pick]) switchMap(pick);
@@ -4390,7 +4392,7 @@ const CATS = {
   coffee: { label: 'Coffee', q: 'nwr["amenity"="cafe"]', color: '#795548' },
   parking: { label: 'Parking', q: 'nwr["amenity"="parking"]["access"!~"^(private|no)$"]', color: '#1a73e8' },
   groceries: { label: 'Groceries', q: 'nwr["shop"~"^(supermarket|convenience|grocery)$"]', color: '#188038' },
-  charging: { label: 'EV charging', q: 'nwr["amenity"="charging_station"]', color: '#12b5cb' }
+  charging: { label: 'EV Charging', q: 'nwr["amenity"="charging_station"]', color: '#12b5cb' }
 };
 const chipsHtml = () => Object.entries(CATS).map(([k, c]) => `<button type="button" data-cat="${k}">${c.label}</button>`).join('');
 $('nearChips').innerHTML = chipsHtml();
@@ -4432,7 +4434,7 @@ function pickNear(i) { const it = near.items[i]; if (it) tempPin(it.ll, it.name,
 $('nearChips').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) findNearby(b.dataset.cat); };
 $('nearList').onclick = e => { const b = e.target.closest('[data-n]'); if (b) pickNear(+b.dataset.n); };
 $('nearClose').onclick = closeNearby;
-$('nearbyBtn').onclick = () => { closePopups(); $('nearbar').hidden = false; document.body.classList.add('nearby'); $('nearTitle').textContent = 'Find nearby'; $('nearList').innerHTML = ''; nearMsg('Pick what you\u2019re looking for.'); };
+$('nearbyBtn').onclick = () => { closePopups(); $('nearbar').hidden = false; document.body.classList.add('nearby'); $('nearTitle').textContent = 'Find Nearby'; $('nearList').innerHTML = ''; nearMsg('Pick what you\u2019re looking for.'); };
 list.addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) findNearby(b.dataset.cat); });
 
 // offline maps dialog
@@ -4446,11 +4448,11 @@ $('offlineBtn').onclick = async () => {
   closePopups();
   if (!hasCache) { toast(inClaude ? 'Offline maps work at your GitHub Pages address.' : 'This browser can\u2019t keep maps offline.', 4000); return; }
   const st = await offlineStats();
-  const r = await openDialog(`<h2>Offline maps</h2>
+  const r = await openDialog(`<h2>Offline Maps</h2>
     <p>While this is on, the street and terrain maps you look at are kept on this device, so they still show without signal. To keep an area, look over it at the zoom levels you\u2019ll want. OpenStreetMap\u2019s rules don\u2019t allow downloading whole areas at once. Satellite images aren\u2019t kept.</p>
     <label class="sw-row"><input type="checkbox" id="fOff" ${offlineOn ? 'checked' : ''}> Keep maps I look at for offline use</label>
     <p class="stat" id="fOffStat">${st ? `${st.n.toLocaleString()} map tiles kept, about ${Math.max(0.1, st.mb).toFixed(1)} MB (up to ${MAX_TILES.toLocaleString()} tiles).` : ''}</p>
-    <div class="row"><button type="button" id="fOffClear" class="bad">Delete kept maps</button><button value="ok" class="go">Done</button></div>`, () => {
+    <div class="row"><button type="button" id="fOffClear" class="bad">Delete Kept Maps</button><button value="ok" class="go">Done</button></div>`, () => {
     $('fOffClear').onclick = async () => { try { await caches.delete(TILE_CACHE); } catch { } $('fOffStat').textContent = 'No map tiles kept.'; toast('Kept maps deleted'); };
   });
   const on = !!form.querySelector('#fOff')?.checked;
@@ -4470,7 +4472,7 @@ $('locate').onclick = () => {
 let meCircle = null, meMk = null;
 function mePopup() {
   const ll = meMk.getLatLng(), el = document.createElement('div'); el.className = 'pop';
-  el.innerHTML = '<b>My location</b><div class="acts"><button type="button" data-a="ring">Radius</button><button type="button" data-a="share">Share</button></div>';
+  el.innerHTML = '<b>My Location</b><div class="acts"><button type="button" data-a="ring">Radius</button><button type="button" data-a="share">Share</button></div>';
   el.insertBefore(coordRow(ll), el.querySelector('.acts'));
   el.querySelector('[data-a=ring]').onclick = () => { meMk.closePopup(); addCircleAt(ll); };
   el.querySelector('[data-a=share]').onclick = () => { meMk.closePopup(); sharePoint(ll, 'My location'); };

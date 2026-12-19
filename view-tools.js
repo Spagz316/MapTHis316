@@ -195,7 +195,7 @@
       toast('2D map: north up. Drag and tap the map as usual.', 2600);
     }
     if (b) { b.textContent = st.mode === '3d' ? '2D' : '3D'; b.setAttribute('aria-pressed', st.mode === '3d'); b.title = st.mode === '3d' ? 'Back to the flat 2D map' : 'Switch to the 3D drive view'; }
-    const db = document.getElementById('mtDrive3d'); if (db) db.textContent = st.mode === '3d' ? 'Back to 2D' : 'Drive view (3D)';
+    const db = document.getElementById('mtDrive3d'); if (db) db.textContent = st.mode === '3d' ? 'Back to 2D' : 'Drive View (3D)';
     schedule();
   }
   addEventListener('resize', () => { if (st.mode === '3d') { layout3d(); schedule(); } });
@@ -219,11 +219,11 @@
   }
   function stopFollow() { if (st.watch != null) { try { navigator.geolocation.clearWatch(st.watch); } catch { } } st.watch = null; st.gpsHead = null; }
 
-  // "Drive view (3D)" in the directions panel: the panel hides in 3D and the picked route stays on the map
+  // "Drive View (3D)" in the directions panel: the panel hides in 3D and the picked route stays on the map
   function placeDriveBtn() {
     const da = document.querySelector('#dirbar .da');
     if (!da || document.getElementById('mtDrive3d')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.id = 'mtDrive3d'; b.textContent = 'Drive view (3D)';
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'mtDrive3d'; b.textContent = 'Drive View (3D)';
     b.addEventListener('click', () => setMode(st.mode === '3d' ? '2d' : '3d', true));
     da.insertBefore(b, da.firstChild.nextSibling);
   }

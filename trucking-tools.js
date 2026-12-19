@@ -60,11 +60,11 @@
     const EW = met ? 'Litres per 100 km' : 'Miles per gallon';
     let r;
     if (typeof openDialog === 'function') {
-      r = await openDialog(`<h2>Fuel range</h2><p>Draws a circle of how far your fuel reaches from where you are. It\u2019s straight-line distance, not road ${U.duWord}, so plan to fuel well inside it.</p>
+      r = await openDialog(`<h2>Fuel Range</h2><p>Draws a circle of how far your fuel reaches from where you are. It\u2019s straight-line distance, not road ${U.duWord}, so plan to fuel well inside it.</p>
         <label for="frGal">Fuel left (${U.vuWord})</label><input type="number" id="frGal" inputmode="decimal" min="0" step="any" value="${esc(g0)}" placeholder="e.g. ${met ? 225 : 60}">
         <label for="frMpg">${EW}</label><input type="number" id="frMpg" inputmode="decimal" min="0" step="any" value="${esc(m0)}">
         <p class="hint">${fe ? `${EW} is your average from the fill-ups you logged.` : `${EW} is saved on this phone.`}</p>
-        <div class="row">${fr.center ? '<button value="clear">Remove ring</button>' : '<button value="cancel">Cancel</button>'}<button value="ok" class="go">Show range</button></div>`, () => { const i = document.getElementById('frGal'); i && i.focus(); });
+        <div class="row">${fr.center ? '<button value="clear">Remove Ring</button>' : '<button value="cancel">Cancel</button>'}<button value="ok" class="go">Show Range</button></div>`, () => { const i = document.getElementById('frGal'); i && i.focus(); });
     } else r = 'ok';
     if (r === 'clear') { clearRing(); return; }
     if (r !== 'ok') return;
@@ -171,7 +171,7 @@
     box.querySelector('.gh small').textContent = `gaps of ${gapTxt()} or more`;
     if (msg) { p.textContent = msg; ol.innerHTML = ''; return; }
     const lines = [];
-    if (ex.startGap) lines.push(`<li><b>From the start</b> \u00b7 no truck stop for the first ${miles(ex.startGap)} ${U.du}. Fuel before you leave.</li>`);
+    if (ex.startGap) lines.push(`<li><b>From the Start</b> \u00b7 no truck stop for the first ${miles(ex.startGap)} ${U.du}. Fuel before you leave.</li>`);
     ex.alerts.forEach((a, k) => lines.push(`<li><button type="button" data-a="${k}"><b>${U.duOne} ${miles(a.stop.d)}: ${esc(a.stop.p.name || 'Truck stop')}</b> \u00b7 then none for ${miles(a.len)} ${U.du}${a.toEnd ? ' (to the end)' : ''}</button></li>`));
     p.textContent = lines.length ? `${ex.stopsOnRoute} truck stop${ex.stopsOnRoute === 1 ? '' : 's'} or plazas on this route.` : `No gaps of ${gapTxt()} or more between truck stops on this route.`;
     ol.innerHTML = lines.join('');
@@ -235,7 +235,7 @@
   function hideBanner() { if (ex.banner) ex.banner.hidden = true; }
   async function exitSettings() {
     if (typeof openDialog !== 'function') return;
-    const r = await openDialog(`<h2>Last good exit</h2><p>Warns before the last truck stop or service plaza ahead of a long stretch with none. With a route picked it follows the route. Without one it looks ahead in the direction you\u2019re driving, which is rougher.</p>
+    const r = await openDialog(`<h2>Last Good Exit</h2><p>Warns before the last truck stop or service plaza ahead of a long stretch with none. With a route picked it follows the route. Without one it looks ahead in the direction you\u2019re driving, which is rougher.</p>
       <label><input type="checkbox" id="lgeOn" ${ex.on ? 'checked' : ''}> Warn me</label>
       <label for="lgeGap">Warn when the next truck stop is this far or more (${U.duWord})</label><input type="number" id="lgeGap" inputmode="numeric" min="${U.metric() ? 15 : 10}" max="${U.metric() ? 480 : 300}" step="5" value="${Math.round(U.fromMi(ex.gap))}">
       <p class="hint">Truck stops and plazas come from OpenStreetMap, so a few may be missing. Rest areas and weigh stations don\u2019t count because they don\u2019t sell fuel.</p>
@@ -261,7 +261,7 @@
   panel.querySelector('#ttExit').addEventListener('click', exitSettings);
   function updButtons() {
     const m = curMapNow(), trk = m === 'trk';
-    // MJ (Dec 19): Fuel range lives in Trip Planning in the layers menu, not on the map, so My map has no panel
+    // MJ (Dec 19): Fuel range lives in Trip Planning in the layers menu, not on the map, so My Map has no panel
     panel.hidden = !trk;
     panel.classList.toggle('mainmap', !trk);
     panel.querySelector('#ttFuel').hidden = true;

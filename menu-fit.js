@@ -91,6 +91,28 @@
   body.dark #dirbar .mode [data-mode="bike"]::before { background:#80cbc4; } body.dark #dirbar .mode [data-mode="car"]::before { background:#8ab4f8; }
   body.dark #dirbar .mode [data-mode="transit"]::before { background:#ff8bcb; } body.dark #dirbar .mode [data-mode="truck"]::before { background:#bcaaa4; } body.dark #dirbar .mode [data-mode="foot"]::before { background:#aecbfa; }`;
   document.head.appendChild(hues);
+  // High Visibility (MJ, Dec 19): the same colours, deeper and bolder on light, brighter on dark, with thicker lines
+  const hv = document.createElement('style');
+  hv.textContent = `
+  body.hivis .dock button svg { transform:scale(1.12); } body.hivis .dock button svg [stroke] { stroke-width:3; }
+  body.hivis .dock button svg { filter:drop-shadow(0 0 .4px #000); }
+  body.hivis .dock #tPoint svg { color:#0b57d0; } body.hivis .dock #tLine svg { color:#0d652d; } body.hivis .dock #tArea svg { color:#7b1fa2; } body.hivis .dock #tMeasure svg { color:#b05a00; }
+  body.hivis .dock #tEdit svg { color:#00707a; } body.hivis .dock #tDelete svg { color:#c00000; } body.hivis .dock #tTrack svg { color:#a0004e; } body.hivis .dock #tCorr svg { color:#4e342e; }
+  body.hivis .dock #moreBtn svg { color:#1a237e; } body.hivis .dock #csTools svg { color:#00695c; }
+  body.hivis.dark .dock button svg { filter:none; }
+  body.hivis.dark .dock #tPoint svg { color:#4dabff; } body.hivis.dark .dock #tLine svg { color:#00e676; } body.hivis.dark .dock #tArea svg { color:#e040fb; } body.hivis.dark .dock #tMeasure svg { color:#ffd600; }
+  body.hivis.dark .dock #tEdit svg { color:#00e5ff; } body.hivis.dark .dock #tDelete svg { color:#ff5252; } body.hivis.dark .dock #tTrack svg { color:#ff4081; } body.hivis.dark .dock #tCorr svg { color:#e0b48a; }
+  body.hivis.dark .dock #moreBtn svg { color:#8c9eff; } body.hivis.dark .dock #csTools svg { color:#1de9b6; }
+  body.hivis #dirbar .dh button::before, body.hivis #dirbar .mode [data-mode]::before { width:17px !important; height:17px !important; filter:drop-shadow(0 0 .6px #000); }
+  body.hivis #dirbar .dh #dsSave::before { background:#b05a00; } body.hivis #dirbar .dh #dsShare::before { background:#0d652d; } body.hivis #dirbar .dh #dirRoute::before { background:#7b1fa2; }
+  body.hivis #dirbar .mode [data-mode="bike"]::before { background:#00695c; } body.hivis #dirbar .mode [data-mode="car"]::before { background:#0b57d0; }
+  body.hivis #dirbar .mode [data-mode="transit"]::before { background:#a0004e; } body.hivis #dirbar .mode [data-mode="truck"]::before { background:#4e342e; } body.hivis #dirbar .mode [data-mode="foot"]::before { background:#1a237e; }
+  body.hivis.dark #dirbar .dh button::before, body.hivis.dark #dirbar .mode [data-mode]::before { filter:none; }
+  body.hivis.dark #dirbar .dh #dsSave::before { background:#ffd600; } body.hivis.dark #dirbar .dh #dsShare::before { background:#00e676; } body.hivis.dark #dirbar .dh #dirRoute::before { background:#e040fb; }
+  body.hivis.dark #dirbar .mode [data-mode="bike"]::before { background:#1de9b6; } body.hivis.dark #dirbar .mode [data-mode="car"]::before { background:#4dabff; }
+  body.hivis.dark #dirbar .mode [data-mode="transit"]::before { background:#ff4081; } body.hivis.dark #dirbar .mode [data-mode="truck"]::before { background:#e0b48a; } body.hivis.dark #dirbar .mode [data-mode="foot"]::before { background:#8c9eff; }
+  body.hivis #zoomPill { border-width:3px; } body.hivis #zoomPill svg [stroke] { stroke-width:3.2; } body.hivis #zoomPill #zpRe { color:#0b57d0; } body.hivis.dark #zoomPill #zpRe { color:#4dabff; }`;
+  document.head.appendChild(hv);
 
   // the layers menu works out its own height from the screen; give it the visible screen, not the whole page
   function fitOpen() {
@@ -164,7 +186,7 @@
     { id: 'files', name: 'Files & Backup', ids: ['import', 'export', 'backupBtn', 'restoreBtn', 'clear', 'exportBtn', 'importBtn'] },
     { id: 'maps', name: 'Maps', ids: ['mapsBtn', 'offlineBtn'] },
     { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn', 'activitiesBtn'] },
-    { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn'] },
+    { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn', 'zoomBtnsBtn'] },
     { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
     { id: 'truck', name: 'Trucking', ids: ['hosBtn'] },
     { id: 'more', name: 'More', ids: [] }];
@@ -222,18 +244,19 @@
 })();
 
 /* Tools bar in A to Z order (MJ, Dec 19: "Everything is alphabetized"). The Tools and close
-   buttons stay first and More stays last; every other tool, including ones add-ons put in
-   later, is sorted by its label. */
+   buttons stay first; every other tool, including ones add-ons put in later, is sorted by its
+   label, then More, and Delete all the way at the bottom (MJ: "the only exception for the
+   alphabetized rule"). */
 (function () {
   const dock = document.querySelector('.dock'); if (!dock) return;
-  const FIXED_FIRST = ['csTools', 'csClose'], LAST = 'moreBtn';
+  const FIXED_FIRST = ['csTools', 'csClose'], TAIL = ['moreBtn', 'tDelete'];
   const label = b => (b.textContent || '').trim().toLowerCase();
   function sortDock() {
     dock.querySelectorAll(':scope > .sep').forEach(s => s.remove());
     const kids = [...dock.children];
-    const mid = kids.filter(b => !FIXED_FIRST.includes(b.id) && b.id !== LAST);
+    const mid = kids.filter(b => !FIXED_FIRST.includes(b.id) && !TAIL.includes(b.id));
     const want = [...FIXED_FIRST.map(id => dock.querySelector(':scope > #' + id)).filter(Boolean),
-      ...mid.slice().sort((a, b) => label(a).localeCompare(label(b))), dock.querySelector(':scope > #' + LAST)].filter(Boolean);
+      ...mid.slice().sort((a, b) => label(a).localeCompare(label(b))), ...TAIL.map(id => dock.querySelector(':scope > #' + id))].filter(Boolean);
     if (want.every((b, i) => kids[i] === b)) return;
     want.forEach(b => dock.appendChild(b));
   }
