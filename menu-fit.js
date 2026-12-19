@@ -46,7 +46,9 @@
   .dock { max-height:calc(100% - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important; }
   .layers .lmenu { scroll-padding-bottom:12px; }
   .layers .lmenu .lg-h { white-space:normal; }
-  .layers .lmenu .lg-h .lg-t { min-width:0; overflow-wrap:anywhere; line-height:1.2; }
+  .layers .lmenu .lg-h .lg-t { min-width:auto; overflow-wrap:normal; word-break:normal; line-height:1.2; }   /* break between words only ("Truckin g" no more) */
+  .layers .lmenu .lg-b > button { white-space:normal; text-align:left; line-height:1.25; }   /* long switch names wrap inside the menu instead of running off its edge */
+  #trkTools { left:calc(74px + env(safe-area-inset-left)); }   /* trucking tools panel sits right of the tools column, not under it */
   .layers .lmenu .lg-h .lg-n { flex:none; margin-left:6px; }
   #menu { min-width:230px; max-width:calc(100vw - 92px); }
   #menu .mf-g { display:flex; flex-direction:column; }

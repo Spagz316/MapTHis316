@@ -109,7 +109,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'helpBtn';
-  btn.innerHTML = 'Help<small class="mh">What Each Feature Does and Where to Tap</small>';
+  btn.innerHTML = 'Help<small class="mh">What each feature does and where to tap</small>';
   const clearBtn = document.getElementById('clear');
   clearBtn ? menu.insertBefore(btn, clearBtn) : menu.appendChild(btn);
 
