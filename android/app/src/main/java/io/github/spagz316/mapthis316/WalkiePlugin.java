@@ -8,6 +8,8 @@ import android.content.Intent;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
 import android.os.Build;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
@@ -27,6 +29,7 @@ import com.getcapacitor.annotation.PermissionCallback;
  *   AudioManager: setCommunicationDevice on Android 12 and up, Bluetooth SCO before that)
  * - incoming({title, text}): a notification when someone starts talking and the map isn't on screen
  * - requestNotifications: Android 13 and up asks to allow notifications, only when you turn the option on
+ * - vibrate(): the buzz that goes with the incoming alert (the web page can't buzz inside the app)
  * No Google Play services, no Firebase, nothing sent anywhere by this code.
  */
 @CapacitorPlugin(name = "Walkie", permissions = { @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }) })
@@ -160,6 +163,16 @@ public class WalkiePlugin extends Plugin {
         } catch (Exception e) {
             call.reject("Couldn't show the notification", "NO_NOTE");
         }
+    }
+
+    @PluginMethod
+    @SuppressWarnings("deprecation")
+    public void vibrate(PluginCall call) {
+        try {
+            Vibrator v = (Vibrator) getContext().getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) v.vibrate(VibrationEffect.createWaveform(new long[] { 0, 250, 90, 250, 90, 400 }, -1));
+        } catch (Exception ignored) {}
+        call.resolve();
     }
 
     // ---------- Bluetooth headset or the truck's hands-free ----------
