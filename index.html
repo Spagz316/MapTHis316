@@ -1788,10 +1788,13 @@ $('shareView').onclick = () => sharePoint(map.getCenter(), '');
 $('shareMe').onclick = () => {
   closePopups();
   if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
+  const pv = window.mapthis316 && window.mapthis316.privacy;   // Ghost Mode and Home Zones (privacy.js)
+  if (pv && pv.ghost() && pv.blocked(null)) return;
   toast('Finding your location\u2026');
   navigator.geolocation.getCurrentPosition(pos => {
     const ll = L.latLng(pos.coords.latitude, pos.coords.longitude);
     showMe(ll, pos.coords.accuracy); map.setView(ll, Math.max(map.getZoom(), 16));
+    if (pv && pv.blocked(ll)) return;
     sharePoint(ll, 'My location');
   }, () => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable, so it couldn\u2019t be shared.', 4000),
   { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
@@ -2349,6 +2352,8 @@ function routeShareUrl() {
   return baseUrl() + '#' + q.toString();
 }
 async function shareRoute() {
+  const pv = window.mapthis316 && window.mapthis316.privacy;   // a route from where you are gives away where you are
+  if (pv && dir.from && pv.blocked(dir.from)) return;
   const url = routeShareUrl(); if (!url) return;
   const r = dir.routes[dir.pick], what = `${MODE_WORD[mode] || 'Drive'} to ${dir.name}`;
   const text = r ? `${what}: ${fmtMin(r.time)}, ${fmtMi(r.dist)}` : what;
@@ -4657,11 +4662,13 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="help.js"></script>
 <script>window.mapthis316 && window.mapthis316.trkOnly && window.mapthis316.trkOnly();</script>
 <script src="trk-photo.js"></script>
+<script src="privacy.js"></script>
 <script src="menu-groups.js"></script>
 <script src="activities.js"></script>
 <script src="measure.js"></script>
 <script src="heatmap.js"></script>
 <script src="menu-fit.js"></script>
 <script src="per-map.js"></script>
+<script src="one-menu.js"></script>
 </body>
 </html>
