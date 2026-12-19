@@ -20,6 +20,7 @@
 //                    {t:'invite'|'accept'|'decline'|'bye', from, call, n}
 //                    {t:'full'}                     the channel is full
 
+const PARROT_DELAY_MS = 700;   // Parrot Test: the pause before your own words come back
 const ALLOW_ORIGINS = ['https://spagz316.github.io', 'https://localhost'];   // MJ's website and the Android app
 const MAX_PEOPLE = 50;          // on one channel
 const MAX_PEOPLE_DIRECT = 2;    // on a Private Call
@@ -29,7 +30,7 @@ const MAX_TEXT = 512;           // bytes in a control message
 const MAX_AUDIO = 4096;         // bytes in one voice frame (100 ms of 8 kHz u-law is 800)
 const MAX_FRAMES_PER_SEC = 30;  // voice frames per second from one phone
 
-const CHANNEL_RE = /^(ch(?:[1-9]|[1-3][0-9]|40)|p-[0-9a-f]{64}|d-[0-9a-f]{32})$/;
+const CHANNEL_RE = /^(ch(?:[1-9]|[1-3][0-9]|40)|p-[0-9a-f]{64}|d-[0-9a-f]{32}|e-[0-9a-z]{6,16})$/;   // e-: Parrot Test
 const TAG_RE = /^[0-9A-Z]{4}$/;
 
 // a call sign: letters, digits, space and dash, 2 to 16 characters, upper case
@@ -74,9 +75,11 @@ export class TalkChannel {
   // a new phone on this channel
   join(ws, name) {
     const direct = String(name || '').startsWith('d-');
-    const full = this.people().length >= (direct ? MAX_PEOPLE_DIRECT : MAX_PEOPLE);
+    // Parrot Test (MJ, Dec 19): an e- room holds one phone, and plays its own transmission back to it after it lets go
+    const echo = String(name || '').startsWith('e-');
+    const full = this.people().length >= (echo ? 1 : direct ? MAX_PEOPLE_DIRECT : MAX_PEOPLE);
     this.state.acceptWebSocket(ws);
-    ws.serializeAttachment({ call: '', tag: '', lastKey: 0, sec: 0, frames: 0, direct });
+    ws.serializeAttachment({ call: '', tag: '', lastKey: 0, sec: 0, frames: 0, direct, echo });
     if (full) { this.send(ws, { t: 'full' }); try { ws.close(4001, 'full'); } catch { } }
   }
 
@@ -111,6 +114,11 @@ export class TalkChannel {
       if (me.sec !== sec) { me.sec = sec; me.frames = 0; }
       if (++me.frames > MAX_FRAMES_PER_SEC) { ws.serializeAttachment(me); return; }
       ws.serializeAttachment(me);
+      if (me.echo) {   // held here only until the phone lets go, then played back to it and dropped
+        if (!this.parrot) this.parrot = [];
+        if (this.parrot.length < (MAX_TALK_MS / 1000) * MAX_FRAMES_PER_SEC) this.parrot.push({ at: this.now(), data: msg.slice ? msg.slice(0) : msg });
+        return;
+      }
       this.people().forEach(w => { if (w !== ws) { try { w.send(msg); } catch { } } });
       return;
     }
@@ -143,7 +151,11 @@ export class TalkChannel {
       this.all(this.floorMsg());
       return;
     }
-    if (m.t === 'unkey') { if (this.floor && this.floor.ws === ws) this.release(); return; }
+    if (m.t === 'unkey') {
+      if (this.floor && this.floor.ws === ws) this.release();
+      if (me.echo) this.playBack(ws);
+      return;
+    }
 
     if (m.t === 'invite' || m.t === 'accept' || m.t === 'decline') {
       const to = cleanTag(m.to), n = cleanNonce(m.n);
@@ -153,6 +165,18 @@ export class TalkChannel {
       return;
     }
     if (m.t === 'bye') { this.all({ t: 'bye', from: me.tag, call: me.call }, ws); return; }
+  }
+
+  // Parrot Test: the frames go back with the same spacing they came in, after a short pause
+  playBack(ws) {
+    const q = this.parrot || []; this.parrot = [];
+    if (!q.length) return;
+    const t0 = q[0].at, start = this.now() + PARROT_DELAY_MS;
+    this.send(ws, { t: 'parrot', on: true, ms: q[q.length - 1].at - t0 });
+    q.forEach((f, i) => setTimeout(() => {
+      try { ws.send(f.data); } catch { }
+      if (i === q.length - 1) this.send(ws, { t: 'parrot', on: false });
+    }, Math.max(0, start + (f.at - t0) - this.now())));
   }
 
   webSocketClose(ws) { this.leave(ws); }

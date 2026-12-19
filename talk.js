@@ -34,7 +34,8 @@
   };
   const K = { on: 'myMapTalkOn', call: 'myMapTalkCall', tag: 'myMapTalkTag', ch: 'myMapTalkCh', relay: 'myMapTalkRelay', mic: 'myMapTalkMic',
     bt: 'myMapTalkBt', vol: 'myMapTalkVol', muteIn: 'myMapTalkMuteIn', muted: 'myMapTalkMuted', sec: 'myMapTalkSec',
-    alert: 'myMapTalkAlert', alertVol: 'myMapTalkAlertVol', notify: 'myMapTalkNotify', air: 'myMapTalkAir' };
+    alert: 'myMapTalkAlert', alertVol: 'myMapTalkAlertVol', notify: 'myMapTalkNotify', air: 'myMapTalkAir',
+    agc: 'myMapTalkAgc', gainDb: 'myMapTalkGainDb', ns: 'myMapTalkNs' };
   const cfg = { maxMs: 30000, jitter: 0.2, hiddenMs: 120000, frameMs: 100, alertGapMs: 10000, noticeMs: 4000 };
   const RATE = 8000, FRAME = RATE * cfg.frameMs / 1000;
   const isTrk = () => app.curMap === 'trk';
@@ -71,8 +72,10 @@
   }
   let chan = loadChan();
   const saveChan = () => { if (chan.kind === 'pub') ls.set(K.ch, String(chan.n)); else if (chan.kind === 'priv') ls.set(K.ch, 'p:' + chan.hash); };
-  const roomOf = c => c.kind === 'pub' ? 'ch' + c.n : c.kind === 'priv' ? 'p-' + c.hash : 'd-' + c.id;
-  const chanName = c => c.kind === 'pub' ? `Ch ${c.n}` : c.kind === 'priv' ? 'Private Channel' : `Private Call \u00b7 ${c.peer.call}`;
+  const roomOf = c => c.kind === 'pub' ? 'ch' + c.n : c.kind === 'priv' ? 'p-' + c.hash : c.kind === 'echo' ? 'e-' + c.id : 'd-' + c.id;
+  // MJ (Dec 19): Channel 19 (Truckers) shows green and Channel 9 (Emergency) red, wherever the channel shows
+  const chanCls = c => c && c.kind === 'pub' ? (c.n === 19 ? 'tk-c19' : c.n === 9 ? 'tk-c9' : '') : '';
+  const chanName = c => c.kind === 'pub' ? `Ch ${c.n}` : c.kind === 'priv' ? 'Private Channel' : c.kind === 'echo' ? 'Parrot Test' : `Private Call \u00b7 ${c.peer.call}`;
   async function sha256hex(s) {
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
     return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -96,6 +99,12 @@
     return ac;
   }
   const vol = () => { const v = parseInt(ls.get(K.vol) || '80', 10); return isFinite(v) ? Math.max(0, Math.min(100, v)) : 80; };
+  // ---------- your own level (MJ, Dec 19: set up like the radio apps drivers know) ----------
+  // Auto Mic Level on: the phone sets your level (its automatic gain). Off: Mic Gain sets it, -6 to +18 dB.
+  const agcOn = () => ls.get(K.agc) !== '0', nsOn = () => ls.get(K.ns) !== '0';
+  const gainDb = () => { const v = parseInt(ls.get(K.gainDb) || '0', 10); return isFinite(v) ? Math.max(-6, Math.min(18, v)) : 0; };
+  const gainLin = () => agcOn() ? 1 : Math.pow(10, gainDb() / 20);
+  let micGainNow = gainLin(), micPeak = 0;
   function setVol() { if (outGain) outGain.gain.value = ls.get(K.muteIn) === '1' ? 0 : Math.pow(vol() / 100, 1.5) * 1.6; }
   // a short chirp at the start and end of each transmission (the "roger beep")
   function beep(kind) {
@@ -213,7 +222,9 @@
     for (let i = 0; i < x.length; i++) {
       down.acc += x[i]; down.n++; down.phase += 1;
       if (down.phase >= step) {
-        down.phase -= step; down.frame[down.fill++] = mulawEnc(down.acc / down.n); down.acc = 0; down.n = 0;
+        let v = (down.acc / down.n) * micGainNow; if (v > 1) v = 1; else if (v < -1) v = -1;
+        const av = v < 0 ? -v : v; if (av > micPeak) micPeak = av;
+        down.phase -= step; down.frame[down.fill++] = mulawEnc(v); down.acc = 0; down.n = 0;
         if (down.fill === FRAME) { frameOut(down.frame.slice(0)); down.fill = 0; }
       }
     }
@@ -224,7 +235,7 @@
     if (mic.stream && mic.devId === want && mic.stream.getAudioTracks().some(t => t.readyState === 'live')) return;
     micStopNow();
     const a = audio(); if (!a) throw new Error('noaudio');
-    const base = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
+    const base = { echoCancellation: true, noiseSuppression: nsOn(), autoGainControl: agcOn(), channelCount: 1 };
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: want ? { ...base, deviceId: { exact: want } } : base }); }
     catch (e) {
@@ -283,6 +294,7 @@
 
   function onMsg(d) {
     if (typeof d !== 'string') {
+      if (chan.kind === 'echo') { if (!tx.want) { if (d instanceof ArrayBuffer) playFrame(d); else if (d && d.arrayBuffer) d.arrayBuffer().then(playFrame); } return; }   // your own words, back from the relay
       if (!floor || floor.tag === tag) return;
       if (muted.has(floor.tag) || ls.get(K.muteIn) === '1') { stats.dropped++; return; }
       if (d instanceof ArrayBuffer) playFrame(d); else if (d && d.arrayBuffer) d.arrayBuffer().then(playFrame);
@@ -309,6 +321,7 @@
     if (m.t === 'accept') { if (pendingInvite && pendingInvite.tag === m.from && pendingInvite.n === m.n) { const p = pendingInvite; pendingInvite = null; startDirect(p, m.n); } return; }
     if (m.t === 'decline') { if (pendingInvite && pendingInvite.tag === m.from && pendingInvite.n === m.n) { toast(m.gone ? `${who(pendingInvite.call, pendingInvite.tag)} isn\u2019t on the channel now` : `${who(pendingInvite.call, pendingInvite.tag)} didn\u2019t take the Private Call`, 3000); pendingInvite = null; render(); } return; }
     if (m.t === 'bye') { if (chan.kind === 'direct') { toast(`${who(chan.peer.call, chan.peer.tag)} ended the Private Call`, 3000); endCall(false); } return; }
+    if (m.t === 'parrot') { parrotPlaying = !!m.on; render(); return; }
     if (m.t === 'full') { full = true; toast(`${chanName(chan)} is full right now. Try another channel.`, 3500); return; }
     if (m.t === 'error' && m.why === 'call') { toast('The relay didn\u2019t take that call sign. Change it under Call Sign.', 3500); }
   }
@@ -351,7 +364,7 @@
     const q = tx.pending.splice(0); q.forEach(sendFrame);
     render();
   }
-  function frameOut(f) { if (!tx.want) return; if (tx.granted) sendFrame(f); else { tx.pending.push(f); if (tx.pending.length > 10) tx.pending.shift(); } }
+  function frameOut(f) { meter(micPeak); micPeak = 0; if (!tx.want) return; if (tx.granted) sendFrame(f); else { tx.pending.push(f); if (tx.pending.length > 10) tx.pending.shift(); } }
   function sendFrame(f) { if (ws && ws.readyState === 1 && tx.granted) { try { ws.send(f.buffer); stats.sent++; } catch { } } }
   // let go: what's left of the last frame goes out, then the floor is handed back
   function endTx(quiet) {
@@ -369,6 +382,24 @@
   let flashT = null, flash = '';
   function flashMsg(t) { flash = t; clearTimeout(flashT); flashT = setTimeout(() => { flash = ''; render(); }, 1800); render(); }
   const flashBusy = () => flashMsg(floor && floor.tag !== tag ? floor.call : 'Busy');
+
+  // ---------- Parrot Test: your own transmission played back by the relay (MJ, Dec 19) ----------
+  let parrotPlaying = false;
+  function startParrot() {
+    if (chan.kind === 'echo') return;
+    if (chan.kind === 'direct') { toast('End this Private Call first', 2200); return; }
+    if (!relay()) { toast('Add your Relay Address in Settings first', 3000); return; }
+    parrotPlaying = false;
+    moveTo({ kind: 'echo', id: nonce(), back: chan });
+    setSec('chan');
+    toast('Parrot Test: hold to talk, then let go to hear yourself', 3500);
+  }
+  function endParrot() { if (chan.kind !== 'echo') return; parrotPlaying = false; moveTo(chan.back || { kind: 'pub', n: 19 }); }
+  function meter(p) {
+    const m = ui.querySelector('.tk-meter i'); if (!m || panel.hidden) return;
+    m.style.width = Math.round(Math.min(1, p) * 100) + '%';
+    m.classList.toggle('hot', p > 0.9);
+  }
 
   // ---------- one-to-one: Private Call ----------
   let pendingInvite = null, inviteIn = null, inviteT = null;
@@ -552,28 +583,35 @@
     { id: 'here', name: 'Here Now' },
     { id: 'set', name: 'Settings' }];
   const chev = '<svg class="tk-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const chOpts = Array.from({ length: 40 }, (_, i) => `<option value="${i + 1}">Channel ${i + 1}${i + 1 === 19 ? ' (Truckers)' : ''}</option>`).join('') + '<option value="p">Private Channel</option>';
+  const chOpts = Array.from({ length: 40 }, (_, i) => `<option value="${i + 1}"${i + 1 === 19 ? ' class="tk-c19"' : i + 1 === 9 ? ' class="tk-c9"' : ''}>Channel ${i + 1}${i + 1 === 19 ? ' (Truckers)' : i + 1 === 9 ? ' (Emergency)' : ''}</option>`).join('') + '<option value="p">Private Channel</option>';
   const swBtn = (id, label) => `<button type="button" class="tk-sw" id="${id}" aria-pressed="false"><span>${label}</span><i aria-hidden="true"></i></button>`;
   const body = {
     call: `<p class="tk-me"></p><button type="button" class="tk-act" id="tkCallChange">Change Call Sign</button>`,
     chan: `<div class="tk-direct" hidden><p class="tk-dw"></p><button type="button" class="tk-act tk-bad" id="tkEndCall">End Call</button></div>
       <div class="tk-pick"><label for="tkChSel">Channel</label><select id="tkChSel">${chOpts}</select>
       <div class="tk-priv" hidden><label for="tkCode">Join Code</label><div class="tk-rowi"><input type="text" id="tkCode" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Same code as your group"><button type="button" class="tk-act" id="tkJoin">Join</button></div>
-      <p class="tk-help">Anyone who types the same code is on the same Private Channel. The code itself never leaves this phone.</p></div></div>`,
+      <p class="tk-help">Anyone who types the same code is on the same Private Channel. The code itself never leaves this phone.</p></div>
+      <p class="tk-help tk-ch9" hidden>Channel 9 reaches other MapTHis316 drivers on it. It doesn\u2019t call 911.</p>
+      <button type="button" class="tk-act" id="tkParrot">Parrot Test</button><p class="tk-help">Hear yourself the way others do: hold to talk, let go, and it plays back.</p></div>`,
     here: `<ul class="tk-list"></ul>`,
     set: `<div class="tk-set">${swBtn('tkAlertOn', 'Alert Sound')}
       <p class="tk-help">A loud two-tone squawk and a buzz when someone starts talking after a quiet spell. In a back-and-forth (the same call sign again within 10 seconds) only the short beep plays.</p></div>
       <div class="tk-set"><label for="tkAlertVol">Alert Volume</label><input type="range" id="tkAlertVol" min="0" max="100" step="5"></div>
+      <div class="tk-set">${swBtn('tkAgc', 'Auto Mic Level')}<p class="tk-help">The phone keeps your voice at an even level. Turn it off to set your own with Mic Gain.</p></div>
       <div class="tk-set">${swBtn('tkBt', 'Bluetooth Button Talks')}
       <p class="tk-help">One press of your headset or steering-wheel play/pause button starts talking, the next press stops (30 seconds at most). Web pages can\u2019t see a press-and-hold, so it works on, then off. A Bluetooth headset or the truck\u2019s Bluetooth plays what you hear; pick the headset under Microphone to talk through it.</p></div>
       <div class="tk-set"><label for="tkVol">Incoming Volume</label><input type="range" id="tkVol" min="0" max="100" step="5"></div>
+      <div class="tk-set tk-gainset"><label for="tkGain">Mic Gain <b class="tk-gv"></b></label><input type="range" id="tkGain" min="-6" max="18" step="1">
+      <div class="tk-meter" aria-hidden="true"><i></i></div><p class="tk-help" id="tkGainHelp"></p></div>
       <div class="tk-set"><label for="tkMic">Microphone</label><select id="tkMic"></select><p class="tk-help">Names show after the first time you talk.</p></div>
       <div class="tk-set">${swBtn('tkMuteIn', 'Mute Incoming')}<p class="tk-help">Silences voices and the alert.</p></div>
+      <div class="tk-set">${swBtn('tkNs', 'Noise Suppression')}<p class="tk-help">Cuts road and engine noise from your voice. Turn it off if you sound choppy.</p></div>
       <div class="tk-set">${swBtn('tkNotify', 'Phone Notifications')}<p class="tk-help" id="tkNotifyHelp"></p></div>
       <div class="tk-set"><label for="tkRelay">Relay Address</label><div class="tk-rowi"><input type="url" id="tkRelay" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="wss://mapthis316-talk.yourname.workers.dev"><button type="button" class="tk-act" id="tkRelaySave">Save</button></div>
       <p class="tk-help">Your own Walkie-Talkie relay on Cloudflare. Kept only on this phone. How to set one up: relay/README.md in the MapTHis316 repo, \u201cWalkie-Talkie relay\u201d.</p></div>
       <div class="tk-set tk-air" hidden>${swBtn('tkAir', 'Stay On Air')}
-      <p class="tk-help">Keeps the Walkie-Talkie listening, with its alert, when the screen is off or you\u2019re in another app. A notification shows the whole time, with Stop on it. Uses more battery.</p></div>`
+      <p class="tk-help">Keeps the Walkie-Talkie listening, with its alert, when the screen is off or you\u2019re in another app. A notification shows the whole time, with Stop on it. Uses more battery.</p></div>
+      <div class="tk-set"><button type="button" class="tk-act" id="tkTestAudio">Test Audio</button><p class="tk-help">Starts the Parrot Test: hold to talk, let go, and your own words play back through your relay. Nobody else hears it.</p></div>`
   };
   ui.innerHTML = `<div id="tkBox"><div id="tkPanel" hidden>
       <p class="tk-note" hidden></p>
@@ -592,7 +630,13 @@
   const setPanel = v => { panel.hidden = !v; chip.setAttribute('aria-expanded', String(v)); box.classList.toggle('open', v); if (v) { listMics(); $('#tkRelay').value = ls.get(K.relay) || ''; } render(); };
   chip.addEventListener('click', () => setPanel(panel.hidden));
   $('#tkCallChange').addEventListener('click', () => askCall());
-  $('#tkEndCall').addEventListener('click', () => endCall(true));
+  $('#tkEndCall').addEventListener('click', () => chan.kind === 'echo' ? endParrot() : endCall(true));
+  $('#tkParrot').addEventListener('click', () => startParrot());
+  $('#tkTestAudio').addEventListener('click', () => startParrot());
+  const micChanged = () => { micGainNow = gainLin(); if (mic.stream && !tx.want) micStopNow(); render(); };   // picked up on the next press
+  $('#tkAgc').addEventListener('click', () => { ls.set(K.agc, agcOn() ? '0' : '1'); micChanged(); });
+  $('#tkNs').addEventListener('click', () => { ls.set(K.ns, nsOn() ? '0' : '1'); micChanged(); });
+  $('#tkGain').addEventListener('input', e => { ls.set(K.gainDb, e.target.value); micGainNow = gainLin(); render(); });
   $('#tkChSel').addEventListener('change', e => {
     const v = e.target.value;
     if (v === 'p') { $('.tk-priv').hidden = false; $('#tkCode').focus(); return; }
@@ -705,7 +749,8 @@
     if (!show) return;
     const n = here.length;
     const st = conn === 'open' ? `${chanName(chan)} \u00b7 ${n} Here` : conn === 'norelay' ? 'Needs Relay' : conn === 'reconnecting' ? 'Reconnecting\u2026' : conn === 'connecting' ? 'Connecting\u2026' : conn === 'full' ? `${chanName(chan)} Is Full` : 'Off';
-    setT($('.tk-ct'), `Walkie-Talkie \u00b7 ${st}`);
+    { const cls = (conn === 'open' || conn === 'full') ? chanCls(chan) : '', ct = $('.tk-ct'), key = st + '|' + cls;
+      if (ct._k !== key) { ct._k = key; ct.innerHTML = `Walkie-Talkie \u00b7 ${cls ? `<span class="${cls}">${esc(st)}</span>` : esc(st)}`; } }
     chip.setAttribute('aria-label', `Walkie-Talkie, ${st}, ${panel.hidden ? 'closed' : 'open'}`);
     const note = $('.tk-note');
     const noteT = conn === 'norelay' ? 'The Walkie-Talkie needs your relay address. Put it in Settings > Relay Address. The steps to set up your own free relay on Cloudflare are in relay/README.md in the MapTHis316 repo.'
@@ -721,10 +766,15 @@
     setT(ui.querySelector('.tk-sec[data-s="chan"] .tk-n'), chanName(chan));
     setT(ui.querySelector('.tk-sec[data-s="here"] .tk-n'), conn === 'open' ? String(n) : '');
     setT($('.tk-me'), call ? who(call, tag) : 'No call sign yet');
-    const d = chan.kind === 'direct';
+    const pe = chan.kind === 'echo', d = chan.kind === 'direct' || pe;
     $('.tk-direct').hidden = !d; $('.tk-pick').hidden = d;
-    if (d) setT($('.tk-dw'), `Private Call With ${who(chan.peer.call, chan.peer.tag)}`);
+    if (pe) setT($('.tk-dw'), parrotPlaying ? 'Parrot Test: Playing It Back' : 'Parrot Test: Hold to Talk, Let Go to Hear It');
+    else if (d) setT($('.tk-dw'), `Private Call With ${who(chan.peer.call, chan.peer.tag)}`);
+    setT($('#tkEndCall'), pe ? 'End Parrot Test' : 'End Call');
+    $('.tk-ch9').hidden = !(chan.kind === 'pub' && chan.n === 9);
     const sel = $('#tkChSel'), sv = chan.kind === 'pub' ? String(chan.n) : 'p';
+    { const want = chanCls(chan); sel.classList.toggle('tk-c19', want === 'tk-c19'); sel.classList.toggle('tk-c9', want === 'tk-c9');
+      const hn = ui.querySelector('.tk-sec[data-s="chan"] .tk-n'); hn.classList.toggle('tk-c19', want === 'tk-c19'); hn.classList.toggle('tk-c9', want === 'tk-c9'); }
     if (document.activeElement !== sel && sel.value !== sv && !(sel.value === 'p' && chan.kind !== 'priv' && !$('.tk-priv').hidden)) sel.value = sv;
     if (chan.kind === 'priv') $('.tk-priv').hidden = false;
     // who's here, A to Z
@@ -737,6 +787,10 @@
     // settings
     $('#tkBt').setAttribute('aria-pressed', String(btWanted()));
     $('#tkMuteIn').setAttribute('aria-pressed', String(ls.get(K.muteIn) === '1'));
+    $('#tkAgc').setAttribute('aria-pressed', String(agcOn())); $('#tkNs').setAttribute('aria-pressed', String(nsOn()));
+    { const g = $('#tkGain'), db = gainDb(); if (document.activeElement !== g) g.value = String(db); g.disabled = agcOn();
+      setT($('.tk-gv'), agcOn() ? 'Auto' : (db > 0 ? '+' : '') + db + ' dB');
+      setT($('#tkGainHelp'), agcOn() ? 'Turn off Auto Mic Level to set this yourself.' : 'The bar moves while you talk. Keep it out of the red, then check with Test Audio.'); }
     const vs = $('#tkVol'); if (document.activeElement !== vs) vs.value = String(vol());
     $('#tkAlertOn').setAttribute('aria-pressed', String(alertOn()));
     const av = $('#tkAlertVol'); if (document.activeElement !== av) av.value = String(alertVol());
@@ -825,6 +879,14 @@
   .tk-bad { color:#c62828; } .tk-go { background:var(--blue) !important; color:#fff !important; border-color:var(--blue) !important; }
   .tk-me { margin:4px 0 8px; font-weight:700; font-size:16px; letter-spacing:.3px; }
   .tk-dw { margin:4px 0 8px; font-weight:700; }
+  .tk-c19 { color:#188038 !important; font-weight:700; } .tk-c9 { color:#d93025 !important; font-weight:700; }
+  body.dark .tk-c19 { color:#81c995 !important; } body.dark .tk-c9 { color:#f28b82 !important; }
+  #tkChSel option { color:var(--text, inherit); font-weight:400; } #tkChSel option.tk-c19 { color:#188038; font-weight:700; } #tkChSel option.tk-c9 { color:#d93025; font-weight:700; }
+  .tk-gv { font-weight:700; margin-left:6px; color:var(--accent, #1a73e8); }
+  .tk-meter { height:8px; border-radius:4px; background:var(--line, #dadce0); overflow:hidden; margin:6px 0 2px; }
+  .tk-meter i { display:block; height:100%; width:0; background:#1e8e3e; transition:width .1s linear; }
+  .tk-meter i.hot { background:#d93025; }
+  #tkGain:disabled { opacity:.45; }
   .tk-help { margin:4px 0 0; font-size:11.5px; color:var(--muted); }
   .tk-set + .tk-set { margin-top:10px; }
   .tk-sw { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:38px; border:0; background:none; padding:0; text-align:left; font-weight:600; font-size:14px; }
