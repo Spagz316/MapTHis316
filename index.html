@@ -22,6 +22,8 @@
 
   /* search */
   .top { position:absolute; z-index:1001; top:calc(12px + env(safe-area-inset-top)); left:12px; width:min(400px, calc(100% - 24px)); }
+  /* MJ (Dec 19): the top bar is as wide as the screen on a phone, so its empty space was covering the Layers button (badly on the trucking map, where the truck photo makes it taller). Only its own parts take taps now. */
+  .top { pointer-events:none; } .top > * { pointer-events:auto; }
   .search { display:flex; align-items:center; gap:4px; height:50px; padding:0 4px 0 16px; background:var(--bg); border-radius:25px; box-shadow:var(--shadow); }
   .search svg { width:20px; height:20px; flex:none; }
   #q { flex:1; height:44px; border:0; outline:0; background:none; font-size:16px; }
@@ -3161,7 +3163,11 @@ function trkBuild(els) {
 async function trkData(force) {
   try { const c = JSON.parse(store.get(TRK_KEY) || 'null'); if (!force && c && c.items && Date.now() - c.at < TRK_DAYS * 864e5) return c; } catch { }
   const q = `[out:json][timeout:120];area["ISO3166-2"~"^US-(CT|RI|MA|VT|NH|ME)$"]->.ne;(nwr["highway"~"^(rest_area|services|weigh_station)$"](area.ne);nwr["amenity"="weighbridge"](area.ne);nwr["amenity"="fuel"]["hgv"~"^(yes|designated)$"](area.ne);nwr["amenity"="fuel"]["fuel:HGV_diesel"="yes"](area.ne);nwr["amenity"="fuel"]["name"~"truck stop|travel cent|travel plaza|truck plaza|flying j|pilot|love's|petro|big stop|truckstop",i](area.ne);nwr["name"~"weigh station|truck scale|cat scale|inspection station",i](area.ne););out center tags;`;
-  const items = trkBuild(await overpass(q));
+  // MJ (Dec 19): the places are built ahead of time into trk/ne.json (tools/build-trk.mjs), so the map loads without the
+  // free map-data servers, which were often too busy for this big question. The live question is only the fallback.
+  let els = null;
+  try { const r = await fetch('trk/ne.json', { cache: force ? 'no-cache' : 'default' }); if (r.ok) { const j = await r.json(); if (j && Array.isArray(j.elements) && j.elements.length) els = j.elements; } } catch { }
+  const items = trkBuild(els || await overpass(q));
   const d = { at: Date.now(), items };
   try { store.set(TRK_KEY, JSON.stringify(d)); } catch { }
   return d;
