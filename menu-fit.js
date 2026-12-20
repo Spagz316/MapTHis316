@@ -128,6 +128,9 @@
   // MJ (Dec 19): the tools bar words stand out more: bolder, a touch bigger, with a soft shadow (same colours)
   const words = document.createElement('style');
   words.textContent = `
+  /* two-line labels (Clear Pins, Scan Code) used to squash their icon to a speck: the icon keeps its size, the button grows a little */
+  .dock button { height:auto; min-height:54px; } .dock button svg { flex:none; }
+  @media (max-width: 420px) { .dock button { min-height:46px; } }
   .dock button { font-weight:700; font-size:13px; color:var(--ink, #202124); text-shadow:0 1px 1.5px rgba(0,0,0,.18); }
   @media (max-width: 420px) { .dock button { font-size:11.5px; letter-spacing:-.15px; } }
   @media (max-width: 370px) { .dock button { font-size:11px; } }

@@ -32,7 +32,7 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch { } },
     del: k => { try { localStorage.removeItem(k); } catch { } }
   };
-  const K = { on: 'myMapTalkOn', call: 'myMapTalkCall', tag: 'myMapTalkTag', ch: 'myMapTalkCh', relay: 'myMapTalkRelay', mic: 'myMapTalkMic',
+  const K = { pttSet: 'myMapTalkPttSet', on: 'myMapTalkOn', call: 'myMapTalkCall', tag: 'myMapTalkTag', ch: 'myMapTalkCh', relay: 'myMapTalkRelay', mic: 'myMapTalkMic',
     bt: 'myMapTalkBt', vol: 'myMapTalkVol', muteIn: 'myMapTalkMuteIn', muted: 'myMapTalkMuted', sec: 'myMapTalkSec',
     alert: 'myMapTalkAlert', alertVol: 'myMapTalkAlertVol', notify: 'myMapTalkNotify', air: 'myMapTalkAir',
     agc: 'myMapTalkAgc', gainDb: 'myMapTalkGainDb', ns: 'myMapTalkNs', btMode: 'myMapTalkBtMode' };
@@ -111,12 +111,22 @@
   const gainLin = () => agcOn() ? 1 : Math.pow(10, gainDb() / 20);
   let micGainNow = gainLin(), micPeak = 0;
   function setVol() { if (outGain) outGain.gain.value = ls.get(K.muteIn) === '1' ? 0 : Math.pow(vol() / 100, 1.5) * 1.6; }
-  // a short chirp at the start and end of each transmission (the "roger beep")
+  // a short chirp at the start and end of each transmission (the "roger beep"). MJ (Dec 20): sending and incoming
+  // sound different, so you can tell by ear. Yours: a rising two-note "go" when you key up, one low note when you let
+  // go. Someone else: a quick double chirp when they start, the classic falling roger when they finish.
+  const TONES = {
+    txStart: [[880, 0.05], [1320, 0.07]],        // you: rising, you're on the air
+    txEnd: [[660, 0.09]],                        // you: one low note, you let go
+    rxStart: [[1500, 0.04], [0, 0.035], [1500, 0.04]],   // them: double chirp, someone's talking
+    rxEnd: [[1300, 0.05], [900, 0.07]],          // them: falling roger, they're done
+    busy: [[400, 0.12]] };
+  TONES.start = TONES.rxStart; TONES.end = TONES.rxEnd;
   function beep(kind) {
     const a = audio(); if (!a || ls.get(K.muteIn) === '1') return;
-    const t = a.currentTime + 0.01, tones = kind === 'start' ? [[1000, 0.06]] : kind === 'busy' ? [[400, 0.12]] : [[1300, 0.05], [900, 0.07]];
+    const t = a.currentTime + 0.01, tones = TONES[kind] || TONES.rxEnd;
     let at = t;
     tones.forEach(([f, d]) => {
+      if (!f) { at += d; return; }   // a short gap between chirps
       const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f;
       g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.18, at + 0.005); g.gain.setValueAtTime(0.18, at + d - 0.01); g.gain.linearRampToValueAtTime(0, at + d);
       o.connect(g); g.connect(outGain); o.start(at); o.stop(at + d + 0.02); at += d;
@@ -335,8 +345,8 @@
     const prev = floor; floor = f;
     if (f && f.tag === tag) { if (tx.want && !tx.granted) granted(); }
     else if (!quiet) {
-      if (f && (!prev || prev.tag !== f.tag) && !incoming(f) && !muted.has(f.tag)) beep('start');
-      if (!f && prev && prev.tag !== tag && !muted.has(prev.tag)) beep('end');
+      if (f && (!prev || prev.tag !== f.tag) && !incoming(f) && !muted.has(f.tag)) beep('rxStart');
+      if (!f && prev && prev.tag !== tag && !muted.has(prev.tag)) beep('rxEnd');
     }
     if (prev && prev.tag !== tag && (!f || f.tag !== prev.tag)) lastHeard.set(prev.tag, Date.now());   // the quiet spell counts from when they let go
     if (!f || f.tag !== tag) { if (tx.want && tx.granted) endTx(true); }
@@ -366,7 +376,7 @@
     clearInterval(tx.tickT); tx.tickT = setInterval(render, 500);
   }
   function granted() {
-    tx.granted = true; beep('start'); hook('key');
+    tx.granted = true; beep('txStart'); hook('key');
     const q = tx.pending.splice(0); q.forEach(sendFrame);
     render();
   }
@@ -381,7 +391,7 @@
     tx.want = false; tx.granted = false; tx.pending = []; tx.latched = false;
     clearTimeout(tx.capT); clearInterval(tx.tickT);
     sendJ({ t: 'unkey' });
-    if (was) { if (!quiet) beep('end'); hook('unkey'); }
+    if (was) { if (!quiet) beep('txEnd'); hook('unkey'); }
     micStopSoon(); natBtSoon(); render();
   }
   const stopTalk = () => endTx(false);
@@ -534,7 +544,7 @@
       n.addListener('onAirStopped', () => { airUp = false; airKey = ''; ls.set(K.air, '0'); render(); toast('Stay On Air stopped', 2500); if (document.visibilityState === 'hidden') hiddenTimer(); });
       n.addListener('openHere', () => openHere());
       n.addListener('ptt', e => onPtt(e));
-      n.addListener('pttLearned', e => { pb.learning = false; pb.name = (e && e.name) || ''; pb.t = 0; btSync(); toast(`PTT Button set: ${pb.name}`, 2600); render(); });
+      n.addListener('pttLearned', e => { ls.set(K.pttSet, '1'); pb.learning = false; pb.name = (e && e.name) || ''; pb.t = 0; btSync(); toast(`PTT Button set: ${pb.name}`, 2600); render(); });
     } catch { }
   }
 
@@ -573,7 +583,8 @@
   const btMode = () => ls.get(K.btMode) === 'tap' ? 'tap' : 'hold';
   let pb = { name: '', learning: false, on: false, t: 0 };
   function pttSync() {
-    const want = on && isTrk() && btWanted();
+    // MJ (Dec 20): a button set with Set PTT Button works on its own, without the Bluetooth Button Talks switch
+    const want = on && isTrk() && (btWanted() || ls.get(K.pttSet) === '1');
     if (want === pb.on && pb.t) return; pb.on = want; pb.t = Date.now();
     const p = natCall('setPtt', { on: want }); if (p) p.then(r => { if (r) pb.name = r.name || ''; render(); }).catch(() => { });
   }
@@ -583,7 +594,10 @@
     if (btMode() === 'hold') { if (down) startTalk(false); else if (tx.want) stopTalk(); }
     else if (down) btToggle();
   }
-  function btSync() { if (natPtt()) { btOff(); pttSync(); return; } if (on && isTrk() && btWanted()) btOn(); else btOff(); }
+  // a button set before this version (kept by the app) counts as set too
+  let pttAsked = false;
+  function pttKnown() { if (pttAsked || ls.get(K.pttSet)) return; pttAsked = true; const p = natCall('pttStatus'); if (p) p.then(r => { if (r && r.code >= 0) { ls.set(K.pttSet, '1'); pb.name = r.name || ''; pb.t = 0; btSync(); render(); } }).catch(() => { }); }
+  function btSync() { if (natPtt()) { pttKnown(); btOff(); pttSync(); return; } if (on && isTrk() && btWanted()) btOn(); else btOff(); }
   // the Android app sets window.mapthis316.talk.onBluetooth to route sound to a Bluetooth headset (SCO)
   function hook(ev) { const f = api && api.onBluetooth; if (typeof f === 'function') { try { f({ event: ev, channel: roomOf(chan), call, tag }); } catch { } } }
 
@@ -662,11 +676,12 @@
     wx: `<p class="tk-help">The latest National Weather Service alerts and forecast for where you are, read aloud like weather radio. It only downloads when you tap Play.</p>
       <button type="button" class="tk-act" id="tkWxPlay">Play Weather Radio</button><p class="tk-wxt" aria-live="polite"></p>`,
     set: `<div class="tk-set">${swBtn('tkAlertOn', 'Alert Sound')}
-      <p class="tk-help">A loud two-tone squawk and a buzz when someone starts talking after a quiet spell. In a back-and-forth (the same call sign again within 10 seconds) only the short beep plays.</p></div>
+      <p class="tk-help">A loud two-tone squawk and a buzz when someone starts talking after a quiet spell. In a back-and-forth (the same call sign again within 10 seconds) only the short beep plays. Someone else starting sounds like a quick double chirp; your own key-up is a rising two-note tone, so you can tell them apart.</p></div>
       <div class="tk-set"><label for="tkAlertVol">Alert Volume</label><input type="range" id="tkAlertVol" min="0" max="100" step="5"></div>
       <div class="tk-set">${swBtn('tkAgc', 'Auto Mic Level')}<p class="tk-help">The phone keeps your voice at an even level. Turn it off to set your own with Mic Gain.</p></div>
       <div class="tk-set">${swBtn('tkBt', 'Bluetooth Button Talks')}
-      <p class="tk-help">One press of your headset or steering-wheel play/pause button starts talking, the next press stops (30 seconds at most). Web pages can\u2019t see a press-and-hold, so it works on, then off. A Bluetooth headset or the truck\u2019s Bluetooth plays what you hear; pick the headset under Microphone to talk through it.</p></div>
+      <p class="tk-help">One press of your headset or steering-wheel play/pause button starts talking, the next press stops (30 seconds at most). Web pages can\u2019t see a press-and-hold, so it works on, then off. A Bluetooth headset or the truck\u2019s Bluetooth plays what you hear; pick the headset under Microphone to talk through it.</p>
+      <p class="tk-help tk-webptt" hidden>Hardware buttons (Set PTT Button, volume keys, press and hold on a headset) work in the Android app only.</p></div>
       <div class="tk-set tk-natptt" hidden><label for="tkBtMode">Button Mode</label><select id="tkBtMode"><option value="hold">Hold to Talk</option><option value="tap">Tap to Talk</option></select>
       <p class="tk-help">Hold to Talk: talk while you hold the button, like a radio. Tap to Talk: one press on, the next press off.</p></div>
       <div class="tk-set"><label for="tkVol">Incoming Volume</label><input type="range" id="tkVol" min="0" max="100" step="5"></div>
@@ -712,7 +727,7 @@
     toast('Press the button you want to use', 4000);
     setTimeout(() => { if (pb.learning) { pb.learning = false; const q = natCall('learnPtt', { on: false }); if (q) q.catch(() => { }); pb.t = 0; btSync(); render(); } }, 15000);
   });
-  $('#tkClearPtt').addEventListener('click', () => { const p = natCall('clearPtt'); if (p) p.then(() => { pb.name = ''; render(); }).catch(() => { }); toast('Back to the headset\u2019s own button', 2200); });
+  $('#tkClearPtt').addEventListener('click', () => { ls.set(K.pttSet, '0'); const p = natCall('clearPtt'); if (p) p.then(() => { pb.name = ''; }).catch(() => { }).finally(() => { btSync(); render(); }); toast('Back to the headset\u2019s own button', 2200); });
   const micChanged = () => { micGainNow = gainLin(); if (mic.stream && !tx.want) micStopNow(); render(); };   // picked up on the next press
   $('#tkAgc').addEventListener('click', () => { ls.set(K.agc, agcOn() ? '0' : '1'); micChanged(); });
   $('#tkNs').addEventListener('click', () => { ls.set(K.ns, nsOn() ? '0' : '1'); micChanged(); });
@@ -868,11 +883,11 @@
     // settings
     $('#tkBt').setAttribute('aria-pressed', String(btWanted()));
     $('#tkMuteIn').setAttribute('aria-pressed', String(ls.get(K.muteIn) === '1'));
-    { const np = natPtt(); ui.querySelectorAll('.tk-natptt').forEach(el => { el.hidden = !np; });
+    { const np = natPtt(); ui.querySelectorAll('.tk-natptt').forEach(el => { el.hidden = !np; }); ui.querySelectorAll('.tk-webptt').forEach(el => { el.hidden = np; });
       if (np) { const bm = $('#tkBtMode'); if (document.activeElement !== bm) bm.value = btMode();
         setT($('#tkSetPtt'), pb.learning ? 'Press Your Button Now\u2026' : 'Set PTT Button');
         $('#tkClearPtt').hidden = !pb.name;
-        setT($('#tkPttHelp'), pb.name ? `Your PTT button: ${pb.name}. Bluetooth Button Talks has to be on.` : 'Using your headset\u2019s play/pause button. Tap Set PTT Button, then press any button on a headset, remote or PTT accessory to use that one instead.'); } }
+        setT($('#tkPttHelp'), pb.name ? `Your PTT button: ${pb.name}. It works whenever the Walkie-Talkie is on. Headset and volume buttons work with the screen off too.` : 'Using your headset\u2019s play/pause button. Tap Set PTT Button, then press any button on a headset, remote or PTT accessory to use that one instead.'); } }
     $('#tkAgc').setAttribute('aria-pressed', String(agcOn())); $('#tkNs').setAttribute('aria-pressed', String(nsOn()));
     { const g = $('#tkGain'), db = gainDb(); if (document.activeElement !== g) g.value = String(db); g.disabled = agcOn();
       setT($('.tk-gv'), agcOn() ? 'Auto' : (db > 0 ? '+' : '') + db + ' dB');
@@ -1022,6 +1037,34 @@
     onBluetooth: null,
     native: null     // the Android app may set this; otherwise the app's Walkie plugin is used when it's there
   };
+  // MJ (Dec 20): on the trucking map the open tools bar (and its trucking column) covered the talk button and the
+  // folded chip. While the tools are out, both slide right of the columns, and go back when the tools are put away.
+  // Only runs when the body's classes change or the screen turns (battery).
+  function clearOfTools() {
+    const cols = [];
+    for (const sel of ['.dock', '#trkTools']) {
+      const e = document.querySelector(sel); if (!e || e.hidden || e.offsetParent === null || getComputedStyle(e).display === 'none') continue;
+      const r = e.getBoundingClientRect(); if (r.width && r.height) cols.push(r);
+    }
+    for (const el of [ptt, box]) {
+      if (el === box && box.classList.contains('open')) { if (el.style.left) el.style.left = ''; if (el.style.maxWidth) el.style.maxWidth = ''; continue; }   // the open panel sits above the tools anyway
+      const r = el.getBoundingClientRect(), w = r.width || 88;
+      // a column that reaches down beside where this sits (it only ever moves sideways, so its height stays put)
+      const hit = cols.filter(c => c.bottom > r.top && c.top < r.bottom && c.left < 12 + w);
+      const edge = hit.length ? Math.max(...hit.map(c => c.right)) : 0;
+      const left = edge > 40 ? Math.round(edge + 8) : 0;
+      const L = left ? left + 'px' : '', M = left ? `calc(100% - ${left + 12}px)` : '';   // the open panel stays inside the screen
+      if (el.style.left !== L) el.style.left = L;
+      if (el === box && el.style.maxWidth !== M) el.style.maxWidth = M;
+    }
+  }
+  const soonClear = () => requestAnimationFrame(clearOfTools);
+  new MutationObserver(soonClear).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(soonClear).observe(box, { attributes: true, attributeFilter: ['class'] });   // panel opened or folded
+  addEventListener('resize', soonClear);
+  document.addEventListener('mapthis316:map', soonClear);
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(soonClear); ['.dock', '#trkTools'].forEach(sel => { const e = document.querySelector(sel); if (e) ro.observe(e); }); }
+  { const tt = document.getElementById('trkTools'); if (tt) new MutationObserver(soonClear).observe(tt, { attributes: true, attributeFilter: ['hidden'] }); }
   natListen();
   render();
   btSync();
