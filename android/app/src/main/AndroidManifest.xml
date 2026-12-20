@@ -19,6 +19,14 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- Auto Car/Truck Switch: Android 12 and up asks to allow "Nearby devices" when you pick a paired Bluetooth device
+         (the truck's stereo) to switch the map; it lists paired devices and hears when that one connects or drops -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Auto Car/Truck Switch: tap an NFC sticker to switch; the map reads it only while it's open and the option is on
+         (tap-to-pay keeps working) -->
+    <uses-permission android:name="android.permission.NFC" />
+    <!-- Auto Car/Truck Switch: the camera scans a QR code on the map page; Android asks the first time you scan -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -28,6 +36,11 @@
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <!-- phones without NFC, a camera or Bluetooth can still install the app; those switch options just don't show -->
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <!-- lets the app find the phone's text-to-speech engine to say alerts out loud -->
     <queries>
@@ -59,6 +72,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Auto Car/Truck Switch: an NFC sticker holding mapthis316://switch/truck (or /car) opens the map and switches,
+                 even when the app is closed -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="mapthis316" android:host="switch" />
+            </intent-filter>
+
+            <!-- Auto Car/Truck Switch: the same link from a QR code or a web page; the app accepts only
+                 mapthis316://switch/truck and mapthis316://switch/car and ignores anything else -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mapthis316" android:host="switch" />
+            </intent-filter>
+
         </activity>
 
         <service
@@ -76,6 +106,20 @@
         <receiver
             android:name=".AlertReceiver"
             android:exported="false" />
+
+        <!-- Auto Car/Truck Switch: hears when the picked Bluetooth device connects or drops. Off until you pick a device,
+             and off again when you turn the switch off. Exported only because the Bluetooth system sends these messages
+             from its own process; Android lets only the system send them (protected broadcasts), and it checks which
+             message it got -->
+        <receiver
+            android:name=".BtReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

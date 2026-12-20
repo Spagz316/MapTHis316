@@ -29,6 +29,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MapAppPlugin.class);
         // The Walkie-Talkie's phone side: Stay On Air with the screen off, Bluetooth headsets, call notifications.
         registerPlugin(WalkiePlugin.class);
+        // Auto Car/Truck Switch: a paired Bluetooth device, an NFC sticker or a QR code link switches the map.
+        registerPlugin(AutoSwitchPlugin.class);
         super.onCreate(savedInstanceState);
         // MJ (Dec 19): if the app closes by itself, keep what happened so it can be copied and fixed, and if the map's
         // web view crashes (out of memory, a graphics fault), reload the map instead of closing the whole app.

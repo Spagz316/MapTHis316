@@ -287,6 +287,39 @@ function run(prefs) {
   ok(mi5 > 8.5 && mi5 < 9.8, 'reopening the app counts the drive made while it was closed (' + mi5.toFixed(2) + ' mi for about 9.3 mi)');
   dom5.window.close();
 
+  // ---------- Auto Car/Truck Switch: the phone side (manifest and plugin) ----------
+  {
+    const AND = path.join(ROOT, 'android', 'app', 'src', 'main');
+    const SRC = path.join(AND, 'java', 'io', 'github', 'spagz316', 'mapthis316');
+    const man = fs.readFileSync(path.join(AND, 'AndroidManifest.xml'), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+    const perm = n => new RegExp('<uses-permission\\s+android:name="android\\.permission\\.' + n + '"').test(man);
+    const feat = n => new RegExp('<uses-feature\\s+android:name="android\\.hardware\\.' + n.replace(/\./g, '\\.') + '"\\s+android:required="false"').test(man);
+    ok(perm('BLUETOOTH_CONNECT') && perm('NFC') && perm('CAMERA'), 'manifest asks for Nearby devices (Bluetooth), NFC and the camera (QR codes)');
+    ok(/android\.permission\.BLUETOOTH"\s+android:maxSdkVersion="30"/.test(man), 'the old Bluetooth permission stays for Android 11 and older');
+    ok(['nfc', 'camera', 'camera.autofocus', 'bluetooth'].every(feat), 'NFC, camera and Bluetooth are optional, so phones without them can still install');
+    const rec = (man.match(/<receiver[^>]*android:name="\.BtReceiver"[\s\S]*?<\/receiver>/) || [''])[0];
+    ok(/android:enabled="false"/.test(rec) && /android:exported="true"/.test(rec), 'BtReceiver is off until a device is picked (exported for the Bluetooth system)');
+    ok(/action\.ACL_CONNECTED"/.test(rec) && /action\.ACL_DISCONNECTED"/.test(rec), 'BtReceiver hears Bluetooth connect and disconnect');
+    const act = (man.match(/<activity[\s\S]*?<\/activity>/) || [''])[0];
+    const filters = act.match(/<intent-filter>[\s\S]*?<\/intent-filter>/g) || [];
+    const link = /<data\s+android:scheme="mapthis316"\s+android:host="switch"\s*\/>/;
+    ok(filters.some(f => /nfc\.action\.NDEF_DISCOVERED/.test(f) && /category\.DEFAULT/.test(f) && link.test(f)), 'an NFC sticker with mapthis316://switch/... opens the map');
+    ok(filters.some(f => /intent\.action\.VIEW/.test(f) && /category\.DEFAULT/.test(f) && /category\.BROWSABLE/.test(f) && link.test(f)), 'a QR code or link with mapthis316://switch/... opens the map');
+    const mainJava = fs.readFileSync(path.join(SRC, 'MainActivity.java'), 'utf8');
+    ok(/registerPlugin\(AutoSwitchPlugin\.class\);[\s\S]*super\.onCreate\(/.test(mainJava), 'MainActivity registers the AutoSwitch plugin before the bridge starts');
+    const pj = fs.readFileSync(path.join(SRC, 'AutoSwitchPlugin.java'), 'utf8');
+    ok(/@CapacitorPlugin\(name = "AutoSwitch"/.test(pj) && /alias = "nearby"[^)]*BLUETOOTH_CONNECT/.test(pj), 'AutoSwitch plugin is named for the page and asks for Nearby devices');
+    const methods = ['status', 'btPermission', 'btDevices', 'btWatch', 'nfcListen', 'nfcSetup', 'pending'];
+    const missingM = methods.filter(m => !new RegExp('@PluginMethod\\s+public void ' + m + '\\(PluginCall call\\)').test(pj));
+    ok(missingM.length === 0, 'AutoSwitch has every method the page calls' + (missingM.length ? ', missing: ' + missingM.join(', ') : ''));
+    ok(/enableForegroundDispatch/.test(pj) && !/enableReaderMode/.test(pj), 'NFC uses foreground dispatch, not reader mode, so tap-to-pay keeps working');
+    ok(/handleOnPause\(\)[\s\S]*?updateDispatch\(\)/.test(pj) && /handleOnResume\(\)[\s\S]*?updateDispatch\(\)/.test(pj), 'NFC listening stops when the map leaves the screen and comes back with it');
+    ok(/setComponentEnabledSetting/.test(pj) && /COMPONENT_ENABLED_STATE_DISABLED/.test(pj), 'turning the switch off turns BtReceiver off too');
+    ok(pj.includes('"^mapthis316://switch/(truck|car)/?$"'), 'only mapthis316://switch/truck and /car are accepted as links');
+    const br = fs.readFileSync(path.join(SRC, 'BtReceiver.java'), 'utf8');
+    ok(/ACTION_ACL_CONNECTED\.equals\(action\)/.test(br) && /ACTION_ACL_DISCONNECTED\.equals\(action\)/.test(br) && /catch \(Exception/.test(br), 'BtReceiver checks which message it got and never crashes');
+  }
+
   ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   w.close();
   fs.rmSync(WWW, { recursive: true, force: true });
