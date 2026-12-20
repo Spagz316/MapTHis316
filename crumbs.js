@@ -155,10 +155,10 @@
     const r = await openDialog(`<h2>Breadcrumb Trail</h2>
       <p>${n > 1 ? `About ${Math.round(U.distN(m)).toLocaleString()} ${U.duWord} of trail${since ? ` since ${since}` : ''}.` : 'No trail yet. It starts once you drive with the map open.'}</p>
       <p class="hint">It only grows while the map is open on screen, because phones don\u2019t give web pages GPS when they\u2019re locked or in the background. It stays on this phone, and Back up in the More menu saves it too.</p>
-      <div class="row"><button value="cancel">Close</button>${n > 1 ? '<button value="show">Show Whole Trail</button><button value="clear" class="bad">Clear Trail</button>' : ''}</div>`);
+      <div class="row"><button value="cancel">Close</button>${n > 1 ? '<button value="show">Show Whole Trail</button><button value="clear" class="bad">Clear Trail</button>' : ''}</div>${n > 1 ? '<p class="wipe-note">Clear Trail erases your whole breadcrumb trail. It can\u2019t be undone.</p>' : ''}`);
     if (r === 'show') { fitTrail(); return; }
     if (r !== 'clear') return;
-    if (typeof confirmBox === 'function' && !(await confirmBox('Clear your whole breadcrumb trail? This can\u2019t be undone unless you have a backup.', 'Clear trail'))) return;
+    if (typeof confirmBox === 'function' && !(await confirmBox('Clear your whole breadcrumb trail? This can\u2019t be undone unless you have a backup.', 'Clear Trail'))) return;
     cr.segs = []; cr.since = null; cr.last = null; cr.anchor = null; cr.float = null; cr.dirty = true; save(); redraw();
     toast('Breadcrumb trail cleared', 2500);
   }

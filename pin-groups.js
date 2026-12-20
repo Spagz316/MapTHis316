@@ -138,8 +138,9 @@
   .pgrow small { color:var(--muted, #5f6368); font-weight:400; } .pgrow span { flex:1; }
   .pgic { border:1px solid var(--line, #dadce0); background:var(--bg, #fff); color:inherit; border-radius:8px; width:34px; height:34px; display:grid; place-items:center; padding:0; flex:none; }
   .pgrt { display:flex; align-items:center; gap:8px; font-weight:600; }
-  .pgrow .pgdel { border:0; background:none; color:#c5221f; font-size:13px; }
+  .pgrow .pgdel { border:1px solid #e00000; background:#e00000; color:#fff; font-weight:600; font-size:13px; border-radius:14px; padding:2px 10px; }   /* MJ (Dec 20): every Delete button is red */
   .pgrow.pggone span { text-decoration:line-through; opacity:.6; }
+  .pgrow.pggone .pgdel { background:none; border-color:var(--line, #dadce0); color:inherit; }   /* Undo isn't a Delete */
   body.dark .pgchip { background:#174ea6; color:#e8f0fe; }
   body.hivis .pgchip { border:1.5px solid #000; }
   `;

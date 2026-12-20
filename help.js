@@ -35,16 +35,17 @@
     ['Getting Around', 'Units', '\u00b0F or \u00b0C, miles or kilometres, 12-Hour or 24-Hour clock, for the whole map.', MORE + ' \u203a Settings \u203a Units', 'unitsBtn', 'metric imperial celsius fahrenheit km clock 24 hour'],
 
     ['Drawing', 'Point, Line and Area', 'Drop a pin, draw a line or outline an area. Pick the colour first with Colour.', 'Tools \u203a Point, Line or Area', 'tPoint', 'pin marker draw polygon shape colour color'],
+    ['Drawing', 'Clear Pins', 'Removes dropped pins, like one from a search, a shared link or pressing and holding the map. Your saved places stay.', 'Tools \u203a Clear Pins', 'tClearPins', 'remove dropped pin delete temporary pins clear'],
     ['Drawing', 'Edit and Delete', 'Edit lets you move or reshape. Delete removes the shapes you tap.', 'Tools \u203a Edit or Delete', 'tEdit', 'move reshape remove'],
     ['Drawing', 'Record', 'Records where you go with GPS, then saves it as a line. Keep the map open while recording. Your recordings are listed in More \u203a Places \u203a Activities.', 'Tools \u203a Record', 'tTrack', 'record track gps path activities'],
     ['Drawing', 'Corridor', 'Finds your pins along a route or line.', 'Tools \u203a Corridor', 'tCorr', 'along route nearby pins'],
     ['Drawing', 'Radius Circle', 'Draws a circle of any size around a point.', MORE + ' \u203a Places \u203a Radius Circle', 'radiusBtn', 'circle distance ring'],
     ['Drawing', 'Store Pins by State and Nearby Places', 'Adds pins for a chain in a state, or finds places near you by type.', MORE + ' \u203a Places', 'brandBtn', 'stores brands nearby shops'],
 
-    ['Screen & Battery', 'Bigger Map Text, Night Mode, High-Visibility Colours', 'Make labels easier to read, switch to dark colours at night, and use stronger colours while it\u2019s dark.', LAY + ' \u203a Screen & Battery', 'bigText', 'text size dark mode night contrast'],
-    ['Screen & Battery', 'Battery Saver', 'Shares one GPS between features, turns GPS down after 2 minutes parked, and refreshes live layers less often.', LAY + ' \u203a Screen & Battery \u203a Battery Saver', 'saverBtn', 'battery power'],
-    ['Screen & Battery', 'Clean Screen While Driving', 'Hides the buttons while you\u2019re moving so you only see the map. Tap the screen to peek.', LAY + ' \u203a Screen & Battery \u203a Clean Screen While Driving', 'cleanDriveBtn', 'hide buttons driving clutter'],
-    ['Screen & Battery', 'Keep Screen On and Background Tracking (App)', 'In the Android app, keeps the screen awake and keeps counting miles with the screen off.', LAY + ' \u203a Screen & Battery', 'screenOnBtn', 'android app awake background'],
+    ['Screen & Battery', 'Bigger Map Text, Night Mode, High-Visibility Colours', 'Make labels easier to read, switch to dark colours at night, and use stronger colours while it\u2019s dark.', MORE + ' \u203a Settings \u203a Screen & Battery', 'bigText', 'text size dark mode night contrast'],
+    ['Screen & Battery', 'Battery Saver', 'Shares one GPS between features, turns GPS down after 2 minutes parked, and refreshes live layers less often.', MORE + ' \u203a Settings \u203a Screen & Battery \u203a Battery Saver', 'saverBtn', 'battery power'],
+    ['Screen & Battery', 'Clean Screen While Driving', 'Hides the buttons while you\u2019re moving so you only see the map. Tap the screen to peek.', MORE + ' \u203a Settings \u203a Screen & Battery \u203a Clean Screen While Driving', 'cleanDriveBtn', 'hide buttons driving clutter'],
+    ['Screen & Battery', 'Keep Screen On and Background Tracking (App)', 'In the Android app, keeps the screen awake and keeps counting miles with the screen off.', MORE + ' \u203a Settings \u203a Screen & Battery', 'screenOnBtn', 'android app awake background'],
 
     ['Trip Planning', 'Route to a Place', 'Puts you in the search box. Pick the place, then tap Directions.', LAY + ' \u203a Trip Planning \u203a Route to a Place', 'tpRouteBtn', 'route plan'],
     ['Trip Planning', 'Trip Log', 'Logs each drive as business or personal, with monthly and yearly miles.', LAY + ' \u203a Trip Planning \u203a Trip Log', 'tpTripBtn', 'mileage log business personal irs csv start trip'],
@@ -182,6 +183,8 @@
       const mb = document.getElementById('moreBtn'); if (mb && menu.hidden) mb.click();
       const sec = el.closest('.mf-g'), sh = sec && sec.querySelector('.mf-h');   // the More menu's folded sections (menu-fit.js)
       if (sh && sh.getAttribute('aria-expanded') !== 'true') sh.click();
+      const ss = el.closest('.mf-sub'), ssh = ss && ss.querySelector('.mf-sh');   // Screen & Battery inside Settings
+      if (ssh && ss.querySelector('.mf-sb').hidden) ssh.click();
     }
     setTimeout(() => {
       if (el.hidden || el.offsetParent === null) { (app.toast || (() => { }))('That one isn\u2019t on this map. Switch maps under More \u203a Maps \u203a Saved Maps.', 3500); return; }

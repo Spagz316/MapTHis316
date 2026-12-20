@@ -59,6 +59,11 @@
   #menu .mf-h[aria-expanded="true"] .mf-c { transform:rotate(180deg); }
   #menu .mf-h .mf-i { width:20px; height:20px; flex:none; }
   #menu .mf-b { display:flex; flex-direction:column; padding-left:8px; }
+  #menu .mf-sub { display:flex; flex-direction:column; } #menu .mf-sub[hidden] { display:none; }
+  #menu .mf-sh { font-weight:700; justify-content:flex-start; } #menu .mf-sh .mf-st { flex:1; }
+  #menu .mf-sh .mf-c { width:16px; height:16px; flex:none; transition:transform .15s; color:var(--muted); } #menu .mf-sh[aria-expanded="true"] .mf-c { transform:rotate(180deg); }
+  #menu .mf-sh .mf-i { width:20px; height:20px; flex:none; }
+  #menu .mf-sb { display:flex; flex-direction:column; padding:4px 0 4px 8px; margin:2px 0 4px 6px; border-radius:10px; } #menu .mf-sb[hidden] { display:none; }
   #menu .mf-b[hidden] { display:none; }
   #menu .mf-g + .mf-g { border-top:1px solid var(--line, #dadce0); }
   #menu .mh { max-width:46%; }`;
@@ -97,10 +102,10 @@
   const hues = document.createElement('style');
   hues.textContent = `
   .dock #tPoint svg { color:#1a73e8; } .dock #tLine svg { color:#188038; } .dock #tArea svg { color:#9334e6; } .dock #tMeasure svg { color:#e37400; }
-  .dock #tEdit svg { color:#0097a7; } .dock #tDelete svg { color:#d93025; } .dock #tTrack svg { color:#c2185b; } .dock #tCorr svg { color:#6d4c41; }
+  .dock #tEdit svg { color:#0097a7; } .dock #tDelete, .dock #tDelete svg { color:#d93025; } .dock #tTrack svg { color:#c2185b; } .dock #tCorr svg { color:#6d4c41; }
   .dock #moreBtn svg { color:#3949ab; } .dock #csTools svg { color:#00897b; }
   body.dark .dock #tPoint svg { color:#8ab4f8; } body.dark .dock #tLine svg { color:#81c995; } body.dark .dock #tArea svg { color:#c58af9; } body.dark .dock #tMeasure svg { color:#fdd663; }
-  body.dark .dock #tEdit svg { color:#78d9ec; } body.dark .dock #tDelete svg { color:#f28b82; } body.dark .dock #tTrack svg { color:#ff8bcb; } body.dark .dock #tCorr svg { color:#bcaaa4; }
+  body.dark .dock #tEdit svg { color:#78d9ec; } body.dark .dock #tDelete, body.dark .dock #tDelete svg { color:#f28b82; } body.dark .dock #tTrack svg { color:#ff8bcb; } body.dark .dock #tCorr svg { color:#bcaaa4; }
   body.dark .dock #moreBtn svg { color:#aecbfa; } body.dark .dock #csTools svg { color:#80cbc4; }
   #dirbar .dh #dsSave::before { background:#e37400; } #dirbar .dh #dsShare::before { background:#188038; } #dirbar .dh #dirRoute::before { background:#9334e6; }
   #dirbar .mode [data-mode="bike"]::before { background:#00897b; } #dirbar .mode [data-mode="car"]::before { background:#1a73e8; }
@@ -124,11 +129,11 @@
   body.hivis .dock button svg { transform:scale(1.12); } body.hivis .dock button svg [stroke] { stroke-width:3; }
   body.hivis .dock button svg { filter:drop-shadow(0 0 .4px #000); }
   body.hivis .dock #tPoint svg { color:#0b57d0; } body.hivis .dock #tLine svg { color:#0d652d; } body.hivis .dock #tArea svg { color:#7b1fa2; } body.hivis .dock #tMeasure svg { color:#b05a00; }
-  body.hivis .dock #tEdit svg { color:#00707a; } body.hivis .dock #tDelete svg { color:#c00000; } body.hivis .dock #tTrack svg { color:#a0004e; } body.hivis .dock #tCorr svg { color:#4e342e; }
+  body.hivis .dock #tEdit svg { color:#00707a; } body.hivis .dock #tDelete, body.hivis .dock #tDelete svg { color:#c00000; } body.hivis .dock #tTrack svg { color:#a0004e; } body.hivis .dock #tCorr svg { color:#4e342e; }
   body.hivis .dock #moreBtn svg { color:#1a237e; } body.hivis .dock #csTools svg { color:#00695c; }
   body.hivis.dark .dock button svg { filter:none; }
   body.hivis.dark .dock #tPoint svg { color:#4dabff; } body.hivis.dark .dock #tLine svg { color:#00e676; } body.hivis.dark .dock #tArea svg { color:#e040fb; } body.hivis.dark .dock #tMeasure svg { color:#ffd600; }
-  body.hivis.dark .dock #tEdit svg { color:#00e5ff; } body.hivis.dark .dock #tDelete svg { color:#ff5252; } body.hivis.dark .dock #tTrack svg { color:#ff4081; } body.hivis.dark .dock #tCorr svg { color:#e0b48a; }
+  body.hivis.dark .dock #tEdit svg { color:#00e5ff; } body.hivis.dark .dock #tDelete, body.hivis.dark .dock #tDelete svg { color:#ff5252; } body.hivis.dark .dock #tTrack svg { color:#ff4081; } body.hivis.dark .dock #tCorr svg { color:#e0b48a; }
   body.hivis.dark .dock #moreBtn svg { color:#8c9eff; } body.hivis.dark .dock #csTools svg { color:#1de9b6; }
   body.hivis #dirbar .dh button::before, body.hivis #dirbar .mode [data-mode]::before { width:17px !important; height:17px !important; filter:drop-shadow(0 0 .6px #000); }
   body.hivis #dirbar .dh #dsSave::before { background:#b05a00; } body.hivis #dirbar .dh #dsShare::before { background:#0d652d; } body.hivis #dirbar .dh #dirRoute::before { background:#7b1fa2; }
@@ -232,7 +237,23 @@
     w.querySelector('.mf-h').addEventListener('click', e => { e.stopPropagation(); open = open === g.id ? '' : g.id; try { localStorage.setItem(KEY, open); } catch { } paint(); });
     box[g.id] = { w, body: w.querySelector('.mf-b'), head: w.querySelector('.mf-h') };
   });
-  const isItem = el => (el.tagName === 'BUTTON' || el.tagName === 'LABEL') && !el.classList.contains('mf-h');
+  const isItem = el => (el.tagName === 'BUTTON' || el.tagName === 'LABEL') && !el.classList.contains('mf-h') && !el.classList.contains('mf-sh');
+  // MJ (Dec 20): Screen & Battery (Bigger Map Text, Night Mode, High Visibility, Battery Saver, Clean Screen While Driving,
+  // and in the app Keep Screen On and Background Tracking) moved out of Layers into More \u203a Settings, as one folded block.
+  const SCREEN = ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn'];
+  const scr = document.createElement('div'); scr.className = 'mf-sub'; scr.id = 'screenSub';
+  scr.innerHTML = `<button type="button" class="mf-sh" aria-expanded="false"><svg class="mf-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2" fill="#2e7d32"/><rect x="9" y="6" width="6" height="11" fill="#fff"/></svg><span class="mf-st">Screen &amp; Battery</span>${chev}</button><div class="mf-sb mt-trim" hidden></div>`;
+  const scrBody = scr.querySelector('.mf-sb'), scrHead = scr.querySelector('.mf-sh');
+  scrHead.addEventListener('click', e => { e.stopPropagation(); const on = scrBody.hidden; scrBody.hidden = !on; scrHead.setAttribute('aria-expanded', String(on)); });
+  const subName = el => el.classList && el.classList.contains('mf-sub') ? 'Screen & Battery' : null;
+  function moveScreen() {
+    let moved = false;
+    SCREEN.forEach(id => { const el = document.getElementById(id); if (el && el.parentNode !== scrBody) { titleItem(el); scrBody.appendChild(el); moved = true; } });
+    const lab = el => [...el.childNodes].filter(n => !(n.classList && (n.classList.contains('aa') || n.tagName === 'svg'))).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim();   // labels can sit in a span
+    [...scrBody.children].filter(isItem).sort((x, y) => lab(x).localeCompare(lab(y))).forEach(el => scrBody.appendChild(el));
+    scr.hidden = ![...scrBody.children].some(el => isItem(el) && !el.hidden);
+    return moved;
+  }
   const nameOf = el => [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
   function titleItem(el) {
     const n = [...el.childNodes].find(x => x.nodeType === 3 && x.textContent.trim());
@@ -247,8 +268,11 @@
       const g = home.get(el.id) || (el.querySelector('input[type=file]#import') ? 'files' : 'more');
       titleItem(el); box[g].body.appendChild(el);
     });
-    // each section A to Z
-    Object.values(box).forEach(b => [...b.body.children].filter(isItem).sort((x, y) => nameOf(x).localeCompare(nameOf(y))).forEach(el => b.body.appendChild(el)));
+    // Screen & Battery sits in Settings as its own folded block
+    if (scr.parentNode !== box.settings.body) box.settings.body.appendChild(scr);
+    moveScreen();
+    // each section A to Z (the Screen & Battery block goes by its name)
+    Object.values(box).forEach(b => [...b.body.children].filter(el => isItem(el) || subName(el)).sort((x, y) => (subName(x) || nameOf(x)).localeCompare(subName(y) || nameOf(y))).forEach(el => b.body.appendChild(el)));
     Object.values(box).forEach(b => { if (b.w.parentNode !== menu) menu.appendChild(b.w); });
     // keep the sections in order at the end of the menu
     [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => menu.appendChild(box[g.id].w));
@@ -269,8 +293,11 @@
     else if (ms.some(m => m.type === 'attributes' && !m.target.classList.contains('mf-g') && !m.target.classList.contains('mf-b'))) paint();
   }).observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
   sweep();
+  // the app adds Keep Screen On and Background Tracking to Layers a little later: bring them across too
+  { const lm = document.querySelector('.layers .lmenu'); if (lm) new MutationObserver(() => { if (SCREEN.some(id => { const e = document.getElementById(id); return e && e.parentNode !== scrBody; })) { moveScreen(); } }).observe(lm, { childList: true, subtree: true }); }
+  new MutationObserver(() => { const h = ![...scrBody.children].some(el => isItem(el) && !el.hidden); if (scr.hidden !== h) scr.hidden = h; }).observe(scrBody, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
   fit();
-  if (window.mapthis316) window.mapthis316.menuFit = { fit, visibleHeight, sweep, paint };
+  if (window.mapthis316) window.mapthis316.menuFit = { fit, visibleHeight, sweep, paint, moveScreen };
 })();
 
 /* Tools bar in A to Z order (MJ, Dec 19: "Everything is alphabetized"). The Tools and close

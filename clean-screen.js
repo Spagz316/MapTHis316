@@ -32,6 +32,7 @@
   #csClose { position:absolute; top:-12px; left:-12px; width:30px !important; height:30px !important; border-radius:50% !important;
     background:#fff !important; color:#3c4043 !important; box-shadow:0 1px 4px rgba(0,0,0,.35); display:grid !important; place-items:center; padding:0; z-index:2; }
   #csClose svg { width:16px; height:16px; }
+  #csClose { touch-action:none; }   /* a tap on the X is never a scroll */
   @media (pointer: coarse) { body.cs-tidy .leaflet-control-zoom { display:none !important; } }
   /* driving: only the map, the speedometer box and the compass */
   body.cs-drive:not(.cs-peek) .top,
@@ -66,7 +67,23 @@
     closeBtn.innerHTML = icon('M6 6l12 12M18 6 6 18', 2.4);
     dock.prepend(closeBtn); dock.prepend(toolsBtn);
     toolsBtn.addEventListener('click', e => { e.stopPropagation(); setOpen(true); });
-    closeBtn.addEventListener('click', e => { e.stopPropagation(); setOpen(false); });
+    // MJ (Dec 20): the X has to put the tools away on the first tap. It also ends a drawing, editing, deleting or
+    // measuring mode left on (that kept the column out, so the X looked broken), but never a track that's recording.
+    // A tap that slides a little (easy in a moving truck) still counts, instead of being taken as a scroll.
+    const putAway = () => {
+      dock.querySelectorAll('button[aria-pressed="true"]').forEach(b => { if (b !== closeBtn && b !== toolsBtn && !b.classList.contains('rec') && b.id !== 'tTrack') b.click(); });
+      setOpen(false);
+    };
+    // MJ (Dec 20, 2nd report): the X still missed on My Map on the phone. It now closes as the finger lifts (or the
+    // phone cancels the touch), instead of waiting for a click the phone may never send, and the click that follows
+    // is swallowed so it can't land on the Tools button that appears in the same spot and open the bar again.
+    let downOnX = false, guardUntil = 0;
+    const closeNow = () => { guardUntil = Date.now() + 600; if (body.classList.contains('cs-open')) putAway(); };
+    closeBtn.addEventListener('pointerdown', e => { downOnX = true; e.stopPropagation(); });
+    closeBtn.addEventListener('pointerup', e => { if (!downOnX) return; downOnX = false; e.stopPropagation(); closeNow(); });
+    closeBtn.addEventListener('pointercancel', () => { if (!downOnX) return; downOnX = false; closeNow(); });
+    closeBtn.addEventListener('click', e => { e.stopPropagation(); if (Date.now() < guardUntil) return; closeNow(); });   // keyboard and mouse
+    document.addEventListener('click', e => { if (Date.now() < guardUntil && e.target.closest && e.target.closest('#csTools, #csClose')) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
   body.classList.add('cs-tidy');
   function setOpen(on) {

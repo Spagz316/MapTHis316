@@ -189,14 +189,15 @@
         ${others.length ? `<details><summary>Earlier Quarters</summary>${others.map(k => table(log.quarters[k], k)).join('')}</details>` : ''}
         <p class="hint">GPS estimates, so check them against your odometer. They stay on this phone and aren\u2019t sent anywhere. You still file IFTA yourself. Canadian provinces aren\u2019t outlined, so ${U.duWord} there show as Unknown.${U.metric() ? ' Export CSV stays in miles, for IFTA.' : ''}</p>
         <div class="row">${log.running ? '<button value="stop">Pause</button>' : '<button value="start" class="go">Start</button>'}<button value="csv">Export CSV</button></div>
-        <div class="row"><button value="trip">End Trip</button><button value="clear" class="bad">Clear All</button><button value="close">Done</button></div>`);
+        <div class="row"><button value="trip">End Trip</button><button value="clear" class="bad">Clear All</button><button value="close">Done</button></div>
+        <p class="wipe-note">Clear All erases every trip and quarter of state miles on this phone. It can\u2019t be undone.</p>`);
       dlgOpen = false;
       if (r === 'start') start();
       else if (r === 'stop') stop();
       else if (r === 'csv') { await exportCsv(); }
       else if (r === 'trip') { endTrip(); toast('Trip saved. A new one starts now.', 2500); }
       else if (r === 'clear') {
-        const sure = typeof confirmBox === 'function' ? await confirmBox('Clear all state miles on this phone?', 'Clear all') : true;
+        const sure = typeof confirmBox === 'function' ? await confirmBox('Clear all state miles on this phone? This can\u2019t be undone.', 'Clear All') : true;
         if (sure) { const run = log.running; Object.assign(log, { trip: run ? { start: Date.now(), miles: {} } : null, trips: [], quarters: {}, last: null }); saveLog(); toast('State miles cleared', 2000); }
       } else break;
       if (r === 'csv') break;
