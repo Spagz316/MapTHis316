@@ -75,3 +75,40 @@ Free plan limits: 100,000 requests a day and a generous amount of Durable Object
 is one request, and voice only flows while someone holds the talk button, so a group of drivers stays well inside it.
 The relay caps each press at 30 seconds, one key-up every 2 seconds per phone, and 50 people per channel. It only
 answers the MapTHis316 website and the Android app.
+
+# Key server (Cloudflare Worker)
+
+`keys/keys-worker.js` lets friends and beta testers use the keyed feeds (Diesel Price, Live Traffic, 511) through your
+keys without having their own. Your keys live only in Cloudflare as secrets. They are never in this repo, in the map's
+files, in backups or on anyone's phone. The server only passes on the exact requests the map makes, only for your
+website and the Android app, with a limit of 240 requests a minute for each phone.
+
+A feed works only when it's listed in `FEEDS` in `keys/wrangler.toml` **and** its secret is set. Only `eia` is listed
+for now, because the terms of the other providers limit sharing a key:
+
+| Feed | `FEEDS` name | Secret name | Terms |
+| --- | --- | --- | --- |
+| Diesel Price (U.S. EIA) | `eia` | `EIA_KEY` | Fine. Public data; credit EIA. Shared for 12 hours. |
+| Live Traffic (HERE) | `here` | `HERE_KEY` | Each phone's own request passed through is allowed; one answer can't be shared between users, so nothing is shared. HERE's end-user terms must be shown. |
+| Live Traffic (TomTom) | `tomtom` | `TOMTOM_KEY` | The free licence may cover only your own testing, and sharing results between users isn't allowed. |
+| 511 Connecticut (CTroads) | `ct511` | `CT511_KEY` | Site terms forbid passing its content on without CTDOT's written consent. Also limited to 10 calls a minute. |
+| 511 NH, VT, ME (New England 511) | `ne511` | `NE511_KEY` | The keyed feed has no terms of its own that we could find. |
+
+## Set it up from your phone (about 10 minutes, no computer, no pasting code)
+
+1. In Cloudflare, open **Workers & Pages**, tap **Create application**, then **GitHub**.
+2. Pick the `MapTHis316` repository.
+3. Name the project `keys` (it has to match the settings file).
+4. Set the root directory (path) to `relay/keys`. Leave the build command empty and the deploy command as
+   `npx wrangler deploy`.
+5. Tap **Save and Deploy** and wait for the build to finish.
+6. Open the new **keys** Worker, then **Settings**, then **Variables and Secrets**.
+7. Tap **Add**, pick **Secret**, name it **EIA_KEY**, type your EIA key as the value, and save. Type keys only here.
+8. Do the same for each other key you want friends to use: **HERE_KEY**, **TOMTOM_KEY**, **CT511_KEY**, **NE511_KEY**.
+   A secret does nothing until its feed is also listed in `FEEDS`.
+9. Open the Worker's address (Settings, Domains & Routes, the workers.dev one). It should say the key server is running.
+10. In the map: Layers, Live Planes & Ships, **Key Server Address**. Paste that address and tap Save. It shows which
+    feeds it passes on. Give friends the same address.
+
+To switch a feed on or off later, change `FEEDS` in `keys/wrangler.toml` on GitHub; Cloudflare rebuilds it by itself.
+Test the Worker on a computer with `node relay/keys/test-keys.mjs`.

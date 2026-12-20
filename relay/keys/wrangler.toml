@@ -1,0 +1,19 @@
+# MapTHis316 key server, deployed by Cloudflare Workers Builds from this folder (root directory relay/keys).
+# The name has to match the Worker on Cloudflare ("keys"). No keys live here: each one is a Cloudflare secret that
+# MJ types into the Cloudflare dashboard (Settings > Variables and Secrets): EIA_KEY, TOMTOM_KEY, HERE_KEY,
+# CT511_KEY, NE511_KEY. A feed only works when it is listed in FEEDS below AND its secret is set.
+name = "keys"
+main = "keys-worker.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[vars]
+# Which feeds friends can use through this server, comma separated: eia, here, tomtom, ct511, ne511.
+# Only eia is on until MJ decides on the others (their terms limit sharing a key; see relay/README.md).
+FEEDS = "eia"
+
+# per-phone limit, on Cloudflare's own rate limiter (free plan): 240 requests a minute is plenty for map tiles
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "3161"
+simple = { limit = 240, period = 60 }
