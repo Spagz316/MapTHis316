@@ -717,7 +717,7 @@
     toast('Press the button you want to use', 4000);
     setTimeout(() => { if (pb.learning) { pb.learning = false; const q = natCall('learnPtt', { on: false }); if (q) q.catch(() => { }); pb.t = 0; btSync(); render(); } }, 15000);
   });
-  $('#tkClearPtt').addEventListener('click', () => { ls.set(K.pttSet, '0'); const p = natCall('clearPtt'); if (p) p.then(() => { pb.name = ''; btSync(); render(); }).catch(() => { }); toast('Back to the headset\u2019s own button', 2200); });
+  $('#tkClearPtt').addEventListener('click', () => { ls.set(K.pttSet, '0'); const p = natCall('clearPtt'); if (p) p.then(() => { pb.name = ''; }).catch(() => { }).finally(() => { btSync(); render(); }); toast('Back to the headset\u2019s own button', 2200); });
   const micChanged = () => { micGainNow = gainLin(); if (mic.stream && !tx.want) micStopNow(); render(); };   // picked up on the next press
   $('#tkAgc').addEventListener('click', () => { ls.set(K.agc, agcOn() ? '0' : '1'); micChanged(); });
   $('#tkNs').addEventListener('click', () => { ls.set(K.ns, nsOn() ? '0' : '1'); micChanged(); });
@@ -877,7 +877,7 @@
       if (np) { const bm = $('#tkBtMode'); if (document.activeElement !== bm) bm.value = btMode();
         setT($('#tkSetPtt'), pb.learning ? 'Press Your Button Now\u2026' : 'Set PTT Button');
         $('#tkClearPtt').hidden = !pb.name;
-        setT($('#tkPttHelp'), pb.name ? `Your PTT button: ${pb.name}. It works whenever the Walkie-Talkie is on, also with the screen off.` : 'Using your headset\u2019s play/pause button. Tap Set PTT Button, then press any button on a headset, remote or PTT accessory to use that one instead.'); } }
+        setT($('#tkPttHelp'), pb.name ? `Your PTT button: ${pb.name}. It works whenever the Walkie-Talkie is on. Headset and volume buttons work with the screen off too.` : 'Using your headset\u2019s play/pause button. Tap Set PTT Button, then press any button on a headset, remote or PTT accessory to use that one instead.'); } }
     $('#tkAgc').setAttribute('aria-pressed', String(agcOn())); $('#tkNs').setAttribute('aria-pressed', String(nsOn()));
     { const g = $('#tkGain'), db = gainDb(); if (document.activeElement !== g) g.value = String(db); g.disabled = agcOn();
       setT($('.tk-gv'), agcOn() ? 'Auto' : (db > 0 ? '+' : '') + db + ' dB');
@@ -1031,18 +1031,30 @@
   // folded chip. While the tools are out, both slide right of the columns, and go back when the tools are put away.
   // Only runs when the body's classes change or the screen turns (battery).
   function clearOfTools() {
-    let edge = 0;
+    const cols = [];
     for (const sel of ['.dock', '#trkTools']) {
       const e = document.querySelector(sel); if (!e || e.hidden || e.offsetParent === null || getComputedStyle(e).display === 'none') continue;
-      const r = e.getBoundingClientRect(); if (r.width && r.height) edge = Math.max(edge, r.right);
+      const r = e.getBoundingClientRect(); if (r.width && r.height) cols.push(r);
     }
-    const open = document.body.classList.contains('cs-open') || document.body.classList.contains('cs-busy');
-    const left = open && edge > 40 ? Math.round(edge + 8) + 'px' : '';
-    for (const el of [ptt, box]) if (el.style.left !== left) el.style.left = left;
+    for (const el of [ptt, box]) {
+      if (el === box && box.classList.contains('open')) { if (el.style.left) el.style.left = ''; if (el.style.maxWidth) el.style.maxWidth = ''; continue; }   // the open panel sits above the tools anyway
+      const r = el.getBoundingClientRect(), w = r.width || 88;
+      // a column that reaches down beside where this sits (it only ever moves sideways, so its height stays put)
+      const hit = cols.filter(c => c.bottom > r.top && c.top < r.bottom && c.left < 12 + w);
+      const edge = hit.length ? Math.max(...hit.map(c => c.right)) : 0;
+      const left = edge > 40 ? Math.round(edge + 8) : 0;
+      const L = left ? left + 'px' : '', M = left ? `calc(100% - ${left + 12}px)` : '';   // the open panel stays inside the screen
+      if (el.style.left !== L) el.style.left = L;
+      if (el === box && el.style.maxWidth !== M) el.style.maxWidth = M;
+    }
   }
-  new MutationObserver(() => requestAnimationFrame(clearOfTools)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  addEventListener('resize', () => requestAnimationFrame(clearOfTools));
-  document.addEventListener('mapthis316:map', () => requestAnimationFrame(clearOfTools));
+  const soonClear = () => requestAnimationFrame(clearOfTools);
+  new MutationObserver(soonClear).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(soonClear).observe(box, { attributes: true, attributeFilter: ['class'] });   // panel opened or folded
+  addEventListener('resize', soonClear);
+  document.addEventListener('mapthis316:map', soonClear);
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(soonClear); ['.dock', '#trkTools'].forEach(sel => { const e = document.querySelector(sel); if (e) ro.observe(e); }); }
+  { const tt = document.getElementById('trkTools'); if (tt) new MutationObserver(soonClear).observe(tt, { attributes: true, attributeFilter: ['hidden'] }); }
   natListen();
   render();
   btSync();
