@@ -222,6 +222,7 @@
   #menu button:hover, #menu label:hover { background:#f1f3f4; }
   #menu button[hidden], .layers .lmenu button[hidden] { display:none; }
   #menu svg { width:20px; height:20px; color:var(--muted); }
+  #menu #backupBtn { display:none !important; }   /* Backup is in Export now (MJ, Dec 20) */
   #menu .danger { color:#c5221f; } #menu .danger svg { color:#c5221f; }
   /* MJ (Dec 20): every Delete, Delete All and Clear button is red, and a button that wipes everything shows a warning next to it */
   .wipe-note { display:block; color:#c5221f !important; font-size:12px; font-weight:500; line-height:1.3; margin:4px 0 0; }
@@ -494,7 +495,7 @@
 
 <div class="pop-up" id="palette" role="radiogroup" aria-label="Colour for new shapes" hidden></div>
 <div class="pop-up" id="menu" hidden>
-  <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export Map Data<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small></button>
+  <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export<small class="mh">Backup, CSV, GeoJSON, GPX, KML or KMZ</small></button>
   <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import a File<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small><input type="file" id="import" accept=".csv,.kml,.kmz,.gpx,.geojson,.json,.xml,text/csv,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml,application/geo+json,application/json,text/xml,application/xml" hidden></label>
   <button type="button" id="mapsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5m6-11V20" stroke="currentColor" stroke-width="2"/></svg>Saved Maps</button>
   <button type="button" id="radiusBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius Circle</button>
@@ -1646,7 +1647,7 @@ const FORMATS = {
   csv: { label: 'CSV', note: 'Spreadsheets. Points only: pins and saved places', type: 'text/csv', points: true, build: () => buildCsv() },
   geojson: { label: 'GeoJSON', note: 'Mapping and GIS tools', type: 'application/geo+json', build: opt => buildGeoJson(opt) },
   gpx: { label: 'GPX', note: 'GPS units, Garmin, trail apps', type: 'application/gpx+xml', build: opt => buildGpx(opt) },
-  kml: { label: 'KML', note: 'Google Earth, Google My Maps', type: 'application/vnd.google-earth.kml+xml', build: opt => buildKml(opt) },
+  kml: { label: 'KML', note: 'ATAK, Google Earth, Google My Maps', type: 'application/vnd.google-earth.kml+xml', build: opt => buildKml(opt) },
   kmz: { label: 'KMZ', note: 'Google Earth, with the pin pictures, in one zipped file', type: 'application/vnd.google-earth.kmz', bin: true, build: opt => buildKmz(opt) }
 };
 const fileBase = () => `mapthis316-${MAP_NAMES[curMap].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${new Date().toLocaleDateString('en-CA')}`;
@@ -1660,16 +1661,18 @@ $('export').onclick = async () => {
   const nCrumbs = app.crumbs ? app.crumbs.cr.segs.filter(sg => sg.length > 1).reduce((n, sg) => n + sg.length, 0) : 0;
   const nTrips = app.tripLog ? app.tripLog.db.trips.filter(tr => Array.isArray(tr.path) && tr.path.length > 1).length : 0;
   const hasMap = drawn.getLayers().length || hasAt || hasSup || (curMap === 'main' && typeof brands !== 'undefined' && brands.sets.some(st => !st.hidden));
-  if (!hasMap && !nCrumbs && !nTrips) { toast('Nothing to export yet'); return; }
   const opt = { crumbs: false, trips: false };
   const box = (id, label, n, what) => `<label class="xp-opt"><input type="checkbox" id="${id}"> ${label} <small>${n.toLocaleString()} ${what}</small></label>`;
-  const pick = await openDialog(`<h2>Export Map Data</h2><p>Pins, shapes, saved places and saved routes on ${esc(MAP_NAMES[curMap])}. Settings and keys are never included.</p>
+  // MJ (Dec 20): one Export button, then pick the type. Backup sits first, then the map files A to Z, each with its explanation.
+  const pick = await openDialog(`<h2>Export</h2><p>Pick what to make. Backup is for restoring on this app. The map files hold the pins, shapes, saved places and saved routes on ${esc(MAP_NAMES[curMap])}, and never your settings or keys.</p>
     ${nCrumbs ? box('xpCrumbs', 'Include Breadcrumb Trail', nCrumbs, nCrumbs === 1 ? 'point' : 'points') : ''}${nTrips ? box('xpTrips', 'Include Trip Log Tracks', nTrips, nTrips === 1 ? 'trip' : 'trips') : ''}
-    <div class="mapchoice">${Object.entries(FORMATS).sort((x, y) => x[1].label.localeCompare(y[1].label)).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
+    <div class="mapchoice"><button value="backup"><b>Backup</b><small>Everything for restoring on this app: pins, logs, stop cards and settings. You can lock it with a passphrase.</small></button>${Object.entries(FORMATS).sort((x, y) => x[1].label.localeCompare(y[1].label)).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
     <div class="row"><button value="cancel">Cancel</button></div>`, () => {
     [['xpCrumbs', 'crumbs'], ['xpTrips', 'trips']].forEach(([id, k]) => { const el = $(id); if (el) el.onchange = () => { opt[k] = el.checked; }; });
   });
+  if (pick === 'backup') { const bb = $('backupBtn'); if (bb) bb.click(); return; }
   const fmt = FORMATS[pick]; if (!fmt) return;
+  if (!hasMap && !nCrumbs && !nTrips) { toast('Nothing on this map to export yet. Backup still saves everything else.', 3200); return; }
   if (!hasMap && !(fmt.points ? false : (opt.crumbs || opt.trips))) { toast(fmt.points ? 'A CSV holds points only, and this map has none' : 'Tick the trail or trip log to export them', 3000); return; }
   if (fmt.bin && inClaude) { toast('A KMZ can\u2019t be saved from this view. Pick KML instead.', 3500); return; }
   let data; try { data = await fmt.build(opt); } catch { toast('That file couldn\u2019t be made', 3000); return; }
