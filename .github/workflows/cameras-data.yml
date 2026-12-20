@@ -24,12 +24,18 @@ jobs:
           mkdir -p geo
           for c in $STATES; do
             s=${SLUG[$c]}; echo "== $c"
-            curl -sSfL -A 'MapTHis316-build' -o st.pbf "https://download.geofabrik.de/north-america/us/$s-latest.osm.pbf"
+            ok=; for try in 1 2 3 4; do
+              curl -sSfL --retry 3 --retry-delay 20 -A 'MapTHis316-build' -o st.pbf "https://download.geofabrik.de/north-america/us/$s-latest.osm.pbf" && { ok=1; break; }
+              echo "download try $try failed for $c, waiting"; sleep $((try * 30))
+            done
+            [ -n "$ok" ] || { echo "SKIPPED $c (download kept failing)"; echo "$c" >> skipped.txt; continue; }
             osmium tags-filter -O -o f.pbf st.pbf "n/highway=speed_camera" "n/enforcement" "n/red_light_camera=yes" "n/surveillance:type" "r/type=enforcement"
             osmium export -O -f geojsonseq -o geo/$c.geojsonseq f.pbf; wc -l geo/$c.geojsonseq; rm -f st.pbf f.pbf
           done
       - name: Build cameras/
-        run: node tools/build-cameras.mjs geo cameras
+        run: |
+          node tools/build-cameras.mjs geo cameras
+          [ -f skipped.txt ] && { echo "Left out: $(cat skipped.txt | tr '\\n' ' ')"; } || true
       - name: Save it on this branch
         run: |
           git config user.name "github-actions[bot]"
