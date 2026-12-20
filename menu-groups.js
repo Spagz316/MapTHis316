@@ -22,7 +22,7 @@
     { id: 'travels', name: 'My Travels', ids: ['crumbsBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn', 'talkBtn'] },
     { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
-    { id: 'stores', name: 'Stores', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
+    { id: 'stores', name: 'Store Pins by State', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
     { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'hospBtn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn'] },
     { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
     { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'keySrvBtn', 'talkRelayBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },

@@ -762,7 +762,7 @@
   // the same address from the Layers menu, right under Planes Relay Address (MJ, Dec 19: easier to find than the panel)
   const relayRow = document.createElement('button');
   relayRow.type = 'button'; relayRow.id = 'talkRelayBtn'; relayRow.className = 'shset';
-  relayRow.dataset.lgPin = 'planes relay address\u0001';   // sits paired under the planes one, not at W
+  // sorted A to Z by its own label like every other row (MJ: everything is alphabetized)
   relayRow.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Walkie-Talkie Relay Address</span>';
   relayRow.addEventListener('click', async e => {
     e.stopPropagation(); if (!app.openDialog) return;

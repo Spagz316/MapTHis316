@@ -449,6 +449,7 @@
   #menu .wipe-note, .layers .lmenu .wipe-note, .pop-up .wipe-note { margin-bottom:7px; }
   #menu button:has(.mh), #menu label:has(.mh), .layers .lmenu button:has(.mh) { padding-top:4px; padding-bottom:4px; }
   dialog .mapchoice button small { display:block; margin-top:2px; margin-bottom:4px; line-height:1.3; }
+  .pop-addr { font-size:13px; font-weight:600; line-height:1.3; margin:0 0 7px; padding-right:14px; } .pop-addr.pop-ll { font-weight:500; font-variant-numeric:tabular-nums; color:var(--muted, #5f6368); }
   .layers .legend div { display:flex; align-items:center; gap:8px; min-height:22px; color:var(--ink); }
   .layers .legend svg { width:34px; height:10px; flex:none; }
   .coord .trailmi { margin:3px 0 0; font-size:13px; font-weight:600; color:#1b5e20; }
@@ -1851,6 +1852,52 @@ map.on('popupopen', e => {
     map.panBy([dx, dy], { animate: true, duration: 0.35 });
   }));
 });
+// MJ (Dec 20), a rule for every pin on every map: its menu shows a street address at the top, or the coordinates
+// where there's no address (woods, desert, open water). Looked up from OpenStreetMap (Photon, the same free service as
+// search, no Google) only when you tap a pin: one lookup per tap, kept for next time. Ghost Mode skips the lookup,
+// since it would send the spot out, and shows the coordinates.
+const addrCache = new Map();
+const ADDR_KEY = ll => `${ll.lat.toFixed(4)},${ll.lng.toFixed(4)}`;
+const coordText = ll => `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`;
+function addrFrom(f) {
+  const p = (f && f.properties) || {};
+  const street = p.street ? (p.housenumber ? `${p.housenumber} ${p.street}` : p.street) : '';
+  const town = p.city || p.town || p.village || p.locality || p.district || p.county || '';
+  const tail = [town, [p.state, p.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  if (street) return [street, tail].filter(Boolean).join(', ');
+  return '';
+}
+async function lookupAddr(ll) {
+  const k = ADDR_KEY(ll); if (addrCache.has(k)) return addrCache.get(k);
+  let out = '';
+  try {
+    const r = await fetch(`${GEO_URL.replace(/api\/?$/, 'reverse')}?lat=${ll.lat.toFixed(6)}&lon=${ll.lng.toFixed(6)}&lang=en&limit=1&radius=0.25`);
+    if (r.ok) { const j = await r.json(); out = addrFrom(j && j.features && j.features[0]); }
+  } catch { return null; }   // no signal: try again next tap
+  addrCache.set(k, out); if (addrCache.size > 300) addrCache.delete(addrCache.keys().next().value);
+  return out;
+}
+map.on('popupopen', e => {
+  const pop = e.popup, src = pop._source;
+  if (!src || !(src instanceof L.Marker || src instanceof L.CircleMarker) || Date.now() - pinTapAt > 1500 || (src.options && src.options.hasAddr)) return;
+  const ll = src.getLatLng ? src.getLatLng() : pop.getLatLng(); if (!ll) return;
+  const box = pop.getElement() && pop.getElement().querySelector('.leaflet-popup-content'); if (!box) return;
+  box.querySelectorAll('.pop-addr').forEach(n => n.remove());
+  const line = document.createElement('div'); line.className = 'pop-addr';
+  box.prepend(line);
+  const show = (t, coords) => { line.textContent = t; line.classList.toggle('pop-ll', !!coords); };   // no pop.update(): it would redraw the content and drop this line
+  const pv = window.mapthis316 && window.mapthis316.privacy;
+  if (pv && pv.ghost && pv.ghost()) { show(coordText(ll), true); return; }
+  const k = ADDR_KEY(ll);
+  if (addrCache.has(k)) { const a = addrCache.get(k); if (a && box.textContent.toLowerCase().includes(a.split(',')[0].toLowerCase())) { line.remove(); return; } show(a || coordText(ll), !a); return; }
+  show('Finding the address\u2026', true);
+  lookupAddr(ll).then(a => {
+    if (!line.isConnected) return;
+    // the menu already gives this street (a store or a search result): don't say it twice
+    if (a && box.textContent.replace(line.textContent, '').toLowerCase().includes(a.split(',')[0].toLowerCase())) { line.remove(); return; }
+    show(a || coordText(ll), !a);
+  });
+});
 // a pin that isn't saved yet: from a search, a shared link, or pressing and holding the map
 let tempMarker = null;
 // Clear Pins (MJ, Dec 20): removes dropped pins only, never saved places
@@ -1887,6 +1934,8 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
   // MJ (Dec 20): a dropped pin gets the same red Delete as a saved one, so it can be cleared without saving it first
   el.querySelector('[data-a=del]').onclick = async () => { const m = tempMarker; if (!m) return; m.closePopup(); if (await confirmBox(`Delete \u201c${name}\u201d?`, 'Delete') && tempMarker === m) { map.removeLayer(m); tempMarker = null; toast('Pin deleted', 1800); } };
   tempMarker.bindPopup(el);
+  tempMarker.options.hasAddr = !!sub && sub !== 'Shared with you';   // a search result already shows its address
+  if (!tempMarker.options.hasAddr) pinTapAt = Date.now();             // a dropped or shared pin gets its address looked up
   map.setView(ll, zoom || Math.max(map.getZoom(), 16)); tempMarker.openPopup();
   return tempMarker;
 }
