@@ -257,6 +257,26 @@
     <button type="button" id="ttExit" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2" fill="#1b5e20"/><path d="M8 14V8h4M8 11h3M14 8l3 3-3 3" fill="none" stroke="#fff" stroke-width="1.7"/><path d="M12 17v4" stroke="currentColor" stroke-width="2"/></svg><span>Last Good Exit</span></button>`;
   document.body.appendChild(panel);
   L.DomEvent.disableClickPropagation(panel); L.DomEvent.disableScrollPropagation(panel);
+  // MJ (Dec 20): the trucking tools look exactly like the tools bar beside them: same width, same length, icon over
+  // label, same sizes. Only this bar changes; it copies the tools bar's measurements, so the tools bar is untouched.
+  const badge = document.createElement('span'); badge.className = 'tt-badge'; badge.title = 'New England Trucking Map'; badge.setAttribute('aria-hidden', 'true');
+  badge.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#fff"/><circle cx="6" cy="17" r="2" fill="#fff"/><circle cx="17" cy="17" r="2" fill="#fff"/></svg>';
+  panel.prepend(badge);
+  function matchDock() {
+    const dock = document.querySelector('.dock');
+    if (panel.hidden || !dock || getComputedStyle(panel).display === 'none') return;
+    const dr = dock.getBoundingClientRect(); if (!dr.width || !dr.height) return;
+    const b = [...dock.querySelectorAll(':scope > button')].find(x => x.offsetParent !== null && x.id !== 'csClose' && x.id !== 'csTools');
+    const bs = b ? getComputedStyle(b) : null, ps = panel.style;
+    const set = (k, v) => { if (ps.getPropertyValue(k) !== v) ps.setProperty(k, v); };
+    set('top', Math.round(dr.top) + 'px'); set('bottom', 'auto'); set('left', Math.round(dr.right + 8) + 'px');
+    set('width', Math.round(dr.width) + 'px'); set('height', Math.round(dr.height) + 'px');
+    if (bs) { set('--tt-bw', bs.width); set('--tt-bh', bs.height); set('--tt-fs', bs.fontSize); }
+  }
+  new ResizeObserver(matchDock).observe(document.querySelector('.dock') || document.body);
+  new MutationObserver(() => requestAnimationFrame(matchDock)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', matchDock);
+  setInterval(() => { if (!document.hidden) matchDock(); }, 2000);
   panel.querySelector('#ttFuel').addEventListener('click', fuelDialog);
   panel.querySelector('#ttShare').addEventListener('click', shareSpot);
   panel.querySelector('#ttExit').addEventListener('click', exitSettings);
@@ -297,6 +317,14 @@
   #trkTools button { display:flex; align-items:center; gap:6px; border:0; border-radius:9px; padding:6px 8px; background:transparent; color:inherit; font:600 13.5px/1.2 system-ui, sans-serif; text-align:left; cursor:pointer; }
   #trkTools button[aria-pressed="true"] { background:rgba(0,200,83,.14); }
   #trkTools.mainmap { padding:3px; }
+  /* the tools bar's look (MJ, Dec 20): a column the same width and length as the tools bar, icon over label */
+  #trkTools { flex-direction:column; align-items:center; gap:1px; padding:5px; max-width:none; box-sizing:border-box; overflow-y:auto; scrollbar-width:none; border-radius:16px; }
+  #trkTools::-webkit-scrollbar { display:none; }
+  #trkTools .tt-h { display:none !important; }
+  #trkTools .tt-badge { flex:none; width:30px; height:30px; border-radius:50%; background:#e65100; display:grid; place-items:center; margin:2px 0 6px; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+  #trkTools button { flex:none; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:3px; width:var(--tt-bw, 52px); min-height:var(--tt-bh, 54px);
+    padding:4px 1px; border-radius:12px; font:700 var(--tt-fs, 13px)/1.15 system-ui, sans-serif; color:var(--ink, #202124); text-shadow:0 1px 1.5px rgba(0,0,0,.18); overflow-wrap:anywhere; hyphens:auto; }
+  #trkTools button svg { width:22px; height:22px; flex:none; }
   .frtag, .lgetag { display:inline-block; padding:2px 7px; border-radius:6px; font:800 12px/1.2 system-ui, sans-serif; white-space:nowrap; border:2px solid #000; box-shadow:0 1px 3px rgba(0,0,0,.5); }
   .frtag { background:#00c853; color:#000; }
   .lgetag { background:#e65100; color:#fff; }

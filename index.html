@@ -449,6 +449,26 @@
   #menu .wipe-note, .layers .lmenu .wipe-note, .pop-up .wipe-note { margin-bottom:7px; }
   #menu button:has(.mh), #menu label:has(.mh), .layers .lmenu button:has(.mh) { padding-top:4px; padding-bottom:4px; }
   dialog .mapchoice button small { display:block; margin-top:2px; margin-bottom:4px; line-height:1.3; }
+  /* MJ (Dec 20, "Color it all"): every pin menu's buttons get a coloured icon, like the More menus; red stays for Delete */
+  .pop .acts button[data-a]::before, .coord button::before { content:''; display:inline-block; width:14px; height:14px; margin:0 5px 0 -2px; vertical-align:-2px; background:var(--pa-c, currentColor); -webkit-mask:var(--pa-m) center/contain no-repeat; mask:var(--pa-m) center/contain no-repeat; }
+  .pop .acts button[data-a="dir"] { --pa-c:#1a73e8; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M5%2020v-8a3%203%200%200%201%203-3h11m-4-4%204%204-4%204%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="dir"] { --pa-c:#8ab4f8; }
+  .pop .acts button[data-a="save"] { --pa-c:#188038; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M6%203h12v18l-6-4.5L6%2021Z%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="save"] { --pa-c:#81c995; }
+  .pop .acts button[data-a="ring"] { --pa-c:#8e24aa; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%228%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-dasharray%3D%223.5%202.5%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.4%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="ring"] { --pa-c:#ce93d8; }
+  .pop .acts button[data-a="share"] { --pa-c:#00897b; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%225%22%20r%3D%223%22%20fill%3D%22black%22/%3E%3Ccircle%20cx%3D%226%22%20cy%3D%2212%22%20r%3D%223%22%20fill%3D%22black%22/%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2219%22%20r%3D%223%22%20fill%3D%22black%22/%3E%3Cpath%20d%3D%22m8.5%2010.6%207-4M8.5%2013.4l7%204%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="share"] { --pa-c:#4db6ac; }
+  .pop .acts button[data-a="geof"] { --pa-c:#e65100; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%228.5%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223.5%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="geof"] { --pa-c:#ffb74d; }
+  .pop .acts button[data-a="edit"] { --pa-c:#0097a7; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22m4%2020%204-1%2011-11-3-3L5%2016Z%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="edit"] { --pa-c:#78d9ec; }
+  .pop .acts button[data-a="move"] { --pa-c:#6d4c41; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%202v20M2%2012h20M12%202%209%205m3-3%203%203M12%2022l-3-3m3%203%203-3M2%2012l3-3m-3%203%203%203M22%2012l-3-3m3%203-3%203%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="move"] { --pa-c:#bcaaa4; }
+  .pop .acts button[data-a="visit"] { --pa-c:#3949ab; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="visit"] { --pa-c:#9fa8da; }
+  .pop .acts button[data-a="gate"] { --pa-c:#f9a825; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2212%22%20r%3D%224.5%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M12.5%2012H22M18%2012v4M21%2012v3%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="gate"] { --pa-c:#fff176; }
+  .pop .acts button[data-a="accept"] { --pa-c:#188038; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22m4%2012%205%205L20%206%22%20stroke%3D%22black%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="accept"] { --pa-c:#81c995; }
+  .pop .acts button[data-a="decline"] { --pa-c:#5f6368; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M6%206l12%2012M18%206%206%2018%22%20stroke%3D%22black%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="decline"] { --pa-c:#bdc1c6; }
+  .pop .acts button[data-a="pcall"] { --pa-c:#188038; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M5%203h4l2%205-2.5%201.5a11%2011%200%200%200%206%206L16%2013l5%202v4a2%202%200%200%201-2%202A16%2016%200%200%201%203%205a2%202%200%200%201%202-2Z%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="pcall"] { --pa-c:#81c995; }
+  .pop .acts button[data-a="mute"] { --pa-c:#5f6368; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%209h4l5-4v14l-5-4H4Z%22%20fill%3D%22black%22/%3E%3Cpath%20d%3D%22m16%209%205%206m0-6-5%206%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="mute"] { --pa-c:#bdc1c6; }
+  .pop .acts button[data-a="del"] { --pa-c:#ffffff; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%207h16M9%207V4h6v3m3%200-1%2013H7L6%207%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="del"] { --pa-c:#ffffff; }
+  .pop .acts button[data-a="visits"] { --pa-c:#3949ab; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="visits"] { --pa-c:#9fa8da; }
+  .pop .acts button[data-a="rad"] { --pa-c:#8e24aa; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%228%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-dasharray%3D%223.5%202.5%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.4%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="rad"] { --pa-c:#ce93d8; }
+  .coord button { --pa-c:#1a73e8; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M5%2016V6a2%202%200%200%201%202-2h9%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22/%3E%3C/svg%3E"); } body.dark .coord button { --pa-c:#8ab4f8; }
+  .pop-biz { font-size:14px; font-weight:700; line-height:1.3; margin:0 0 2px; padding-right:14px; }
   .pop-addr { font-size:13px; font-weight:600; line-height:1.3; margin:0 0 7px; padding-right:14px; } .pop-addr.pop-ll { font-weight:500; font-variant-numeric:tabular-nums; color:var(--muted, #5f6368); }
   .layers .legend div { display:flex; align-items:center; gap:8px; min-height:22px; color:var(--ink); }
   .layers .legend svg { width:34px; height:10px; flex:none; }
@@ -649,11 +669,11 @@ function coordRow(ll, label) {
   const d = document.createElement('div'); d.className = 'coord';
   d.innerHTML = '<span><b></b><small></small></span><button type="button">Copy</button>';
   d.querySelector('b').textContent = (label ? label + ' ' : '') + fmtLL(ll);
-  d.querySelector('small').textContent = fmtDMS(ll);
+  d.querySelector('small').textContent = '';   // one set of coordinates only (MJ, Dec 20): decimal degrees, like GPS apps
   d.querySelector('button').onclick = () => copyText(fmtLL(ll), 'Coordinates copied');
   const tm = typeof atLine === 'function' ? atLine(ll) : '';
   if (tm) { const q = document.createElement('p'); q.className = 'trailmi'; q.textContent = tm; d.querySelector('span').appendChild(q); }
-  elevation(ll).then(m => { if (m != null) d.querySelector('small').textContent = `${fmtDMS(ll)} \u00b7 elevation ${MT_UNITS.metric() ? `${Math.round(m).toLocaleString()} m (${Math.round(m * 3.28084).toLocaleString()} ft)` : `${Math.round(m * 3.28084).toLocaleString()} ft (${Math.round(m)} m)`}`; });
+  elevation(ll).then(m => { if (m != null) d.querySelector('small').textContent = `Elevation ${MT_UNITS.metric() ? `${Math.round(m).toLocaleString()} m (${Math.round(m * 3.28084).toLocaleString()} ft)` : `${Math.round(m * 3.28084).toLocaleString()} ft (${Math.round(m)} m)`}`; });
   return d;
 }
 const elevCache = new Map();
@@ -1859,6 +1879,12 @@ map.on('popupopen', e => {
 const addrCache = new Map();
 const ADDR_KEY = ll => `${ll.lat.toFixed(4)},${ll.lng.toFixed(4)}`;
 const coordText = ll => `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`;
+const POI_KEYS = new Set(['amenity', 'shop', 'tourism', 'leisure', 'office', 'craft', 'healthcare', 'man_made', 'historic', 'aeroway', 'building']);
+function nameFrom(f) {
+  const p = (f && f.properties) || {};
+  if (!p.name || !POI_KEYS.has(p.osm_key) || p.name === p.street) return '';
+  return p.name;
+}
 function addrFrom(f) {
   const p = (f && f.properties) || {};
   const street = p.street ? (p.housenumber ? `${p.housenumber} ${p.street}` : p.street) : '';
@@ -1869,10 +1895,10 @@ function addrFrom(f) {
 }
 async function lookupAddr(ll) {
   const k = ADDR_KEY(ll); if (addrCache.has(k)) return addrCache.get(k);
-  let out = '';
+  let out = { addr: '', name: '' };
   try {
     const r = await fetch(`${GEO_URL.replace(/api\/?$/, 'reverse')}?lat=${ll.lat.toFixed(6)}&lon=${ll.lng.toFixed(6)}&lang=en&limit=1&radius=0.25`);
-    if (r.ok) { const j = await r.json(); out = addrFrom(j && j.features && j.features[0]); }
+    if (r.ok) { const j = await r.json(), f = j && j.features && j.features[0]; out = { addr: addrFrom(f), name: nameFrom(f) }; }
   } catch { return null; }   // no signal: try again next tap
   addrCache.set(k, out); if (addrCache.size > 300) addrCache.delete(addrCache.keys().next().value);
   return out;
@@ -1882,21 +1908,25 @@ map.on('popupopen', e => {
   if (!src || !(src instanceof L.Marker || src instanceof L.CircleMarker) || Date.now() - pinTapAt > 1500 || (src.options && src.options.hasAddr)) return;
   const ll = src.getLatLng ? src.getLatLng() : pop.getLatLng(); if (!ll) return;
   const box = pop.getElement() && pop.getElement().querySelector('.leaflet-popup-content'); if (!box) return;
-  box.querySelectorAll('.pop-addr').forEach(n => n.remove());
+  box.querySelectorAll('.pop-addr, .pop-biz').forEach(n => n.remove());
   const line = document.createElement('div'); line.className = 'pop-addr';
   box.prepend(line);
-  const show = (t, coords) => { line.textContent = t; line.classList.toggle('pop-ll', !!coords); };   // no pop.update(): it would redraw the content and drop this line
+  // one set of coordinates only: if the menu already has its coordinates row, no address means no line at all
+  const hasCoords = !!box.querySelector('.coord');
+  const already = t => !!t && box.textContent.replace(line.textContent, '').toLowerCase().includes(t.toLowerCase());
+  const show = res => {   // no pop.update(): it would redraw the content and drop these lines
+    const a = res && res.addr, n = res && res.name;
+    if (!a) { if (hasCoords) line.remove(); else { line.textContent = fmtLL(ll); line.classList.add('pop-ll'); } }
+    else if (already(a.split(',')[0])) line.remove();
+    else { line.textContent = a; line.classList.remove('pop-ll'); }
+    if (n && !already(n)) { const biz = document.createElement('div'); biz.className = 'pop-biz'; biz.textContent = n; box.prepend(biz); }
+  };
   const pv = window.mapthis316 && window.mapthis316.privacy;
-  if (pv && pv.ghost && pv.ghost()) { show(coordText(ll), true); return; }
+  if (pv && pv.ghost && pv.ghost()) { show(null); return; }
   const k = ADDR_KEY(ll);
-  if (addrCache.has(k)) { const a = addrCache.get(k); if (a && box.textContent.toLowerCase().includes(a.split(',')[0].toLowerCase())) { line.remove(); return; } show(a || coordText(ll), !a); return; }
-  show('Finding the address\u2026', true);
-  lookupAddr(ll).then(a => {
-    if (!line.isConnected) return;
-    // the menu already gives this street (a store or a search result): don't say it twice
-    if (a && box.textContent.replace(line.textContent, '').toLowerCase().includes(a.split(',')[0].toLowerCase())) { line.remove(); return; }
-    show(a || coordText(ll), !a);
-  });
+  if (addrCache.has(k)) { show(addrCache.get(k)); return; }
+  line.textContent = 'Finding the address\u2026'; line.classList.add('pop-ll');
+  lookupAddr(ll).then(res => { if (line.isConnected) show(res || null); });
 });
 // a pin that isn't saved yet: from a search, a shared link, or pressing and holding the map
 let tempMarker = null;

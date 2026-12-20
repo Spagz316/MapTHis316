@@ -227,7 +227,7 @@
     const panel = document.getElementById('trkTools');
     if (panel && !panel.contains(logBtn)) panel.appendChild(logBtn);
     logBtn.hidden = curMapNow() !== 'trk';
-    logBtn.querySelector('span').textContent = log.running ? 'State miles: counting' : 'State miles';
+    logBtn.querySelector('span').textContent = log.running ? 'State Miles: Counting' : 'State Miles';
     logBtn.setAttribute('aria-pressed', log.running);
   }
   let lastMap = null;

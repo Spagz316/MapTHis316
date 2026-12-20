@@ -133,7 +133,7 @@
     const panel = document.getElementById('trkTools');
     if (panel && !panel.contains(btn)) { const ms = panel.querySelector('#ttMiles'); ms ? ms.before(btn) : panel.appendChild(btn); }
     btn.hidden = curMapNow() !== 'trk';
-    btn.querySelector('span').textContent = s.list.length ? `Stop cards (${s.list.length})` : 'Stop cards';
+    btn.querySelector('span').textContent = s.list.length ? `Stop Cards (${s.list.length})` : 'Stop Cards';
     btn.setAttribute('aria-pressed', s.on && s.list.length > 0);
   }
   let lastMap = null;
