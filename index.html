@@ -294,6 +294,7 @@
   #rchkList .rk.amber { background:#e37400; }
   #rchkList small { display:block; color:var(--muted); font-size:12.5px; }
   #dieselChip { margin:8px 0 0 6px; display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border:0; border-radius:18px; background:#37474f; color:#fff; font-size:14px; font-weight:600; box-shadow:var(--shadow); font-variant-numeric:tabular-nums; }
+  #dieselChip.dz-low { position:absolute; z-index:999; margin:0; }
   #dieselChip[hidden], body.recording #dieselChip, body.directions #dieselChip, body.nearby #dieselChip, body.brands #dieselChip, body.corridor #dieselChip { display:none; }
   dialog .dsl { font-size:28px; font-weight:700; margin:6px 0 0; }
   body.dark #rchkBtn { background:#303134; color:#f28b82; border-color:#f28b82; }
@@ -1928,6 +1929,25 @@ map.on('popupopen', e => {
   line.textContent = 'Finding the address\u2026'; line.classList.add('pop-ll');
   lookupAddr(ll).then(res => { if (line.isConnected) show(res || null); });
 });
+// MJ (Dec 20): the diesel price pill sits down beside the speedometer box, at its left, centred on it. With the
+// speedometer off it takes the speedometer's corner. It still hides with directions, recording and the other panels.
+{
+  const chip = $('dieselChip');
+  if (chip) {
+    document.body.appendChild(chip); chip.classList.add('dz-low');
+    const place = () => {
+      if (chip.hidden) return;
+      const sp = $('spWrap'), r = sp && sp.offsetParent !== null ? sp.getBoundingClientRect() : null, st = chip.style, ch = chip.offsetHeight || 34;
+      if (r && r.width) { st.right = Math.round(innerWidth - r.left + 8) + 'px'; st.bottom = Math.round(innerHeight - r.bottom + (r.height - ch) / 2) + 'px'; }
+      else { st.right = '10px'; st.bottom = 'calc(30px + env(safe-area-inset-bottom))'; }
+    };
+    let roOn = false;
+    const watch = () => { const sp = $('spWrap'); if (sp && !roOn) { roOn = true; new ResizeObserver(place).observe(sp); new MutationObserver(place).observe(sp, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); } place(); };
+    new MutationObserver(place).observe(chip, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => requestAnimationFrame(place)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    addEventListener('resize', place); setInterval(() => { if (!document.hidden) watch(); }, 2000); setTimeout(watch, 0);
+  }
+}
 // a pin that isn't saved yet: from a search, a shared link, or pressing and holding the map
 let tempMarker = null;
 // Clear Pins (MJ, Dec 20): removes dropped pins only, never saved places

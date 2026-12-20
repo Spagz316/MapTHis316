@@ -389,7 +389,7 @@
   const wx = { busy: false, playing: false, t: null };
   function wxSay(text) {
     if (typeof app.speak === 'function') { app.speak(text); return; }
-    if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.onend = () => { wx.playing = false; render(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+    if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; { let want = null; try { want = localStorage.getItem('myMapNavVoice'); } catch { } const v = want && speechSynthesis.getVoices().find(x => x.name === want); if (v) u.voice = v; }   /* the voice picked for turn-by-turn (MJ, Dec 20) */ u.onend = () => { wx.playing = false; render(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
   }
   function wxStop() { wx.playing = false; clearTimeout(wx.t); try { window.speechSynthesis && speechSynthesis.cancel(); } catch { } if (typeof app.stopSpeaking === 'function') app.stopSpeaking(); render(); }   // the app cuts its own speech off mid-sentence
   const wxWhere = () => new Promise(res => {
