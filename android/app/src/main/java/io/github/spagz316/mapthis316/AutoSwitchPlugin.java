@@ -183,7 +183,9 @@ public class AutoSwitchPlugin extends Plugin {
 
     @PluginMethod
     public void nfcSetup(PluginCall call) {
-        final String uri = call.getString("uri", "");
+        // only the map's own two links are ever written onto a tag; anything else pairs the tag by its number only
+        final String asked = call.getString("uri", "");
+        final String uri = asked != null && SWITCH_LINK.matcher(asked).matches() ? asked : "";
         main.post(() -> {
             if (setupCall != null) { PluginCall old = setupCall; clearSetup(); old.reject("cancelled"); }
             if (nfc() == null) { call.reject("This phone has no NFC", "NO_NFC"); return; }
