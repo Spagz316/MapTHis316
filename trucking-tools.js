@@ -273,7 +273,7 @@
     set('width', Math.round(dr.width) + 'px'); set('height', Math.round(dr.height) + 'px');
     if (bs) { set('--tt-bw', bs.width); set('--tt-bh', bs.height); set('--tt-fs', bs.fontSize); }
   }
-  new ResizeObserver(matchDock).observe(document.querySelector('.dock') || document.body);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(matchDock).observe(document.querySelector('.dock') || document.body); else addEventListener('resize', matchDock);   // older WebViews
   new MutationObserver(() => requestAnimationFrame(matchDock)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', matchDock);
   setInterval(() => { if (!document.hidden) matchDock(); }, 2000);
