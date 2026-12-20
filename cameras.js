@@ -10,7 +10,7 @@
   const menu = document.querySelector('.layers .lmenu');
   if (!app || !app.map || !menu || !window.L) return;
   const { map } = app;
-  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const KEY = 'myMapCameras', MIN_Z = 9, MAX_SHOWN = 300;
   const NAME = { s: 'Speed camera', r: 'Red-light camera', a: 'Average-speed camera' };
   const allowed = () => ['main', 'trk'].includes(app.curMap || 'main');

@@ -8,7 +8,7 @@
   const app = window.mapthis316;
   const menu = document.querySelector('.layers .lmenu');
   if (!app || !app.map || !menu || !window.L) return;
-  const map = app.map, store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const map = app.map, store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const EDGE = '#3e2723';
   const SWIRL = 'c-1.6-1.6 1.6-3.2 0-4.8s0-3 0-3';
   const CUP = `<svg width="26" height="32" viewBox="0 0 26 32" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke-linecap="round"><g stroke="${EDGE}" stroke-width="3.6"><path d="M8 9.5${SWIRL}"/><path d="M13 9.5${SWIRL}"/><path d="M18 9.5${SWIRL}"/></g><g stroke="#fff" stroke-width="1.8"><path d="M8 9.5${SWIRL}"/><path d="M13 9.5${SWIRL}"/><path d="M18 9.5${SWIRL}"/></g></g><path d="M5.2 15.5h15.6l-2 14.5H7.2Z" fill="#f57c00" stroke="${EDGE}" stroke-width="1.3" stroke-linejoin="round"/><rect x="3.6" y="11.6" width="18.8" height="4.2" rx="1.6" fill="#fff" stroke="${EDGE}" stroke-width="1.3"/></svg>`;

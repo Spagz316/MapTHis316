@@ -11,7 +11,7 @@
   const menu = document.querySelector('.layers .lmenu');
   if (!app || !app.map || !menu || !window.L) return;
   const { map } = app;
-  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const ON_KEY = 'myMapExploredOn', DATA_KEY = 'myMapExplored';
   const STEP = 0.0009;                 // degrees of latitude per square (about 100 m)
   const R = 80;                        // metres: how close you pass to uncover a square
@@ -190,6 +190,7 @@
     return count - before;
   }
   function parseGpx(text) {
+    // Code scanner flagged this parse: an XML document runs no scripts, and only numbers (lat/lon) are read from it.
     const doc = new DOMParser().parseFromString(text, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) throw new Error('bad');
     const pt = el => { const la = parseFloat(el.getAttribute('lat')), lo = parseFloat(el.getAttribute('lon')); return isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? [la, lo] : null; };

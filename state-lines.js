@@ -96,7 +96,7 @@
       }
     } else g.pending = null;
     if (g.cur === null && code === null) g.cur = null;
-    logFix(c.latitude, c.longitude, code, pos.timestamp || Date.now(), c.accuracy);
+    logFix(c.latitude, c.longitude, code, pos.timestamp || Date.now(), c.accuracy, c.speed);
   }
   g.cur = undefined;
   function announce(s, fromCode) {
@@ -118,23 +118,26 @@
     const q = qOf(t); log.quarters[q] = log.quarters[q] || {}; log.quarters[q][code] = (log.quarters[q][code] || 0) + m;
     if (log.trip) log.trip.miles[code] = (log.trip.miles[code] || 0) + m;
   }
-  function logFix(lat, lng, code, t, acc) {
+  function logFix(lat, lng, code, t, acc, v) {
     if (!log.running) return;
-    if (acc && acc > 50) return;
+    if (acc && acc > 25) return;
     const L0 = log.last;
-    if (!L0) { log.last = { lat, lng, t, code }; saveLog(); return; }
-    const d = map.distance([L0.lat, L0.lng], [lat, lng]), dt = Math.max(0.001, (t - L0.t) / 1000);
-    if (d < Math.max(25, 2 * (acc || 10))) return;                                   // ignore GPS wobble while parked (a move has to beat the fix's own error)
-    if (d / dt > 45) { log.last = { lat, lng, t, code }; saveLog(); return; }   // over 100 mph means a bad fix: skip it
-    if (dt > 600 && d > 5 * MI) { log.last = { lat, lng, t, code }; saveLog(); return; }   // a long gap with a big jump isn't counted
-    if (L0.code === code) add(code, d, t);
-    else { add(L0.code, d / 2, t); add(code, d / 2, t); }  // crossed a line between fixes: split it
+    // MJ (Dec 20): the same drift rule as the odometer, so a parked phone adds no state miles
+    if (!st.gate) st.gate = app.makeDriftGate ? app.makeDriftGate({ bridge: true, last: L0 ? { ll: L.latLng(L0.lat, L0.lng), at: L0.t } : null }) : null;
+    if (!L0) { log.last = { lat, lng, t, code }; if (st.gate) st.gate.feed(L.latLng(lat, lng), acc, t, v); saveLog(); return; }
+    let d = 0;
+    if (st.gate) d = st.gate.feed(L.latLng(lat, lng), acc, t, v);
+    else { d = map.distance([L0.lat, L0.lng], [lat, lng]); const dt = Math.max(0.001, (t - L0.t) / 1000); if (d < Math.max(25, 2 * (acc || 10)) || d / dt > 45 || (dt > 600 && d > 5 * MI)) d = 0; }
+    if (!(d > 0)) { log.last = { ...L0, lat, lng, t, code: L0.code }; return; }   // nothing counted yet: keep which state the last counted miles were in
+    const was = L0.code;
+    if (was === code) add(code, d, t);
+    else { add(was, d / 2, t); add(code, d / 2, t); }  // crossed a line since the last counted miles: split it
     log.last = { lat, lng, t, code }; saveLog(); renderOpen();
   }
   function start() {
     unlockAudio();
     if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
-    log.running = true; log.last = null;
+    log.running = true; log.last = null; st.gate = null;
     if (!log.trip) log.trip = { start: Date.now(), miles: {} };
     saveLog(); watchOn(); updBtn();
     toast('Counting state miles. Keep this page open while you drive.', 4000);

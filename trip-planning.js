@@ -80,7 +80,7 @@
       title = 'Nearest to You';
     }
     rows = rows.slice(0, 15);
-    const esc = app.esc || (s => String(s));
+    const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
     const K = window.TRK_KINDS || {};
     const list = rows.length ? `<div class="mapchoice">${rows.map((x, i) => `<button value="p${i}"><b>${esc(x.p.name)}</b><small>${esc((K[x.p.kind] || {}).label || '')} \u00b7 ${(x.along / unit).toFixed(x.along / unit < 10 ? 1 : 0)} ${uName}${r ? ' ahead' : ' away'}${x.p.info ? ' \u00b7 ' + esc(x.p.info) : ''}</small></button>`).join('')}</div>`
       : `<p>${r ? 'No truck stops, service plazas or rest areas within about a mile of the rest of this route.' : 'No truck stops, service plazas or rest areas within about 75 miles.'}</p>`;

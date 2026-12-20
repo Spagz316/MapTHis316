@@ -8,7 +8,7 @@
   const bar = document.getElementById('dirbar');
   if (!app || !app.map || !bar || !window.L) return;
   const { map } = app;
-  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const MUTE_KEY = 'myMapNavMute';
   const FT = 3.28084, MI = 1609.344;
   const nv = { on: false, watch: null, route: null, cum: null, stepAt: [], said: new Set(), off: 0, rerouting: false, last: null, wake: null, used3d: false, arrived: false, seq: 0, over: false, overWas3d: false, autoZ: true, zWant: null, zSeen: 0, selfZoom: false };

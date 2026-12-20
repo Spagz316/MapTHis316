@@ -713,6 +713,7 @@ const esc = s => String(s).replace(/[<>&'"]/g, c => ({ '<':'&lt;', '>':'&gt;', '
 const okColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c.toLowerCase() : COLORS[0];
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  // Code scanner flagged plain-text location storage: by design, places and trips stay in this phone's own storage (encryption is on the later list).
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
 };
 // Trip Log Itinerary is now part of New England Trucking Map (MJ, Dec 18): move anything saved on it across, once.
@@ -733,6 +734,7 @@ function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.cl
 
 const dlg = $('dlg'), form = $('dlgForm');
 function openDialog(html, onOpen) {
+  // Rule for callers: anything from a file, the network or the user goes in through esc() (callers reviewed Dec 20).
   form.innerHTML = html;
   return new Promise(res => { dlg.onclose = () => res(dlg.returnValue); dlg.returnValue = ''; dlg.showModal(); onOpen && onOpen(); });
 }
@@ -770,7 +772,9 @@ function ohParse(h) {   // -> list of rules {days:Set|null, spans:[[startMin,end
   for (let r of s.split(';')) {
     r = r.trim().replace(/\s+/g, ' '); if (!r) continue;
     if (/^(PH|SH)\b/i.test(r)) continue;   // holidays: not handled, skipped
-    const m = r.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*-\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?\s*,?\s*)+)?\s*(.*)$/);
+    if (r.length > 300) return null;   // opening hours are short; a long string isn't one we can read
+    // spaces are already squeezed to one, so each separator is ' ', ',' or ', ' (no back-to-back \s* that could make the match slow)
+    const m = r.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?: ?- ?(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?: ?, ?| )?)+)? ?(.*)$/);
     if (!m) return null;
     let days = null;
     if (m[1]) {
@@ -1534,6 +1538,7 @@ function styleColor(xml, pm) {
   return pick(kid('Style')) || resolve(kid('styleUrl')?.textContent) || COLORS[0];
 }
 function parseKml(text) {
+  // Code scanner flagged this parse: an XML document runs no scripts; names and notes from it must be esc()'d where they're shown.
   const xml = new DOMParser().parseFromString(text, 'text/xml');
   if (xml.querySelector('parsererror')) throw new Error('bad');
   const parse = el => el.textContent.trim().split(/\s+/).map(t => t.split(',').slice(0, 2).map(Number)).filter(c => c.length === 2 && c.every(Number.isFinite));
@@ -1758,6 +1763,7 @@ $('export').onclick = async () => {
   toast(`${name} saved to your downloads`, 3000);
 };
 function parseGpx(text) {
+  // Code scanner flagged this parse: an XML document runs no scripts; names and notes from it must be esc()'d where they're shown.
   const xml = new DOMParser().parseFromString(text, 'text/xml');
   if (xml.querySelector('parsererror')) throw new Error('bad');
   const all = (el, n) => [...el.getElementsByTagName('*')].filter(x => x.localName === n);
@@ -3600,6 +3606,8 @@ const KS = {
   url: () => (store.get('myMapKeyServer') || '').replace(/\/+$/, ''),
   feeds: () => (store.get('myMapKeyServerFeeds') || '').split(',').filter(Boolean),
   has: f => !!KS.url() && KS.feeds().includes(f),
+  // fuel prices: ask the key server whenever an address is saved, unless its feed list is known and leaves prices out
+  fuel: () => !!KS.url() && (KS.feeds().includes('eia') || (!KS.feeds().length && !store.get('myMapKeyServerAt'))),
   traf: pref => KS.has(pref) ? pref : ['here', 'tomtom'].find(f => KS.has(f)) || '' };
 window.mapthis316KS = KS;
 // ---------- 511 traveler info (CT, NH, VT, ME feeds; MA and RI open their own sites) ----------
@@ -3696,8 +3704,9 @@ async function box511() {
       $('s511').onchange = upd; upd();
     });
   if (r === 'cancel' || !r) return;
-  const st = $('s511').value, S = S511[st];
-  if (r === 'site') { window.open(S.site, '_blank', 'noopener'); return; }
+  const st = $('s511').value, S = Object.prototype.hasOwnProperty.call(S511, st) ? S511[st] : null;
+  if (!S) return;
+  if (r === 'site') { if (/^https:\/\//.test(S.site)) window.open(S.site, '_blank', 'noopener'); else toast('That state site isn\u2019t available'); return; }
   if (S.api) { k[S.api] = $('k511').value.trim(); store.set(K511, JSON.stringify(k)); }
   store.set(ST511, st); l511.st = st;
   if (!S.api && $('o511').checked) { toast(`${S.name} has no feed this map can read. Use Open state site.`, 4200); set511(false); return; }
@@ -4004,15 +4013,15 @@ map.on('zoomend', () => gold.on && goldDraw());
 const EIA_KEY = 'myMapEiaKey', DSL_KEY = 'myMapDiesel';
 const EIA_URL = k => `https://api.eia.gov/v2/seriesid/PET.EMD_EPD2D_PTE_R1X_DPG.W?api_key=${encodeURIComponent(k)}`;
 var dsl = { err: '', busy: null };
-function dslCache() { try { return JSON.parse(store.get(DSL_KEY) || 'null'); } catch { return null; } }
+function dslCache() { try { const c = JSON.parse(store.get(DSL_KEY) || 'null'); return c && typeof c.v === 'number' && Number.isFinite(c.v) ? { v: c.v, period: String(c.period || ''), at: +c.at || 0 } : null; } catch { return null; } }
 async function dslFetch(force) {
-  const k = store.get(EIA_KEY), viaKS = !k && KS.has('eia'); if (!k && !viaKS) return dslCache();
+  const k = store.get(EIA_KEY), viaKS = !k && KS.fuel(); if (!k && !viaKS) return dslCache();
   const c = dslCache(); if (!force && c && Date.now() - c.at < 864e5) return c;
   if (dsl.busy) return dsl.busy;
   dsl.busy = (async () => {
     try {
       const r = await fetch(viaKS ? `${KS.url()}/eia/diesel` : EIA_URL(k)); if (!r.ok) throw new Error(!viaKS && (r.status === 403 || r.status === 401) ? 'key' : 'http');
-      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.period);
+      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.value !== '' && Number.isFinite(+d.value) && d.period);
       if (!rows.length) throw new Error('empty');
       const best = rows.reduce((a, b) => String(b.period) > String(a.period) ? b : a);
       const v = { v: +best.value, period: String(best.period), at: Date.now() }; store.set(DSL_KEY, JSON.stringify(v)); dsl.err = ''; return v;
@@ -4021,20 +4030,21 @@ async function dslFetch(force) {
   })();
   return dsl.busy;
 }
-const dslDate = p => { try { return new Date(p + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return p; } };
+const dslDate = p => { const d = /^\d{4}-\d{2}-\d{2}/.exec(String(p)); if (!d) return 'unknown';   // only a plain date ever goes into the page
+  try { return new Date(d[0] + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return 'unknown'; } };
 // ---------- weekly New England regular gas average (MJ, Dec 20), same EIA key or key server as diesel ----------
 const GAS_KEY = 'myMapGas';
 const GAS_URL = k => `https://api.eia.gov/v2/seriesid/PET.EMM_EPMR_PTE_R1X_DPG.W?api_key=${encodeURIComponent(k)}`;
 var gas = { err: '', busy: null };
-function gasCache() { try { return JSON.parse(store.get(GAS_KEY) || 'null'); } catch { return null; } }
+function gasCache() { try { const c = JSON.parse(store.get(GAS_KEY) || 'null'); return c && typeof c.v === 'number' && Number.isFinite(c.v) ? { v: c.v, period: String(c.period || ''), at: +c.at || 0 } : null; } catch { return null; } }
 async function gasFetch(force) {
-  const k = store.get(EIA_KEY), viaKS = !k && KS.has('eia'); if (!k && !viaKS) return gasCache();
+  const k = store.get(EIA_KEY), viaKS = !k && KS.fuel(); if (!k && !viaKS) return gasCache();
   const c = gasCache(); if (!force && c && Date.now() - c.at < 864e5) return c;
   if (gas.busy) return gas.busy;
   gas.busy = (async () => {
     try {
       const r = await fetch(viaKS ? `${KS.url()}/eia/gas` : GAS_URL(k)); if (!r.ok) throw new Error(!viaKS && (r.status === 403 || r.status === 401) ? 'key' : 'http');
-      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.period);
+      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.value !== '' && Number.isFinite(+d.value) && d.period);
       if (!rows.length) throw new Error('empty');
       const best = rows.reduce((a, b) => String(b.period) > String(a.period) ? b : a);
       const v = { v: +best.value, period: String(best.period), at: Date.now() }; store.set(GAS_KEY, JSON.stringify(v)); gas.err = ''; return v;
@@ -4043,8 +4053,9 @@ async function gasFetch(force) {
   })();
   return gas.busy;
 }
-// My Map: Regular Gas. New England Trucking Map: Diesel and Regular Gas. Inside the speedometer box, or a pill when it's off.
-function fuelWants() { return curMap === 'trk' ? ['diesel', 'gas'] : curMap === 'main' ? ['gas'] : []; }
+// Inside the speedometer box on every map (a dash until a price loads), or a corner pill when the box is off and there's a price source.
+// MJ (Dec 20): the same on every map. Trucking shows Diesel and Regular; every other map shows Regular.
+function fuelWants() { return curMap === 'trk' ? ['diesel', 'gas'] : ['gas']; }
 function fuelText(html) {
   const d = dslCache(), g = gasCache(), want = fuelWants(), out = [];
   if (want.includes('diesel')) out.push(html ? `<span class="fu-d">Diesel ${d ? '$' + d.v.toFixed(3) : '\u2014'}</span>` : `Diesel ${d ? '$' + d.v.toFixed(3) : '\u2014'}`);
@@ -4053,14 +4064,16 @@ function fuelText(html) {
 }
 function fuelUi() {
   const chip = $('dieselChip'), want = fuelWants();
-  const can = !!(store.get(EIA_KEY) || KS.has('eia') || dslCache() || gasCache());
+  const can = !!(store.get(EIA_KEY) || KS.fuel() || dslCache() || gasCache());
   const show = want.length > 0 && can;
   if (chip) { chip.hidden = !show; if (show) $('dieselChipText').textContent = fuelText(false) + ' NE avg'; }
   const sp = $('spWrap');
   if (sp) {
     let row = $('spFuel');
     if (!row) { row = document.createElement('button'); row.type = 'button'; row.id = 'spFuel'; row.title = 'Weekly fuel prices'; row.addEventListener('click', e => { e.stopPropagation(); fuelBox(); }); sp.appendChild(row); }
-    row.hidden = !show; if (show) { row.innerHTML = fuelText(true); row.setAttribute('aria-label', fuelText(false) + ', New England weekly averages'); }
+    // the row always shows inside the box (MJ, Dec 20: a dash beats an empty box), so it's plain there's a price line to tap
+    const inBox = want.length > 0;
+    row.hidden = !inBox; if (inBox) { row.innerHTML = fuelText(true); row.setAttribute('aria-label', fuelText(false) + ', New England weekly averages' + (can ? '' : '. Tap to add a price source')); }
   }
 }
 function dieselChip() {
@@ -4075,8 +4088,10 @@ async function fuelBox() {
   const line = (name, c) => `<p class="dsl"><b>${name}:</b> ${c ? price(c) : 'not loaded yet'}</p>${c ? `<p class="hint">Week of ${dslDate(c.period)}</p>` : ''}`;
   const r = await openDialog(`<h2>Fuel Prices</h2>${want.includes('diesel') ? line('Diesel', d) : ''}${want.includes('gas') ? line('Regular Gas', g) : ''}
     <p class="hint">New England weekly averages from the U.S. Energy Information Administration (EIA). They update once a week, and they aren\u2019t the price at any one station.</p>
-    <div class="row"><button value="key">EIA Key</button><button value="close" class="go">Done</button></div>`);
+    ${store.get(EIA_KEY) || KS.fuel() ? (dsl.err || gas.err) && !(d || g) ? '<p class="hint">The prices couldn\u2019t load just now. They\u2019ll try again when the map has a connection.</p>' : '' : '<p class="hint">To show prices, add your free EIA key or the Key Server Address you were given.</p>'}
+    <div class="row"><button value="key">EIA Key</button><button value="ks">Key Server</button><button value="close" class="go">Done</button></div>`);
   if (r === 'key') dieselBox();
+  if (r === 'ks') { const b = $('keySrvBtn'); if (b) b.click(); }
 }
 $('dieselChip').onclick = () => fuelBox();
 async function dieselBox() {

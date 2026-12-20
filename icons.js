@@ -78,7 +78,7 @@
   // a picker: sections with headings, icons A to Z; resolves with an icon id or null
   async function pick(current, title) {
     if (!app.openDialog) return null;
-    const esc = app.esc || (s => String(s));
+    const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
     const r = await app.openDialog(`<h2>${esc(title || 'Pick an Icon')}</h2><div class="icp">${sections.map(sec => `<p class="icp-h">${esc(sec)}</p><div class="icp-g">${
       Object.values(LIB).filter(i => i.sec === sec).map(i => `<button type="button" value="ic:${i.id}" class="icp-b${i.id === current ? ' on' : ''}" title="${esc(i.name)}" aria-label="${esc(i.name)}">${svg(i.id, 26)}<span>${esc(i.name)}</span></button>`).join('')}</div>`).join('')}</div>
       <div class="row"><button value="cancel">Cancel</button></div>`, () => {

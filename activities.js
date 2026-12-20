@@ -5,7 +5,7 @@
 (() => {
   const app = window.mapthis316;
   if (!app || !app.map || !app.drawn || !window.L) return;
-  const { map, drawn } = app, toast = app.toast || (() => { }), esc = app.esc || (s => String(s)), U = window.MT_UNITS;
+  const { map, drawn } = app, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]))), U = window.MT_UNITS;
   const rec = document.getElementById('tTrack');
   if (rec) { rec.title = 'Record: tap to start or pause recording your trip'; rec.setAttribute('aria-label', 'Record'); }
 

@@ -11,7 +11,7 @@
 (() => {
   const app = window.mapthis316, U = window.MT_UNITS;
   if (!app || !app.map || !window.L) return;
-  const toast = app.toast || (() => { }), esc = app.esc || (s => String(s)), body = document.body;
+  const toast = app.toast || (() => { }), esc = (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]))), body = document.body;
   const $ = id => document.getElementById(id);
   const route = () => { const d = app.dir; return d && d.routes && d.routes[d.pick] || null; };
   const fmtMin = app.fmtMin || (s => `${Math.round(s / 60)} min`), fmtMi = app.fmtMi || (m => `${(m / 1609.344).toFixed(1)} mi`);
@@ -259,14 +259,14 @@
     const n = rrCount();
     const vias = (app.dir.vias || []);
     return `<div class="rs-cards">
-        <div class="rs-card"><small>Distance</small><b>${esc(fmtMi(r.dist))}</b>${trk() && n ? `<span class="rs-warn">\u26a0 ${n}</span>` : ''}</div>
+        <div class="rs-card"><small>Distance</small><b>${esc(fmtMi(r.dist))}</b>${trk() && n ? `<span class="rs-warn">\u26a0 ${Number(n)}</span>` : ''}</div>
         <div class="rs-card"><small>Duration</small><b>${esc(fmtMin(r.time))}</b></div>
         <div class="rs-card"><small>Arrive At</small><b>${esc(clockOf(arr))}</b>${arrWx[2] ? `<span>${esc(arrWx[1])} ${esc(arrWx[2])}</span>` : ''}</div>
       </div>
       <div class="rs-stop">${IC.start}<span>${esc(app.dir.fromLabel === 'your location' ? 'My Position' : (app.dir.fromLabel || 'Start').replace(/^./, c => c.toUpperCase()))}</span></div>
       <ol class="wp-l rs-wps"${vias.length ? '' : ' hidden'}></ol>
       <div class="rs-stop">${IC.pin}<span>${esc(app.dir.name || 'Destination')}</span></div>
-      ${rowsInfo().map(it => `<button type="button" class="rs-row" data-i="${it.id}" aria-expanded="${open.has(it.id)}">${it.icon}<span class="rs-rt"><b>${esc(it.label)}${it.count ? ` <em>(${it.count})</em>` : ''}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.warn ? '<span class="rs-wb" aria-label="Warning">\u26a0</span>' : ''}<span class="rs-ch" aria-hidden="true">\u203a</span></button>${open.has(it.id) ? `<div class="rs-b" data-b="${it.id}">${bodyOf(it.id)}</div>` : ''}`).join('')}
+      ${rowsInfo().map(it => `<button type="button" class="rs-row" data-i="${it.id}" aria-expanded="${open.has(it.id)}">${it.icon}<span class="rs-rt"><b>${esc(it.label)}${it.count ? ` <em>(${Number(it.count)})</em>` : ''}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.warn ? '<span class="rs-wb" aria-label="Warning">\u26a0</span>' : ''}<span class="rs-ch" aria-hidden="true">\u203a</span></button>${open.has(it.id) ? `<div class="rs-b" data-b="${it.id}">${bodyOf(it.id)}</div>` : ''}`).join('')}
       <div class="rs-share"><button type="button" data-i="share">${IC.share} Share Route</button><button type="button" data-i="gpx">${IC.share} Share As GPX</button></div>`;
   }
   function climbTab() {

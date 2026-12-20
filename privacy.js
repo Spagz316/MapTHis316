@@ -10,7 +10,7 @@
 // - Encrypted Backups live in Back Up My Map Data (backup.js) and use app.privacy.seal / open.
 (() => {
   const app = window.mapthis316; if (!app) return;
-  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const K = { ghost: 'myMapGhost', zones: 'myMapHomeZones', wipe: 'myMapAutoWipeDays', lock: 'myMapLockPin', away: 'myMapLockAway' };
   const get = k => { try { return store.get(k); } catch { return null; } };
   const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : store.set(k, v); } catch { } };
