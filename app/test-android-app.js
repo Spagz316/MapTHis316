@@ -115,7 +115,7 @@ function run(prefs) {
   ok(w.__swReg === 0, 'service worker not registered in the app');
   const btn = d.getElementById('bgTrackBtn');
   ok(!!btn, 'Keep tracking with screen off switch is in the layers menu');
-  ok(btn && btn.previousElementSibling && btn.previousElementSibling.id === 'saverBtn', 'switch sits right under Battery saver');
+  ok(btn && d.getElementById('saverBtn') && btn.parentElement === d.getElementById('saverBtn').parentElement, 'switch sits with Battery Saver (Screen & Battery, A to Z since Dec 20)');
   ok(btn && btn.getAttribute('aria-pressed') === 'false', 'turned off by you: tracking stays off');
   ok(!nat.calls.includes('start'), 'turned off by you: it doesn\u2019t start on its own');
 
@@ -125,7 +125,7 @@ function run(prefs) {
 
   // ---------- keep the screen on, like a navigation app ----------
   const scr = d.getElementById('screenOnBtn');
-  ok(!!scr && scr.previousElementSibling === btn, 'Keep screen on switch sits right under the tracking switch');
+  ok(!!scr && scr.parentElement === btn.parentElement, 'Keep Screen On switch sits with the tracking switch (Screen & Battery)');
   ok(scr && scr.getAttribute('aria-pressed') === 'true', 'the screen stays on by default');
   ok(nat.calls.includes('screen:true'), 'the app asks the phone to keep the screen on at start');
   scr.click(); await wait(50);
