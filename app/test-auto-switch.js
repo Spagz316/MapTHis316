@@ -210,6 +210,15 @@ async function everyMap(w, label) {
   await advance(w, 4100);
   ok(api.apply('car') === true && w.mapthis316.curMap === 'main', `${label}: after 4 s it switches again`);
   ok(api.apply('bus') === false && w.mapthis316.curMap === 'main', `${label}: an unknown kind does nothing`);
+  // Undo (review, Dec 20): the note shows after a switch and puts back the map you were on
+  await advance(w, 4100); w.switchMap('at'); await wait(20);
+  api.apply('truck', 'qr'); await wait(10);
+  const pill = d.getElementById('asUndo');
+  ok(!!pill && !pill.hidden && /Switched to Truck/.test(pill.textContent) && w.mapthis316.curMap === 'trk', `${label}: a switch shows a note with Undo`);
+  pill.querySelector('button').click(); await wait(20);
+  ok(w.mapthis316.curMap === 'at' && pill.hidden, `${label}: Undo goes back to the map you were on (Land Nav & Trails Map)`);
+  ok(d.querySelectorAll('#asUndo').length === 1, `${label}: only one Undo note`);
+  await advance(w, 4100); w.switchMap('main'); await wait(20);
   ok(w.__errors.length === 0, `${label}: no page errors` + (w.__errors.length ? ': ' + w.__errors.slice(0, 3).join(' | ') : ''));
 }
 
