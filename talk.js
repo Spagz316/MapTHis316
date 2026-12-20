@@ -48,6 +48,11 @@
     const A = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', r = new Uint8Array(4); (crypto.getRandomValues ? crypto.getRandomValues(r) : r.forEach((_, i) => r[i] = Math.random() * 256));
     tag = [...r].map(b => A[b % A.length]).join(''); ls.set(K.tag, tag);
   }
+  // a secret only this phone knows, sent with the tag so nobody else can take the tag over (security review, Dec 20)
+  const rndHex = n => { const r = new Uint8Array(n); crypto.getRandomValues(r); return [...r].map(b => b.toString(16).padStart(2, '0')).join(''); };
+  let tagKey = ls.get('myMapTalkKey');
+  if (!/^[0-9a-f]{32}$/.test(tagKey || '')) { tagKey = rndHex(16); ls.set('myMapTalkKey', tagKey); }
+  const newTag = () => { const A = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', r = new Uint8Array(4); crypto.getRandomValues(r); tag = [...r].map(b => A[b % A.length]).join(''); ls.set(K.tag, tag); };
   let call = cleanCall(ls.get(K.call));
   const who = (c, t) => `${c} \u00b7 ${t}`;
 
@@ -272,7 +277,7 @@
     closeWs(); full = false;
     let s; try { s = new WebSocket(base + '/ch/' + roomOf(chan)); } catch { schedule(); return; }
     s.binaryType = 'arraybuffer'; ws = s; setConn(retry ? 'reconnecting' : 'connecting');
-    s.onopen = () => { if (ws !== s) return; retry = 0; setConn('open'); try { s.send(JSON.stringify({ t: 'hello', call, tag })); } catch { } };
+    s.onopen = () => { if (ws !== s) return; retry = 0; setConn('open'); try { s.send(JSON.stringify({ t: 'hello', call, tag, key: tagKey })); } catch { } };
     s.onmessage = e => { if (ws === s) onMsg(e.data); };
     s.onclose = () => {
       if (ws !== s) return;
@@ -323,6 +328,7 @@
     if (m.t === 'bye') { if (chan.kind === 'direct') { toast(`${who(chan.peer.call, chan.peer.tag)} ended the Private Call`, 3000); endCall(false); } return; }
     if (m.t === 'parrot') { parrotPlaying = !!m.on; render(); return; }
     if (m.t === 'full') { full = true; toast(`${chanName(chan)} is full right now. Try another channel.`, 3500); return; }
+    if (m.t === 'error' && m.why === 'tag') { const was = tag; newTag(); toast(`Another phone was using tag ${was}, so this phone is ${tag} now. Friends who saved your old tag need the new one.`, 5000); retry = 0; connect(); return; }   // another phone holds this tag: pick a new one and join again
     if (m.t === 'error' && m.why === 'call') { toast('The relay didn\u2019t take that call sign. Change it under Call Sign.', 3500); }
   }
   function setFloor(f, quiet) {

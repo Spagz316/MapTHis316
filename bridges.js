@@ -6,7 +6,7 @@
   if (!app || !app.map || !window.L) return;
   const { map } = app;
   const DATA_URL = 'low-clearance-bridges.json';
-  const MC_JS = 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js';
+  const MC_JS = 'vendor/markercluster-1.5.3/dist/leaflet.markercluster.js';
   const KEY = 'myMapLowBridges';
   const LABEL = 'Low Clearance Bridges US';
   const TRAILER = 162;   // 13' 6" in inches, the usual trailer height
