@@ -232,7 +232,7 @@
     { id: 'maps', name: 'Maps', ids: ['mapsBtn', 'offlineBtn'] },
     { id: 'privacy', name: 'Privacy', ids: ['appLockBtn', 'autoWipeBtn', 'ghostBtn', 'homeZonesBtn', 'panicBtn'] },
     { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn', 'activitiesBtn'] },
-    { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn', 'zoomBtnsBtn'] },
+    { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn', 'zoomBtnsBtn', 'autoSwBtn'] },
     { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
     { id: 'truck', name: 'Trucking', ids: [] },
     { id: 'more', name: 'More', ids: [] }];
