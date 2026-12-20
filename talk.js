@@ -111,12 +111,22 @@
   const gainLin = () => agcOn() ? 1 : Math.pow(10, gainDb() / 20);
   let micGainNow = gainLin(), micPeak = 0;
   function setVol() { if (outGain) outGain.gain.value = ls.get(K.muteIn) === '1' ? 0 : Math.pow(vol() / 100, 1.5) * 1.6; }
-  // a short chirp at the start and end of each transmission (the "roger beep")
+  // a short chirp at the start and end of each transmission (the "roger beep"). MJ (Dec 20): sending and incoming
+  // sound different, so you can tell by ear. Yours: a rising two-note "go" when you key up, one low note when you let
+  // go. Someone else: a quick double chirp when they start, the classic falling roger when they finish.
+  const TONES = {
+    txStart: [[880, 0.05], [1320, 0.07]],        // you: rising, you're on the air
+    txEnd: [[660, 0.09]],                        // you: one low note, you let go
+    rxStart: [[1500, 0.04], [0, 0.035], [1500, 0.04]],   // them: double chirp, someone's talking
+    rxEnd: [[1300, 0.05], [900, 0.07]],          // them: falling roger, they're done
+    busy: [[400, 0.12]] };
+  TONES.start = TONES.rxStart; TONES.end = TONES.rxEnd;
   function beep(kind) {
     const a = audio(); if (!a || ls.get(K.muteIn) === '1') return;
-    const t = a.currentTime + 0.01, tones = kind === 'start' ? [[1000, 0.06]] : kind === 'busy' ? [[400, 0.12]] : [[1300, 0.05], [900, 0.07]];
+    const t = a.currentTime + 0.01, tones = TONES[kind] || TONES.rxEnd;
     let at = t;
     tones.forEach(([f, d]) => {
+      if (!f) { at += d; return; }   // a short gap between chirps
       const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f;
       g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.18, at + 0.005); g.gain.setValueAtTime(0.18, at + d - 0.01); g.gain.linearRampToValueAtTime(0, at + d);
       o.connect(g); g.connect(outGain); o.start(at); o.stop(at + d + 0.02); at += d;
@@ -335,8 +345,8 @@
     const prev = floor; floor = f;
     if (f && f.tag === tag) { if (tx.want && !tx.granted) granted(); }
     else if (!quiet) {
-      if (f && (!prev || prev.tag !== f.tag) && !incoming(f) && !muted.has(f.tag)) beep('start');
-      if (!f && prev && prev.tag !== tag && !muted.has(prev.tag)) beep('end');
+      if (f && (!prev || prev.tag !== f.tag) && !incoming(f) && !muted.has(f.tag)) beep('rxStart');
+      if (!f && prev && prev.tag !== tag && !muted.has(prev.tag)) beep('rxEnd');
     }
     if (prev && prev.tag !== tag && (!f || f.tag !== prev.tag)) lastHeard.set(prev.tag, Date.now());   // the quiet spell counts from when they let go
     if (!f || f.tag !== tag) { if (tx.want && tx.granted) endTx(true); }
@@ -366,7 +376,7 @@
     clearInterval(tx.tickT); tx.tickT = setInterval(render, 500);
   }
   function granted() {
-    tx.granted = true; beep('start'); hook('key');
+    tx.granted = true; beep('txStart'); hook('key');
     const q = tx.pending.splice(0); q.forEach(sendFrame);
     render();
   }
@@ -381,7 +391,7 @@
     tx.want = false; tx.granted = false; tx.pending = []; tx.latched = false;
     clearTimeout(tx.capT); clearInterval(tx.tickT);
     sendJ({ t: 'unkey' });
-    if (was) { if (!quiet) beep('end'); hook('unkey'); }
+    if (was) { if (!quiet) beep('txEnd'); hook('unkey'); }
     micStopSoon(); natBtSoon(); render();
   }
   const stopTalk = () => endTx(false);
@@ -666,7 +676,7 @@
     wx: `<p class="tk-help">The latest National Weather Service alerts and forecast for where you are, read aloud like weather radio. It only downloads when you tap Play.</p>
       <button type="button" class="tk-act" id="tkWxPlay">Play Weather Radio</button><p class="tk-wxt" aria-live="polite"></p>`,
     set: `<div class="tk-set">${swBtn('tkAlertOn', 'Alert Sound')}
-      <p class="tk-help">A loud two-tone squawk and a buzz when someone starts talking after a quiet spell. In a back-and-forth (the same call sign again within 10 seconds) only the short beep plays.</p></div>
+      <p class="tk-help">A loud two-tone squawk and a buzz when someone starts talking after a quiet spell. In a back-and-forth (the same call sign again within 10 seconds) only the short beep plays. Someone else starting sounds like a quick double chirp; your own key-up is a rising two-note tone, so you can tell them apart.</p></div>
       <div class="tk-set"><label for="tkAlertVol">Alert Volume</label><input type="range" id="tkAlertVol" min="0" max="100" step="5"></div>
       <div class="tk-set">${swBtn('tkAgc', 'Auto Mic Level')}<p class="tk-help">The phone keeps your voice at an even level. Turn it off to set your own with Mic Gain.</p></div>
       <div class="tk-set">${swBtn('tkBt', 'Bluetooth Button Talks')}
