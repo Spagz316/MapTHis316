@@ -202,7 +202,7 @@
   // one box: speed and limit on the left, this week's and this month's miles on the right
   const spWrap = document.createElement('div'); spWrap.id = 'spWrap';
   const odoEl = document.createElement('button');
-  odoEl.type = 'button'; odoEl.id = 'odo'; odoEl.title = 'Weekly, monthly and yearly miles';
+  odoEl.type = 'button'; odoEl.id = 'odo'; odoEl.title = 'Weekly, Monthly and Yearly Miles';
   odoEl.innerHTML = `<span class="od-row"><small>WEEK</small><b class="od-wk">0.0</b></span><span class="od-row"><small>MONTH</small><b class="od-mo">0.0</b></span><span class="od-row"><small>YEAR</small><b class="od-yr">0.0</b></span><span class="od-u">${U.duWord}</span>`;
   spWrap.appendChild(speedo); spWrap.appendChild(odoEl);
   document.body.appendChild(spWrap);
@@ -326,19 +326,19 @@
     const u = U.du, rows = o => `<p><b>This week:</b> ${odoFmt(o.wk)} ${u}, since ${day(o.wkStart)}${o.lastWk != null ? `<br>Last week: ${odoFmt(o.lastWk)} ${u}` : ''}</p>
       <p><b>This month:</b> ${odoFmt(o.mo)} ${u}, since ${day(o.moStart)}${o.lastMo != null ? `<br>Last month: ${odoFmt(o.lastMo)} ${u}` : ''}</p>
       <p><b>This year:</b> ${odoFmt(o.yr)} ${u}, since ${day(o.yrStart)}${o.lastYr != null ? `<br>Last year: ${odoFmt(o.lastYr)} ${u}` : ''}</p>`;
-    const tk = truckMode();
-    const r = await openDialog(`<h2>Weekly, monthly and yearly ${U.duWord}</h2>
-      <h3>Truck ${U.duWord}${tk ? ' (counting now)' : ''}</h3>${rows(truck)}
+    const tk = truckMode(), DW = U.duWord.charAt(0).toUpperCase() + U.duWord.slice(1);   // Title Case (MJ's rule)
+    const r = await openDialog(`<h2>Weekly, Monthly and Yearly ${DW}</h2>
+      <h3>Truck ${DW}${tk ? ' (counting now)' : ''}</h3>${rows(truck)}
       <h3>All Driving</h3>${rows(odo)}
       <p class="hint">Truck miles count only while the map is set to Truck, and they stay separate. All driving counts every mile, truck or car. The week starts again each Monday, the month on the 1st and the year on January 1. Miles count from GPS while the map is open on screen, because phones don’t give web pages GPS when they’re locked or in the background.</p>
-      <div class="row"><button value="cancel">Close</button><button value="truck" class="bad">Reset truck ${U.duWord}</button><button value="all" class="bad">Reset all-driving ${U.duWord}</button></div>`);
+      <div class="row"><button value="cancel">Close</button><button value="truck" class="bad">Reset Truck ${DW}</button><button value="all" class="bad">Reset All-Driving ${DW}</button></div>`);
     if (r !== 'truck' && r !== 'all') return;
     const o = r === 'truck' ? truck : odo, set = r === 'truck' ? `truck ${U.duWord}` : `all-driving ${U.duWord}`;
-    const p = await openDialog(`<h2>Reset ${set}</h2><p>Which one goes back to zero?</p>
+    const p = await openDialog(`<h2>Reset ${r === 'truck' ? 'Truck' : 'All-Driving'} ${DW}</h2><p>Which one goes back to zero?</p>
       <div class="row"><button value="cancel">Cancel</button><button value="wk" class="bad">This Week</button><button value="mo" class="bad">This Month</button><button value="yr" class="bad">This Year</button></div>`);
     if (p !== 'wk' && p !== 'mo' && p !== 'yr') return;
     const which = p === 'wk' ? 'week' : p === 'mo' ? 'month' : 'year';
-    if (typeof confirmBox === 'function' && !(await confirmBox(`Reset this ${which}\u2019s ${set} to zero?`, `Reset ${which}`))) return;
+    if (typeof confirmBox === 'function' && !(await confirmBox(`Reset this ${which}\u2019s ${set} to zero?`, `Reset ${which.charAt(0).toUpperCase() + which.slice(1)}`))) return;
     o[p] = 0;
     if (o === truck) truckDirty = true; else odoDirty = true;
     odoSave(); renderOdo(); toast(`This ${which}\u2019s ${set} reset to zero`, 2500);
