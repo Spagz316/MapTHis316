@@ -5,7 +5,7 @@
   "description": "MapTHis316 as an Android app (Capacitor). The website itself needs none of this.",
   "scripts": {
     "www": "node app/build-www.mjs",
-    "test": "node app/test-android-app.js",
+    "test": "node app/test-android-app.js && node --expose-gc app/test-auto-switch.js",
     "sync": "npm run www && npx cap sync android"
   },
   "dependencies": {
