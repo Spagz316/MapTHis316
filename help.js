@@ -41,10 +41,10 @@
     ['Drawing', 'Radius Circle', 'Draws a circle of any size around a point.', MORE + ' \u203a Places \u203a Radius Circle', 'radiusBtn', 'circle distance ring'],
     ['Drawing', 'Store Pins by State and Nearby Places', 'Adds pins for a chain in a state, or finds places near you by type.', MORE + ' \u203a Places', 'brandBtn', 'stores brands nearby shops'],
 
-    ['Screen & Battery', 'Bigger Map Text, Night Mode, High-Visibility Colours', 'Make labels easier to read, switch to dark colours at night, and use stronger colours while it\u2019s dark.', LAY + ' \u203a Screen & Battery', 'bigText', 'text size dark mode night contrast'],
-    ['Screen & Battery', 'Battery Saver', 'Shares one GPS between features, turns GPS down after 2 minutes parked, and refreshes live layers less often.', LAY + ' \u203a Screen & Battery \u203a Battery Saver', 'saverBtn', 'battery power'],
-    ['Screen & Battery', 'Clean Screen While Driving', 'Hides the buttons while you\u2019re moving so you only see the map. Tap the screen to peek.', LAY + ' \u203a Screen & Battery \u203a Clean Screen While Driving', 'cleanDriveBtn', 'hide buttons driving clutter'],
-    ['Screen & Battery', 'Keep Screen On and Background Tracking (App)', 'In the Android app, keeps the screen awake and keeps counting miles with the screen off.', LAY + ' \u203a Screen & Battery', 'screenOnBtn', 'android app awake background'],
+    ['Screen & Battery', 'Bigger Map Text, Night Mode, High-Visibility Colours', 'Make labels easier to read, switch to dark colours at night, and use stronger colours while it\u2019s dark.', MORE + ' \u203a Settings \u203a Screen & Battery', 'bigText', 'text size dark mode night contrast'],
+    ['Screen & Battery', 'Battery Saver', 'Shares one GPS between features, turns GPS down after 2 minutes parked, and refreshes live layers less often.', MORE + ' \u203a Settings \u203a Screen & Battery \u203a Battery Saver', 'saverBtn', 'battery power'],
+    ['Screen & Battery', 'Clean Screen While Driving', 'Hides the buttons while you\u2019re moving so you only see the map. Tap the screen to peek.', MORE + ' \u203a Settings \u203a Screen & Battery \u203a Clean Screen While Driving', 'cleanDriveBtn', 'hide buttons driving clutter'],
+    ['Screen & Battery', 'Keep Screen On and Background Tracking (App)', 'In the Android app, keeps the screen awake and keeps counting miles with the screen off.', MORE + ' \u203a Settings \u203a Screen & Battery', 'screenOnBtn', 'android app awake background'],
 
     ['Trip Planning', 'Route to a Place', 'Puts you in the search box. Pick the place, then tap Directions.', LAY + ' \u203a Trip Planning \u203a Route to a Place', 'tpRouteBtn', 'route plan'],
     ['Trip Planning', 'Trip Log', 'Logs each drive as business or personal, with monthly and yearly miles.', LAY + ' \u203a Trip Planning \u203a Trip Log', 'tpTripBtn', 'mileage log business personal irs csv start trip'],
@@ -182,6 +182,8 @@
       const mb = document.getElementById('moreBtn'); if (mb && menu.hidden) mb.click();
       const sec = el.closest('.mf-g'), sh = sec && sec.querySelector('.mf-h');   // the More menu's folded sections (menu-fit.js)
       if (sh && sh.getAttribute('aria-expanded') !== 'true') sh.click();
+      const ss = el.closest('.mf-sub'), ssh = ss && ss.querySelector('.mf-sh');   // Screen & Battery inside Settings
+      if (ssh && ss.querySelector('.mf-sb').hidden) ssh.click();
     }
     setTimeout(() => {
       if (el.hidden || el.offsetParent === null) { (app.toast || (() => { }))('That one isn\u2019t on this map. Switch maps under More \u203a Maps \u203a Saved Maps.', 3500); return; }

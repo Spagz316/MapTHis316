@@ -259,7 +259,7 @@
       ev.stopPropagation(); map.closePopup();
       if (same) editPlace(same); else addPlace({ lat: ll.lat, lng: ll.lng, name: (pop.querySelector(':scope > b') || {}).textContent || '', r: circR || R_DEF });
     };
-    acts.appendChild(b);
+    const del = acts.querySelector('[data-a="del"]'); del ? acts.insertBefore(b, del) : acts.appendChild(b);   // the red Delete stays last
   });
 
   // ---------- detention pill (trucking map, only while you're inside a place with a detention clock) ----------

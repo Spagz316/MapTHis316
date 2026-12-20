@@ -111,7 +111,7 @@
   #brandSets .bs { color:var(--muted); font-size:13px; margin:2px 0 6px; }
   #brandSets .ba { display:flex; flex-wrap:wrap; gap:6px; }
   #brandSets .ba button { min-height:32px; padding:0 11px; border:1px solid var(--line); border-radius:16px; background:#fff; font-size:13px; }
-  #brandSets .ba .bad { color:#c5221f; }
+  #brandSets .ba .bad { background:#e00000; border-color:#e00000; color:#fff; font-weight:600; }   /* MJ (Dec 20): every Delete button is red */
   .bf { border-top:1px solid var(--line); padding-top:8px; }
   .bf .bfrow { display:grid; grid-template-columns:110px 1fr; align-items:center; gap:8px; margin:6px 0; font-size:14px; }
   .bf input, .bf select { font:inherit; font-size:15px; padding:7px 8px; border:1px solid var(--line); border-radius:8px; min-width:0; }
@@ -174,7 +174,11 @@
   @media (max-width: 370px) { .dock { padding:4px; gap:0; } .dock button { width:35px; font-size:10px; } .dock .sep { margin:8px 0; } }
   .dock .sep, .dock .sep[aria-hidden] { width:auto !important; height:1px; margin:3px 6px !important; flex:none; }
   .dock button { flex:none; }
-  .dock #csClose { position:static !important; align-self:center; margin:0 0 4px !important; }
+  .dock #csClose { position:relative !important; align-self:center; margin:8px 0 6px !important; z-index:1002 !important; }
+  /* MJ (Dec 20): the X was hard to hit on the trucking map. A bigger invisible finger target around it, above the diesel
+     chip and the map's note, and the note steps aside while the tools column is open. */
+  .dock #csClose::after { content:""; position:absolute; inset:-9px; border-radius:50%; }
+  body.cs-open #note { display:none; }
   @media (max-width: 420px) { .dock button { width:48px; height:46px; font-size:10.5px; } }
   .dock button.rec { color:#c5221f; } .dock button.rec svg circle { animation:blink 1.2s infinite; }
   @keyframes blink { 50% { opacity:.25; } }
@@ -1067,10 +1071,13 @@ const LayerCtl = L.Control.extend({
       menu.style.maxHeight = Math.max(150, (bottom - top) / sc) + 'px';
     };
     btn.onclick = () => { menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', !menu.hidden); fitMenu(); };
+    // Bigger Map Text and Night Mode answer their own taps, wherever they sit (MJ, Dec 20: Screen & Battery moved to More \u203a Settings)
+    document.addEventListener('click', e => {
+      if (e.target.closest('#bigText')) setBig(!document.body.classList.contains('bigmap'));
+      else if (e.target.closest('#nightBtn')) setNight({ auto: 'dark', dark: 'light', light: 'auto' }[nightMode], true);
+    });
     addEventListener('resize', fitMenu);
     menu.onclick = e => {
-      if (e.target.closest('#bigText')) { setBig(!document.body.classList.contains('bigmap')); return; }
-      if (e.target.closest('#nightBtn')) { setNight({ auto: 'dark', dark: 'light', light: 'auto' }[nightMode], true); return; }
       if (e.target.closest('#openBtn')) { setOpen(openMode === 'open' ? 'off' : 'open', true); return; }
       if (e.target.closest('#open24Btn')) { setOpen(openMode === '24' ? 'off' : '24', true); return; }
       if (e.target.closest('#bndBtn')) { setBounds(!bnd.on); return; }
@@ -1762,7 +1769,7 @@ $('import').onchange = async e => {
 $('clear').onclick = async () => {
   closePopups();
   if (!drawn.getLayers().length) { toast('The map is already empty'); return; }
-  if (await confirmBox('Delete every place on this map?', 'Delete all')) { drawn.clearLayers(); save(); }
+  if (await confirmBox('Delete every place on this map?', 'Delete All')) { drawn.clearLayers(); save(); }
 };
 
 // ---------- sharing a place as a link (a fixed point, never live) ----------
@@ -1807,7 +1814,7 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
   tempMarker = L.marker(ll, { icon: pinIcon('#e52592'), pmIgnore: true, zIndexOffset: 500 }).addTo(map);
   tempMarker.getElement()?.classList.add('shared-pin');
   const el = document.createElement('div'); el.className = 'pop';
-  el.innerHTML = `<b></b>${sub ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="dir">Directions</button><button type="button" data-a="save">Save</button><button type="button" data-a="ring">Radius</button><button type="button" data-a="share">Share</button></div>`;
+  el.innerHTML = `<b></b>${sub ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="dir">Directions</button><button type="button" data-a="save">Save</button><button type="button" data-a="ring">Radius</button><button type="button" data-a="share">Share</button><button type="button" data-a="del">Delete</button></div>`;
   el.querySelector('b').textContent = name; if (sub) el.querySelector('p').textContent = sub;
   el.insertBefore(coordRow(ll), el.querySelector('.acts'));
   el.querySelector('[data-a=ring]').onclick = () => { tempMarker.closePopup(); addCircleAt(ll); };
@@ -1824,6 +1831,8 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
   };
   el.querySelector('[data-a=share]').onclick = () => sharePoint(ll, name);
   el.querySelector('[data-a=dir]').onclick = () => { tempMarker.closePopup(); openDirections(ll, name); };
+  // MJ (Dec 20): a dropped pin gets the same red Delete as a saved one, so it can be cleared without saving it first
+  el.querySelector('[data-a=del]').onclick = async () => { const m = tempMarker; if (!m) return; m.closePopup(); if (await confirmBox(`Delete \u201c${name}\u201d?`, 'Delete') && tempMarker === m) { map.removeLayer(m); tempMarker = null; toast('Pin deleted', 1800); } };
   tempMarker.bindPopup(el);
   map.setView(ll, zoom || Math.max(map.getZoom(), 16)); tempMarker.openPopup();
   return tempMarker;
