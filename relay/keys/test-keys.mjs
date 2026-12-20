@@ -24,4 +24,18 @@ r = await go('/traffic/here/10/1/1.png', { Origin: 'https://spagz316.github.io' 
 ok(r.status === 502 && !t.includes('bad') && !t.includes('nope'), 'a turned-down key gives a plain message, not the provider\u2019s text: ' + t);
 let lim = 0; for (let i = 0; i < 260; i++) { const x = await go('/traffic/here/10/2/2.png', { Origin: 'https://spagz316.github.io', 'CF-Connecting-IP': '1.2.3.4' }); if (x.status === 429) lim++; }
 ok(lim === 20, `per-phone limit: 240 a minute, then "slow down" (${lim} refused of 260)`);
+// daily HERE cap, through a stand-in for the Durable Object counter
+const { Cap } = await import('./keys-worker.js');
+const store2 = new Map(); const capObj = new Cap({ storage: { get: async k => store2.get(k), put: async (k, v) => { store2.set(k, v); }, list: async () => new Map(store2), delete: async k => store2.delete(k) } });
+const CAP = { idFromName: () => 'id', get: () => ({ fetch: u => capObj.fetch(new Request(u)) }) };
+const env2 = { ...env, HERE_DAILY_CAP: '60', CAP };
+let okN = 0, capped = 0; for (let i = 0; i < 80; i++) { const x = await go('/traffic/here/10/3/3.png', { Origin: 'https://spagz316.github.io', 'CF-Connecting-IP': '9.9.' + (i % 50) + '.1' }, env2); if (x.status === 200) okN++; else if (x.status === 429) capped++; }
+ok(okN === 60 && capped === 20, `daily HERE cap: 60 tiles, then "used up until tomorrow" (${okN} served, ${capped} refused)`);
+ok([...store2.values()][0] === 60 && store2.size === 1, 'the counter keeps only today\u2019s count');
+r = await go('/eia/diesel', { Origin: 'https://spagz316.github.io' }, env2); ok(r.status === 200, 'the cap only touches HERE tiles; diesel still works');
+r = await go('/', {}); ok((await r.text()).includes('(v2)'), 'the front page says v2, so a deploy can be checked from outside');
+const v6 = []; for (let i = 0; i < 245; i++) { const x = await go('/traffic/tomtom/flow/relative0/10/1/1.png', { Origin: 'https://spagz316.github.io', 'CF-Connecting-IP': '2001:db8:1:2:' + i.toString(16) + '::1' }); v6.push(x.status); }
+ok(v6.filter(c => c === 429).length === 5, 'an IPv6 phone switching addresses inside its /64 still counts as one phone');
+const v6b = []; for (let i = 0; i < 245; i++) { const x = await go('/traffic/tomtom/flow/relative0/10/1/1.png', { Origin: 'https://spagz316.github.io', 'CF-Connecting-IP': '2001:db8::' + (i + 1).toString(16) }); v6b.push(x.status); }
+ok(v6b.filter(c => c === 429).length === 5, 'shortened IPv6 addresses (2001:db8::1, ::2 ...) in one /64 count as one phone too');
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

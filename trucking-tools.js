@@ -259,9 +259,9 @@
   L.DomEvent.disableClickPropagation(panel); L.DomEvent.disableScrollPropagation(panel);
   // MJ (Dec 20): the trucking tools look exactly like the tools bar beside them: same width, same length, icon over
   // label, same sizes. Only this bar changes; it copies the tools bar's measurements, so the tools bar is untouched.
-  const badge = document.createElement('span'); badge.className = 'tt-badge'; badge.title = 'New England Trucking Map'; badge.setAttribute('aria-hidden', 'true');
-  badge.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#fff"/><circle cx="6" cy="17" r="2" fill="#fff"/><circle cx="17" cy="17" r="2" fill="#fff"/></svg>';
-  panel.prepend(badge);
+  // MJ (Dec 20): "The toolbar should look the same for all maps." The orange badge made this column look different, so it's gone;
+  // the map's name pill at the top already says which map this is.
+  const lookSeen = {};
   function matchDock() {
     const dock = document.querySelector('.dock');
     if (panel.hidden || !dock || getComputedStyle(panel).display === 'none') return;
@@ -272,6 +272,17 @@
     set('top', Math.round(dr.top) + 'px'); set('bottom', 'auto'); set('left', Math.round(dr.right + 8) + 'px');
     set('width', Math.round(dr.width) + 'px'); set('height', Math.round(dr.height) + 'px');
     if (bs) { set('--tt-bw', bs.width); set('--tt-bh', bs.height); set('--tt-fs', bs.fontSize); }
+    // same look as the tools bar: its background, trim, corners, shadow and padding, and its buttons' text and corners
+    // (written only when the tools bar's own value changes, so the 2-second check costs nothing while it's steady: battery)
+    const ds = getComputedStyle(dock);
+    for (const k of ['background-color', 'border-top', 'border-right', 'border-bottom', 'border-left', 'outline', 'outline-offset', 'box-shadow', 'border-radius', 'padding']) { const v = ds.getPropertyValue(k); if (lookSeen['p:' + k] !== v) { lookSeen['p:' + k] = v; ps.setProperty(k, v); } }
+    if (bs) for (const x of panel.querySelectorAll(':scope > button')) { const xs = x.style;
+      for (const k of ['color', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-shadow', 'border-radius', 'padding']) { const v = bs.getPropertyValue(k); if (x.dataset['lk' + k.replace(/-/g, '')] !== v) { x.dataset['lk' + k.replace(/-/g, '')] = v; xs.setProperty(k, v); } } }
+    // A to Z like the tools bar (MJ: everything is alphabetized)
+    const btns = [...panel.querySelectorAll(':scope > button')];
+    const name = x => x.dataset.az || (x.dataset.az = (x.textContent || x.getAttribute('aria-label') || '').trim().replace(/[:(].*$/, '').trim());   // first name it showed, so a live label doesn't make it jump
+    const sorted = [...btns].sort((a, c) => name(a).localeCompare(name(c)));
+    if (sorted.some((x, i) => x !== btns[i])) sorted.forEach(x => panel.appendChild(x));
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(matchDock).observe(document.querySelector('.dock') || document.body); else addEventListener('resize', matchDock);   // older WebViews
   new MutationObserver(() => requestAnimationFrame(matchDock)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -321,9 +332,8 @@
   #trkTools { flex-direction:column; align-items:center; gap:1px; padding:5px; max-width:none; box-sizing:border-box; overflow-y:auto; scrollbar-width:none; border-radius:16px; }
   #trkTools::-webkit-scrollbar { display:none; }
   #trkTools .tt-h { display:none !important; }
-  #trkTools .tt-badge { flex:none; width:30px; height:30px; border-radius:50%; background:#e65100; display:grid; place-items:center; margin:2px 0 6px; box-shadow:0 1px 4px rgba(0,0,0,.35); }
   #trkTools button { flex:none; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:3px; width:var(--tt-bw, 52px); min-height:var(--tt-bh, 54px);
-    padding:4px 1px; border-radius:12px; font:700 var(--tt-fs, 13px)/1.15 system-ui, sans-serif; color:var(--ink, #202124); text-shadow:0 1px 1.5px rgba(0,0,0,.18); overflow-wrap:anywhere; hyphens:auto; }
+    padding:4px 1px; border-radius:12px; font:700 var(--tt-fs, 13px)/1.15 system-ui, sans-serif; color:var(--ink, #202124); overflow-wrap:anywhere; hyphens:auto; }
   #trkTools button svg { width:22px; height:22px; flex:none; }
   .frtag, .lgetag { display:inline-block; padding:2px 7px; border-radius:6px; font:800 12px/1.2 system-ui, sans-serif; white-space:nowrap; border:2px solid #000; box-shadow:0 1px 3px rgba(0,0,0,.5); }
   .frtag { background:#00c853; color:#000; }

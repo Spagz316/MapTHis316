@@ -21,7 +21,8 @@
   const K = { log: 'myMapFuelLog', on: 'myMapFuelOn' };
   const MI = 1609.344;
   const MAX_FILLS = 500;   // per vehicle; the oldest go past this
-  const profile = () => app.mode === 'truck' ? 'truck' : 'car';
+  // the truck's log on the New England Trucking Map or in Truck mode (Dec 20: the trucking map means the truck), the car's otherwise
+  const profile = () => app.mode === 'truck' || app.curMap === 'trk' ? 'truck' : 'car';
   const NAME = { truck: 'truck', car: 'car' };
 
   // ---------- the log ----------
@@ -174,6 +175,7 @@
 
   // Car or Truck changed: show that vehicle's log
   document.addEventListener('mapthis316:mode', () => paint());
+  document.addEventListener('mapthis316:map', () => paint());
   U.on(() => paint());
 
   const css = document.createElement('style');

@@ -111,4 +111,6 @@ A feed works only when it's listed in `FEEDS` in `keys/wrangler.toml` **and** it
     feeds it passes on. Give friends the same address.
 
 To switch a feed on or off later, change `FEEDS` in `keys/wrangler.toml` on GitHub; Cloudflare rebuilds it by itself.
-Test the Worker on a computer with `node relay/keys/test-keys.mjs`.
+Live traffic through the key server stops for the day after `HERE_DAILY_CAP` tiles (1,000 by default, set in `keys/wrangler.toml`), so nobody can use up your HERE allowance. It starts again at midnight UTC.
+
+Test the Worker on a computer with `node relay/keys/test-keys.mjs`. The Walkie-Talkie relay's tag check: `node relay/test-talk.mjs`.

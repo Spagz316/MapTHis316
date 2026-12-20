@@ -28,7 +28,9 @@
   const FT = 3.28084;
 
   // ---------- data ----------
-  const db = (() => { try { const o = JSON.parse(store.get(KEY) || 'null'); if (o && Array.isArray(o.places)) { o.open = o.open || {}; return o; } } catch { } return { places: [], open: {} }; })();
+  // every place is checked as it loads, so a doctored backup can't put code into the page (security review, Dec 20)
+  const cleanPlace = p => p && typeof p === 'object' && isFinite(+p.lat) && isFinite(+p.lng) ? Object.assign(p, { id: p.id != null && String(p.id) ? String(p.id) : 'p' + Math.random().toString(36).slice(2, 8), tag: TAGS[p.tag] ? p.tag : 'personal', r: Math.round(Math.min(R_MAX, Math.max(R_MIN, +p.r || R_DEF))), lat: +p.lat, lng: +p.lng, name: String(p.name || 'Place').slice(0, 120) }) : null;
+  const db = (() => { try { const o = JSON.parse(store.get(KEY) || 'null'); if (o && Array.isArray(o.places)) { o.places = o.places.map(cleanPlace).filter(Boolean); o.open = o.open && typeof o.open === 'object' ? o.open : {}; return o; } } catch { } return { places: [], open: {} }; })();
   let visits = (() => { try { const a = JSON.parse(store.get(VKEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; } })();
   const save = () => store.set(KEY, JSON.stringify(db));
   const saveVisits = () => store.set(VKEY, JSON.stringify(visits));

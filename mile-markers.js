@@ -9,7 +9,7 @@
   const app = window.mapthis316;
   const menu = document.querySelector('.layers .lmenu');
   if (!app || !app.map || !menu || !window.L) return;
-  const map = app.map, store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const map = app.map, store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const KEY = 'myMapMileMarkers', MIN_Z = 10, ALL_Z = 12, MAX_SHOWN = 400, GREEN = '#00703c';
   const st = { on: store.get(KEY) === '1', index: null, rows: {}, loading: new Set(), failed: false, shown: new Map() };
   if (!map.getPane('mm')) { const p = map.createPane('mm'); p.style.zIndex = 590; }

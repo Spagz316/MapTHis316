@@ -7,7 +7,8 @@
 // the workers.dev address into the map (Walkie-Talkie > Settings > Relay Address).
 //
 // What it understands (JSON text messages; binary messages are voice):
-//   phone -> relay   {t:'hello', call, tag}        who I am (call sign, 4-character device tag)
+//   phone -> relay   {t:'hello', call, tag, key}   who I am (call sign, 4-character device tag, and a secret only this
+//                                                  phone knows, so nobody else can take over its tag)
 //                    {t:'key'}                      I want to talk
 //                    {t:'unkey'}                    I'm done talking
 //                    {t:'invite', to, n}            ask the phone with device tag `to` for a Private Call
@@ -19,6 +20,7 @@
 //                    {t:'busy', tag, call}          someone else is talking; {t:'busy', slow:true}: wait a moment
 //                    {t:'invite'|'accept'|'decline'|'bye', from, call, n}
 //                    {t:'full'}                     the channel is full
+//                    {t:'error', why:'tag'}         another phone holds that tag (the map picks a new one)
 
 const PARROT_DELAY_MS = 700;   // Parrot Test: the pause before your own words come back
 const ALLOW_ORIGINS = ['https://spagz316.github.io', 'https://localhost'];   // MJ's website and the Android app
@@ -32,6 +34,11 @@ const MAX_FRAMES_PER_SEC = 30;  // voice frames per second from one phone
 
 const CHANNEL_RE = /^(ch(?:[1-9]|[1-3][0-9]|40)|p-[0-9a-f]{64}|d-[0-9a-f]{32}|e-[0-9a-z]{6,16})$/;   // e-: Parrot Test
 const TAG_RE = /^[0-9A-Z]{4}$/;
+const CLAIM_MS = 30 * 86400000;   // a tag stays tied to its phone's secret for 30 days after it was last used
+async function keyHash(key) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mapthis316-walkie:' + key));
+  return [...new Uint8Array(d)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
 
 // a call sign: letters, digits, space and dash, 2 to 16 characters, upper case
 export function cleanCall(s) {
@@ -126,18 +133,42 @@ export class TalkChannel {
     let m; try { m = JSON.parse(msg); } catch { return; }
     if (!m || typeof m.t !== 'string') return;
 
-    if (m.t === 'hello') {
-      const call = cleanCall(m.call), tag = cleanTag(m.tag);
-      if (!call || !tag) { this.send(ws, { t: 'error', why: 'call' }); return; }
+    if (m.t === 'hello') return this.hello(ws, me, m);
+    if (!me.tag) return;   // nothing else until the phone says who it is
+    return this.control(ws, me, m);
+  }
+
+  // Security review (Dec 20): a tag used to be enough to kick a phone off and take its call sign. Now each phone sends a
+  // secret with its tag; the relay keeps only a hash of it, for this channel, for 30 days. Only the same secret can
+  // replace a phone that's on, or reuse a tag that was claimed. Phones on the old map (no secret) can still join with
+  // a tag nobody has claimed.
+  async hello(ws, me, m) {
+    const call = cleanCall(m.call), tag = cleanTag(m.tag);
+    if (!call || !tag) { this.send(ws, { t: 'error', why: 'call' }); return; }
+    const key = typeof m.key === 'string' && /^[0-9a-f]{32,64}$/.test(m.key) ? m.key : '';
+    const kh = key ? await keyHash(key) : '';
+    const old = this.byTag(tag), oldKh = old && old !== ws ? this.info(old).kh || '' : '';
+    if (oldKh && oldKh !== kh) { this.send(ws, { t: 'error', why: 'tag' }); return; }
+    // a phone on the old map (no secret) that's still on can't be pushed off by a hello that brings a secret
+    if (old && old !== ws && !oldKh && kh) { this.send(ws, { t: 'error', why: 'tag' }); return; }
+    const st = this.state.storage, now = this.now();
+    if (st) {
+      let claim = null; try { claim = await st.get('tag:' + tag); } catch { }
+      const live = claim && claim.kh && now - (claim.at || 0) < CLAIM_MS;
+      if (live && claim.kh !== kh) { this.send(ws, { t: 'error', why: 'tag' }); return; }
+      if (kh && (!live || now - claim.at > 86400000)) { try { await st.put('tag:' + tag, { kh, at: now }); } catch { } }
+    }
+    {
       // the same phone coming back (a quick reconnect): drop the old connection
       const old = this.byTag(tag);
       if (old && old !== ws) { if (this.floor && this.floor.ws === old) this.release(); try { old.close(4002, 'replaced'); } catch { } old.serializeAttachment({ ...this.info(old), tag: '' }); }
-      Object.assign(me, { call, tag }); ws.serializeAttachment(me);
+      Object.assign(me, { call, tag, kh }); ws.serializeAttachment(me);
       this.send(ws, this.floorMsg());
       this.all({ t: 'here', list: this.hereList() });
-      return;
     }
-    if (!me.tag) return;   // nothing else until the phone says who it is
+  }
+
+  control(ws, me, m) {
 
     if (m.t === 'key') {
       if (this.floor && this.floor.ws === ws) { this.send(ws, this.floorMsg()); return; }

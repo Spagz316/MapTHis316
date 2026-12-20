@@ -7,7 +7,7 @@
   const app = window.mapthis316, KS = window.mapthis316KS;
   const menu = document.querySelector('.layers .lmenu');
   if (!app || !KS || !menu) return;
-  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const NAMES = { eia: 'Diesel Price', here: 'Live Traffic (HERE)', tomtom: 'Live Traffic (TomTom)', ct511: '511 Connecticut', ne511: '511 New Hampshire, Vermont and Maine' };
   const norm = raw => { let v = String(raw || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return u.protocol === 'https:' ? u.origin : ''; } catch { return ''; } };
   async function check(url) {
@@ -51,6 +51,7 @@
   anchor ? anchor.before(row) : menu.appendChild(row);
   // at most once a day, and only with the screen on, see whether the server's list of feeds changed
   const at = +store.get('myMapKeyServerAt') || 0;
-  if (KS.url() && Date.now() - at > 864e5) setTimeout(() => { if (!document.hidden) check(KS.url()).then(refreshFeeds).catch(() => { }); }, 8000);
+  // also straight away when an address is saved but its feed list was never read (a failed check at save time)
+  if (KS.url() && (Date.now() - at > 864e5 || !at)) setTimeout(() => { if (!document.hidden) check(KS.url()).then(refreshFeeds).catch(() => { }); }, 8000);
   app.keyServer = { check, url: KS.url, feeds: KS.feeds };
 })();

@@ -6,7 +6,7 @@
   const app = window.mapthis316;
   const dock = document.querySelector('.dock');
   if (!app || !app.map || !dock || !window.L) return;
-  const { map } = app, U = window.MT_UNITS, esc = app.esc || (s => String(s));
+  const { map } = app, U = window.MT_UNITS, esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'tMeasure'; btn.setAttribute('aria-pressed', 'false'); btn.title = 'Measure distance and area';
   btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3 17 17 3l4 4L7 21Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Measure';

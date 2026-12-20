@@ -1,0 +1,28 @@
+// takeover test for the walkie relay's TalkChannel, with stand-in WebSockets and storage
+const W = await import(new URL('./talk-worker.js', import.meta.url));
+let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'ok   ' : 'FAIL ') + m); };
+const mem = new Map();
+const socks = [];
+const state = { acceptWebSocket: ws => socks.push(ws), getWebSockets: () => socks.filter(s => !s.closed), storage: { get: async k => mem.get(k), put: async (k, v) => { mem.set(k, v); } } };
+const mk = () => { const s = { att: null, out: [], closed: false, serializeAttachment(a) { this.att = JSON.parse(JSON.stringify(a)); }, deserializeAttachment() { return this.att; }, send(x) { this.out.push(typeof x === 'string' ? JSON.parse(x) : x); }, close() { this.closed = true; } }; return s; };
+const ch = new W.TalkChannel(state, {});
+const join = () => { const s = mk(); ch.join(s, 'ch9'); return s; };
+const say = (s, o) => ch.webSocketMessage(s, JSON.stringify(o));
+const K1 = 'a'.repeat(32), K2 = 'b'.repeat(32);
+const a = join(); await say(a, { t: 'hello', call: 'MJ', tag: 'AB12', key: K1 });
+ok(a.att.tag === 'AB12' && a.att.kh && !a.att.kh.includes('a'.repeat(8)), 'phone A joins; the relay keeps a hash, not the secret');
+const b = join(); await say(b, { t: 'hello', call: 'FAKE', tag: 'AB12', key: K2 });
+ok(!a.closed && a.att.tag === 'AB12' && b.out.some(m => m.t === 'error' && m.why === 'tag') && !b.att.tag, 'another phone with the same tag and a different secret is turned away, A stays on');
+const c = join(); await say(c, { t: 'hello', call: 'OLD', tag: 'AB12' });
+ok(!a.closed && c.out.some(m => m.why === 'tag'), 'an old map with no secret can\u2019t take a claimed tag either');
+const a2 = join(); await say(a2, { t: 'hello', call: 'MJ', tag: 'AB12', key: K1 });
+ok(a.closed && a2.att.tag === 'AB12', 'the same phone coming back (same secret) replaces its old connection');
+a2.closed = true; const d = join(); await say(d, { t: 'hello', call: 'FAKE', tag: 'AB12', key: K2 });
+ok(d.out.some(m => m.why === 'tag') && !d.att.tag, 'after A leaves, its tag stays tied to its secret (30 days)');
+const e = join(); await say(e, { t: 'hello', call: 'OLDMAP', tag: 'ZZ99' });
+ok(e.att.tag === 'ZZ99', 'an old map with no secret still joins with an unclaimed tag');
+const g = join(); await say(g, { t: 'hello', call: 'GRAB', tag: 'ZZ99', key: K2 });
+ok(e.att.tag === 'ZZ99' && g.out.some(m => m.why === 'tag'), 'a phone on the old map that is still on can\u2019t be pushed off by a hello with a secret');
+const f = join(); await say(f, { t: 'hello', call: 'NEW', tag: 'QQ77', key: K2 }); await say(f, { t: 'key' });
+ok(f.out.some(m => m.t === 'floor' && m.tag === 'QQ77'), 'talking still works after hello');
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

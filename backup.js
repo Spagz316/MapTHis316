@@ -18,6 +18,14 @@
   };
   const MAPS = { at: 'Land Nav & Trails Map (was Appalachian Trail)', sup: 'Materials Suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
 
+  const KEY_OK = /^myMap[^<>"'`\\\u0000-\u001f]{0,80}$/, MAX_ONE = 5 * 1048576, MAX_ALL = 20 * 1048576;
+  // stored items that are always a JSON object or list: pins on every map, groups, logs, stop cards, places
+  const JSON_KEYS = new Set(['myMap', 'myMapPinGroups', 'myMapIfta', 'myMapStops', 'myMapTrips', 'myMapBrands', 'myMapHos', 'myMapOdometer', 'myMapTruckMiles', 'myMapFuelLog', 'myMapCrumbTrail', 'myMapExplored', 'myMapPlaces', 'myMapPlaceVisits', 'myMapRecent', 'myMapDiesel', 'myMapGas']);
+  const mustJson = k => k.startsWith('myMap@') || JSON_KEYS.has(k);
+  // addresses the map sends your location, voice or key requests to: a restore never changes these without asking
+  const ADDR = { myMapPlanesRelay: 'Planes relay', myMapTalkRelay: 'Walkie-Talkie relay', myMapKeyServer: 'Key Server' };
+  const isAddrKey = (k, v) => !!ADDR[k] || (typeof v === 'string' && v.length < 600 && /^\s*(https?|wss?):\/\//i.test(v));
+  const hostOf = v => { try { return new URL(String(v).trim()).host || String(v).slice(0, 60); } catch { return String(v).slice(0, 60); } };
   const ls = () => { try { return window.localStorage; } catch { return null; } };
   function ours() {
     const s = ls(), out = {}; if (!s) return out;
@@ -68,8 +76,15 @@
     if (j && j.app === APP && j.sealed && typeof j.sealed === 'object' && typeof j.sealed.data === 'string') return { sealed: j.sealed, saved: j.saved };
     if (!j || j.app !== APP || !j.items || typeof j.items !== 'object' || Array.isArray(j.items)) return null;
     const items = {};
-    for (const [k, v] of Object.entries(j.items)) { if (typeof k === 'string' && k.startsWith(PREFIX) && typeof v === 'string') items[k] = v; }
-    return Object.keys(items).length ? { items, saved: j.saved } : null;
+    // checked before anything is restored (security review, Dec 20): only the map's own names, no oversized values,
+    // and pins and lists that should be JSON must read as JSON, so a doctored file can't slip anything else in
+    let total = 0, dropped = 0;
+    for (const [k, v] of Object.entries(j.items)) {
+      if (typeof k !== 'string' || !KEY_OK.test(k) || typeof v !== 'string' || v.length > MAX_ONE || (total += v.length) > MAX_ALL) { dropped++; continue; }
+      if (mustJson(k)) { try { const x = JSON.parse(v); if (x === null || typeof x !== 'object') { dropped++; continue; } } catch { dropped++; continue; } }
+      items[k] = v;
+    }
+    return Object.keys(items).length ? { items, saved: j.saved, dropped } : null;
   }
   async function restore(fileObj) {
     let text; try { text = await read(fileObj); } catch { toast('That file couldn\u2019t be opened', 3000); return; }
@@ -97,10 +112,23 @@
       <div class="row"><button value="no">Cancel</button><button value="yes" class="bad">Replace and Restore</button></div>`;
     const ok = app.openDialog ? (await app.openDialog(html)) === 'yes' : window.confirm('Replace everything saved on this phone with this backup?');
     if (!ok) return;
+    // relay and key-server addresses: show any the backup would change, and keep the ones on this phone unless you say so
+    const keep = {};
+    const changes = Object.entries(b.items).filter(([k, v]) => isAddrKey(k, v) && v !== now[k]);
+    if (changes.length) {
+      const rows = changes.map(([k, v]) => `<li><b>${esc(ADDR[k] || k.replace(/^myMap/, ''))}:</b> ${esc(hostOf(v))}${now[k] ? ` <small>(now ${esc(hostOf(now[k]))})</small>` : ''}</li>`).join('');
+      const pickA = app.openDialog ? await app.openDialog(`<h2>Addresses in This Backup</h2><p>The backup would point these at other servers. Your location, voice or key requests go to them, so only use them if you know them.</p><ul class="bk-list">${rows}</ul>
+        <div class="row"><button value="keep" class="go">Keep My Current Addresses</button><button value="use">Use the Backup\u2019s</button></div>`) : 'keep';
+      if (pickA !== 'use') changes.forEach(([k]) => { delete b.items[k]; if (now[k] != null) keep[k] = now[k]; });
+    }
+    // this phone's own Walkie-Talkie tag and its secret always stay as they are, so the relay still knows the phone
+    ['myMapTalkKey', 'myMapTalkTag'].forEach(k => { delete b.items[k]; if (now[k] != null) keep[k] = now[k]; });
+    if (b.dropped) toast(`${b.dropped} item${b.dropped === 1 ? '' : 's'} in the backup didn\u2019t look right and were left out`, 4000);
     const s = ls(); if (!s) { toast('This browser won\u2019t let the map save anything', 3500); return; }
     try {
       Object.keys(now).forEach(k => s.removeItem(k));
       Object.entries(b.items).forEach(([k, v]) => s.setItem(k, v));
+      Object.entries(keep).forEach(([k, v]) => s.setItem(k, v));
     } catch {
       // the phone ran out of room part way: put back what was there before
       try { Object.keys(ours()).forEach(k => s.removeItem(k)); Object.entries(now).forEach(([k, v]) => s.setItem(k, v)); } catch { }

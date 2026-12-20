@@ -1,12 +1,13 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
-const SHELL = 'mapthis316-shell-v83', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v85', TILES = 'mapthis316-tiles';
+// map libraries, kept in the repo since Dec 20 (security review: no outside CDN can change the code)
 const LIBS = [
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.css',
-  'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.js',
-  'https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css',
-  'https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js'
+  './vendor/leaflet-1.9.4/dist/leaflet.css', './vendor/leaflet-1.9.4/dist/leaflet.js',
+  './vendor/leaflet-1.9.4/dist/images/layers.png', './vendor/leaflet-1.9.4/dist/images/layers-2x.png',
+  './vendor/leaflet-1.9.4/dist/images/marker-icon.png', './vendor/leaflet-1.9.4/dist/images/marker-icon-2x.png', './vendor/leaflet-1.9.4/dist/images/marker-shadow.png',
+  './vendor/leaflet-geoman-2.20.9/dist/leaflet-geoman.css', './vendor/leaflet-geoman-2.20.9/dist/leaflet-geoman.js',
+  './vendor/markercluster-1.5.3/dist/MarkerCluster.css', './vendor/markercluster-1.5.3/dist/leaflet.markercluster.js',
+  './lib/topojson-client-3.1.0.min.js'
 ];
 const TILE_HOSTS = /(^|\.)(tile\.openstreetmap\.org|tile\.opentopomap\.org)$/;
 const tileKey = url => url.replace(/\/\/[a-c]\./, '//');
@@ -36,8 +37,8 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match(req).then(r => r || Response.error())));
     return;
   }
-  // map libraries: kept copy first
-  if (url.hostname === 'unpkg.com' || url.hostname === 'cdn.jsdelivr.net') {
+  // map libraries: kept copy first (their folder names carry the version, so a kept copy is never stale)
+  if ((url.origin === location.origin && /\/(vendor|lib)\//.test(url.pathname)) || url.hostname === 'unpkg.com' || url.hostname === 'cdn.jsdelivr.net') {
     e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); }
       return r;

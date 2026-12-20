@@ -6,7 +6,7 @@
   const app = window.mapthis316;
   const bar = document.getElementById('dirbar');
   if (!app || !app.map || !bar || !window.L) return;
-  const { map } = app, toast = app.toast || (() => { }), esc = app.esc || (s => String(s));
+  const { map } = app, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const FOLD_KEY = 'myMapWpFold';
   const d = () => app.dir;
   const layer = L.layerGroup().addTo(map);

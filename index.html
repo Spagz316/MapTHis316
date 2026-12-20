@@ -1,14 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<link rel="preconnect" href="https://unpkg.com" crossorigin>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MapTHis316</title>
 <meta name="claude:search" content="MapTHis316 is a personal map page built on Leaflet where you drop points, draw lines and areas on a street map, name them, add notes, pick colours and find them again with a saved-places search. It imports and exports KML files, shows your current location and a scale bar, and keeps everything in the browser, like a lightweight Google My Maps.">
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.css">
+<link rel="stylesheet" href="vendor/markercluster-1.5.3/dist/MarkerCluster.css">
+<link rel="stylesheet" href="vendor/leaflet-1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="vendor/leaflet-geoman-2.20.9/dist/leaflet-geoman.css">
 <style>
   :root { color-scheme: light; --ink:#202124; --muted:#5f6368; --line:#dadce0; --blue:#1a73e8; --bg:#fff;
           --shadow:0 2px 8px rgba(60,64,67,.25), 0 1px 3px rgba(60,64,67,.15); }
@@ -637,8 +636,8 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.js"></script>
+<script src="vendor/leaflet-1.9.4/dist/leaflet.js"></script>
+<script src="vendor/leaflet-geoman-2.20.9/dist/leaflet-geoman.js"></script>
 <script src="units.js"></script>
 <script>
 {
@@ -714,6 +713,7 @@ const esc = s => String(s).replace(/[<>&'"]/g, c => ({ '<':'&lt;', '>':'&gt;', '
 const okColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c.toLowerCase() : COLORS[0];
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  // Code scanner flagged plain-text location storage: by design, places and trips stay in this phone's own storage (encryption is on the later list).
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
 };
 // Trip Log Itinerary is now part of New England Trucking Map (MJ, Dec 18): move anything saved on it across, once.
@@ -734,6 +734,7 @@ function toast(msg, ms = 2600) { const t = $('toast'); t.textContent = msg; t.cl
 
 const dlg = $('dlg'), form = $('dlgForm');
 function openDialog(html, onOpen) {
+  // Rule for callers: anything from a file, the network or the user goes in through esc() (callers reviewed Dec 20).
   form.innerHTML = html;
   return new Promise(res => { dlg.onclose = () => res(dlg.returnValue); dlg.returnValue = ''; dlg.showModal(); onOpen && onOpen(); });
 }
@@ -771,7 +772,9 @@ function ohParse(h) {   // -> list of rules {days:Set|null, spans:[[startMin,end
   for (let r of s.split(';')) {
     r = r.trim().replace(/\s+/g, ' '); if (!r) continue;
     if (/^(PH|SH)\b/i.test(r)) continue;   // holidays: not handled, skipped
-    const m = r.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*-\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))?\s*,?\s*)+)?\s*(.*)$/);
+    if (r.length > 300) return null;   // opening hours are short; a long string isn't one we can read
+    // spaces are already squeezed to one, so each separator is ' ', ',' or ', ' (no back-to-back \s* that could make the match slow)
+    const m = r.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?: ?- ?(?:Mo|Tu|We|Th|Fr|Sa|Su))?(?: ?, ?| )?)+)? ?(.*)$/);
     if (!m) return null;
     let days = null;
     if (m[1]) {
@@ -1535,6 +1538,7 @@ function styleColor(xml, pm) {
   return pick(kid('Style')) || resolve(kid('styleUrl')?.textContent) || COLORS[0];
 }
 function parseKml(text) {
+  // Code scanner flagged this parse: an XML document runs no scripts; names and notes from it must be esc()'d where they're shown.
   const xml = new DOMParser().parseFromString(text, 'text/xml');
   if (xml.querySelector('parsererror')) throw new Error('bad');
   const parse = el => el.textContent.trim().split(/\s+/).map(t => t.split(',').slice(0, 2).map(Number)).filter(c => c.length === 2 && c.every(Number.isFinite));
@@ -1759,6 +1763,7 @@ $('export').onclick = async () => {
   toast(`${name} saved to your downloads`, 3000);
 };
 function parseGpx(text) {
+  // Code scanner flagged this parse: an XML document runs no scripts; names and notes from it must be esc()'d where they're shown.
   const xml = new DOMParser().parseFromString(text, 'text/xml');
   if (xml.querySelector('parsererror')) throw new Error('bad');
   const all = (el, n) => [...el.getElementsByTagName('*')].filter(x => x.localName === n);
@@ -2640,7 +2645,7 @@ const BND = {
   town: { label: 'Town and Village Lines', color: '#00838f', w: 2.4, dash: '1 6' },
   muni: { label: 'Townships and Other Municipalities', color: '#6d4c41', w: 2, dash: '1 5' }
 };
-const ATLAS = 'https://cdn.jsdelivr.net/npm/us-atlas@3/', TOPO_JS = 'https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js';
+const ATLAS = 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/', TOPO_JS = 'lib/topojson-client-3.1.0.min.js';   // the code is kept in the repo; only the border data (plain JSON) comes from the CDN, pinned (security review, Dec 20)
 const OVERPASS_GET = 'https://overpass-api.de/api/interpreter';
 const BND_KEY = 'myMapBounds', HGV_KEY = 'myMapTrucks', CTR_KEY = 'myMapCentre';
 const bnd = { on: false, state: L.layerGroup(), county: L.layerGroup(), local: L.layerGroup(), counties: null, atlasP: null, cache: new Map(), seq: 0, failed: false };
@@ -2959,7 +2964,7 @@ extras.forEach(o => { if (store.get(o.key) === '1') setExtra(o, true); });
 updLegend();
 
 // ---------- store pins by state (for example every Dunkin' in Massachusetts), with your own fixes kept on top ----------
-const BRAND_KEY = 'myMapBrands', MC_JS = 'https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js';
+const BRAND_KEY = 'myMapBrands', MC_JS = 'vendor/markercluster-1.5.3/dist/leaflet.markercluster.js';   // kept in the repo, not a CDN (security review, Dec 20)
 const STATES = { AL:'Alabama', AK:'Alaska', AZ:'Arizona', AR:'Arkansas', CA:'California', CO:'Colorado', CT:'Connecticut', DE:'Delaware', DC:'District of Columbia', FL:'Florida', GA:'Georgia', HI:'Hawaii', ID:'Idaho', IL:'Illinois', IN:'Indiana', IA:'Iowa', KS:'Kansas', KY:'Kentucky', LA:'Louisiana', ME:'Maine', MD:'Maryland', MA:'Massachusetts', MI:'Michigan', MN:'Minnesota', MS:'Mississippi', MO:'Missouri', MT:'Montana', NE:'Nebraska', NV:'Nevada', NH:'New Hampshire', NJ:'New Jersey', NM:'New Mexico', NY:'New York', NC:'North Carolina', ND:'North Dakota', OH:'Ohio', OK:'Oklahoma', OR:'Oregon', PA:'Pennsylvania', RI:'Rhode Island', SC:'South Carolina', SD:'South Dakota', TN:'Tennessee', TX:'Texas', UT:'Utah', VT:'Vermont', VA:'Virginia', WA:'Washington', WV:'West Virginia', WI:'Wisconsin', WY:'Wyoming' };
 const BRAND_QIDS = { dunkin: 'Q847743', starbucks: 'Q37158', mcdonalds: 'Q38076' };
 const brandKey = n => n.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/donuts$/, '');
@@ -3048,7 +3053,7 @@ async function renderSet(set) {
 function renderBrandSets() {
   $('brandSets').innerHTML = brands.sets.map(set => {
     const n = storesOf(set).length, e = set.edits || {}, fixes = (e.removed || []).length + Object.keys(e.moved || {}).length + Object.keys(e.renamed || {}).length + (e.added || []).length;
-    return `<li data-set="${set.id}"><div class="bt"><span class="dot" style="background:${okColor(set.color)}"></span><b>${esc(set.brand)} in ${esc(STATES[set.state] || set.state)}</b></div>
+    return `<li data-set="${esc(set.id)}"><div class="bt"><span class="dot" style="background:${okColor(set.color)}"></span><b>${esc(set.brand)} in ${esc(STATES[set.state] || set.state)}</b></div>
       <div class="bs">${n.toLocaleString()} pins${fixes ? ` \u00b7 ${fixes} of your fixes kept` : ''}${set.at ? ` \u00b7 data from ${new Date(set.at).toLocaleDateString()}` : ''}</div>
       <div class="ba"><button type="button" data-b="show">${set.hidden ? 'Show' : 'Hide'}</button><button type="button" data-b="fit">Zoom To</button><button type="button" data-b="add">Add a Missing Store</button><button type="button" data-b="refresh">Refresh</button><button type="button" data-b="del" class="bad">Delete List</button></div></li>`;
   }).join('');
@@ -3601,6 +3606,8 @@ const KS = {
   url: () => (store.get('myMapKeyServer') || '').replace(/\/+$/, ''),
   feeds: () => (store.get('myMapKeyServerFeeds') || '').split(',').filter(Boolean),
   has: f => !!KS.url() && KS.feeds().includes(f),
+  // fuel prices: ask the key server whenever an address is saved, unless its feed list is known and leaves prices out
+  fuel: () => !!KS.url() && (KS.feeds().includes('eia') || (!KS.feeds().length && !store.get('myMapKeyServerAt'))),
   traf: pref => KS.has(pref) ? pref : ['here', 'tomtom'].find(f => KS.has(f)) || '' };
 window.mapthis316KS = KS;
 // ---------- 511 traveler info (CT, NH, VT, ME feeds; MA and RI open their own sites) ----------
@@ -3697,8 +3704,9 @@ async function box511() {
       $('s511').onchange = upd; upd();
     });
   if (r === 'cancel' || !r) return;
-  const st = $('s511').value, S = S511[st];
-  if (r === 'site') { window.open(S.site, '_blank', 'noopener'); return; }
+  const st = $('s511').value, S = Object.prototype.hasOwnProperty.call(S511, st) ? S511[st] : null;
+  if (!S) return;
+  if (r === 'site') { if (/^https:\/\//.test(S.site)) window.open(S.site, '_blank', 'noopener'); else toast('That state site isn\u2019t available'); return; }
   if (S.api) { k[S.api] = $('k511').value.trim(); store.set(K511, JSON.stringify(k)); }
   store.set(ST511, st); l511.st = st;
   if (!S.api && $('o511').checked) { toast(`${S.name} has no feed this map can read. Use Open state site.`, 4200); set511(false); return; }
@@ -4005,15 +4013,15 @@ map.on('zoomend', () => gold.on && goldDraw());
 const EIA_KEY = 'myMapEiaKey', DSL_KEY = 'myMapDiesel';
 const EIA_URL = k => `https://api.eia.gov/v2/seriesid/PET.EMD_EPD2D_PTE_R1X_DPG.W?api_key=${encodeURIComponent(k)}`;
 var dsl = { err: '', busy: null };
-function dslCache() { try { return JSON.parse(store.get(DSL_KEY) || 'null'); } catch { return null; } }
+function dslCache() { try { const c = JSON.parse(store.get(DSL_KEY) || 'null'); return c && typeof c.v === 'number' && Number.isFinite(c.v) ? { v: c.v, period: String(c.period || ''), at: +c.at || 0 } : null; } catch { return null; } }
 async function dslFetch(force) {
-  const k = store.get(EIA_KEY), viaKS = !k && KS.has('eia'); if (!k && !viaKS) return dslCache();
+  const k = store.get(EIA_KEY), viaKS = !k && KS.fuel(); if (!k && !viaKS) return dslCache();
   const c = dslCache(); if (!force && c && Date.now() - c.at < 864e5) return c;
   if (dsl.busy) return dsl.busy;
   dsl.busy = (async () => {
     try {
       const r = await fetch(viaKS ? `${KS.url()}/eia/diesel` : EIA_URL(k)); if (!r.ok) throw new Error(!viaKS && (r.status === 403 || r.status === 401) ? 'key' : 'http');
-      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.period);
+      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.value !== '' && Number.isFinite(+d.value) && d.period);
       if (!rows.length) throw new Error('empty');
       const best = rows.reduce((a, b) => String(b.period) > String(a.period) ? b : a);
       const v = { v: +best.value, period: String(best.period), at: Date.now() }; store.set(DSL_KEY, JSON.stringify(v)); dsl.err = ''; return v;
@@ -4022,20 +4030,21 @@ async function dslFetch(force) {
   })();
   return dsl.busy;
 }
-const dslDate = p => { try { return new Date(p + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return p; } };
+const dslDate = p => { const d = /^\d{4}-\d{2}-\d{2}/.exec(String(p)); if (!d) return 'unknown';   // only a plain date ever goes into the page
+  try { return new Date(d[0] + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return 'unknown'; } };
 // ---------- weekly New England regular gas average (MJ, Dec 20), same EIA key or key server as diesel ----------
 const GAS_KEY = 'myMapGas';
 const GAS_URL = k => `https://api.eia.gov/v2/seriesid/PET.EMM_EPMR_PTE_R1X_DPG.W?api_key=${encodeURIComponent(k)}`;
 var gas = { err: '', busy: null };
-function gasCache() { try { return JSON.parse(store.get(GAS_KEY) || 'null'); } catch { return null; } }
+function gasCache() { try { const c = JSON.parse(store.get(GAS_KEY) || 'null'); return c && typeof c.v === 'number' && Number.isFinite(c.v) ? { v: c.v, period: String(c.period || ''), at: +c.at || 0 } : null; } catch { return null; } }
 async function gasFetch(force) {
-  const k = store.get(EIA_KEY), viaKS = !k && KS.has('eia'); if (!k && !viaKS) return gasCache();
+  const k = store.get(EIA_KEY), viaKS = !k && KS.fuel(); if (!k && !viaKS) return gasCache();
   const c = gasCache(); if (!force && c && Date.now() - c.at < 864e5) return c;
   if (gas.busy) return gas.busy;
   gas.busy = (async () => {
     try {
       const r = await fetch(viaKS ? `${KS.url()}/eia/gas` : GAS_URL(k)); if (!r.ok) throw new Error(!viaKS && (r.status === 403 || r.status === 401) ? 'key' : 'http');
-      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.period);
+      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.value !== '' && Number.isFinite(+d.value) && d.period);
       if (!rows.length) throw new Error('empty');
       const best = rows.reduce((a, b) => String(b.period) > String(a.period) ? b : a);
       const v = { v: +best.value, period: String(best.period), at: Date.now() }; store.set(GAS_KEY, JSON.stringify(v)); gas.err = ''; return v;
@@ -4044,8 +4053,9 @@ async function gasFetch(force) {
   })();
   return gas.busy;
 }
-// My Map: Regular Gas. New England Trucking Map: Diesel and Regular Gas. Inside the speedometer box, or a pill when it's off.
-function fuelWants() { return curMap === 'trk' ? ['diesel', 'gas'] : curMap === 'main' ? ['gas'] : []; }
+// Inside the speedometer box on every map (a dash until a price loads), or a corner pill when the box is off and there's a price source.
+// MJ (Dec 20): the same on every map. Trucking shows Diesel and Regular; every other map shows Regular.
+function fuelWants() { return curMap === 'trk' ? ['diesel', 'gas'] : ['gas']; }
 function fuelText(html) {
   const d = dslCache(), g = gasCache(), want = fuelWants(), out = [];
   if (want.includes('diesel')) out.push(html ? `<span class="fu-d">Diesel ${d ? '$' + d.v.toFixed(3) : '\u2014'}</span>` : `Diesel ${d ? '$' + d.v.toFixed(3) : '\u2014'}`);
@@ -4054,14 +4064,16 @@ function fuelText(html) {
 }
 function fuelUi() {
   const chip = $('dieselChip'), want = fuelWants();
-  const can = !!(store.get(EIA_KEY) || KS.has('eia') || dslCache() || gasCache());
+  const can = !!(store.get(EIA_KEY) || KS.fuel() || dslCache() || gasCache());
   const show = want.length > 0 && can;
   if (chip) { chip.hidden = !show; if (show) $('dieselChipText').textContent = fuelText(false) + ' NE avg'; }
   const sp = $('spWrap');
   if (sp) {
     let row = $('spFuel');
     if (!row) { row = document.createElement('button'); row.type = 'button'; row.id = 'spFuel'; row.title = 'Weekly fuel prices'; row.addEventListener('click', e => { e.stopPropagation(); fuelBox(); }); sp.appendChild(row); }
-    row.hidden = !show; if (show) { row.innerHTML = fuelText(true); row.setAttribute('aria-label', fuelText(false) + ', New England weekly averages'); }
+    // the row always shows inside the box (MJ, Dec 20: a dash beats an empty box), so it's plain there's a price line to tap
+    const inBox = want.length > 0;
+    row.hidden = !inBox; if (inBox) { row.innerHTML = fuelText(true); row.setAttribute('aria-label', fuelText(false) + ', New England weekly averages' + (can ? '' : '. Tap to add a price source')); }
   }
 }
 function dieselChip() {
@@ -4076,8 +4088,10 @@ async function fuelBox() {
   const line = (name, c) => `<p class="dsl"><b>${name}:</b> ${c ? price(c) : 'not loaded yet'}</p>${c ? `<p class="hint">Week of ${dslDate(c.period)}</p>` : ''}`;
   const r = await openDialog(`<h2>Fuel Prices</h2>${want.includes('diesel') ? line('Diesel', d) : ''}${want.includes('gas') ? line('Regular Gas', g) : ''}
     <p class="hint">New England weekly averages from the U.S. Energy Information Administration (EIA). They update once a week, and they aren\u2019t the price at any one station.</p>
-    <div class="row"><button value="key">EIA Key</button><button value="close" class="go">Done</button></div>`);
+    ${store.get(EIA_KEY) || KS.fuel() ? (dsl.err || gas.err) && !(d || g) ? '<p class="hint">The prices couldn\u2019t load just now. They\u2019ll try again when the map has a connection.</p>' : '' : '<p class="hint">To show prices, add your free EIA key or the Key Server Address you were given.</p>'}
+    <div class="row"><button value="key">EIA Key</button><button value="ks">Key Server</button><button value="close" class="go">Done</button></div>`);
   if (r === 'key') dieselBox();
+  if (r === 'ks') { const b = $('keySrvBtn'); if (b) b.click(); }
 }
 $('dieselChip').onclick = () => fuelBox();
 async function dieselBox() {
@@ -4524,7 +4538,7 @@ function corrRender(f) {
   list.innerHTML = '';
   res.slice(0, 500).forEach((c, i) => {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.dataset.i = i;
-    b.innerHTML = `<span class="cdot" style="background:${okColor(c.color) === c.color ? c.color : c.color}">${esc(c.letter || '')}</span><span class="nm"><b></b><small></small></span><span class="ds">${MT_UNITS.duOne.toLowerCase()} ${corrMiFmt(c.along)}<br>${c.off < 0.05 ? 'on the route' : corrMiFmt(c.off) + ' ' + MT_UNITS.du + ' off'}</span>`;
+    b.innerHTML = `<span class="cdot" style="background:${okColor(c.color)}">${esc(c.letter || '')}</span><span class="nm"><b></b><small></small></span><span class="ds">${MT_UNITS.duOne.toLowerCase()} ${corrMiFmt(c.along)}<br>${c.off < 0.05 ? 'on the route' : corrMiFmt(c.off) + ' ' + MT_UNITS.du + ' off'}</span>`;
     b.querySelector('b').textContent = c.name; b.querySelector('small').textContent = [c.type, c.info].filter(Boolean).join(' \u00b7 ');
     li.appendChild(b); list.appendChild(li);
   });
@@ -4700,7 +4714,7 @@ async function findNearby(cat) {
   nearMsg('');
   near.items.forEach((it, i) => L.circleMarker(it.ll, { radius: 8, color: '#fff', weight: 2, fillColor: c.color, fillOpacity: 1, pmIgnore: true })
     .on('click', () => pickNear(i)).addTo(near.layer));
-  $('nearList').innerHTML = near.items.map((it, i) => `<li><button type="button" data-n="${i}"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${c.color};flex:none"></span><span class="nm">${esc(it.name)}</span><span class="ds">${fmtMi(it.d)}</span></button></li>`).join('');
+  $('nearList').innerHTML = near.items.map((it, i) => `<li><button type="button" data-n="${i}"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${okColor(c.color)};flex:none"></span><span class="nm">${esc(it.name)}</span><span class="ds">${fmtMi(it.d)}</span></button></li>`).join('');
   map.fitBounds(L.latLngBounds([at, ...near.items.slice(0, 10).map(i => i.ll)]), { paddingTopLeft: [20, 260], paddingBottomRight: [20, 120], maxZoom: 16 });
 }
 function pickNear(i) { const it = near.items[i]; if (it) tempPin(it.ll, it.name, it.addr, Math.max(map.getZoom(), 16), it.addr); }
