@@ -526,7 +526,7 @@
   body.dark.hivis #odo { background:#262626; border-left-color:#00e5ff; }
   body.dark.hivis #odo small, body.dark.hivis #odo .od-u { color:#b0bec5; }
   body.dark #odo small, body.dark #odo .od-u { color:#9aa0a6; }
-  body #odo.truck .od-u { color:#e65100; font-weight:800; }
+  body #odo.truck .od-u { color:#bf360c; font-weight:800; }
   body.dark #odo.truck .od-u { color:#ffab40; }
   #speedo { position:relative; display:flex; align-items:stretch; gap:6px; padding:5px 6px; border:0; border-radius:0; box-shadow:none; background:var(--bg, #fff); color:inherit; cursor:pointer; }
   #speedo[hidden] { display:none; }

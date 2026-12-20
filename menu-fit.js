@@ -113,7 +113,7 @@
   const hues = document.createElement('style');
   hues.textContent = `
   .dock #tPoint svg { color:#1a73e8; } .dock #tLine svg { color:#188038; } .dock #tArea svg { color:#9334e6; } .dock #tMeasure svg { color:#e37400; }
-  .dock #tEdit svg { color:#0097a7; } .dock #tDelete, .dock #tDelete svg { color:#d93025; } .dock #tTrack svg { color:#c2185b; } .dock #tCorr svg { color:#6d4c41; }
+  .dock #tEdit svg { color:#0097a7; } .dock #tDelete, .dock #tDelete svg { color:#c5221f; } .dock #tTrack svg { color:#c2185b; } .dock #tCorr svg { color:#6d4c41; }
   .dock #moreBtn svg { color:#3949ab; } .dock #csTools svg { color:#00897b; }
   body.dark .dock #tPoint svg { color:#8ab4f8; } body.dark .dock #tLine svg { color:#81c995; } body.dark .dock #tArea svg { color:#c58af9; } body.dark .dock #tMeasure svg { color:#fdd663; }
   body.dark .dock #tEdit svg { color:#78d9ec; } body.dark .dock #tDelete, body.dark .dock #tDelete svg { color:#f28b82; } body.dark .dock #tTrack svg { color:#ff8bcb; } body.dark .dock #tCorr svg { color:#bcaaa4; }

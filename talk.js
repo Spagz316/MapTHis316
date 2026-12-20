@@ -1026,7 +1026,7 @@
   #tkPtt .tk-pt { max-width:76px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #tkPtt.live { background:#c62828; transform:scale(1.06); box-shadow:0 0 0 6px rgba(198,40,40,.3), 0 3px 12px rgba(0,0,0,.35); }
   #tkPtt.busy { background:#5f6368; }
-  #tkPtt.off { background:#9e9e9e; }
+  #tkPtt.off { background:#616161; }
   body.dark #tkPtt { border-color:#202124; }`;
   document.head.appendChild(css);
 
