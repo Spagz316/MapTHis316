@@ -32,7 +32,7 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch { } },
     del: k => { try { localStorage.removeItem(k); } catch { } }
   };
-  const K = { on: 'myMapTalkOn', call: 'myMapTalkCall', tag: 'myMapTalkTag', ch: 'myMapTalkCh', relay: 'myMapTalkRelay', mic: 'myMapTalkMic',
+  const K = { pttSet: 'myMapTalkPttSet', on: 'myMapTalkOn', call: 'myMapTalkCall', tag: 'myMapTalkTag', ch: 'myMapTalkCh', relay: 'myMapTalkRelay', mic: 'myMapTalkMic',
     bt: 'myMapTalkBt', vol: 'myMapTalkVol', muteIn: 'myMapTalkMuteIn', muted: 'myMapTalkMuted', sec: 'myMapTalkSec',
     alert: 'myMapTalkAlert', alertVol: 'myMapTalkAlertVol', notify: 'myMapTalkNotify', air: 'myMapTalkAir',
     agc: 'myMapTalkAgc', gainDb: 'myMapTalkGainDb', ns: 'myMapTalkNs', btMode: 'myMapTalkBtMode' };
@@ -534,7 +534,7 @@
       n.addListener('onAirStopped', () => { airUp = false; airKey = ''; ls.set(K.air, '0'); render(); toast('Stay On Air stopped', 2500); if (document.visibilityState === 'hidden') hiddenTimer(); });
       n.addListener('openHere', () => openHere());
       n.addListener('ptt', e => onPtt(e));
-      n.addListener('pttLearned', e => { pb.learning = false; pb.name = (e && e.name) || ''; pb.t = 0; btSync(); toast(`PTT Button set: ${pb.name}`, 2600); render(); });
+      n.addListener('pttLearned', e => { ls.set(K.pttSet, '1'); pb.learning = false; pb.name = (e && e.name) || ''; pb.t = 0; btSync(); toast(`PTT Button set: ${pb.name}`, 2600); render(); });
     } catch { }
   }
 
@@ -573,7 +573,8 @@
   const btMode = () => ls.get(K.btMode) === 'tap' ? 'tap' : 'hold';
   let pb = { name: '', learning: false, on: false, t: 0 };
   function pttSync() {
-    const want = on && isTrk() && btWanted();
+    // MJ (Dec 20): a button set with Set PTT Button works on its own, without the Bluetooth Button Talks switch
+    const want = on && isTrk() && (btWanted() || ls.get(K.pttSet) === '1');
     if (want === pb.on && pb.t) return; pb.on = want; pb.t = Date.now();
     const p = natCall('setPtt', { on: want }); if (p) p.then(r => { if (r) pb.name = r.name || ''; render(); }).catch(() => { });
   }
@@ -583,7 +584,10 @@
     if (btMode() === 'hold') { if (down) startTalk(false); else if (tx.want) stopTalk(); }
     else if (down) btToggle();
   }
-  function btSync() { if (natPtt()) { btOff(); pttSync(); return; } if (on && isTrk() && btWanted()) btOn(); else btOff(); }
+  // a button set before this version (kept by the app) counts as set too
+  let pttAsked = false;
+  function pttKnown() { if (pttAsked || ls.get(K.pttSet)) return; pttAsked = true; const p = natCall('pttStatus'); if (p) p.then(r => { if (r && r.code >= 0) { ls.set(K.pttSet, '1'); pb.name = r.name || ''; pb.t = 0; btSync(); render(); } }).catch(() => { }); }
+  function btSync() { if (natPtt()) { pttKnown(); btOff(); pttSync(); return; } if (on && isTrk() && btWanted()) btOn(); else btOff(); }
   // the Android app sets window.mapthis316.talk.onBluetooth to route sound to a Bluetooth headset (SCO)
   function hook(ev) { const f = api && api.onBluetooth; if (typeof f === 'function') { try { f({ event: ev, channel: roomOf(chan), call, tag }); } catch { } } }
 
@@ -666,7 +670,8 @@
       <div class="tk-set"><label for="tkAlertVol">Alert Volume</label><input type="range" id="tkAlertVol" min="0" max="100" step="5"></div>
       <div class="tk-set">${swBtn('tkAgc', 'Auto Mic Level')}<p class="tk-help">The phone keeps your voice at an even level. Turn it off to set your own with Mic Gain.</p></div>
       <div class="tk-set">${swBtn('tkBt', 'Bluetooth Button Talks')}
-      <p class="tk-help">One press of your headset or steering-wheel play/pause button starts talking, the next press stops (30 seconds at most). Web pages can\u2019t see a press-and-hold, so it works on, then off. A Bluetooth headset or the truck\u2019s Bluetooth plays what you hear; pick the headset under Microphone to talk through it.</p></div>
+      <p class="tk-help">One press of your headset or steering-wheel play/pause button starts talking, the next press stops (30 seconds at most). Web pages can\u2019t see a press-and-hold, so it works on, then off. A Bluetooth headset or the truck\u2019s Bluetooth plays what you hear; pick the headset under Microphone to talk through it.</p>
+      <p class="tk-help tk-webptt" hidden>Hardware buttons (Set PTT Button, volume keys, press and hold on a headset) work in the Android app only.</p></div>
       <div class="tk-set tk-natptt" hidden><label for="tkBtMode">Button Mode</label><select id="tkBtMode"><option value="hold">Hold to Talk</option><option value="tap">Tap to Talk</option></select>
       <p class="tk-help">Hold to Talk: talk while you hold the button, like a radio. Tap to Talk: one press on, the next press off.</p></div>
       <div class="tk-set"><label for="tkVol">Incoming Volume</label><input type="range" id="tkVol" min="0" max="100" step="5"></div>
@@ -712,7 +717,7 @@
     toast('Press the button you want to use', 4000);
     setTimeout(() => { if (pb.learning) { pb.learning = false; const q = natCall('learnPtt', { on: false }); if (q) q.catch(() => { }); pb.t = 0; btSync(); render(); } }, 15000);
   });
-  $('#tkClearPtt').addEventListener('click', () => { const p = natCall('clearPtt'); if (p) p.then(() => { pb.name = ''; render(); }).catch(() => { }); toast('Back to the headset\u2019s own button', 2200); });
+  $('#tkClearPtt').addEventListener('click', () => { ls.set(K.pttSet, '0'); const p = natCall('clearPtt'); if (p) p.then(() => { pb.name = ''; btSync(); render(); }).catch(() => { }); toast('Back to the headset\u2019s own button', 2200); });
   const micChanged = () => { micGainNow = gainLin(); if (mic.stream && !tx.want) micStopNow(); render(); };   // picked up on the next press
   $('#tkAgc').addEventListener('click', () => { ls.set(K.agc, agcOn() ? '0' : '1'); micChanged(); });
   $('#tkNs').addEventListener('click', () => { ls.set(K.ns, nsOn() ? '0' : '1'); micChanged(); });
@@ -868,11 +873,11 @@
     // settings
     $('#tkBt').setAttribute('aria-pressed', String(btWanted()));
     $('#tkMuteIn').setAttribute('aria-pressed', String(ls.get(K.muteIn) === '1'));
-    { const np = natPtt(); ui.querySelectorAll('.tk-natptt').forEach(el => { el.hidden = !np; });
+    { const np = natPtt(); ui.querySelectorAll('.tk-natptt').forEach(el => { el.hidden = !np; }); ui.querySelectorAll('.tk-webptt').forEach(el => { el.hidden = np; });
       if (np) { const bm = $('#tkBtMode'); if (document.activeElement !== bm) bm.value = btMode();
         setT($('#tkSetPtt'), pb.learning ? 'Press Your Button Now\u2026' : 'Set PTT Button');
         $('#tkClearPtt').hidden = !pb.name;
-        setT($('#tkPttHelp'), pb.name ? `Your PTT button: ${pb.name}. Bluetooth Button Talks has to be on.` : 'Using your headset\u2019s play/pause button. Tap Set PTT Button, then press any button on a headset, remote or PTT accessory to use that one instead.'); } }
+        setT($('#tkPttHelp'), pb.name ? `Your PTT button: ${pb.name}. It works whenever the Walkie-Talkie is on, also with the screen off.` : 'Using your headset\u2019s play/pause button. Tap Set PTT Button, then press any button on a headset, remote or PTT accessory to use that one instead.'); } }
     $('#tkAgc').setAttribute('aria-pressed', String(agcOn())); $('#tkNs').setAttribute('aria-pressed', String(nsOn()));
     { const g = $('#tkGain'), db = gainDb(); if (document.activeElement !== g) g.value = String(db); g.disabled = agcOn();
       setT($('.tk-gv'), agcOn() ? 'Auto' : (db > 0 ? '+' : '') + db + ' dB');
@@ -1022,6 +1027,22 @@
     onBluetooth: null,
     native: null     // the Android app may set this; otherwise the app's Walkie plugin is used when it's there
   };
+  // MJ (Dec 20): on the trucking map the open tools bar (and its trucking column) covered the talk button and the
+  // folded chip. While the tools are out, both slide right of the columns, and go back when the tools are put away.
+  // Only runs when the body's classes change or the screen turns (battery).
+  function clearOfTools() {
+    let edge = 0;
+    for (const sel of ['.dock', '#trkTools']) {
+      const e = document.querySelector(sel); if (!e || e.hidden || e.offsetParent === null || getComputedStyle(e).display === 'none') continue;
+      const r = e.getBoundingClientRect(); if (r.width && r.height) edge = Math.max(edge, r.right);
+    }
+    const open = document.body.classList.contains('cs-open') || document.body.classList.contains('cs-busy');
+    const left = open && edge > 40 ? Math.round(edge + 8) + 'px' : '';
+    for (const el of [ptt, box]) if (el.style.left !== left) el.style.left = left;
+  }
+  new MutationObserver(() => requestAnimationFrame(clearOfTools)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', () => requestAnimationFrame(clearOfTools));
+  document.addEventListener('mapthis316:map', () => requestAnimationFrame(clearOfTools));
   natListen();
   render();
   btSync();
