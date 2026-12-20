@@ -216,15 +216,21 @@
   if (!rmWatch()) addEventListener('load', rmWatch, { once: true });
   // pick which of the phone's own voices calls the turns
   bot.querySelector('#navVoice').onclick = async () => {
-    const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).slice().sort((a, b) => (b.lang.startsWith('en') - a.lang.startsWith('en')) || a.name.localeCompare(b.name));
-    if (!vs.length || !app.openDialog) { toast('This phone has no other voices to pick from', 2600); return; }
-    const cur = store.get('myMapNavVoice') || '';
+    // in the Android app the WebView lists no voices, so the app lists the phone's own (offline) ones and keeps the pick
+    const nat = typeof app.voices === 'function' && typeof app.setVoice === 'function';
+    let vs, cur;
+    if (nat) { const r = await app.voices(); vs = r.list.map(v => ({ name: v.name, lang: v.lang || '' })); cur = r.chosen || store.get('myMapNavVoice') || ''; }
+    else { vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).map(v => ({ name: v.name, lang: v.lang || '' })); cur = store.get('myMapNavVoice') || ''; }
+    vs = vs.filter(v => v.name).sort((a, b) => (b.lang.startsWith('en') - a.lang.startsWith('en')) || a.name.localeCompare(b.name));
+    if (!vs.length || !app.openDialog) { toast(nat ? 'The phone\u2019s speech engine has no offline voices to pick from. You can add voices in the phone\u2019s Text-to-Speech settings.' : 'This phone has no other voices to pick from', 3600); return; }
+    const use = async name => { if (nat) await app.setVoice(name); store.set('myMapNavVoice', name); };
     const r = await app.openDialog(`<h2>Voice</h2><p>The phone's own voices. The one you pick calls the turns.</p>
-      <select id="fVoice"><option value="">Phone's Default</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select>
+      <select id="fVoice"><option value="">Phone's Default</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)}${v.lang ? ` (${esc(v.lang)})` : ''}</option>`).join('')}</select>
       <div class="row"><button type="button" id="fVoiceTry">Try It</button><button value="cancel">Cancel</button><button value="ok" class="go">Use This Voice</button></div>`, () => {
-      document.getElementById('fVoiceTry').onclick = () => { const sel = document.getElementById('fVoice').value; const was = store.get('myMapNavVoice'); store.set('myMapNavVoice', sel); const m = muted; muted = false; speak('In half a mile, turn left'); muted = m; store.set('myMapNavVoice', was || ''); };
+      document.getElementById('fVoiceTry').onclick = async () => { const sel = document.getElementById('fVoice').value; await use(sel); const m = muted; muted = false; speak('In half a mile, turn left'); muted = m; };
     });
-    if (r === 'ok') { const sel = (document.getElementById('fVoice') || {}).value || ''; store.set('myMapNavVoice', sel); toast(sel ? 'Voice set' : 'Using the phone\u2019s default voice', 2000); }
+    if (r === 'ok') { const sel = (document.getElementById('fVoice') || {}).value || ''; await use(sel); toast(sel ? 'Voice set' : 'Using the phone\u2019s default voice', 2000); }
+    else await use(cur);   // Try It may have switched it; put back the one you had
   };
   paintMute();
 

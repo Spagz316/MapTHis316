@@ -56,9 +56,14 @@ export function build(out = OUT) {
     copied.push(name);
   }
   if (!copied.includes('index.html')) throw new Error('no index.html in the repo root');
-  // folders the map loads from: mile markers, truck places, stores, time zones, pictures (the truck photo) and fonts.
-  // Before Dec 19 only mm/ came along, so the truck photo, the Fredoka font and the built-in truck places were missing.
-  for (const dir of ['mm', 'trk', 'stores', 'tz', 'img', 'fonts']) if (fs.existsSync(path.join(ROOT, dir))) copyDir(path.join(ROOT, dir), path.join(out, dir));
+  // every folder the map loads from comes along (mile markers, truck places, stores, time zones, speed cameras, pictures,
+  // fonts, and any new one), so a new layer's data can't be left out of the app. Before Dec 19 only mm/ came along, so
+  // the truck photo, the Fredoka font and the truck places were missing. Only build and server folders stay out.
+  const NOT_MAP = new Set(['app', 'android', 'node_modules', 'relay', 'tools', 'www', 'vendor']);
+  for (const e of fs.readdirSync(ROOT, { withFileTypes: true })) {
+    if (!e.isDirectory() || e.name.startsWith('.') || e.name.startsWith('www') || NOT_MAP.has(e.name) || path.resolve(ROOT, e.name) === path.resolve(out)) continue;
+    copyDir(path.join(ROOT, e.name), path.join(out, e.name));
+  }
   fs.copyFileSync(path.join(ROOT, 'app', 'android-app.js'), path.join(out, 'android-app.js'));
   for (const [pkg, dir] of Object.values(VENDOR)) {
     const dist = path.join(ROOT, 'node_modules', pkg, 'dist');

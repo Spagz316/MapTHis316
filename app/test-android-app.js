@@ -78,7 +78,10 @@ function run(prefs) {
           saveFile: async d => { nat.saved.push(d); return { name: d.name }; },
           shareText: async d => { nat.shared.push(d); },
           setBackground: async d => { nat.calls.push('bg:' + !!d.active); if (d.active) { nat.bgCfg = JSON.parse(JSON.stringify(d)); return { watching: true }; } const f = nat.fired || []; nat.fired = []; return { fired: f }; },
-          speak: async ({ text }) => { (nat.spoken = nat.spoken || []).push(text); }
+          speak: async ({ text }) => { (nat.spoken = nat.spoken || []).push(text); },
+          voices: async () => ({ voices: [{ name: 'en-us-x-rhvoice-alan', lang: 'en-US' }, { name: 'en-gb-espeak', lang: 'en-GB' }], chosen: nat.voice || '' }),
+          setVoice: async ({ name }) => { nat.voice = name; return { ok: true }; },
+          stopSpeaking: async () => { nat.calls.push('stopSpeaking'); }
         },
         CapacitorHttp: { get: async ({ url }) => { nat.http.push(url); return { status: 200, data: { ac: [] }, headers: {} }; } }
       } };
@@ -93,6 +96,13 @@ function run(prefs) {
   ok(idx.indexOf('src="android-app.js"') > 0 && idx.indexOf('src="android-app.js"') < idx.indexOf('leaflet.js'), 'android-app.js loads before the map\u2019s own scripts');
   ok(!fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').includes('android-app.js'), 'the website\u2019s index.html is untouched');
   ok(!fs.existsSync(path.join(WWW, 'sw.js')), 'no service worker file in the app');
+  { // every data file a map script fetches by path (cameras/all.json, trk/ne.json, ...) and every script index.html loads is inside the app
+    const js = fs.readdirSync(ROOT).filter(f => /\.(js|html)$/.test(f)).map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+    const want = [...new Set([...js.matchAll(/fetch\(['`]([a-z0-9_-]+\/[a-z0-9_.-]+\.json)['`]/gi)].map(m => m[1]))].filter(f => fs.existsSync(path.join(ROOT, f)));
+    const scripts = [...fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').matchAll(/<script src="([a-z0-9_-]+\.js)"/gi)].map(m => m[1]);
+    const missing = [...want, ...scripts].filter(f => !fs.existsSync(path.join(WWW, f)));
+    ok(want.includes('cameras/all.json') && missing.length === 0, `every data file and script the map loads is inside the app (${want.length} data files, ${scripts.length} scripts)${missing.length ? ', missing: ' + missing.join(', ') : ''}`);
+  }
   if (fs.existsSync(path.join(ROOT, 'mm', 'index.json'))) ok(fs.existsSync(path.join(WWW, 'mm', 'index.json')) && fs.readdirSync(path.join(ROOT, 'mm')).every(f => fs.existsSync(path.join(WWW, 'mm', f))), 'interstate mile markers data is inside the app, so it works with no signal');
   for (const [dir, what] of [['img', 'the truck photo'], ['fonts', 'the Fredoka font'], ['trk', 'the built-in truck places'], ['stores', 'the store lists'], ['tz', 'the time zones']]) if (fs.existsSync(path.join(ROOT, dir))) ok(fs.readdirSync(path.join(ROOT, dir)).every(f => fs.existsSync(path.join(WWW, dir, f))), `${what} (${dir}/) is inside the app`);
 
@@ -199,6 +209,9 @@ function run(prefs) {
   ok(api.bg.lastSeq === nat.seq, 'caught up to the newest fix');
   w.mapthis316.speak('Low bridge in 2 miles'); await wait(10);
   ok((nat.spoken || []).includes('Low bridge in 2 miles'), 'the map speaks with the phone\u2019s own voice');
+  { const v = await w.mapthis316.voices(); ok(v.list.length === 2 && v.list[0].name === 'en-us-x-rhvoice-alan', 'the turn-by-turn Voice picker gets the phone\u2019s own voices from the app'); }
+  ok(await w.mapthis316.setVoice('en-gb-espeak') && nat.voice === 'en-gb-espeak', 'picking a voice tells the app, which keeps it');
+  w.mapthis316.stopSpeaking(); await wait(5); ok(nat.calls.includes('stopSpeaking'), 'Weather Radio\u2019s Stop can cut the app\u2019s speech off');
   const again = da.odo.wk; d.dispatchEvent(new w.Event('visibilitychange')); await wait(600);
   ok(da.odo.wk === again, 'a second look adds nothing');
 

@@ -216,6 +216,29 @@ public class MapAppPlugin extends Plugin implements TrackStore.Sink {
         call.resolve();
     }
 
+    // the phone's own offline voices, for the turn-by-turn Voice picker (the WebView lists none of them)
+    @PluginMethod
+    public void voices(PluginCall call) {
+        Speaker.whenReady(getContext(), () -> {
+            com.getcapacitor.JSArray list = new com.getcapacitor.JSArray();
+            for (String[] v : Speaker.voices()) { JSObject o = new JSObject(); o.put("name", v[0]); o.put("lang", v[1]); list.put(o); }
+            JSObject r = new JSObject(); r.put("voices", list); r.put("chosen", Speaker.chosen());
+            call.resolve(r);
+        });
+    }
+
+    @PluginMethod
+    public void setVoice(PluginCall call) {
+        String name = call.getString("name", "");
+        Speaker.whenReady(getContext(), () -> { JSObject r = new JSObject(); r.put("ok", Speaker.setVoice(name)); call.resolve(r); });
+    }
+
+    @PluginMethod
+    public void stopSpeaking(PluginCall call) {
+        Speaker.stop();
+        call.resolve();
+    }
+
     // ---------- battery and settings ----------
     @PluginMethod
     public void requestBatteryUnrestricted(PluginCall call) {

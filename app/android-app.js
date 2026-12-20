@@ -323,7 +323,13 @@
     btn.after(scr.btn);
     screenSet(scr.on, false);
     const app = window.mapthis316;
-    if (app) { app.androidApp = api; if (Nat.speak) app.speak = text => { try { Nat.speak({ text: String(text || '') }); } catch { } }; }
+    if (app) {
+      app.androidApp = api; if (Nat.speak) app.speak = text => { try { Nat.speak({ text: String(text || '') }); } catch { } };
+      // the WebView can't list the phone's voices, so the turn-by-turn Voice picker asks the app (offline voices only)
+      if (Nat.voices) app.voices = async () => { try { const r = await Nat.voices(); return { list: (r && r.voices) || [], chosen: (r && r.chosen) || '' }; } catch { return { list: [], chosen: '' }; } };
+      if (Nat.setVoice) app.setVoice = async name => { try { const r = await Nat.setVoice({ name: String(name || '') }); return !!(r && r.ok); } catch { return false; } };
+      if (Nat.stopSpeaking) app.stopSpeaking = () => { try { Nat.stopSpeaking(); } catch { } };
+    }
     // Like a navigation app, your location comes on by itself whenever the app opens and stays on while you use it:
     // no Locate tap needed. Tapping Locate while it follows still turns it off, until the next time the app opens.
     const follow = () => { const fm = window.mapthis316 && window.mapthis316.followMe; if (fm && !fm.on) fm.start(true); };

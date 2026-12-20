@@ -391,7 +391,7 @@
     if (typeof app.speak === 'function') { app.speak(text); return; }
     if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.onend = () => { wx.playing = false; render(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
   }
-  function wxStop() { wx.playing = false; clearTimeout(wx.t); try { window.speechSynthesis && speechSynthesis.cancel(); } catch { } if (typeof app.speak === 'function') { try { app.speak(' '); } catch { } } render(); }
+  function wxStop() { wx.playing = false; clearTimeout(wx.t); try { window.speechSynthesis && speechSynthesis.cancel(); } catch { } if (typeof app.stopSpeaking === 'function') app.stopSpeaking(); render(); }   // the app cuts its own speech off mid-sentence
   const wxWhere = () => new Promise(res => {
     const lc = app.liveCoords && app.liveCoords.state && app.liveCoords.state.fix; if (lc) return res(lc);
     try { navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(app.map ? app.map.getCenter() : null), { timeout: 8000, maximumAge: 300000 }); }
