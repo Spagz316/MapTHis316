@@ -54,7 +54,7 @@
   // sit just above whatever is along the bottom right (speedometer, the driving bar)
   function place() {
     let low = innerHeight;
-    ['spWrap', 'navBot'].forEach(id => { const el = document.getElementById(id); if (el && el.offsetParent) { const r = el.getBoundingClientRect(); if (r.height && r.right > innerWidth - 80) low = Math.min(low, r.top); } });
+    ['spWrap', 'navBot', 'dieselChip'].forEach(id => { const el = document.getElementById(id); if (el && el.offsetParent) { const r = el.getBoundingClientRect(); if (r.height && r.right > innerWidth - 80) low = Math.min(low, r.top); } });
     const v = low < innerHeight ? `${Math.round(innerHeight - low + 10)}px` : '';
     if (pill.style.getPropertyValue('--zp-b') !== v) pill.style.setProperty('--zp-b', v);
   }
@@ -72,6 +72,7 @@
   map.on('moveend zoomend dragend', paint);
   document.getElementById('locate')?.addEventListener('click', () => setTimeout(paint, 900));
   new MutationObserver(paint).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  { const fc = document.getElementById('dieselChip'); if (fc) new MutationObserver(paint).observe(fc, { attributes: true, attributeFilter: ['hidden'] }); }   // the fuel pill in the corner when the speedometer is off
   addEventListener('resize', paint);
   if (coarse.addEventListener) coarse.addEventListener('change', paint);
 

@@ -389,7 +389,7 @@
   const wx = { busy: false, playing: false, t: null };
   function wxSay(text) {
     if (typeof app.speak === 'function') { app.speak(text); return; }
-    if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; u.onend = () => { wx.playing = false; render(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+    if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; { let want = null; try { want = localStorage.getItem('myMapNavVoice'); } catch { } const v = want && speechSynthesis.getVoices().find(x => x.name === want); if (v) u.voice = v; }   /* the voice picked for turn-by-turn (MJ, Dec 20) */ u.onend = () => { wx.playing = false; render(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
   }
   function wxStop() { wx.playing = false; clearTimeout(wx.t); try { window.speechSynthesis && speechSynthesis.cancel(); } catch { } if (typeof app.stopSpeaking === 'function') app.stopSpeaking(); render(); }   // the app cuts its own speech off mid-sentence
   const wxWhere = () => new Promise(res => {
@@ -762,7 +762,7 @@
   // the same address from the Layers menu, right under Planes Relay Address (MJ, Dec 19: easier to find than the panel)
   const relayRow = document.createElement('button');
   relayRow.type = 'button'; relayRow.id = 'talkRelayBtn'; relayRow.className = 'shset';
-  relayRow.dataset.lgPin = 'planes relay address\u0001';   // sits paired under the planes one, not at W
+  // sorted A to Z by its own label like every other row (MJ: everything is alphabetized)
   relayRow.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Walkie-Talkie Relay Address</span>';
   relayRow.addEventListener('click', async e => {
     e.stopPropagation(); if (!app.openDialog) return;

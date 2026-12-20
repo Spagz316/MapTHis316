@@ -33,6 +33,7 @@
     return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MapTHis316" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${x(a.name)}</name>${a.at ? `<time>${new Date(a.at).toISOString()}</time>` : ''}</metadata><trk><name>${x(a.name)}</name><trkseg>${pts}</trkseg></trk></gpx>\n`;
   }
   async function shareGpx(a) {
+    { const pv = window.mapthis316 && window.mapthis316.privacy; if (pv && pv.ghost && pv.ghost() && pv.blocked(null)) return; }   // Ghost Mode: nothing with your trips leaves the phone
     const file = (a.name.replace(/[^\w\- ]+/g, ' ').trim().replace(/\s+/g, ' ') || 'Activity') + '.gpx';
     const blob = new Blob([gpx(a)], { type: 'application/gpx+xml' });
     try { const f = new File([blob], file, { type: 'application/gpx+xml' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: a.name }); return; } }

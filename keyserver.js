@@ -24,7 +24,7 @@
   }
   const row = document.createElement('button');
   row.type = 'button'; row.id = 'keySrvBtn'; row.className = 'shset';
-  row.dataset.lgPin = 'planes relay addres';   // with the relay addresses: Key, Planes, Walkie-Talkie
+  // sorted A to Z by its own label like every other row (MJ: everything is alphabetized)
   row.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Key Server Address</span>';
   row.addEventListener('click', async e => {
     e.stopPropagation(); if (!app.openDialog) return;

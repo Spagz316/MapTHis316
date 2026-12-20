@@ -8,7 +8,8 @@
 // one answer to be shared between users).
 const ALLOW_ORIGINS = ['https://spagz316.github.io', 'https://localhost', 'capacitor://localhost'];
 const FEED_KEY = { eia: 'EIA_KEY', here: 'HERE_KEY', tomtom: 'TOMTOM_KEY', ct511: 'CT511_KEY', ne511: 'NE511_KEY' };
-const EIA_SERIES = 'PET.EMD_EPD2D_PTE_R1X_DPG.W';   // weekly New England on-highway diesel, the only series the map uses
+const EIA_SERIES = 'PET.EMD_EPD2D_PTE_R1X_DPG.W';   // weekly New England on-highway diesel
+const GAS_SERIES = 'PET.EMM_EPMR_PTE_R1X_DPG.W';   // weekly New England regular gasoline (MJ, Dec 20); the only two series the map uses
 const TT_STYLES = { flow: ['relative0', 'relative0-dark'], incidents: ['s3', 'night'] };
 const memHits = new Map();   // fallback rate limit when the Cloudflare limiter isn't bound (per Worker copy, best effort)
 
@@ -68,6 +69,10 @@ export default {
     if (p === '/eia/diesel') {
       if (!need('eia')) return text('Diesel isn\u2019t switched on in this key server.', 404, cors);
       return pass(`https://api.eia.gov/v2/seriesid/${EIA_SERIES}?api_key=${encodeURIComponent(env.EIA_KEY)}`, cors, { shareFor: 43200, ctx, cacheKey: new Request('https://keys.cache/eia/diesel') });
+    }
+    if (p === '/eia/gas') {
+      if (!need('eia')) return text('Gas prices aren\u2019t switched on in this key server.', 404, cors);
+      return pass(`https://api.eia.gov/v2/seriesid/${GAS_SERIES}?api_key=${encodeURIComponent(env.EIA_KEY)}`, cors, { shareFor: 43200, ctx, cacheKey: new Request('https://keys.cache/eia/gas') });
     }
     if ((m = p.match(/^\/traffic\/here\/(\d+)\/(\d+)\/(\d+)\.png$/))) {
       if (!need('here')) return text('HERE traffic isn\u2019t switched on in this key server.', 404, cors);

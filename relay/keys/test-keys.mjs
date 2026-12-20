@@ -9,6 +9,7 @@ let r = await go('/status', {}); let j = await r.json();
 ok(JSON.stringify(j.feeds) === '["eia","here"]', 'status lists only feeds switched on with a secret set (tomtom has a key but isn\u2019t listed): ' + j.feeds);
 r = await go('/eia/diesel'); const b1 = await r.text();
 ok(r.status === 200 && b1.includes('3.9') && !b1.includes('EIAK') && r.headers.get('access-control-allow-origin') === 'https://spagz316.github.io' && !r.headers.get('x-secret'), 'diesel passes through, no key or provider headers in the answer');
+r = await go('/eia/gas'); ok(r.status === 200 && calls.some(u => u.includes('PET.EMM_EPMR_PTE_R1X_DPG.W')) && !(await r.text()).includes('EIAK'), 'regular gas passes through on the same EIA key');
 const n = calls.length; await go('/eia/diesel'); ok(calls.length === n, 'second diesel request comes from the 12-hour shared cache');
 r = await go('/traffic/here/10/300/380.png', { Referer: 'https://spagz316.github.io/MapTHis316/' });
 ok(r.status === 200 && r.headers.get('cache-control') === 'private, max-age=240', 'HERE tile works from the website (Referer), kept only by the phone that asked');

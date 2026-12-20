@@ -118,7 +118,7 @@
   pick.addEventListener('change', () => { const f = pick.files && pick.files[0]; pick.value = ''; if (f) restore(f); });
   const closeMenu = () => { menu.hidden = true; const mb = document.getElementById('moreBtn'); if (mb) mb.setAttribute('aria-expanded', 'false'); };
   const bBtn = document.createElement('button');
-  bBtn.type = 'button'; bBtn.id = 'backupBtn';
+  bBtn.type = 'button'; bBtn.id = 'backupBtn'; bBtn.hidden = true;   // reached from Export > Backup now (MJ, Dec 20: one Export button)
   bBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 4v5h7V4M8 20v-6h8v6" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Back Up My Map Data<small class="mh">Saves a file with your pins, logs, stop cards and keys. Keep it somewhere safe.</small>';
   bBtn.addEventListener('click', () => { closeMenu(); backup(); });
   const rBtn = document.createElement('button');

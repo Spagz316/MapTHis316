@@ -31,7 +31,7 @@
   #q::placeholder { color:var(--muted); }
   .round { width:44px; height:44px; flex:none; border:0; border-radius:50%; background:none; display:grid; place-items:center; color:var(--muted); }
   .round:hover { background:#f1f3f4; color:var(--blue); }
-  #results { margin:6px 0 0; padding:6px 0; list-style:none; background:var(--bg); border-radius:14px; box-shadow:var(--shadow); max-height:min(50vh, 360px); overflow:auto; }
+  #results { margin:6px 0 0; padding:6px 0; list-style:none; background:var(--bg); border-radius:14px; box-shadow:var(--shadow); max-height:min(62vh, 480px); overflow:auto; overscroll-behavior:contain; }
   #results[hidden] { display:none; }
   /* MJ (Dec 19): the map's name and its banner sit centred at the top of the screen, on a row of their own under the search bar */
   #mapPill { margin:8px 0 0 calc(50vw - 12px); transform:translateX(-50%); width:max-content; max-width:calc(100vw - 24px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:8px; padding:7px 14px 7px 10px; border:0; border-radius:18px; background:#1b5e20; color:#fff; font-size:14px; font-weight:600; box-shadow:var(--shadow); }
@@ -55,6 +55,19 @@
   #results .kind { color:var(--muted); font-size:14px; }
   #results .empty { padding:10px 16px; color:var(--muted); }
   #results .hd { padding:8px 16px 4px; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  #menu #mapsBtn { display:none !important; }   /* Saved Maps lives in the search panel now */
+  #results .hd.sh { padding:4px 8px 0; text-transform:none; letter-spacing:0; }
+  #results .hd.sh .sh-b { min-height:36px; padding:6px 8px; gap:8px; font:700 12px/1.2 system-ui, sans-serif; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; justify-content:space-between; }
+  #results .hd.sh .sh-c { transition:transform .2s; flex:none; }
+  #results .hd.sh .sh-b[aria-expanded="false"] .sh-c { transform:rotate(-90deg); }
+  #results .hd.sub { padding:6px 16px 2px 28px; font-size:11.5px; }
+  #results .chips button { width:auto; min-height:36px; padding:0 12px; gap:6px; border:1px solid var(--line); border-radius:18px; background:#fff; font-size:14px; }
+  body.dark #results .chips button { background:#303134; }
+  body:has(#results:not([hidden])) #csTools { visibility:hidden; }   /* the search panel sits over the Tools button while it's open */
+  body:has(#results:not([hidden])) .top { z-index:1200; }
+  #results .spmaps button { display:inline-flex; align-items:center; gap:6px; }
+  #results .spmaps .mdot { width:10px; height:10px; border-radius:50%; background:var(--mc); flex:none; }
+  #results .spmaps button[aria-current="true"] { border-color:var(--mc); box-shadow:inset 0 0 0 1px var(--mc); font-weight:700; }
   #results .hd .hdi { display:inline-block; vertical-align:-3px; margin-right:6px; color:var(--blue, #1a73e8); }
   #results .attr { padding:6px 16px 2px; font-size:11px; color:var(--muted); }
   #results .nm small { display:block; font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
@@ -222,6 +235,7 @@
   #menu button:hover, #menu label:hover { background:#f1f3f4; }
   #menu button[hidden], .layers .lmenu button[hidden] { display:none; }
   #menu svg { width:20px; height:20px; color:var(--muted); }
+  #menu #backupBtn { display:none !important; }   /* Backup is in Export now (MJ, Dec 20) */
   #menu .danger { color:#c5221f; } #menu .danger svg { color:#c5221f; }
   /* MJ (Dec 20): every Delete, Delete All and Clear button is red, and a button that wipes everything shows a warning next to it */
   .wipe-note { display:block; color:#c5221f !important; font-size:12px; font-weight:500; line-height:1.3; margin:4px 0 0; }
@@ -293,6 +307,16 @@
   #rchkList .rk.amber { background:#e37400; }
   #rchkList small { display:block; color:var(--muted); font-size:12.5px; }
   #dieselChip { margin:8px 0 0 6px; display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border:0; border-radius:18px; background:#37474f; color:#fff; font-size:14px; font-weight:600; box-shadow:var(--shadow); font-variant-numeric:tabular-nums; }
+  #dieselChip.dz-low { position:absolute; z-index:999; margin:0; }
+  body.fuel-in-sp #dieselChip { display:none !important; }   /* the prices are inside the speedometer box then */
+  #spWrap { flex-wrap:wrap; }
+  #spFuel { flex-basis:100%; border:0; border-top:1px solid var(--line, #dadce0); background:var(--bg, #fff); color:inherit; padding:4px 8px 5px; font:700 11.5px/1.25 system-ui, sans-serif; text-align:center; white-space:nowrap; cursor:pointer; font-variant-numeric:tabular-nums; }
+  #spFuel[hidden] { display:none; }
+  #spWrap > #spFuel { contain:inline-size; max-width:none !important; display:flex; flex-wrap:wrap; justify-content:center; column-gap:10px; row-gap:1px; }
+  #spFuel[hidden] { display:none !important; }
+  #spFuel > span { white-space:nowrap; }   /* takes the box's width, never widens it */
+  body.sp-folded #spFuel { display:none; }   /* folded box: tap to unfold and see the prices */
+  #spFuel .fu-d { color:#37474f; } #spFuel .fu-g { color:#1b5e20; } body.dark #spFuel .fu-d { color:#b0bec5; } body.dark #spFuel .fu-g { color:#81c995; } body.dark #spFuel { border-top-color:#3c4043; }
   #dieselChip[hidden], body.recording #dieselChip, body.directions #dieselChip, body.nearby #dieselChip, body.brands #dieselChip, body.corridor #dieselChip { display:none; }
   dialog .dsl { font-size:28px; font-weight:700; margin:6px 0 0; }
   body.dark #rchkBtn { background:#303134; color:#f28b82; border-color:#f28b82; }
@@ -442,6 +466,33 @@
   .layers .legend { padding:4px 8px 6px; font-size:12px; color:var(--muted); max-width:220px; }
   .layers .legend[hidden] { display:none; }
   #menu .mh { display:block; font-size:12px; color:var(--muted); margin-left:auto; padding-left:8px; }
+  /* MJ (Dec 20), a rule for every menu, submenu and panel: an explanation line gets a small gap before the next row
+     starts. One shared style, so new menus get it too: put explanation text in <small class="mh"> (or .wipe-note). */
+  #menu .mh, .layers .lmenu .mh, .pop-up .mh, dialog .mh, .mt-trim .mh { margin-top:3px; margin-bottom:7px; line-height:1.3; }
+  #menu .wipe-note, .layers .lmenu .wipe-note, .pop-up .wipe-note { margin-bottom:7px; }
+  #menu button:has(.mh), #menu label:has(.mh), .layers .lmenu button:has(.mh) { padding-top:4px; padding-bottom:4px; }
+  dialog .mapchoice button small { display:block; margin-top:2px; margin-bottom:4px; line-height:1.3; }
+  /* MJ (Dec 20, "Color it all"): every pin menu's buttons get a coloured icon, like the More menus; red stays for Delete */
+  .pop .acts button[data-a]::before, .coord button::before { content:''; display:inline-block; width:14px; height:14px; margin:0 5px 0 -2px; vertical-align:-2px; background:var(--pa-c, currentColor); -webkit-mask:var(--pa-m) center/contain no-repeat; mask:var(--pa-m) center/contain no-repeat; }
+  .pop .acts button[data-a="dir"] { --pa-c:#1a73e8; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M5%2020v-8a3%203%200%200%201%203-3h11m-4-4%204%204-4%204%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="dir"] { --pa-c:#8ab4f8; }
+  .pop .acts button[data-a="save"] { --pa-c:#188038; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M6%203h12v18l-6-4.5L6%2021Z%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="save"] { --pa-c:#81c995; }
+  .pop .acts button[data-a="ring"] { --pa-c:#8e24aa; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%228%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-dasharray%3D%223.5%202.5%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.4%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="ring"] { --pa-c:#ce93d8; }
+  .pop .acts button[data-a="share"] { --pa-c:#00897b; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%225%22%20r%3D%223%22%20fill%3D%22black%22/%3E%3Ccircle%20cx%3D%226%22%20cy%3D%2212%22%20r%3D%223%22%20fill%3D%22black%22/%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2219%22%20r%3D%223%22%20fill%3D%22black%22/%3E%3Cpath%20d%3D%22m8.5%2010.6%207-4M8.5%2013.4l7%204%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="share"] { --pa-c:#4db6ac; }
+  .pop .acts button[data-a="geof"] { --pa-c:#e65100; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%228.5%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223.5%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="geof"] { --pa-c:#ffb74d; }
+  .pop .acts button[data-a="edit"] { --pa-c:#0097a7; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22m4%2020%204-1%2011-11-3-3L5%2016Z%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="edit"] { --pa-c:#78d9ec; }
+  .pop .acts button[data-a="move"] { --pa-c:#6d4c41; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M12%202v20M2%2012h20M12%202%209%205m3-3%203%203M12%2022l-3-3m3%203%203-3M2%2012l3-3m-3%203%203%203M22%2012l-3-3m3%203-3%203%22%20stroke%3D%22black%22%20stroke-width%3D%222.2%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="move"] { --pa-c:#bcaaa4; }
+  .pop .acts button[data-a="visit"] { --pa-c:#3949ab; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="visit"] { --pa-c:#9fa8da; }
+  .pop .acts button[data-a="gate"] { --pa-c:#f9a825; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%228%22%20cy%3D%2212%22%20r%3D%224.5%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M12.5%2012H22M18%2012v4M21%2012v3%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="gate"] { --pa-c:#fff176; }
+  .pop .acts button[data-a="accept"] { --pa-c:#188038; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22m4%2012%205%205L20%206%22%20stroke%3D%22black%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="accept"] { --pa-c:#81c995; }
+  .pop .acts button[data-a="decline"] { --pa-c:#5f6368; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M6%206l12%2012M18%206%206%2018%22%20stroke%3D%22black%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="decline"] { --pa-c:#bdc1c6; }
+  .pop .acts button[data-a="pcall"] { --pa-c:#188038; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M5%203h4l2%205-2.5%201.5a11%2011%200%200%200%206%206L16%2013l5%202v4a2%202%200%200%201-2%202A16%2016%200%200%201%203%205a2%202%200%200%201%202-2Z%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="pcall"] { --pa-c:#81c995; }
+  .pop .acts button[data-a="mute"] { --pa-c:#5f6368; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%209h4l5-4v14l-5-4H4Z%22%20fill%3D%22black%22/%3E%3Cpath%20d%3D%22m16%209%205%206m0-6-5%206%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="mute"] { --pa-c:#bdc1c6; }
+  .pop .acts button[data-a="del"] { --pa-c:#ffffff; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M4%207h16M9%207V4h6v3m3%200-1%2013H7L6%207%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="del"] { --pa-c:#ffffff; }
+  .pop .acts button[data-a="visits"] { --pa-c:#3949ab; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="visits"] { --pa-c:#9fa8da; }
+  .pop .acts button[data-a="rad"] { --pa-c:#8e24aa; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%228%22%20stroke%3D%22black%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-dasharray%3D%223.5%202.5%22/%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%222.4%22%20fill%3D%22black%22/%3E%3C/svg%3E"); } body.dark .pop .acts button[data-a="rad"] { --pa-c:#ce93d8; }
+  .coord button { --pa-c:#1a73e8; --pa-m:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2212%22%20height%3D%2212%22%20rx%3D%222%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M5%2016V6a2%202%200%200%201%202-2h9%22%20stroke%3D%22black%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22/%3E%3C/svg%3E"); } body.dark .coord button { --pa-c:#8ab4f8; }
+  .pop-biz { font-size:14px; font-weight:700; line-height:1.3; margin:0 0 2px; padding-right:14px; }
+  .pop-addr { font-size:13px; font-weight:600; line-height:1.3; margin:0 0 7px; padding-right:14px; } .pop-addr.pop-ll { font-weight:500; font-variant-numeric:tabular-nums; color:var(--muted, #5f6368); }
   .layers .legend div { display:flex; align-items:center; gap:8px; min-height:22px; color:var(--ink); }
   .layers .legend svg { width:34px; height:10px; flex:none; }
   .coord .trailmi { margin:3px 0 0; font-size:13px; font-weight:600; color:#1b5e20; }
@@ -494,7 +545,7 @@
 
 <div class="pop-up" id="palette" role="radiogroup" aria-label="Colour for new shapes" hidden></div>
 <div class="pop-up" id="menu" hidden>
-  <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export Map Data<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small></button>
+  <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export<small class="mh">Backup, CSV, GeoJSON, GPX, KML or KMZ</small></button>
   <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import a File<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small><input type="file" id="import" accept=".csv,.kml,.kmz,.gpx,.geojson,.json,.xml,text/csv,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml,application/geo+json,application/json,text/xml,application/xml" hidden></label>
   <button type="button" id="mapsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5m6-11V20" stroke="currentColor" stroke-width="2"/></svg>Saved Maps</button>
   <button type="button" id="radiusBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius Circle</button>
@@ -641,11 +692,11 @@ function coordRow(ll, label) {
   const d = document.createElement('div'); d.className = 'coord';
   d.innerHTML = '<span><b></b><small></small></span><button type="button">Copy</button>';
   d.querySelector('b').textContent = (label ? label + ' ' : '') + fmtLL(ll);
-  d.querySelector('small').textContent = fmtDMS(ll);
+  d.querySelector('small').textContent = '';   // one set of coordinates only (MJ, Dec 20): decimal degrees, like GPS apps
   d.querySelector('button').onclick = () => copyText(fmtLL(ll), 'Coordinates copied');
   const tm = typeof atLine === 'function' ? atLine(ll) : '';
   if (tm) { const q = document.createElement('p'); q.className = 'trailmi'; q.textContent = tm; d.querySelector('span').appendChild(q); }
-  elevation(ll).then(m => { if (m != null) d.querySelector('small').textContent = `${fmtDMS(ll)} \u00b7 elevation ${MT_UNITS.metric() ? `${Math.round(m).toLocaleString()} m (${Math.round(m * 3.28084).toLocaleString()} ft)` : `${Math.round(m * 3.28084).toLocaleString()} ft (${Math.round(m)} m)`}`; });
+  elevation(ll).then(m => { if (m != null) d.querySelector('small').textContent = `Elevation ${MT_UNITS.metric() ? `${Math.round(m).toLocaleString()} m (${Math.round(m * 3.28084).toLocaleString()} ft)` : `${Math.round(m * 3.28084).toLocaleString()} ft (${Math.round(m)} m)`}`; });
   return d;
 }
 const elevCache = new Map();
@@ -1309,12 +1360,23 @@ function queueGeo(text) {
     if (!list.hidden && q.value.trim() === text) showResults();
   }, 450);
 }
+// folding headings in the search panel, remembered on this phone
+const SP_FOLD = 'myMapSearchFold';
+const spFolded = () => { try { const v = JSON.parse(store.get(SP_FOLD) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const spOpen = k => !spFolded().includes(k);
+const spHead = (k, label) => `<li class="hd sh"><button type="button" class="sh-b" data-fold="${k}" aria-expanded="${spOpen(k)}"><span>${label}</span><svg class="sh-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>`;
+const SP_MAPS = [['main', '#1a73e8'], ['at', '#1b5e20'], ['sup', '#4e342e'], ['trk', '#e65100']];
+const spMapChips = () => SP_MAPS.slice().sort((a, b) => MAP_NAMES[a[0]].localeCompare(MAP_NAMES[b[0]])).map(([id, c]) => `<button type="button" data-map="${id}" aria-current="${curMap === id}" style="--mc:${c}"><span class="mdot" aria-hidden="true"></span>${esc(MAP_NAMES[id])}</button>`).join('');
 function showResults() {
   const text = q.value.trim(), found = matches(q.value);
   const cc = parseCoords(text);
-  let html = text ? '' : `<li class="hd">Nearby</li><li><div class="chips">${chipsHtml()}</div></li>`;
+  // MJ (Dec 20): the search panel holds Saved Maps, Nearby, My Places and Recent Searches, each one folding on its heading
+  let html = text ? '' : spHead('maps', 'Saved Maps') + (spOpen('maps') ? `<li><div class="chips spmaps">${spMapChips()}</div></li>` : '')
+    + spHead('near', 'Nearby') + (spOpen('near') ? `<li><div class="chips">${chipsHtml()}</div></li>` : '');
   if (cc) html += `<li class="hd">Coordinates</li><li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}</small></span></button></li>`;
-  if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places yet. Use Point, Line or Area to add one, or search for an address.</li>'; }
+  if (!text) html += spHead('places', 'My Places');
+  if (!text && !spOpen('places')) { /* folded: heading only */ }
+  else if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places on this map yet. Use Point, Line or Area to add one, or search for an address.</li>'; }
   else if (found.length) {
     // MJ (Dec 18): saved places sorted into their groups (Home, Work, Camping, Truck Stops and your own), groups A to Z
     const pg = window.mapthis316 && window.mapthis316.pinGroups, gname = l => { const p = l.feature.properties, g = p.group; return g && pg ? (pg.nameOf(g) || g) : p.route ? 'Saved Routes' : ''; };
@@ -1323,12 +1385,12 @@ function showResults() {
     // MJ (Dec 19): each group heading shows the group's picture
     const gid = k => { const l = byGroup.get(k)[0], p = l.feature.properties; return p.group || (p.route ? '_routes' : ''); };
     const gic = k => { const id = gid(k), I = window.mapthis316 && window.mapthis316.icons; return id && I && pg && pg.iconOf ? `<span class="hdi">${I.svg(pg.iconOf(id), 16)}</span>` : ''; };
-    html += keys.map(k => `<li class="hd">${gic(k)}${k ? 'Your places \u00b7 ' + esc(k) : (keys.length > 1 ? 'Your places \u00b7 No Group' : 'Your places')}</li>` + byGroup.get(k).map(l => {
+    html += keys.map(k => `<li class="hd${text ? '' : ' sub'}">${gic(k)}${text ? (k ? 'My Places \u00b7 ' + esc(k) : (keys.length > 1 ? 'My Places \u00b7 No Group' : 'My Places')) : (k ? esc(k) : keys.length > 1 ? 'No Group' : '')}</li>` + byGroup.get(k).map(l => {
       const p = l.feature.properties;
       return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${isCircle(l) ? 'Circle' : KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`;
     }).join('')).join('');
   } else html += '<li class="empty">No saved places match.</li>';
-  if (!text) { const rec = recentList(); if (rec.length) html += '<li class="hd">Recent</li>' + rec.map((r, i) => `<li><button type="button" data-rec="${i}"><span class="dot geo"></span><span class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></button></li>`).join(''); }
+  if (!text) { const rec = recentList(); if (rec.length) html += spHead('recent', 'Recent Searches') + (!spOpen('recent') ? '' : rec.map((r, i) => `<li><button type="button" data-rec="${i}"><span class="dot geo"></span><span class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></button></li>`).join('')); }
   if (text.length >= 3 && !cc) {
     html += '<li class="hd">Addresses and Places</li>';
     if (geoFor !== text) { html += '<li class="empty">Searching\u2026</li>'; queueGeo(text); }
@@ -1348,6 +1410,10 @@ function refreshResults() { if (!list.hidden) showResults(); }
 q.addEventListener('focus', showResults);
 q.addEventListener('input', showResults);
 list.addEventListener('click', e => {
+  const fb = e.target.closest('button[data-fold]');
+  if (fb) { const k = fb.dataset.fold, f = spFolded().filter(x => x !== k); if (spOpen(k)) f.push(k); store.set(SP_FOLD, JSON.stringify(f)); showResults(); const nb = list.querySelector(`button[data-fold="${k}"]`); nb && nb.focus({ preventScroll: true }); return; }
+  const mb = e.target.closest('button[data-map]');
+  if (mb) { hideResults(); q.blur(); if (mb.dataset.map !== curMap) switchMap(mb.dataset.map); return; }
   const c = e.target.closest('button[data-ll]');
   if (c) { const [a, b] = c.dataset.ll.split(',').map(Number); hideResults(); q.blur(); tempPin([a, b], 'Coordinates', '', 16, fmtLL(L.latLng(a, b))); return; }
   const g = e.target.closest('button[data-geo]');
@@ -1646,7 +1712,7 @@ const FORMATS = {
   csv: { label: 'CSV', note: 'Spreadsheets. Points only: pins and saved places', type: 'text/csv', points: true, build: () => buildCsv() },
   geojson: { label: 'GeoJSON', note: 'Mapping and GIS tools', type: 'application/geo+json', build: opt => buildGeoJson(opt) },
   gpx: { label: 'GPX', note: 'GPS units, Garmin, trail apps', type: 'application/gpx+xml', build: opt => buildGpx(opt) },
-  kml: { label: 'KML', note: 'Google Earth, Google My Maps', type: 'application/vnd.google-earth.kml+xml', build: opt => buildKml(opt) },
+  kml: { label: 'KML', note: 'ATAK, Google Earth, Google My Maps', type: 'application/vnd.google-earth.kml+xml', build: opt => buildKml(opt) },
   kmz: { label: 'KMZ', note: 'Google Earth, with the pin pictures, in one zipped file', type: 'application/vnd.google-earth.kmz', bin: true, build: opt => buildKmz(opt) }
 };
 const fileBase = () => `mapthis316-${MAP_NAMES[curMap].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${new Date().toLocaleDateString('en-CA')}`;
@@ -1660,16 +1726,18 @@ $('export').onclick = async () => {
   const nCrumbs = app.crumbs ? app.crumbs.cr.segs.filter(sg => sg.length > 1).reduce((n, sg) => n + sg.length, 0) : 0;
   const nTrips = app.tripLog ? app.tripLog.db.trips.filter(tr => Array.isArray(tr.path) && tr.path.length > 1).length : 0;
   const hasMap = drawn.getLayers().length || hasAt || hasSup || (curMap === 'main' && typeof brands !== 'undefined' && brands.sets.some(st => !st.hidden));
-  if (!hasMap && !nCrumbs && !nTrips) { toast('Nothing to export yet'); return; }
   const opt = { crumbs: false, trips: false };
   const box = (id, label, n, what) => `<label class="xp-opt"><input type="checkbox" id="${id}"> ${label} <small>${n.toLocaleString()} ${what}</small></label>`;
-  const pick = await openDialog(`<h2>Export Map Data</h2><p>Pins, shapes, saved places and saved routes on ${esc(MAP_NAMES[curMap])}. Settings and keys are never included.</p>
+  // MJ (Dec 20): one Export button, then pick the type. Backup sits first, then the map files A to Z, each with its explanation.
+  const pick = await openDialog(`<h2>Export</h2><p>Pick what to make. Backup is for restoring on this app. The map files hold the pins, shapes, saved places and saved routes on ${esc(MAP_NAMES[curMap])}, and never your settings or keys.</p>
     ${nCrumbs ? box('xpCrumbs', 'Include Breadcrumb Trail', nCrumbs, nCrumbs === 1 ? 'point' : 'points') : ''}${nTrips ? box('xpTrips', 'Include Trip Log Tracks', nTrips, nTrips === 1 ? 'trip' : 'trips') : ''}
-    <div class="mapchoice">${Object.entries(FORMATS).sort((x, y) => x[1].label.localeCompare(y[1].label)).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
+    <div class="mapchoice"><button value="backup"><b>Backup</b><small>Everything for restoring on this app: pins, logs, stop cards and settings. You can lock it with a passphrase.</small></button>${Object.entries(FORMATS).sort((x, y) => x[1].label.localeCompare(y[1].label)).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
     <div class="row"><button value="cancel">Cancel</button></div>`, () => {
     [['xpCrumbs', 'crumbs'], ['xpTrips', 'trips']].forEach(([id, k]) => { const el = $(id); if (el) el.onchange = () => { opt[k] = el.checked; }; });
   });
+  if (pick === 'backup') { const bb = $('backupBtn'); if (bb) bb.click(); return; }
   const fmt = FORMATS[pick]; if (!fmt) return;
+  if (!hasMap && !nCrumbs && !nTrips) { toast('Nothing on this map to export yet. Backup still saves everything else.', 3200); return; }
   if (!hasMap && !(fmt.points ? false : (opt.crumbs || opt.trips))) { toast(fmt.points ? 'A CSV holds points only, and this map has none' : 'Tick the trail or trip log to export them', 3000); return; }
   if (fmt.bin && inClaude) { toast('A KMZ can\u2019t be saved from this view. Pick KML instead.', 3500); return; }
   let data; try { data = await fmt.build(opt); } catch { toast('That file couldn\u2019t be made', 3000); return; }
@@ -1819,6 +1887,106 @@ $('shareMe').onclick = () => {
   }, () => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable, so it couldn\u2019t be shared.', 4000),
   { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
 };
+// MJ (Dec 20): tap any pin, on any map, and it slides to the middle, a little below centre, so its menu fits above it.
+// Only after a real tap on a pin or a list row (not when a menu opens by itself), and it keeps the zoom. It counts as
+// you moving the map, so following your dot pauses (turn-by-turn still snaps back after 15 seconds).
+let pinTapAt = 0;
+document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.leaflet-marker-icon, .leaflet-interactive, .marker-cluster, #results')) pinTapAt = Date.now(); }, { capture: true, passive: true });
+map.on('popupopen', e => {
+  if (Date.now() - pinTapAt > 1500) return;
+  const pop = e.popup, ll = pop.getLatLng(); if (!ll) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const el = pop.getElement(); if (!el || !map.hasLayer(pop)) return;
+    const size = map.getSize(), mr = map.getContainer().getBoundingClientRect();
+    const t = document.querySelector('.top'), tr = t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect() : null;
+    const k = mr.height / size.y || 1;   // the map can be drawn larger (Bigger Map), so screen pixels are scaled
+    const top = tr && tr.height ? Math.max(8, (tr.bottom - mr.top) / k + 8) : 8;
+    let y = Math.round(size.y * 0.62);
+    y = Math.max(y, top + el.offsetHeight + 50);   // the whole menu shows above the pin, under the search bar
+    y = Math.min(y, size.y - 70);                  // and the pin stays above the bottom bar
+    const p = map.latLngToContainerPoint(ll), dx = Math.round(p.x - size.x / 2), dy = Math.round(p.y - y);
+    if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+    const fm = window.mapthis316 && window.mapthis316.followMe; if (fm && fm.pause) fm.pause();
+    map.panBy([dx, dy], { animate: true, duration: 0.35 });
+  }));
+});
+// MJ (Dec 20), a rule for every pin on every map: its menu shows a street address at the top, or the coordinates
+// where there's no address (woods, desert, open water). Looked up from OpenStreetMap (Photon, the same free service as
+// search, no Google) only when you tap a pin: one lookup per tap, kept for next time. Ghost Mode skips the lookup,
+// since it would send the spot out, and shows the coordinates.
+const addrCache = new Map();
+const ADDR_KEY = ll => `${ll.lat.toFixed(4)},${ll.lng.toFixed(4)}`;
+const coordText = ll => `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`;
+const POI_KEYS = new Set(['amenity', 'shop', 'tourism', 'leisure', 'office', 'craft', 'healthcare', 'man_made', 'historic', 'aeroway', 'building']);
+function nameFrom(f) {
+  const p = (f && f.properties) || {};
+  if (!p.name || !POI_KEYS.has(p.osm_key) || p.name === p.street) return '';
+  return p.name;
+}
+function addrFrom(f) {
+  const p = (f && f.properties) || {};
+  const street = p.street ? (p.housenumber ? `${p.housenumber} ${p.street}` : p.street) : '';
+  const town = p.city || p.town || p.village || p.locality || p.district || p.county || '';
+  const tail = [town, [p.state, p.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  if (street) return [street, tail].filter(Boolean).join(', ');
+  return '';
+}
+async function lookupAddr(ll) {
+  const k = ADDR_KEY(ll); if (addrCache.has(k)) return addrCache.get(k);
+  let out = { addr: '', name: '' };
+  try {
+    const r = await fetch(`${GEO_URL.replace(/api\/?$/, 'reverse')}?lat=${ll.lat.toFixed(6)}&lon=${ll.lng.toFixed(6)}&lang=en&limit=1&radius=0.25`);
+    if (r.ok) { const j = await r.json(), f = j && j.features && j.features[0]; out = { addr: addrFrom(f), name: nameFrom(f) }; }
+  } catch { return null; }   // no signal: try again next tap
+  addrCache.set(k, out); if (addrCache.size > 300) addrCache.delete(addrCache.keys().next().value);
+  return out;
+}
+map.on('popupopen', e => {
+  const pop = e.popup, src = pop._source;
+  if (!src || !(src instanceof L.Marker || src instanceof L.CircleMarker) || Date.now() - pinTapAt > 1500 || (src.options && src.options.hasAddr)) return;
+  const ll = src.getLatLng ? src.getLatLng() : pop.getLatLng(); if (!ll) return;
+  const box = pop.getElement() && pop.getElement().querySelector('.leaflet-popup-content'); if (!box) return;
+  box.querySelectorAll('.pop-addr, .pop-biz').forEach(n => n.remove());
+  const line = document.createElement('div'); line.className = 'pop-addr';
+  box.prepend(line);
+  // one set of coordinates only: if the menu already has its coordinates row, no address means no line at all
+  const hasCoords = !!box.querySelector('.coord');
+  const already = t => !!t && box.textContent.replace(line.textContent, '').toLowerCase().includes(t.toLowerCase());
+  const show = res => {   // no pop.update(): it would redraw the content and drop these lines
+    const a = res && res.addr, n = res && res.name;
+    if (!a) { if (hasCoords) line.remove(); else { line.textContent = fmtLL(ll); line.classList.add('pop-ll'); } }
+    else if (already(a.split(',')[0])) line.remove();
+    else { line.textContent = a; line.classList.remove('pop-ll'); }
+    if (n && !already(n)) { const biz = document.createElement('div'); biz.className = 'pop-biz'; biz.textContent = n; box.prepend(biz); }
+  };
+  const pv = window.mapthis316 && window.mapthis316.privacy;
+  if (pv && pv.ghost && pv.ghost()) { show(null); return; }
+  const k = ADDR_KEY(ll);
+  if (addrCache.has(k)) { show(addrCache.get(k)); return; }
+  line.textContent = 'Finding the address\u2026'; line.classList.add('pop-ll');
+  lookupAddr(ll).then(res => { if (line.isConnected) show(res || null); });
+});
+// MJ (Dec 20): fuel prices live inside the speedometer box, as a small line under the speed and miles. With the
+// speedometer switched off they return to one small pill in that corner. My Map shows Regular Gas; the New England
+// Trucking Map shows Diesel and Regular Gas. Both are EIA's weekly New England averages.
+{
+  const chip = $('dieselChip');
+  if (chip) {
+    document.body.appendChild(chip); chip.classList.add('dz-low');
+    const place = () => {
+      const sp = $('spWrap'), on = !!(sp && !sp.hidden && sp.offsetParent !== null);
+      if (sp && !$('spFuel') && typeof fuelUi === 'function') fuelUi();   // the box can appear after the map opens
+      document.body.classList.toggle('fuel-in-sp', on);
+      if (on || chip.hidden) return;
+      chip.style.right = '10px'; chip.style.bottom = 'calc(30px + env(safe-area-inset-bottom))';
+    };
+    let roOn = false;
+    const watch = () => { const sp = $('spWrap'); if (sp && !roOn) { roOn = true; new MutationObserver(() => { place(); if (typeof fuelUi === 'function') fuelUi(); }).observe(sp, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); } place(); };
+    new MutationObserver(place).observe(chip, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => requestAnimationFrame(place)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    addEventListener('resize', place); setInterval(() => { if (!document.hidden) watch(); }, 2000); setTimeout(watch, 0);
+  }
+}
 // a pin that isn't saved yet: from a search, a shared link, or pressing and holding the map
 let tempMarker = null;
 // Clear Pins (MJ, Dec 20): removes dropped pins only, never saved places
@@ -1855,6 +2023,8 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
   // MJ (Dec 20): a dropped pin gets the same red Delete as a saved one, so it can be cleared without saving it first
   el.querySelector('[data-a=del]').onclick = async () => { const m = tempMarker; if (!m) return; m.closePopup(); if (await confirmBox(`Delete \u201c${name}\u201d?`, 'Delete') && tempMarker === m) { map.removeLayer(m); tempMarker = null; toast('Pin deleted', 1800); } };
   tempMarker.bindPopup(el);
+  tempMarker.options.hasAddr = !!sub && sub !== 'Shared with you';   // a search result already shows its address
+  if (!tempMarker.options.hasAddr) pinTapAt = Date.now();             // a dropped or shared pin gets its address looked up
   map.setView(ll, zoom || Math.max(map.getZoom(), 16)); tempMarker.openPopup();
   return tempMarker;
 }
@@ -3853,14 +4023,63 @@ async function dslFetch(force) {
   return dsl.busy;
 }
 const dslDate = p => { try { return new Date(p + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return p; } };
-function dieselChip() {
-  const chip = $('dieselChip'); if (!chip) return;
-  const show = curMap === 'trk' && (store.get(EIA_KEY) || KS.has('eia') || dslCache());
-  chip.hidden = !show; if (!show) return;
-  const paint = c => { $('dieselChipText').textContent = c ? `Diesel $${c.v.toFixed(3)} NE avg` : 'Diesel price'; };
-  paint(dslCache()); dslFetch(false).then(paint);
+// ---------- weekly New England regular gas average (MJ, Dec 20), same EIA key or key server as diesel ----------
+const GAS_KEY = 'myMapGas';
+const GAS_URL = k => `https://api.eia.gov/v2/seriesid/PET.EMM_EPMR_PTE_R1X_DPG.W?api_key=${encodeURIComponent(k)}`;
+var gas = { err: '', busy: null };
+function gasCache() { try { return JSON.parse(store.get(GAS_KEY) || 'null'); } catch { return null; } }
+async function gasFetch(force) {
+  const k = store.get(EIA_KEY), viaKS = !k && KS.has('eia'); if (!k && !viaKS) return gasCache();
+  const c = gasCache(); if (!force && c && Date.now() - c.at < 864e5) return c;
+  if (gas.busy) return gas.busy;
+  gas.busy = (async () => {
+    try {
+      const r = await fetch(viaKS ? `${KS.url()}/eia/gas` : GAS_URL(k)); if (!r.ok) throw new Error(!viaKS && (r.status === 403 || r.status === 401) ? 'key' : 'http');
+      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.period);
+      if (!rows.length) throw new Error('empty');
+      const best = rows.reduce((a, b) => String(b.period) > String(a.period) ? b : a);
+      const v = { v: +best.value, period: String(best.period), at: Date.now() }; store.set(GAS_KEY, JSON.stringify(v)); gas.err = ''; return v;
+    } catch (e) { gas.err = e.message === 'key' ? 'key' : 'net'; return c; }
+    finally { gas.busy = null; }
+  })();
+  return gas.busy;
 }
-$('dieselChip').onclick = () => dieselBox();
+// My Map: Regular Gas. New England Trucking Map: Diesel and Regular Gas. Inside the speedometer box, or a pill when it's off.
+function fuelWants() { return curMap === 'trk' ? ['diesel', 'gas'] : curMap === 'main' ? ['gas'] : []; }
+function fuelText(html) {
+  const d = dslCache(), g = gasCache(), want = fuelWants(), out = [];
+  if (want.includes('diesel')) out.push(html ? `<span class="fu-d">Diesel ${d ? '$' + d.v.toFixed(3) : '\u2014'}</span>` : `Diesel ${d ? '$' + d.v.toFixed(3) : '\u2014'}`);
+  if (want.includes('gas')) out.push(html ? `<span class="fu-g">Regular ${g ? '$' + g.v.toFixed(3) : '\u2014'}</span>` : `Regular ${g ? '$' + g.v.toFixed(3) : '\u2014'}`);
+  return out.join(html ? '' : ' \u00b7 ');   // inside the box each price is its own piece, so a narrow box puts them on two tidy lines
+}
+function fuelUi() {
+  const chip = $('dieselChip'), want = fuelWants();
+  const can = !!(store.get(EIA_KEY) || KS.has('eia') || dslCache() || gasCache());
+  const show = want.length > 0 && can;
+  if (chip) { chip.hidden = !show; if (show) $('dieselChipText').textContent = fuelText(false) + ' NE avg'; }
+  const sp = $('spWrap');
+  if (sp) {
+    let row = $('spFuel');
+    if (!row) { row = document.createElement('button'); row.type = 'button'; row.id = 'spFuel'; row.title = 'Weekly fuel prices'; row.addEventListener('click', e => { e.stopPropagation(); fuelBox(); }); sp.appendChild(row); }
+    row.hidden = !show; if (show) { row.innerHTML = fuelText(true); row.setAttribute('aria-label', fuelText(false) + ', New England weekly averages'); }
+  }
+}
+function dieselChip() {
+  fuelUi();
+  const want = fuelWants(); if (!want.length) return;
+  if (want.includes('diesel')) dslFetch(false).then(fuelUi);
+  if (want.includes('gas')) gasFetch(false).then(fuelUi);
+}
+async function fuelBox() {
+  const want = fuelWants(), d = dslCache(), g = gasCache();
+  const price = c => MT_UNITS.metric() ? `$${MT_UNITS.perVol(c.v).toFixed(3)} a litre ($${c.v.toFixed(3)} a gallon)` : `$${c.v.toFixed(3)} a gallon`;
+  const line = (name, c) => `<p class="dsl"><b>${name}:</b> ${c ? price(c) : 'not loaded yet'}</p>${c ? `<p class="hint">Week of ${dslDate(c.period)}</p>` : ''}`;
+  const r = await openDialog(`<h2>Fuel Prices</h2>${want.includes('diesel') ? line('Diesel', d) : ''}${want.includes('gas') ? line('Regular Gas', g) : ''}
+    <p class="hint">New England weekly averages from the U.S. Energy Information Administration (EIA). They update once a week, and they aren\u2019t the price at any one station.</p>
+    <div class="row"><button value="key">EIA Key</button><button value="close" class="go">Done</button></div>`);
+  if (r === 'key') dieselBox();
+}
+$('dieselChip').onclick = () => fuelBox();
 async function dieselBox() {
   const c0 = dslCache(), k0 = store.get(EIA_KEY) || '';
   const body = c => c ? `<p class="dsl">${MT_UNITS.metric() ? `$${MT_UNITS.perVol(c.v).toFixed(3)} a litre ($${c.v.toFixed(3)} a gallon)` : `$${c.v.toFixed(3)} a gallon`}</p><p class="hint">New England average for on-highway diesel, week of ${dslDate(c.period)}. Source: U.S. Energy Information Administration (EIA).${Date.now() - c.at > 8 * 864e5 ? ' This is the last price saved on this phone.' : ''}</p>` : `<p class="hint">${k0 ? 'Loading the latest weekly price\u2026' : 'Add your free EIA key to show the weekly New England diesel average here and on the trucking map.'}</p>`;
@@ -3872,7 +4091,7 @@ async function dieselBox() {
   if (r === 'del') { store.set(EIA_KEY, ''); toast('EIA key removed from this phone'); dieselChip(); return; }
   if (r !== 'ok') return;
   const k = $('eiaKey').value.trim(); store.set(EIA_KEY, k);
-  if (k && k !== k0) { const c = await dslFetch(true); toast(c && !dsl.err ? `Diesel: $${c.v.toFixed(3)}, week of ${dslDate(c.period)}` : dsl.err === 'key' ? 'EIA didn\u2019t accept the key' : 'Saved. The price will load when EIA can be reached.', 4200); }
+  if (k && k !== k0) { gasFetch(true).then(fuelUi); const c = await dslFetch(true); toast(c && !dsl.err ? `Diesel: $${c.v.toFixed(3)}, week of ${dslDate(c.period)}` : dsl.err === 'key' ? 'EIA didn\u2019t accept the key' : 'Saved. The price will load when EIA can be reached.', 4200); }
   dieselChip();
 }
 
@@ -4435,7 +4654,7 @@ async function mapsBox() {
     <div class="row"><button value="cancel">Close</button></div>`);
   if (MAP_NAMES[pick]) switchMap(pick);
 }
-$('mapsBtn').onclick = mapsBox;
+$('mapsBtn').onclick = mapsBox; $('mapsBtn').hidden = true;   // MJ (Dec 20): Saved Maps moved into the search panel
 $('mapPill').onclick = mapsBox;
 if (curMap === 'at') enterAT(!drawn.getLayers().length); else if (curMap === 'sup') enterSup(); else if (curMap === 'trk') enterTrk(false);
 
@@ -4448,7 +4667,7 @@ const CATS = {
   groceries: { label: 'Groceries', q: 'nwr["shop"~"^(supermarket|convenience|grocery)$"]', color: '#188038' },
   charging: { label: 'EV Charging', q: 'nwr["amenity"="charging_station"]', color: '#12b5cb' }
 };
-const chipsHtml = () => Object.entries(CATS).map(([k, c]) => `<button type="button" data-cat="${k}">${c.label}</button>`).join('');
+const chipsHtml = () => Object.entries(CATS).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, c]) => `<button type="button" data-cat="${k}">${c.label}</button>`).join('');
 $('nearChips').innerHTML = chipsHtml();
 const near = { layer: L.layerGroup().addTo(map), seq: 0, items: [] };
 function nearMsg(t) { $('nearMsg').hidden = !t; $('nearMsg').textContent = t || ''; }

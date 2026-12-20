@@ -28,13 +28,14 @@
   function onFix(pos) {
     const a = db.active; if (!a) return;
     const c = pos.coords, now = pos.timestamp || Date.now();
-    if (c.accuracy && c.accuracy > 100) return;
+    if (c.accuracy && c.accuracy > 50) return;
+    const acc = c.accuracy;
     const ll = [+c.latitude.toFixed(6), +c.longitude.toFixed(6)];
     if (!a.from) a.from = ll;
     const L0 = a.last;
     if (!L0) { a.last = { ll, t: now }; a.path.push(ll); save(); render(); return; }
     const d = map.distance(L0.ll, ll), dt = Math.max(0.001, (now - L0.t) / 1000);
-    if (d < 25) return;                                    // ignore GPS wobble while stopped
+    if (d < Math.max(25, 2 * (acc || 10))) return;                                    // ignore GPS wobble while stopped (a move has to beat the fix's own error)
     if (d / dt > 60) { a.last = { ll, t: now }; save(); return; }   // over about 130 mph means a bad fix: skip it
     if (!(dt > 600 && d > 5 * MI)) a.miles += d;             // a long gap with a big jump isn't counted
     a.last = { ll, t: now }; a.to = ll;

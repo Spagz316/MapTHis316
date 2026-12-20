@@ -49,6 +49,7 @@
       + `<trk><name>${x(name)}</name><trkseg>${pts}</trkseg></trk></gpx>\n`;
   }
   async function shareGpx() {
+    { const pv = window.mapthis316 && window.mapthis316.privacy; if (pv && pv.ghost && pv.ghost() && pv.blocked(null)) return; }   // Ghost Mode: nothing with your trips leaves the phone
     const r = route(); if (!r) { toast('No route yet'); return; }
     const name = `Route to ${app.dir.name || 'destination'}`, file = name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, ' ') + '.gpx';
     const blob = new Blob([gpx(r, name)], { type: 'application/gpx+xml' });
