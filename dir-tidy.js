@@ -46,7 +46,7 @@
   paint();
   const css = document.createElement('style');
   css.textContent = `
-  #spFold { flex:none; width:18px; padding:0; border:0; border-right:1px solid var(--line, #dadce0); background:var(--bg, #fff); color:var(--muted, #5f6368);
+  #spFold { flex:none; width:24px; padding:0; border:0; border-right:1px solid var(--line, #dadce0); background:var(--bg, #fff); color:var(--muted, #5f6368);
     display:grid; place-items:center; cursor:pointer; }
   #spFold svg { transition:transform .2s; }
   body.sp-folded #spFold svg { transform:rotate(180deg); }

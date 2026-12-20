@@ -214,7 +214,7 @@
   .as-sw[aria-checked="true"] { background:#1a73e8; } .as-sw[aria-checked="true"]::after { left:23px; }
   .as-sw:disabled { opacity:.45; cursor:default; }
   .as-act { display:flex; flex-wrap:wrap; gap:8px; margin-top:4px; }
-  .as-act button { min-height:36px; padding:0 14px; border-radius:18px; border:1px solid #1a73e8; background:none; color:#1a73e8; font-weight:600; }
+  .as-act button { min-height:36px; padding:0 14px; border-radius:18px; border:1px solid #1765cc; background:none; color:#1765cc; font-weight:600; }
   body.dark .as-act button { border-color:#8ab4f8; color:#8ab4f8; } body.dark .as-sw[aria-checked="true"] { background:#8ab4f8; }
   body.hivis .as-sw[aria-checked="true"] { background:#000; }
   .as-codes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:8px 0; }
@@ -223,11 +223,14 @@
   .as-last { font-size:12.5px; color:var(--muted, #5f6368); margin:2px 0 8px; }`;
   document.head.appendChild(css);
 
-  const scan = { el: null, stream: null, timer: null, raf: 0, opening: false };
+  const scan = { el: null, stream: null, timer: null, raf: 0, opening: false, back: null };
   function closeScan() {
     if (scan.stream) { scan.stream.getTracks().forEach(t => { try { t.stop(); } catch { } }); scan.stream = null; }
     clearTimeout(scan.timer); scan.timer = null; cancelAnimationFrame(scan.raf); scan.raf = 0;
-    if (scan.el) { const v = scan.el.querySelector('video'); if (v) v.srcObject = null; scan.el.hidden = true; }
+    if (scan.el && !scan.el.hidden) {
+      const v = scan.el.querySelector('video'); if (v) v.srcObject = null; scan.el.hidden = true;
+      const b = scan.back; scan.back = null; if (b && b.isConnected && b.offsetParent) b.focus({ preventScroll: true });
+    }
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') closeScan(); });
   async function openScan() {
@@ -238,17 +241,23 @@
   async function openScan2() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('This browser can\u2019t use the camera for scanning.', 3500); return; }
     if (!scan.el) {
-      scan.el = document.createElement('div'); scan.el.id = 'asScan'; scan.el.hidden = true; scan.el.setAttribute('role', 'dialog'); scan.el.setAttribute('aria-label', 'Scan Code');
+      scan.el = document.createElement('div'); scan.el.id = 'asScan'; scan.el.hidden = true; scan.el.setAttribute('role', 'dialog'); scan.el.setAttribute('aria-label', 'Scan Code'); scan.el.setAttribute('aria-modal', 'true');
       scan.el.innerHTML = '<div class="as-box"><h2>Scan Code</h2><p>Point the camera at your Truck or Car code.</p><video playsinline muted></video><div class="row"><button type="button" id="asScanClose">Close</button></div></div>';
       document.body.appendChild(scan.el);
       scan.el.querySelector('#asScanClose').onclick = closeScan;
       scan.el.addEventListener('click', e => { if (e.target === scan.el) closeScan(); });
+      // keyboard: Escape closes, Tab stays on the Close button (the only control in the box)
+      scan.el.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.preventDefault(); closeScan(); }
+        else if (e.key === 'Tab') { e.preventDefault(); scan.el.querySelector('#asScanClose').focus(); }
+      });
     }
     let jsQR;
     try { jsQR = await lib('lib/jsQR-1.4.0.js', 'jsQR'); } catch { toast('Couldn\u2019t load the code reader. Try again with signal once, then it\u2019s kept.', 4000); return; }
     try { scan.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 960 }, height: { ideal: 960 } }, audio: false }); }
     catch (err) { toast(err && err.name === 'NotAllowedError' ? 'The camera isn\u2019t allowed. Allow it for MapTHis316 in the phone\u2019s settings to scan codes.' : 'Couldn\u2019t start the camera.', 4500); return; }
-    const v = scan.el.querySelector('video'); v.srcObject = scan.stream; scan.el.hidden = false;
+    const v = scan.el.querySelector('video'); v.srcObject = scan.stream;
+    scan.back = document.activeElement; scan.el.hidden = false; scan.el.querySelector('#asScanClose').focus({ preventScroll: true });
     try { await v.play(); } catch { }
     const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
     let next = 0;
