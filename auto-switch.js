@@ -71,7 +71,7 @@
     if (m) return m[1].toLowerCase();
     try {
       const u = new URL(t);
-      if (u.origin + u.pathname.replace(/index\.html$/, '') === SITE) { const s = (u.searchParams.get('switch') || '').toLowerCase(); if (s === 'truck' || s === 'car') return s; }
+      if (!u.username && !u.password && u.origin + u.pathname.replace(/index\.html$/, '') === SITE) {   // no user@ look-alikes const s = (u.searchParams.get('switch') || '').toLowerCase(); if (s === 'truck' || s === 'car') return s; }
     } catch { }
     return null;
   }
