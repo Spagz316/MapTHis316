@@ -3610,7 +3610,7 @@ function trafBuild() {
   else if (ks === 'tomtom') { urls.push([`${KS.url()}/traffic/tomtom/flow/${dark ? 'relative0-dark' : 'relative0'}/{z}/{x}/{y}.png`, 22]); if (traf.cfg.inc) urls.push([`${KS.url()}/traffic/tomtom/incidents/${dark ? 'night' : 's3'}/{z}/{x}/{y}.png`, 22]); }
   else if (prov === 'here') urls.push([`https://traffic.maps.hereapi.com/v3/flow/mc/{z}/{x}/{y}/png?apiKey=${k}`, 20]);
   else { urls.push([`https://api.tomtom.com/traffic/map/4/tile/flow/${dark ? 'relative0-dark' : 'relative0'}/{z}/{x}/{y}.png?key=${k}`, 22]); if (traf.cfg.inc) urls.push([`https://api.tomtom.com/traffic/map/4/tile/incidents/${dark ? 'night' : 's3'}/{z}/{x}/{y}.png?key=${k}`, 22]); }
-  urls.forEach(([u, mz]) => L.tileLayer(u, { pane: 'traffic', maxZoom: 22, maxNativeZoom: mz, opacity: .9, attribution: prov === 'here' ? 'Traffic &copy; HERE' : 'Traffic &copy; TomTom' })
+  urls.forEach(([u, mz]) => L.tileLayer(u, { pane: 'traffic', maxZoom: 22, maxNativeZoom: mz, opacity: .9, attribution: prov === 'here' ? 'Traffic &copy; HERE (<a href="https://www.here.com/en-gb/terms/here-end-user-terms" target="_blank" rel="noopener">HERE Terms</a>)' : 'Traffic &copy; TomTom' })
     .on('tileerror', () => { if (++traf.errs >= 6 && !traf.failed) { traf.failed = true; toast('Live traffic couldn\u2019t load. Check the key and your connection.', 4200); updLegend(); } })
     .on('tileload', () => { traf.errs = 0; if (traf.failed) { traf.failed = false; updLegend(); } })
     .addTo(traf.layer));

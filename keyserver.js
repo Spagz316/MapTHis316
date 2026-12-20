@@ -33,6 +33,7 @@
       <p>Paste the key server address you were given, for example https://keys.yourname.workers.dev. It lets live traffic, the diesel price and 511 work without keys of your own.</p>
       <label for="ksAddr">Key Server Address</label><input id="ksAddr" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://\u2026workers.dev" value="${esc(cur)}">
       ${cur ? `<p class="n">${on.length ? 'It passes on: ' + on.map(f => esc(NAMES[f])).join(', ') + '.' : 'It isn\u2019t passing on any feeds yet.'}</p>` : ''}
+      ${cur && on.includes('here') ? `<p class="n">HERE traffic comes under the <a href="https://www.here.com/en-gb/terms/here-end-user-terms" target="_blank" rel="noopener">HERE End User Terms</a>. The diesel price is from the U.S. Energy Information Administration.</p>` : ''}
       <p class="n">Saved on this phone only. Your own keys, where you have them, are used first.</p>
       <div class="row">${cur ? '<button value="clear">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('ksAddr'); i && i.focus(); });

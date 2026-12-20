@@ -83,8 +83,8 @@ keys without having their own. Your keys live only in Cloudflare as secrets. The
 files, in backups or on anyone's phone. The server only passes on the exact requests the map makes, only for your
 website and the Android app, with a limit of 240 requests a minute for each phone.
 
-A feed works only when it's listed in `FEEDS` in `keys/wrangler.toml` **and** its secret is set. Only `eia` is listed
-for now, because the terms of the other providers limit sharing a key:
+A feed works only when it's listed in `FEEDS` in `keys/wrangler.toml` **and** its secret is set. MJ picked `eia` and
+`here` (Dec 20). The others stay off because their terms limit sharing a key:
 
 | Feed | `FEEDS` name | Secret name | Terms |
 | --- | --- | --- | --- |
@@ -104,8 +104,8 @@ for now, because the terms of the other providers limit sharing a key:
 5. Tap **Save and Deploy** and wait for the build to finish.
 6. Open the new **keys** Worker, then **Settings**, then **Variables and Secrets**.
 7. Tap **Add**, pick **Secret**, name it **EIA_KEY**, type your EIA key as the value, and save. Type keys only here.
-8. Do the same for each other key you want friends to use: **HERE_KEY**, **TOMTOM_KEY**, **CT511_KEY**, **NE511_KEY**.
-   A secret does nothing until its feed is also listed in `FEEDS`.
+8. Do the same for **HERE_KEY** with your HERE key. (TomTom and 511 stay off; a secret does nothing until its feed is
+   also listed in `FEEDS`.)
 9. Open the Worker's address (Settings, Domains & Routes, the workers.dev one). It should say the key server is running.
 10. In the map: Layers, Live Planes & Ships, **Key Server Address**. Paste that address and tap Save. It shows which
     feeds it passes on. Give friends the same address.
