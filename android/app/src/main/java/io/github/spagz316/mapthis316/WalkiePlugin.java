@@ -118,27 +118,31 @@ public class WalkiePlugin extends Plugin {
         boolean ptt = pttOn && !learning && volumeKey(pttCode);
         int mine = pttCode == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
         if (ptt && direction == mine) {
+            otherVolHeld = false;   // a PTT press: whatever the other key was doing is over
             main.removeCallbacks(volLetGo);
             if (volDown) volRepeats = true; else { volDown = true; setDown(true); }
             main.postDelayed(volLetGo, volRepeats ? QUIET_MS : SAFETY_MS);
             return;
         }
         if (direction == 0) {
-            // a key came up: the other volume key's let-go, or the PTT key's
-            if (otherVolHeld) { otherVolHeld = false; return; }
-            if (volDown) { main.removeCallbacks(volLetGo); volLetGo.run(); }
+            // a key came up. While talking, any let-go ends the talk: a mic left open is worse than an early stop
+            if (volDown) { otherVolHeld = false; main.removeCallbacks(volLetGo); volLetGo.run(); return; }
+            otherVolHeld = false;
             return;
         }
         // the other volume key still changes the music volume, so the phone isn't stuck at one volume
         otherVolHeld = true;
         try {
             AudioManager am = audio();
-            if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+            // the stream in use (call audio while talking over a Bluetooth headset, music otherwise), like the phone would
+            if (am != null) am.adjustSuggestedStreamVolume(direction > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
         } catch (Exception ignored) {}
     }
     /** The session is kept only while PTT is on or a button is being learned (battery). */
     private void updateSession() {
-        boolean want = pttOn || learning;
+        // only buttons that come in as media or volume keys need the session; any other learned key comes through the
+        // activity while the map is on screen, so music apps keep their headset buttons
+        boolean want = learning || (pttOn && (pttCode < 0 || headsetKey(pttCode) || volumeKey(pttCode)));
         if (want && session == null) {
             session = new MediaSession(getContext(), "MapTHis316 Walkie-Talkie");
             session.setCallback(new MediaSession.Callback() {
