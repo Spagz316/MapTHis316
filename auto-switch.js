@@ -70,8 +70,8 @@
     let m = /^mapthis316:\/\/switch\/(truck|car)\/?$/i.exec(t);
     if (m) return m[1].toLowerCase();
     try {
-      const u = new URL(t);
-      if (!u.username && !u.password && u.origin + u.pathname.replace(/index\.html$/, '') === SITE) {   // no user@ look-alikes const s = (u.searchParams.get('switch') || '').toLowerCase(); if (s === 'truck' || s === 'car') return s; }
+      const u = new URL(t);   // the site itself, with no user@ part (a look-alike trick)
+      if (!u.username && !u.password && u.origin + u.pathname.replace(/index\.html$/, '') === SITE) { const s = (u.searchParams.get('switch') || '').toLowerCase(); if (s === 'truck' || s === 'car') return s; }
     } catch { }
     return null;
   }
