@@ -120,11 +120,11 @@
   }
   function logFix(lat, lng, code, t, acc) {
     if (!log.running) return;
-    if (acc && acc > 100) return;
+    if (acc && acc > 50) return;
     const L0 = log.last;
     if (!L0) { log.last = { lat, lng, t, code }; saveLog(); return; }
     const d = map.distance([L0.lat, L0.lng], [lat, lng]), dt = Math.max(0.001, (t - L0.t) / 1000);
-    if (d < 25) return;                                   // ignore GPS wobble while parked
+    if (d < Math.max(25, 2 * (acc || 10))) return;                                   // ignore GPS wobble while parked (a move has to beat the fix's own error)
     if (d / dt > 45) { log.last = { lat, lng, t, code }; saveLog(); return; }   // over 100 mph means a bad fix: skip it
     if (dt > 600 && d > 5 * MI) { log.last = { lat, lng, t, code }; saveLog(); return; }   // a long gap with a big jump isn't counted
     if (L0.code === code) add(code, d, t);

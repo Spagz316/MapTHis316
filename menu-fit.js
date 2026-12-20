@@ -86,7 +86,8 @@
   const trim = document.createElement('style');
   trim.textContent = `
   .layers .lmenu, .pop-up, dialog, #results, .dock, #dirbar, #nearbar, #brandbar, #corrbar, #trackbar, #hosbar, #goldbar, #tkPanel, #trkTools, #tripTools, #navTop, #navBot, #helpBox, .mt-trim,
-  .leaflet-popup-content-wrapper, #tkBox, #tkInvite, #spWrap, #liveLL {
+  .leaflet-popup-content-wrapper, #tkBox, #tkInvite, #spWrap, #liveLL,
+  .leaflet-bar.mt-view, .leaflet-bar.layers, #mapPill, #hosPill, #dieselChip, #gasChip, #radarChip, #openChip, #plPill {
     outline:2px solid #1a73e8 !important; outline-offset:-2px; }`;
   document.head.appendChild(trim);
   // MJ (Dec 19): a solid, slightly tinted panel behind every menu and submenu, so the map doesn't bleed through. Soft navy

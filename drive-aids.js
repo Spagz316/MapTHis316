@@ -30,9 +30,10 @@
   function onFix(pos) {
     const c = pos.coords, ll = L.latLng(c.latitude, c.longitude);
     let v = typeof c.speed === 'number' && !isNaN(c.speed) ? c.speed : null;
+    const vDev = v;   // the phone's own speed; a speed worked out from two fixes is fine for the dial but drift fools it
     if (v == null && sp.lastFix && pos.timestamp && sp.fixAt) { const dt = (pos.timestamp - sp.fixAt) / 1000; if (dt > 0.5 && dt < 10) v = map.distance(sp.lastFix, ll) / dt; }
     sp.lastFix = ll; sp.fixAt = pos.timestamp || Date.now(); sp.speed = v;
-    odoAdd(ll, c.accuracy, sp.fixAt, v); renderSpeed(); limitFor(ll); checkAhead(ll);
+    odoAdd(ll, c.accuracy, sp.fixAt, vDev); renderSpeed(); limitFor(ll); checkAhead(ll);
   }
   function startGps() {
     if (!navigator.geolocation || sp.watch != null) return;
@@ -285,23 +286,38 @@
     if (odoDirty) { odoDirty = false; store.set(ODO_KEY, JSON.stringify(odo)); }
     if (truckDirty) { truckDirty = false; store.set(TRUCK_KEY, JSON.stringify(truck)); }
   }
+  // MJ (Dec 20): the miles went up while the car sat parked. GPS wanders 5 to 50 m when you stand still (more indoors),
+  // and every wobble was counted. Now, like the big GPS apps: only good fixes count (25 m or better), a move has to be
+  // bigger than the fix's own error, the phone's own speed has to say you're rolling (about 5 mph or more), and it has
+  // to hold for three fixes in a row before any of it is counted. Drift that jumps out and back never reaches the miles.
+  const ODO_ACC = 25, ODO_V = 2.2;   // metres; metres a second (about 5 mph)
+  let odoPend = 0, odoStreak = 0;
   function odoAdd(ll, acc, at, v) {
     at = at || Date.now();
-    if (acc != null && acc > 50) return;
+    if (acc != null && acc > ODO_ACC) return;                                       // a rough fix: don't count from it
     odoRoll(new Date(at));
     if (!odoLast) { odoMark(ll, at); return; }                                       // very first fix
     if (at <= odoLast.at) return;                                                   // an older fix arriving late: already past it
-    const gap = at - odoLast.at, d = map.distance(odoLast.ll, ll), dt = Math.max(0.5, gap / 1000);
+    const a = acc || 15, gap = at - odoLast.at, d = map.distance(odoLast.ll, ll), dt = Math.max(0.5, gap / 1000);
     if (gap > 120000) {
-      // a gap: the GPS dropped out (tunnel, garage), the screen went off, or the map was closed. If it looks like a
-      // drive, count the straight line between, which is a little short of the road miles but far closer than nothing.
-      if (gap <= BRIDGE_MS && d / dt <= BRIDGE_MAX_V && d > Math.max(100, 2 * (acc || 15))) odoCount(d);
+      // a gap: the GPS dropped out (tunnel, garage), the screen went off, or the map was closed. Only a clear trip
+      // counts (well past any drift), as the straight line between, a little short of the road miles.
+      if (gap <= BRIDGE_MS && d / dt <= BRIDGE_MAX_V && d > Math.max(400, 6 * a)) odoCount(d);
+      odoPend = 0; odoStreak = 0;
       odoMark(ll, at); odo.savedAt = at; odoSave(); return;
     }
     if (d / dt > 75) return;                                                        // impossible jump: a bad fix
-    const moving = (v != null && v > 1.3) || d > Math.max(30, 2 * (acc || 15));
-    if (!moving) return;                                                            // parked drift, wait for a real move
-    odoCount(d); odoMark(ll, at);
+    const vNow = v != null ? v : d / dt;
+    const fits = v == null || d <= v * dt * 1.5 + a / 2 + 5;                        // the move matches the phone's speed (drift jumps don't)
+    const rolling = v != null && v >= ODO_V && d >= Math.max(10, a) && fits;         // the phone says you're moving, and you moved more than its error
+    const farOff = v == null && d > Math.max(60, 4 * a);                            // no speed from the phone: only a clear move counts
+    if (!rolling && !farOff) {
+      if (vNow < ODO_V || !fits) { odoPend = 0; odoStreak = 0; }                   // stopped, or a drift jump: the anchor stays put, nothing counted
+      return;                                                                       // rolling slowly: wait until the move is bigger than the error
+    }
+    odoStreak++; odoPend += d; odoMark(ll, at);
+    if (odoStreak < 3) return;                                                      // a couple of odd fixes aren't a drive yet
+    odoCount(odoPend); odoPend = 0;
     if (at - (odo.savedAt || 0) > 15000) { odo.savedAt = at; odoSave(); }
   }
   const odoFmt = m => U.odo(m);   // miles or km
@@ -318,6 +334,25 @@
     odoEl.title = tk ? `Weekly, monthly and yearly truck ${w}` : `Weekly, monthly and yearly ${w}`;
     odoEl.setAttribute('aria-label', `${tk ? `Truck ${w}: t` : 'T'}his week ${odoFmt(o.wk)} ${w}, this month ${odoFmt(o.mo)} ${w}, this year ${odoFmt(o.yr)} ${w}. Tap for resets.`);
   }
+  // MJ (Dec 20): parked GPS drift added miles before the fix. Take a number off this week, month and year at once,
+  // instead of a reset that would also wipe the real driving.
+  async function odoFix(DW) {
+    const openDialog = app.openDialog;
+    const r = await openDialog(`<h2>Take Off ${DW}</h2>
+      <p>Takes ${U.duWord} off this week, this month and this year together. Use it when ${U.duWord} were counted that you didn\u2019t drive.</p>
+      <label for="odoFixN">${DW} to Take Off</label><input type="number" id="odoFixN" inputmode="decimal" min="0" step="any" placeholder="e.g. 2.5">
+      <p class="hint">Both takes them off truck ${U.duWord} and all driving. Never goes below zero.</p>
+      <div class="row"><button value="cancel">Cancel</button><button value="all">All Driving Only</button><button value="both" class="go">Both</button></div>`,
+      () => { const i = document.getElementById('odoFixN'); i && i.focus(); });
+    if (r !== 'all' && r !== 'both') return;
+    const x = parseFloat((document.getElementById('odoFixN') || {}).value);
+    if (!(x > 0)) { toast(`Enter the ${U.duWord} to take off`, 3000); return; }
+    const m = U.toMi(x) * MI;
+    const off = o => { o.wk = Math.max(0, o.wk - m); o.mo = Math.max(0, o.mo - m); o.yr = Math.max(0, o.yr - m); };
+    off(odo); odoDirty = true;
+    if (r === 'both') { off(truck); truckDirty = true; }
+    odoSave(); renderOdo(); toast(`Took ${x} ${U.duWord} off${r === 'both' ? ' truck and all-driving' : ' all-driving'} ${U.duWord}`, 3000);
+  }
   async function odoDialog() {
     const openDialog = app.openDialog, confirmBox = app.confirmBox;
     if (typeof openDialog !== 'function') return;
@@ -331,7 +366,8 @@
       <h3>Truck ${DW}${tk ? ' (counting now)' : ''}</h3>${rows(truck)}
       <h3>All Driving</h3>${rows(odo)}
       <p class="hint">Truck miles count only while the map is set to Truck, and they stay separate. All driving counts every mile, truck or car. The week starts again each Monday, the month on the 1st and the year on January 1. Miles count from GPS while the map is open on screen, because phones don’t give web pages GPS when they’re locked or in the background.</p>
-      <div class="row"><button value="cancel">Close</button><button value="truck" class="bad">Reset Truck ${DW}</button><button value="all" class="bad">Reset All-Driving ${DW}</button></div>`);
+      <div class="row"><button value="cancel">Close</button><button value="fix">Take Off ${DW}</button><button value="truck" class="bad">Reset Truck ${DW}</button><button value="all" class="bad">Reset All-Driving ${DW}</button></div>`);
+    if (r === 'fix') { await odoFix(DW); return; }
     if (r !== 'truck' && r !== 'all') return;
     const o = r === 'truck' ? truck : odo, set = r === 'truck' ? `truck ${U.duWord}` : `all-driving ${U.duWord}`;
     const p = await openDialog(`<h2>Reset ${r === 'truck' ? 'Truck' : 'All-Driving'} ${DW}</h2><p>Which one goes back to zero?</p>

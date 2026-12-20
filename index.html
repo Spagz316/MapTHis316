@@ -295,6 +295,15 @@
   #rchkList small { display:block; color:var(--muted); font-size:12.5px; }
   #dieselChip { margin:8px 0 0 6px; display:inline-flex; align-items:center; gap:6px; padding:7px 12px; border:0; border-radius:18px; background:#37474f; color:#fff; font-size:14px; font-weight:600; box-shadow:var(--shadow); font-variant-numeric:tabular-nums; }
   #dieselChip.dz-low { position:absolute; z-index:999; margin:0; }
+  body.fuel-in-sp #dieselChip { display:none !important; }   /* the prices are inside the speedometer box then */
+  #spWrap { flex-wrap:wrap; }
+  #spFuel { flex-basis:100%; border:0; border-top:1px solid var(--line, #dadce0); background:var(--bg, #fff); color:inherit; padding:4px 8px 5px; font:700 11.5px/1.25 system-ui, sans-serif; text-align:center; white-space:nowrap; cursor:pointer; font-variant-numeric:tabular-nums; }
+  #spFuel[hidden] { display:none; }
+  #spWrap > #spFuel { contain:inline-size; max-width:none !important; display:flex; flex-wrap:wrap; justify-content:center; column-gap:10px; row-gap:1px; }
+  #spFuel[hidden] { display:none !important; }
+  #spFuel > span { white-space:nowrap; }   /* takes the box's width, never widens it */
+  body.sp-folded #spFuel { display:none; }   /* folded box: tap to unfold and see the prices */
+  #spFuel .fu-d { color:#37474f; } #spFuel .fu-g { color:#1b5e20; } body.dark #spFuel .fu-d { color:#b0bec5; } body.dark #spFuel .fu-g { color:#81c995; } body.dark #spFuel { border-top-color:#3c4043; }
   #dieselChip[hidden], body.recording #dieselChip, body.directions #dieselChip, body.nearby #dieselChip, body.brands #dieselChip, body.corridor #dieselChip { display:none; }
   dialog .dsl { font-size:28px; font-weight:700; margin:6px 0 0; }
   body.dark #rchkBtn { background:#303134; color:#f28b82; border-color:#f28b82; }
@@ -1929,20 +1938,22 @@ map.on('popupopen', e => {
   line.textContent = 'Finding the address\u2026'; line.classList.add('pop-ll');
   lookupAddr(ll).then(res => { if (line.isConnected) show(res || null); });
 });
-// MJ (Dec 20): the diesel price pill sits down beside the speedometer box, at its left, centred on it. With the
-// speedometer off it takes the speedometer's corner. It still hides with directions, recording and the other panels.
+// MJ (Dec 20): fuel prices live inside the speedometer box, as a small line under the speed and miles. With the
+// speedometer switched off they return to one small pill in that corner. My Map shows Regular Gas; the New England
+// Trucking Map shows Diesel and Regular Gas. Both are EIA's weekly New England averages.
 {
   const chip = $('dieselChip');
   if (chip) {
     document.body.appendChild(chip); chip.classList.add('dz-low');
     const place = () => {
-      if (chip.hidden) return;
-      const sp = $('spWrap'), r = sp && sp.offsetParent !== null ? sp.getBoundingClientRect() : null, st = chip.style, ch = chip.offsetHeight || 34;
-      if (r && r.width) { st.right = Math.round(innerWidth - r.left + 8) + 'px'; st.bottom = Math.round(innerHeight - r.bottom + (r.height - ch) / 2) + 'px'; }
-      else { st.right = '10px'; st.bottom = 'calc(30px + env(safe-area-inset-bottom))'; }
+      const sp = $('spWrap'), on = !!(sp && !sp.hidden && sp.offsetParent !== null);
+      if (sp && !$('spFuel') && typeof fuelUi === 'function') fuelUi();   // the box can appear after the map opens
+      document.body.classList.toggle('fuel-in-sp', on);
+      if (on || chip.hidden) return;
+      chip.style.right = '10px'; chip.style.bottom = 'calc(30px + env(safe-area-inset-bottom))';
     };
     let roOn = false;
-    const watch = () => { const sp = $('spWrap'); if (sp && !roOn) { roOn = true; new ResizeObserver(place).observe(sp); new MutationObserver(place).observe(sp, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); } place(); };
+    const watch = () => { const sp = $('spWrap'); if (sp && !roOn) { roOn = true; new MutationObserver(() => { place(); if (typeof fuelUi === 'function') fuelUi(); }).observe(sp, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); } place(); };
     new MutationObserver(place).observe(chip, { attributes: true, attributeFilter: ['hidden'] });
     new MutationObserver(() => requestAnimationFrame(place)).observe(document.body, { attributes: true, attributeFilter: ['class'] });
     addEventListener('resize', place); setInterval(() => { if (!document.hidden) watch(); }, 2000); setTimeout(watch, 0);
@@ -3984,14 +3995,63 @@ async function dslFetch(force) {
   return dsl.busy;
 }
 const dslDate = p => { try { return new Date(p + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return p; } };
-function dieselChip() {
-  const chip = $('dieselChip'); if (!chip) return;
-  const show = curMap === 'trk' && (store.get(EIA_KEY) || KS.has('eia') || dslCache());
-  chip.hidden = !show; if (!show) return;
-  const paint = c => { $('dieselChipText').textContent = c ? `Diesel $${c.v.toFixed(3)} NE avg` : 'Diesel price'; };
-  paint(dslCache()); dslFetch(false).then(paint);
+// ---------- weekly New England regular gas average (MJ, Dec 20), same EIA key or key server as diesel ----------
+const GAS_KEY = 'myMapGas';
+const GAS_URL = k => `https://api.eia.gov/v2/seriesid/PET.EMM_EPMR_PTE_R1X_DPG.W?api_key=${encodeURIComponent(k)}`;
+var gas = { err: '', busy: null };
+function gasCache() { try { return JSON.parse(store.get(GAS_KEY) || 'null'); } catch { return null; } }
+async function gasFetch(force) {
+  const k = store.get(EIA_KEY), viaKS = !k && KS.has('eia'); if (!k && !viaKS) return gasCache();
+  const c = gasCache(); if (!force && c && Date.now() - c.at < 864e5) return c;
+  if (gas.busy) return gas.busy;
+  gas.busy = (async () => {
+    try {
+      const r = await fetch(viaKS ? `${KS.url()}/eia/gas` : GAS_URL(k)); if (!r.ok) throw new Error(!viaKS && (r.status === 403 || r.status === 401) ? 'key' : 'http');
+      const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.period);
+      if (!rows.length) throw new Error('empty');
+      const best = rows.reduce((a, b) => String(b.period) > String(a.period) ? b : a);
+      const v = { v: +best.value, period: String(best.period), at: Date.now() }; store.set(GAS_KEY, JSON.stringify(v)); gas.err = ''; return v;
+    } catch (e) { gas.err = e.message === 'key' ? 'key' : 'net'; return c; }
+    finally { gas.busy = null; }
+  })();
+  return gas.busy;
 }
-$('dieselChip').onclick = () => dieselBox();
+// My Map: Regular Gas. New England Trucking Map: Diesel and Regular Gas. Inside the speedometer box, or a pill when it's off.
+function fuelWants() { return curMap === 'trk' ? ['diesel', 'gas'] : curMap === 'main' ? ['gas'] : []; }
+function fuelText(html) {
+  const d = dslCache(), g = gasCache(), want = fuelWants(), out = [];
+  if (want.includes('diesel')) out.push(html ? `<span class="fu-d">Diesel ${d ? '$' + d.v.toFixed(3) : '\u2014'}</span>` : `Diesel ${d ? '$' + d.v.toFixed(3) : '\u2014'}`);
+  if (want.includes('gas')) out.push(html ? `<span class="fu-g">Regular ${g ? '$' + g.v.toFixed(3) : '\u2014'}</span>` : `Regular ${g ? '$' + g.v.toFixed(3) : '\u2014'}`);
+  return out.join(html ? '' : ' \u00b7 ');   // inside the box each price is its own piece, so a narrow box puts them on two tidy lines
+}
+function fuelUi() {
+  const chip = $('dieselChip'), want = fuelWants();
+  const can = !!(store.get(EIA_KEY) || KS.has('eia') || dslCache() || gasCache());
+  const show = want.length > 0 && can;
+  if (chip) { chip.hidden = !show; if (show) $('dieselChipText').textContent = fuelText(false) + ' NE avg'; }
+  const sp = $('spWrap');
+  if (sp) {
+    let row = $('spFuel');
+    if (!row) { row = document.createElement('button'); row.type = 'button'; row.id = 'spFuel'; row.title = 'Weekly fuel prices'; row.addEventListener('click', e => { e.stopPropagation(); fuelBox(); }); sp.appendChild(row); }
+    row.hidden = !show; if (show) { row.innerHTML = fuelText(true); row.setAttribute('aria-label', fuelText(false) + ', New England weekly averages'); }
+  }
+}
+function dieselChip() {
+  fuelUi();
+  const want = fuelWants(); if (!want.length) return;
+  if (want.includes('diesel')) dslFetch(false).then(fuelUi);
+  if (want.includes('gas')) gasFetch(false).then(fuelUi);
+}
+async function fuelBox() {
+  const want = fuelWants(), d = dslCache(), g = gasCache();
+  const price = c => MT_UNITS.metric() ? `$${MT_UNITS.perVol(c.v).toFixed(3)} a litre ($${c.v.toFixed(3)} a gallon)` : `$${c.v.toFixed(3)} a gallon`;
+  const line = (name, c) => `<p class="dsl"><b>${name}:</b> ${c ? price(c) : 'not loaded yet'}</p>${c ? `<p class="hint">Week of ${dslDate(c.period)}</p>` : ''}`;
+  const r = await openDialog(`<h2>Fuel Prices</h2>${want.includes('diesel') ? line('Diesel', d) : ''}${want.includes('gas') ? line('Regular Gas', g) : ''}
+    <p class="hint">New England weekly averages from the U.S. Energy Information Administration (EIA). They update once a week, and they aren\u2019t the price at any one station.</p>
+    <div class="row"><button value="key">EIA Key</button><button value="close" class="go">Done</button></div>`);
+  if (r === 'key') dieselBox();
+}
+$('dieselChip').onclick = () => fuelBox();
 async function dieselBox() {
   const c0 = dslCache(), k0 = store.get(EIA_KEY) || '';
   const body = c => c ? `<p class="dsl">${MT_UNITS.metric() ? `$${MT_UNITS.perVol(c.v).toFixed(3)} a litre ($${c.v.toFixed(3)} a gallon)` : `$${c.v.toFixed(3)} a gallon`}</p><p class="hint">New England average for on-highway diesel, week of ${dslDate(c.period)}. Source: U.S. Energy Information Administration (EIA).${Date.now() - c.at > 8 * 864e5 ? ' This is the last price saved on this phone.' : ''}</p>` : `<p class="hint">${k0 ? 'Loading the latest weekly price\u2026' : 'Add your free EIA key to show the weekly New England diesel average here and on the trucking map.'}</p>`;
@@ -4003,7 +4063,7 @@ async function dieselBox() {
   if (r === 'del') { store.set(EIA_KEY, ''); toast('EIA key removed from this phone'); dieselChip(); return; }
   if (r !== 'ok') return;
   const k = $('eiaKey').value.trim(); store.set(EIA_KEY, k);
-  if (k && k !== k0) { const c = await dslFetch(true); toast(c && !dsl.err ? `Diesel: $${c.v.toFixed(3)}, week of ${dslDate(c.period)}` : dsl.err === 'key' ? 'EIA didn\u2019t accept the key' : 'Saved. The price will load when EIA can be reached.', 4200); }
+  if (k && k !== k0) { gasFetch(true).then(fuelUi); const c = await dslFetch(true); toast(c && !dsl.err ? `Diesel: $${c.v.toFixed(3)}, week of ${dslDate(c.period)}` : dsl.err === 'key' ? 'EIA didn\u2019t accept the key' : 'Saved. The price will load when EIA can be reached.', 4200); }
   dieselChip();
 }
 
