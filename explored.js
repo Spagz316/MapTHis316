@@ -255,6 +255,7 @@
         <button type="button" id="xpCrumbs">Add My Breadcrumb Trail</button>
         <button type="button" id="xpExport">Export as GPX</button>
         <button type="button" id="xpClear" class="danger">Clear Everything Uncovered</button>
+        <p class="wipe-note">Clear Everything Uncovered turns the whole Explored Map back to grey. It can\u2019t be undone.</p>
       </div>
       <input type="file" id="xpFile" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
       <p class="attr">Kept only on this phone. GPX from other apps, like World Uncovered, adds to what you've uncovered here.</p>

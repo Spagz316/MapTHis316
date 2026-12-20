@@ -35,6 +35,7 @@
     ['Getting Around', 'Units', '\u00b0F or \u00b0C, miles or kilometres, 12-Hour or 24-Hour clock, for the whole map.', MORE + ' \u203a Settings \u203a Units', 'unitsBtn', 'metric imperial celsius fahrenheit km clock 24 hour'],
 
     ['Drawing', 'Point, Line and Area', 'Drop a pin, draw a line or outline an area. Pick the colour first with Colour.', 'Tools \u203a Point, Line or Area', 'tPoint', 'pin marker draw polygon shape colour color'],
+    ['Drawing', 'Clear Pins', 'Removes dropped pins, like one from a search, a shared link or pressing and holding the map. Your saved places stay.', 'Tools \u203a Clear Pins', 'tClearPins', 'remove dropped pin delete temporary pins clear'],
     ['Drawing', 'Edit and Delete', 'Edit lets you move or reshape. Delete removes the shapes you tap.', 'Tools \u203a Edit or Delete', 'tEdit', 'move reshape remove'],
     ['Drawing', 'Record', 'Records where you go with GPS, then saves it as a line. Keep the map open while recording. Your recordings are listed in More \u203a Places \u203a Activities.', 'Tools \u203a Record', 'tTrack', 'record track gps path activities'],
     ['Drawing', 'Corridor', 'Finds your pins along a route or line.', 'Tools \u203a Corridor', 'tCorr', 'along route nearby pins'],

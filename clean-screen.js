@@ -74,9 +74,16 @@
       dock.querySelectorAll('button[aria-pressed="true"]').forEach(b => { if (b !== closeBtn && b !== toolsBtn && !b.classList.contains('rec') && b.id !== 'tTrack') b.click(); });
       setOpen(false);
     };
-    closeBtn.addEventListener('click', e => { e.stopPropagation(); putAway(); });
-    // (touch-action:none on the X below keeps a sliding tap a tap; if the phone still cancels the touch, close anyway)
-    closeBtn.addEventListener('pointercancel', () => { if (body.classList.contains('cs-open')) putAway(); });
+    // MJ (Dec 20, 2nd report): the X still missed on My Map on the phone. It now closes as the finger lifts (or the
+    // phone cancels the touch), instead of waiting for a click the phone may never send, and the click that follows
+    // is swallowed so it can't land on the Tools button that appears in the same spot and open the bar again.
+    let downOnX = false, guardUntil = 0;
+    const closeNow = () => { guardUntil = Date.now() + 600; if (body.classList.contains('cs-open')) putAway(); };
+    closeBtn.addEventListener('pointerdown', e => { downOnX = true; e.stopPropagation(); });
+    closeBtn.addEventListener('pointerup', e => { if (!downOnX) return; downOnX = false; e.stopPropagation(); closeNow(); });
+    closeBtn.addEventListener('pointercancel', () => { if (!downOnX) return; downOnX = false; closeNow(); });
+    closeBtn.addEventListener('click', e => { e.stopPropagation(); if (Date.now() < guardUntil) return; closeNow(); });   // keyboard and mouse
+    document.addEventListener('click', e => { if (Date.now() < guardUntil && e.target.closest && e.target.closest('#csTools, #csClose')) { e.stopPropagation(); e.preventDefault(); } }, true);
   }
   body.classList.add('cs-tidy');
   function setOpen(on) {

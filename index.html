@@ -223,6 +223,12 @@
   #menu button[hidden], .layers .lmenu button[hidden] { display:none; }
   #menu svg { width:20px; height:20px; color:var(--muted); }
   #menu .danger { color:#c5221f; } #menu .danger svg { color:#c5221f; }
+  /* MJ (Dec 20): every Delete, Delete All and Clear button is red, and a button that wipes everything shows a warning next to it */
+  .wipe-note { display:block; color:#c5221f !important; font-size:12px; font-weight:500; line-height:1.3; margin:4px 0 0; }
+  dialog .wipe-note { margin:8px 0 0; text-align:right; }
+  #measBar [data-m=clear] { color:#c5221f; }
+  .dock #tClearPins, .dock #tClearPins svg { color:#d93025; } body.dark .dock #tClearPins, body.dark .dock #tClearPins svg { color:#f28b82; }
+  body.hivis .dock #tClearPins, body.hivis .dock #tClearPins svg { color:#c00000; } body.hivis.dark .dock #tClearPins, body.hivis.dark .dock #tClearPins svg { color:#ff5252; }
 
   #drawbar { display:flex; align-items:center; gap:8px; padding:8px 8px 8px 14px; width:max-content; max-width:calc(100vw - 16px); }
   #drawbar span { font-size:14px; }
@@ -479,6 +485,8 @@
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 19c3-1 3-5 6-6s4-4 3-7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="2.5 3"/><circle cx="18" cy="17" r="3.2" fill="currentColor"/></svg>Record</button>
   <button type="button" id="tCorr" aria-pressed="false" title="Find pins along a route or line">
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 19c4-1 3-7 8-8s5-5 8-6" stroke="currentColor" stroke-opacity=".28" stroke-width="7" stroke-linecap="round"/><path d="M4 19c4-1 3-7 8-8s5-5 8-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="10" r="1.8" fill="currentColor"/><circle cx="16" cy="13" r="1.8" fill="currentColor"/></svg>Corridor</button>
+  <button type="button" id="tClearPins" title="Clear dropped pins, keep saved places">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 2.5a6 6 0 0 0-6 6c0 4.5 6 10.5 6 10.5s1.3-1.3 2.7-3.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="8.5" r="2" fill="currentColor"/><path d="m15 13 6 6m0-6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Clear Pins</button>
   <button type="button" id="colorBtn" aria-haspopup="true" aria-expanded="false" title="Colour for new shapes"><span class="chip"></span>Colour</button>
   <button type="button" id="moreBtn" aria-haspopup="true" aria-expanded="false" title="Import, export and clear">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg>More</button>
@@ -496,7 +504,7 @@
   <button type="button" id="offlineBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Offline Maps</button>
   <button type="button" id="shareMe"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="2"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="currentColor" stroke-width="2"/></svg>Share My Location</button>
   <button type="button" id="shareView"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Share Link to This Spot</button>
-  <button type="button" id="clear" class="danger"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear Map</button>
+  <button type="button" id="clear" class="danger"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear Map<small class="mh wipe-note">Removes every place and pin on this map. It can&rsquo;t be undone.</small></button>
 </div>
 <div class="pop-up" id="drawbar" hidden>
   <span id="drawMsg"></span>
@@ -1768,8 +1776,13 @@ $('import').onchange = async e => {
 };
 $('clear').onclick = async () => {
   closePopups();
-  if (!drawn.getLayers().length) { toast('The map is already empty'); return; }
-  if (await confirmBox('Delete every place on this map?', 'Delete All')) { drawn.clearLayers(); save(); }
+  const n = drawn.getLayers().length;
+  if (!n && !tempMarker) { toast('The map is already empty'); return; }
+  if (await confirmBox(n ? 'Delete every place and pin on this map? This can\u2019t be undone.' : 'Delete the dropped pin?', n ? 'Delete All' : 'Delete')) {
+    if (tempMarker) { map.removeLayer(tempMarker); tempMarker = null; }
+    if (n) { drawn.clearLayers(); save(); }
+    toast(n ? 'Map cleared' : 'Pin deleted', 1800);
+  }
 };
 
 // ---------- sharing a place as a link (a fixed point, never live) ----------
@@ -1808,11 +1821,19 @@ $('shareMe').onclick = () => {
 };
 // a pin that isn't saved yet: from a search, a shared link, or pressing and holding the map
 let tempMarker = null;
+// Clear Pins (MJ, Dec 20): removes dropped pins only, never saved places
+$('tClearPins').onclick = () => {
+  closePopups();
+  if (!tempMarker) { toast('No dropped pins on the map', 1800); return; }
+  map.removeLayer(tempMarker); tempMarker = null; toast('Dropped pins cleared. Saved places stay.', 2200);
+};
 function tempPin(ll, name, sub, zoom, saveDesc = '') {
   if (tempMarker) map.removeLayer(tempMarker);
   ll = L.latLng(ll);
   tempMarker = L.marker(ll, { icon: pinIcon('#e52592'), pmIgnore: true, zIndexOffset: 500 }).addTo(map);
   tempMarker.getElement()?.classList.add('shared-pin');
+  // the tools bar Delete mode skips pmIgnore layers, so a dropped pin removes itself when tapped in that mode
+  { const m = tempMarker; m.on('click', () => { if (!map.pm.globalRemovalModeEnabled() || tempMarker !== m) return; map.removeLayer(m); tempMarker = null; toast('Pin deleted', 1800); }); }
   const el = document.createElement('div'); el.className = 'pop';
   el.innerHTML = `<b></b>${sub ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="dir">Directions</button><button type="button" data-a="save">Save</button><button type="button" data-a="ring">Radius</button><button type="button" data-a="share">Share</button><button type="button" data-a="del">Delete</button></div>`;
   el.querySelector('b').textContent = name; if (sub) el.querySelector('p').textContent = sub;
