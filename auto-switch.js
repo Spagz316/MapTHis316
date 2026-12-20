@@ -28,7 +28,8 @@
   const SITE = 'https://spagz316.github.io/MapTHis316/';
   const BT_GRACE = 60000;          // a Bluetooth drop-out shorter than this doesn't switch back to Car
   const YARD_STAY = 3 * 60000;     // stopped in the yard at least this long before leaving it counts
-  const PENDING_MAX = 12 * 3600e3; // an event from while the map was closed counts if it's newer than this
+  const PENDING_MAX = 12 * 3600e3; // a Bluetooth event from while the map was closed counts if it's newer than this
+  const LINK_MAX = 2 * 60000;      // a tag or code that opened the map counts only if it's this fresh (review, Dec 20)
 
   const DEF = { bt: { on: false, address: '', name: '' }, nfc: { on: false, truck: '', car: '' }, qr: { on: false }, yard: { on: false, lat: null, lng: null, r: 200, name: '' } };
   function load() {
@@ -43,13 +44,14 @@
 
   // ---------- the switch itself ----------
   const kindNow = () => app.curMap === 'trk' ? 'truck' : 'car';
-  const BY = { bt: 'Bluetooth', nfc: 'NFC tag', qr: 'QR code', yard: 'Truck Yard', link: 'link' };
+  const BY = { bt: 'Bluetooth', nfc: 'NFC tag', qr: 'QR code', yard: 'Truck Yard', link: 'link', undo: 'Undo' };
   let lastAt = 0;
   function apply(to, by, why) {
     if (to !== 'truck' && to !== 'car') return false;
     if (to === kindNow()) { if (by === 'nfc' || by === 'qr') toast(`Already on ${to === 'truck' ? 'Truck' : 'Car'}`, 1800); return false; }
     if (Date.now() - lastAt < 4000) return false;   // two tags or scans in a row: the first one counts
     lastAt = Date.now();
+    const back = { map: app.curMap, mode: app.mode };
     if (to === 'truck') {
       window.switchMap('trk');
       // Truck directions on the trucking map (the trucking map can also keep Car directions if you pick them by hand)
@@ -58,10 +60,30 @@
     } else window.switchMap('main');
     if (app.nav && app.nav.on && typeof app.nav.resume === 'function') { try { app.nav.resume(); } catch { } }
     store.set(LAST, JSON.stringify({ to, by, at: Date.now() }));
-    toast(`Switched to ${to === 'truck' ? 'Truck' : 'Car'}${why ? ': ' + why : ''}`, 3200);
+    undoPill(`Switched to ${to === 'truck' ? 'Truck' : 'Car'}${why ? ': ' + why : ''}`, back);
     paintItem();
     document.dispatchEvent(new CustomEvent('mapthis316:autoswitch', { detail: { to, by } }));
     return true;
+  }
+
+  // a short note with Undo, like the big GPS apps, so a switch you didn't want is one tap to put back
+  let pill = null, pillT = null;
+  function undoPill(text, back) {
+    if (!pill) {
+      pill = document.createElement('div'); pill.id = 'asUndo'; pill.className = 'mt-trim'; pill.setAttribute('role', 'status');
+      pill.innerHTML = '<span></span><button type="button">Undo</button>';
+      document.body.appendChild(pill);
+    }
+    pill.querySelector('span').textContent = text;
+    pill.querySelector('button').onclick = e => {
+      e.stopPropagation(); clearTimeout(pillT); pill.hidden = true;
+      if (back.map && back.map !== app.curMap) window.switchMap(back.map);
+      const b = back.mode && document.querySelector(`#dirbar [data-mode="${back.mode}"]`);
+      if (b && !b.hidden && app.mode !== back.mode) b.click();
+      store.set(LAST, JSON.stringify({ to: kindNow(), by: 'undo', at: Date.now() }));
+      lastAt = Date.now(); paintItem();
+    };
+    pill.hidden = false; clearTimeout(pillT); pillT = setTimeout(() => { pill.hidden = true; }, 7000);
   }
 
   // a link or code: mapthis316://switch/truck, or the website with ?switch=truck
@@ -138,12 +160,14 @@
   async function natPending() {
     const p = await natCall('pending'); if (!p || p.error) return;
     if (p.bt && cfg.bt.on && Date.now() - p.bt.at < PENDING_MAX) onBt(p.bt);
-    if (p.link && Date.now() - p.link.at < PENDING_MAX) onLink(p.link);
+    if (p.link && Date.now() - p.link.at < LINK_MAX) onLink(p.link);
   }
   if (Nat) {
     try { Nat.addListener('bt', onBt); Nat.addListener('tag', onTag); Nat.addListener('link', onLink); } catch { }
     natSync();
     natPending();
+    // Nearby Devices taken away in the phone's settings: say so, rather than a Bluetooth switch that quietly does nothing
+    if (cfg.bt.on) natCall('btPermission').then(r => { if (r && r.bt && r.bt !== 'granted') setTimeout(() => toast('Bluetooth switching needs the Nearby Devices permission again. Allow it in the phone\u2019s settings for MapTHis316.', 5000), 2500); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') natPending(); });
   }
 
@@ -165,7 +189,12 @@
   const css = document.createElement('style');
   css.textContent = `
   #asScan { position:fixed; inset:0; z-index:3000; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.55); }
-  #asScan[hidden] { display:none; }
+  #asScan[hidden], #asUndo[hidden] { display:none; }
+  #asUndo { position:fixed; z-index:2500; left:50%; transform:translateX(-50%); top:calc(70px + env(safe-area-inset-top)); display:flex; align-items:center; gap:12px; max-width:92vw;
+    background:var(--bg, #fff); color:var(--ink, #202124); border:2px solid #1a73e8; border-radius:22px; padding:6px 6px 6px 14px; box-shadow:0 2px 10px rgba(0,0,0,.25); font:600 14px/1.3 system-ui, sans-serif; }
+  #asUndo button { border:0; border-radius:16px; padding:7px 14px; background:#1a73e8; color:#fff; font-weight:700; cursor:pointer; flex:none; }
+  body.dark #asUndo { background:#202124; border-color:#8ab4f8; } body.dark #asUndo button { background:#8ab4f8; color:#202124; }
+  body.hivis #asUndo { border-color:#000; } body.hivis #asUndo button { background:#000; color:#ffeb3b; }
   #asScan .as-box { width:min(92vw, 380px); background:var(--bg, #fff); color:var(--ink, #202124); border:2px solid #1a73e8; border-radius:16px; padding:16px; box-shadow:0 8px 32px rgba(0,0,0,.35); }
   #asScan h2 { margin:0 0 8px; font-size:18px; }
   #asScan p { margin:0 0 12px; font-size:14px; color:var(--muted, #5f6368); }
@@ -194,7 +223,7 @@
   .as-last { font-size:12.5px; color:var(--muted, #5f6368); margin:2px 0 8px; }`;
   document.head.appendChild(css);
 
-  const scan = { el: null, stream: null, timer: null, raf: 0, stopAt: 0 };
+  const scan = { el: null, stream: null, timer: null, raf: 0, opening: false };
   function closeScan() {
     if (scan.stream) { scan.stream.getTracks().forEach(t => { try { t.stop(); } catch { } }); scan.stream = null; }
     clearTimeout(scan.timer); scan.timer = null; cancelAnimationFrame(scan.raf); scan.raf = 0;
@@ -202,6 +231,11 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') closeScan(); });
   async function openScan() {
+    if (scan.stream || scan.opening) return;   // already open or opening: one camera at a time
+    scan.opening = true;
+    try { await openScan2(); } finally { scan.opening = false; }
+  }
+  async function openScan2() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('This browser can\u2019t use the camera for scanning.', 3500); return; }
     if (!scan.el) {
       scan.el = document.createElement('div'); scan.el.id = 'asScan'; scan.el.hidden = true; scan.el.setAttribute('role', 'dialog'); scan.el.setAttribute('aria-label', 'Scan Code');
@@ -365,7 +399,7 @@
       const kind = v.slice(4), s = await natCall('status');
       if (s && s.nfc === 'none') { toast('This phone has no NFC.', 3000); return; }
       if (s && s.nfc === 'off') { toast('NFC is off on this phone. Turn it on in the phone\u2019s settings, then try again.', 4500); return; }
-      toast(`Hold your ${kind === 'truck' ? 'Truck' : 'Car'} tag to the back of the phone`, 20000);
+      toast(`Hold your ${kind === 'truck' ? 'Truck' : 'Car'} tag to the back of the phone. Setting it up replaces anything already stored on the tag.`, 20000);
       const r = await natCall('nfcSetup', { uri: `mapthis316://switch/${kind}` });
       if (r && /no nfc/i.test(r.error || '')) { toast('This phone has no NFC.', 3000); return; }
       if (r && r.error === 'cancelled') return;
