@@ -58,6 +58,16 @@
   #menu .mf-h .mf-c { width:16px; height:16px; flex:none; transition:transform .15s; color:var(--muted); }
   #menu .mf-h[aria-expanded="true"] .mf-c { transform:rotate(180deg); }
   #menu .mf-h .mf-i { width:20px; height:20px; flex:none; }
+  /* MJ (Dec 20, "Color it all"): every option in every More section gets a coloured icon. Each section has its own
+     colour for anything not listed below (add-ons get it too); red stays for Delete, Clear and Panic Wipe only. */
+  #menu .mf-g[data-g="files"] .mf-b svg { color:#1e88e5; } #menu .mf-g[data-g="maps"] .mf-b svg { color:#3949ab; } #menu .mf-g[data-g="places"] .mf-b svg { color:#e65100; } #menu .mf-g[data-g="privacy"] .mf-b svg { color:#5e35b1; } #menu .mf-g[data-g="settings"] .mf-b svg { color:#00897b; } #menu .mf-g[data-g="share"] .mf-b svg { color:#00897b; } #menu .mf-g[data-g="truck"] .mf-b svg { color:#e65100; } #menu .mf-g[data-g="more"] .mf-b svg { color:#546e7a; }
+  body.dark #menu .mf-g[data-g="files"] .mf-b svg { color:#64b5f6; } body.dark #menu .mf-g[data-g="maps"] .mf-b svg { color:#9fa8da; } body.dark #menu .mf-g[data-g="places"] .mf-b svg { color:#ffb74d; } body.dark #menu .mf-g[data-g="privacy"] .mf-b svg { color:#b39ddb; } body.dark #menu .mf-g[data-g="settings"] .mf-b svg { color:#80cbc4; } body.dark #menu .mf-g[data-g="share"] .mf-b svg { color:#4db6ac; } body.dark #menu .mf-g[data-g="truck"] .mf-b svg { color:#ffab40; } body.dark #menu .mf-g[data-g="more"] .mf-b svg { color:#b0bec5; }
+  #menu #clear svg, #menu #panicBtn svg { color:#c5221f !important; } body.dark #menu #clear svg, body.dark #menu #panicBtn svg { color:#f28b82 !important; }
+  /* MJ (Dec 20): more colour in the More menu. Every option's icon gets its own colour, like the tools bar; red stays for Delete and Clear only. */
+  #menu #export svg { color:#1e88e5; } #menu #restoreBtn svg { color:#ef6c00; } #menu #mapsBtn svg { color:#3949ab; } #menu #offlineBtn svg { color:#00838f; } #menu #nearbyBtn svg { color:#f4511e; } #menu #radiusBtn svg { color:#8e24aa; } #menu #brandBtn svg { color:#e65100; } #menu #rangeBtn svg { color:#00897b; } #menu #activitiesBtn svg { color:#c2185b; } #menu #appLockBtn svg { color:#5e35b1; } #menu #autoWipeBtn svg { color:#6d4c41; } #menu #ghostBtn svg { color:#546e7a; } #menu #homeZonesBtn svg { color:#2e7d32; } #menu #unitsBtn svg { color:#0277bd; } #menu #helpBtn svg { color:#1e88e5; } #menu #suggestBtn svg { color:#f9a825; } #menu #feedsBtn svg { color:#d81b60; } #menu #zoomBtnsBtn svg { color:#00897b; } #menu #shareMe svg { color:#00897b; } #menu #shareView svg { color:#1e88e5; }
+  #menu label:has(#import) svg { color:#43a047; }
+  body.dark #menu #export svg { color:#64b5f6; } body.dark #menu #restoreBtn svg { color:#ffb74d; } body.dark #menu #mapsBtn svg { color:#9fa8da; } body.dark #menu #offlineBtn svg { color:#4dd0e1; } body.dark #menu #nearbyBtn svg { color:#ff8a65; } body.dark #menu #radiusBtn svg { color:#ce93d8; } body.dark #menu #brandBtn svg { color:#ffb74d; } body.dark #menu #rangeBtn svg { color:#4db6ac; } body.dark #menu #activitiesBtn svg { color:#f48fb1; } body.dark #menu #appLockBtn svg { color:#b39ddb; } body.dark #menu #autoWipeBtn svg { color:#bcaaa4; } body.dark #menu #ghostBtn svg { color:#b0bec5; } body.dark #menu #homeZonesBtn svg { color:#81c784; } body.dark #menu #unitsBtn svg { color:#4fc3f7; } body.dark #menu #helpBtn svg { color:#64b5f6; } body.dark #menu #suggestBtn svg { color:#fff176; } body.dark #menu #feedsBtn svg { color:#f48fb1; } body.dark #menu #zoomBtnsBtn svg { color:#80cbc4; } body.dark #menu #shareMe svg { color:#4db6ac; } body.dark #menu #shareView svg { color:#64b5f6; }
+  body.dark #menu label:has(#import) svg { color:#81c784; }
   #menu .mf-b { display:flex; flex-direction:column; padding-left:8px; }
   #menu .mf-sub { display:flex; flex-direction:column; } #menu .mf-sub[hidden] { display:none; }
   #menu .mf-sh { font-weight:700; justify-content:flex-start; } #menu .mf-sh .mf-st { flex:1; }
@@ -207,11 +217,11 @@
   const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'with']);
   const title = t => t.replace(/[A-Za-z][A-Za-z']*/g, (w, i) => (i > 0 && SMALL.has(w.toLowerCase()) && /[A-Za-z]/.test(t.slice(i + w.length))) ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1));   // standard title case: the last word is capitalised too
   const ICON = {
-    files: '<path d="M5 4h9l5 5v11H5Z" fill="#5f6368"/><path d="M14 4v5h5" fill="#9aa0a6"/>',
+    files: '<path d="M5 4h9l5 5v11H5Z" fill="#1e88e5"/><path d="M14 4v5h5" fill="#90caf9"/>',
     maps: '<path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" fill="#1a73e8"/><path d="M9 4v13.5m6-11V20" stroke="#fff" stroke-width="1.4"/>',
     places: '<path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" fill="#d93025"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>',
     privacy: '<path d="M12 2.5 4.5 5.5v6c0 4.8 3.2 8.6 7.5 10 4.3-1.4 7.5-5.2 7.5-10v-6Z" fill="#3949ab"/><rect x="9" y="11" width="6" height="5" rx="1" fill="#fff"/><path d="M10.2 11V9.6a1.8 1.8 0 0 1 3.6 0V11" fill="none" stroke="#fff" stroke-width="1.5"/>',
-    settings: '<circle cx="12" cy="12" r="8" fill="#455a64"/><circle cx="12" cy="12" r="3" fill="#fff"/>',
+    settings: '<circle cx="12" cy="12" r="8" fill="#fb8c00"/><circle cx="12" cy="12" r="3" fill="#fff"/>',
     share: '<circle cx="18" cy="5" r="3" fill="#00897b"/><circle cx="6" cy="12" r="3" fill="#00897b"/><circle cx="18" cy="19" r="3" fill="#00897b"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="#00897b" stroke-width="2"/>',
     truck: '<path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#e65100"/><circle cx="6" cy="17" r="2" fill="#263238"/><circle cx="17" cy="17" r="2" fill="#263238"/>',
     more: '<circle cx="6" cy="12" r="2" fill="#5f6368"/><circle cx="12" cy="12" r="2" fill="#5f6368"/><circle cx="18" cy="12" r="2" fill="#5f6368"/>' };
