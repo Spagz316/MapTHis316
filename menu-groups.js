@@ -26,7 +26,7 @@
     { id: 'stores', name: 'Stores', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
     { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'hospBtn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn'] },
     { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
-    { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'talkRelayBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
+    { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'keySrvBtn', 'talkRelayBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
     { id: 'more', name: 'More', ids: [] }];
   // a small picture for each section heading
   const SICON = {

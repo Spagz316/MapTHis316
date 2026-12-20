@@ -2618,7 +2618,7 @@ function legendHtml() {
   if (typeof radar !== 'undefined' && radar.on) notes.push('Radar from NOAA and the National Weather Service. It needs a connection and updates about every 5 minutes.');
   if (typeof l511 !== 'undefined' && l511.on && l511.msg) notes.push(l511.msg);
   if (typeof wiki !== 'undefined' && wiki.on) notes.push((z < 12 ? 'Zoom in a bit for Wikipedia places. ' : '') + 'Wikipedia places need a connection. Text from Wikipedia, CC BY-SA 4.0.');
-  if (typeof traf !== 'undefined' && traf.on) notes.push(!traf.cfg.key ? 'Live traffic needs your own TomTom or HERE key. Tap Traffic key in this menu.' : traf.failed ? 'Live traffic couldn\u2019t load. Check the key and your connection.' : `Live traffic from ${traf.cfg.prov === 'here' ? 'HERE' : 'TomTom'}. It needs a connection.`);
+  if (typeof traf !== 'undefined' && traf.on) notes.push(!trafReady() ? 'Live traffic needs your own TomTom or HERE key, or a Key Server Address. Tap Traffic key in this menu.' : traf.failed ? (traf.via ? 'Live traffic couldn\u2019t load through the key server. Check your connection.' : 'Live traffic couldn\u2019t load. Check the key and your connection.') : `Live traffic from ${(traf.prov || traf.cfg.prov) === 'here' ? 'HERE' : 'TomTom'}. It needs a connection.`);
   if (hgv.on) { notes.push('Truck routes show once zoomed in. Coverage varies, and a road that isn\u2019t highlighted isn\u2019t necessarily closed to trucks.'); }
   if (bnd.failed || hgv.failed || extras.some(o => o.failed)) notes.push(inClaude ? 'These lines load at your GitHub Pages address.' : 'Some lines couldn\u2019t load just now.');
   return h + (notes.length ? `<p>${notes.join(' ')}</p>` : '');
@@ -3395,6 +3395,14 @@ var tpark = { key: 'myMapTPark', btn: 'tparkBtn', on: false, layer: L.layerGroup
   } };
 extras.push(tpark);
 
+// ---------- key server (MJ, Dec 19): friends use MJ's keys through MJ's own Cloudflare Worker, only when they have no key of their own ----------
+// The address is saved on this phone (myMapKeyServer); which feeds it passes on comes from its /status (myMapKeyServerFeeds). No keys here.
+const KS = {
+  url: () => (store.get('myMapKeyServer') || '').replace(/\/+$/, ''),
+  feeds: () => (store.get('myMapKeyServerFeeds') || '').split(',').filter(Boolean),
+  has: f => !!KS.url() && KS.feeds().includes(f),
+  traf: pref => KS.has(pref) ? pref : ['here', 'tomtom'].find(f => KS.has(f)) || '' };
+window.mapthis316KS = KS;
 // ---------- 511 traveler info (CT, NH, VT, ME feeds; MA and RI open their own sites) ----------
 const S511 = {
   CT: { name: 'Connecticut', site: 'https://ctroads.org', siteName: 'CTroads', api: 'ct', src: 'CTroads (CTDOT)' },
@@ -3435,9 +3443,9 @@ var l511 = { on: false, layer: L.layerGroup(), items: [], st: '', msg: '', at: 0
 async function load511() {
   const st = l511.st, S = S511[st]; l511.layer.clearLayers(); l511.items = []; l511.msg = '';
   if (!S.api) { l511.msg = `${S.name} has no public feed this map can read. Use ${S.siteName}.`; updLegend(); return; }
-  const k = keys511()[S.api]; if (!k) { l511.msg = `Add your free ${S.siteName} key to show ${S.name} events here.`; updLegend(); return; }
+  const k = keys511()[S.api], viaKS = !k && KS.has(S.api + '511'); if (!k && !viaKS) { l511.msg = `Add your free ${S.siteName} key to show ${S.name} events here.`; updLegend(); return; }
   try {
-    const r = await fetch(API511[S.api](k)); if (!r.ok) throw new Error('http ' + r.status);
+    const r = await fetch(viaKS ? `${KS.url()}/511/${S.api}/events` : API511[S.api](k)); if (!r.ok) throw new Error('http ' + r.status);
     const j = await r.json(); if (!l511.on || l511.st !== st) return;
     const list = Array.isArray(j) ? j : j.events || j.Events || [];
     list.forEach(ev => {
@@ -3595,35 +3603,39 @@ map.createPane('traffic').style.zIndex = 330; map.getPane('traffic').style.point
 var traf = { on: false, failed: false, errs: 0, layer: L.layerGroup(), timer: null,
   cfg: (() => { try { return { prov: 'tomtom', key: '', inc: true, ...JSON.parse(store.get(TRAF_KEY) || '{}') }; } catch { return { prov: 'tomtom', key: '', inc: true }; } })() };
 function trafBuild() {
-  traf.layer.clearLayers(); traf.errs = 0; traf.failed = false; if (!traf.cfg.key) return;
+  traf.layer.clearLayers(); traf.errs = 0; traf.failed = false; traf.via = ''; if (!trafReady()) return;
   const k = encodeURIComponent(traf.cfg.key), dark = document.body.classList.contains('dark'), urls = [];
-  if (traf.cfg.prov === 'here') urls.push([`https://traffic.maps.hereapi.com/v3/flow/mc/{z}/{x}/{y}/png?apiKey=${k}`, 20]);
+  const ks = traf.cfg.key ? '' : KS.traf(traf.cfg.prov), prov = ks || traf.cfg.prov; traf.via = ks; traf.prov = prov;
+  if (ks === 'here') urls.push([`${KS.url()}/traffic/here/{z}/{x}/{y}.png`, 20]);
+  else if (ks === 'tomtom') { urls.push([`${KS.url()}/traffic/tomtom/flow/${dark ? 'relative0-dark' : 'relative0'}/{z}/{x}/{y}.png`, 22]); if (traf.cfg.inc) urls.push([`${KS.url()}/traffic/tomtom/incidents/${dark ? 'night' : 's3'}/{z}/{x}/{y}.png`, 22]); }
+  else if (prov === 'here') urls.push([`https://traffic.maps.hereapi.com/v3/flow/mc/{z}/{x}/{y}/png?apiKey=${k}`, 20]);
   else { urls.push([`https://api.tomtom.com/traffic/map/4/tile/flow/${dark ? 'relative0-dark' : 'relative0'}/{z}/{x}/{y}.png?key=${k}`, 22]); if (traf.cfg.inc) urls.push([`https://api.tomtom.com/traffic/map/4/tile/incidents/${dark ? 'night' : 's3'}/{z}/{x}/{y}.png?key=${k}`, 22]); }
-  urls.forEach(([u, mz]) => L.tileLayer(u, { pane: 'traffic', maxZoom: 22, maxNativeZoom: mz, opacity: .9, attribution: traf.cfg.prov === 'here' ? 'Traffic &copy; HERE' : 'Traffic &copy; TomTom' })
+  urls.forEach(([u, mz]) => L.tileLayer(u, { pane: 'traffic', maxZoom: 22, maxNativeZoom: mz, opacity: .9, attribution: prov === 'here' ? 'Traffic &copy; HERE (<a href="https://www.here.com/en-gb/terms/here-end-user-terms" target="_blank" rel="noopener">HERE Terms</a>)' : 'Traffic &copy; TomTom' })
     .on('tileerror', () => { if (++traf.errs >= 6 && !traf.failed) { traf.failed = true; toast('Live traffic couldn\u2019t load. Check the key and your connection.', 4200); updLegend(); } })
     .on('tileload', () => { traf.errs = 0; if (traf.failed) { traf.failed = false; updLegend(); } })
     .addTo(traf.layer));
   traf.dark = dark;
 }
+function trafReady() { return !!traf.cfg.key || !!KS.traf(traf.cfg.prov); }
 function setTraf(on) {
-  traf.on = on && !!traf.cfg.key; store.set(TRAF_ON, traf.on ? '1' : '0'); clearInterval(traf.timer);
+  traf.on = on && trafReady(); store.set(TRAF_ON, traf.on ? '1' : '0'); clearInterval(traf.timer);
   if (traf.on) { trafBuild(); traf.layer.addTo(map); traf.timer = setInterval(() => { if (!traf.on) return; if (saverOn() && (traf.skip = (traf.skip || 0) + 1) % 3) return; if (traf.dark !== document.body.classList.contains('dark')) trafBuild(); else traf.layer.eachLayer(l => l.redraw()); }, 5 * 60e3); }
   else map.removeLayer(traf.layer);
   $('trafBtn')?.setAttribute('aria-pressed', traf.on); updLegend();
 }
-function trafToggle() { if (traf.on) { setTraf(false); return; } if (!traf.cfg.key) { closePopups(); $('layersMenu') && ($('layersMenu').hidden = true); trafSettings(true); return; } setTraf(true); }
+function trafToggle() { if (traf.on) { setTraf(false); return; } if (!trafReady()) { closePopups(); $('layersMenu') && ($('layersMenu').hidden = true); trafSettings(true); return; } setTraf(true); }
 async function trafSettings(turnOn) {
   const c = traf.cfg;
   const r = await openDialog(`<h2>Live Traffic Key</h2>
-    <p class="hint">Live traffic uses your own free key from TomTom (developer.tomtom.com) or HERE (developer.here.com). The key stays only on this phone, in this browser. It isn\u2019t part of the map\u2019s files.</p>
+    <p class="hint">Live traffic uses your own free key from TomTom (developer.tomtom.com) or HERE (developer.here.com), or a Key Server Address you were given (Layers, Live Planes &amp; Ships). The key stays only on this phone, in this browser. It isn\u2019t part of the map\u2019s files.</p>
     <label for="tfProv">Provider</label><select id="tfProv"><option value="tomtom"${c.prov !== 'here' ? ' selected' : ''}>TomTom</option><option value="here"${c.prov === 'here' ? ' selected' : ''}>HERE</option></select>
     <label for="tfKey">Key</label><input type="text" id="tfKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key" value="${esc(c.key)}">
     <label class="ck"><input type="checkbox" id="tfInc"${c.inc ? ' checked' : ''}> Show crashes and roadwork (TomTom only)</label>
     <div class="row"><button value="del">Remove Key</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`);
-  if (r === 'del') { traf.cfg = { ...c, key: '' }; store.set(TRAF_KEY, JSON.stringify(traf.cfg)); setTraf(false); toast('Traffic key removed from this phone'); return; }
+  if (r === 'del') { traf.cfg = { ...c, key: '' }; store.set(TRAF_KEY, JSON.stringify(traf.cfg)); setTraf(traf.on && trafReady()); toast('Traffic key removed from this phone'); return; }
   if (r !== 'ok') return;
   traf.cfg = { prov: $('tfProv').value, key: $('tfKey').value.trim(), inc: $('tfInc').checked }; store.set(TRAF_KEY, JSON.stringify(traf.cfg));
-  if (!traf.cfg.key) { setTraf(false); return; }
+  if (!trafReady()) { setTraf(false); return; }
   setTraf(turnOn || traf.on); if (traf.on) toast('Live traffic on');
 }
 new MutationObserver(() => { if (traf.on && traf.dark !== document.body.classList.contains('dark')) trafBuild(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
@@ -3795,12 +3807,12 @@ const EIA_URL = k => `https://api.eia.gov/v2/seriesid/PET.EMD_EPD2D_PTE_R1X_DPG.
 var dsl = { err: '', busy: null };
 function dslCache() { try { return JSON.parse(store.get(DSL_KEY) || 'null'); } catch { return null; } }
 async function dslFetch(force) {
-  const k = store.get(EIA_KEY); if (!k) return dslCache();
+  const k = store.get(EIA_KEY), viaKS = !k && KS.has('eia'); if (!k && !viaKS) return dslCache();
   const c = dslCache(); if (!force && c && Date.now() - c.at < 864e5) return c;
   if (dsl.busy) return dsl.busy;
   dsl.busy = (async () => {
     try {
-      const r = await fetch(EIA_URL(k)); if (!r.ok) throw new Error(r.status === 403 || r.status === 401 ? 'key' : 'http');
+      const r = await fetch(viaKS ? `${KS.url()}/eia/diesel` : EIA_URL(k)); if (!r.ok) throw new Error(!viaKS && (r.status === 403 || r.status === 401) ? 'key' : 'http');
       const j = await r.json(), rows = (j.response?.data || []).filter(d => d.value != null && d.period);
       if (!rows.length) throw new Error('empty');
       const best = rows.reduce((a, b) => String(b.period) > String(a.period) ? b : a);
@@ -3813,7 +3825,7 @@ async function dslFetch(force) {
 const dslDate = p => { try { return new Date(p + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch { return p; } };
 function dieselChip() {
   const chip = $('dieselChip'); if (!chip) return;
-  const show = curMap === 'trk' && (store.get(EIA_KEY) || dslCache());
+  const show = curMap === 'trk' && (store.get(EIA_KEY) || KS.has('eia') || dslCache());
   chip.hidden = !show; if (!show) return;
   const paint = c => { $('dieselChipText').textContent = c ? `Diesel $${c.v.toFixed(3)} NE avg` : 'Diesel price'; };
   paint(dslCache()); dslFetch(false).then(paint);
@@ -4653,6 +4665,8 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="dir-sheet.js"></script>
 <script src="explored.js"></script>
 <script src="stores.js"></script>
+<script src="cameras.js"></script>
+<script src="keyserver.js"></script>
 <script src="headsup.js"></script>
 <script src="nav.js"></script>
 <script src="live-wx.js"></script>
