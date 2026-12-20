@@ -24,9 +24,9 @@
     ['Getting Around', 'Compass and 3D', 'Compass turns the map with your heading; tap again for north up. 3D tilts the map.', 'Buttons under Map View on the right', 'mtCompass', 'north heading tilt rotate'],
     ['Getting Around', 'Zoom Buttons and Recentre', 'The + and - buttons sit bottom right in one pill. This switch keeps them on screen on phones; off to start, since you can pinch to zoom. Recentre shows under them once you move the map away from your spot, whatever the switch says.', MORE + ' \u203a Settings \u203a Zoom Buttons', 'zoomBtnsBtn', 'plus minus zoom in out pinch recentre recenter center'],
 
-    ['Saved Maps', 'Saved Maps', 'Each map keeps its own pins and shapes: My Map, ' + TN + ', ' + LN + ' and Materials Suppliers. Switch between them here, or with the coloured map name at the top.', MORE + ' \u203a Maps \u203a Saved Maps', 'mapsBtn', 'switch map trucking land nav trails suppliers pill'],
-    ['Saved Maps', TN, 'The map for driving a truck. Only here: the Trucking section (truck routes, weight limits, low bridges, heads-up alerts, diesel price, vehicle size, Walkie-Talkie), Truck directions, driving hours and the trucking tools.', MORE + ' \u203a Maps \u203a Saved Maps \u203a ' + TN, 'mapsBtn', 'truck trucking cdl driver'],
-    ['Saved Maps', LN, 'The outdoors map: the Appalachian Trail with shelters, trailheads and water, hiking trails, elevation, grid and coordinates, in its own Land Nav & Trails section.', MORE + ' \u203a Maps \u203a Saved Maps \u203a ' + LN, 'mapsBtn', 'at appalachian hiking shelters campsites springer katahdin land nav'],
+    ['Saved Maps', 'Saved Maps', 'Each map keeps its own pins and shapes: My Map, ' + TN + ', ' + LN + ' and Materials Suppliers. Tap the search bar and pick one under Saved Maps, or tap the coloured map name at the top.', 'Search Bar \u203a Saved Maps', 'q', 'switch map trucking land nav trails suppliers pill'],
+    ['Saved Maps', TN, 'The map for driving a truck. Only here: the Trucking section (truck routes, weight limits, low bridges, heads-up alerts, diesel price, vehicle size, Walkie-Talkie), Truck directions, driving hours and the trucking tools.', 'Search Bar \u203a Saved Maps \u203a ' + TN, 'q', 'truck trucking cdl driver'],
+    ['Saved Maps', LN, 'The outdoors map: the Appalachian Trail with shelters, trailheads and water, hiking trails, elevation, grid and coordinates, in its own Land Nav & Trails section.', 'Search Bar \u203a Saved Maps \u203a ' + LN, 'q', 'at appalachian hiking shelters campsites springer katahdin land nav'],
     ['Saved Maps', 'Export and Import a File', 'Export asks what to make: a Backup for restoring on this app, or the map you\u2019re on as CSV, GeoJSON, GPX, KML (ATAK, Google Earth) or KMZ. Import brings in any of those map files.', MORE + ' \u203a Files & Backup', 'export', 'kml kmz gpx geojson csv file google earth import export'],
     ['Saved Maps', 'Back Up and Restore', 'Saves one file with your pins, logs, stop cards and settings. Keep it somewhere safe, and use Restore from a Backup on a new phone.', MORE + ' \u203a Files & Backup \u203a Export \u203a Backup', 'export', 'backup restore new phone save file'],
     ['Saved Maps', 'Offline Maps', 'Keeps the map tiles you look at, so they show with no signal.', MORE + ' \u203a Maps \u203a Offline Maps', 'offlineBtn', 'no signal download cache'],
@@ -188,8 +188,8 @@
       if (ssh && ss.querySelector('.mf-sb').hidden) ssh.click();
     }
     setTimeout(() => {
-      if (el.hidden || el.offsetParent === null) { (app.toast || (() => { }))('That one isn\u2019t on this map. Switch maps under More \u203a Maps \u203a Saved Maps.', 3500); return; }
-      flash(el);
+      if (el.hidden || el.offsetParent === null) { (app.toast || (() => { }))('That one isn\u2019t on this map. Switch maps from the search bar, under Saved Maps.', 3500); return; }
+      flash(el); if (id === 'q') el.focus();   // the search bar opens its panel (Saved Maps, Nearby, My Places)
     }, 250);
   }
   app.help = { open, close, showMe, cards: C };

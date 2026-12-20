@@ -31,7 +31,7 @@
   #q::placeholder { color:var(--muted); }
   .round { width:44px; height:44px; flex:none; border:0; border-radius:50%; background:none; display:grid; place-items:center; color:var(--muted); }
   .round:hover { background:#f1f3f4; color:var(--blue); }
-  #results { margin:6px 0 0; padding:6px 0; list-style:none; background:var(--bg); border-radius:14px; box-shadow:var(--shadow); max-height:min(50vh, 360px); overflow:auto; }
+  #results { margin:6px 0 0; padding:6px 0; list-style:none; background:var(--bg); border-radius:14px; box-shadow:var(--shadow); max-height:min(62vh, 480px); overflow:auto; overscroll-behavior:contain; }
   #results[hidden] { display:none; }
   /* MJ (Dec 19): the map's name and its banner sit centred at the top of the screen, on a row of their own under the search bar */
   #mapPill { margin:8px 0 0 calc(50vw - 12px); transform:translateX(-50%); width:max-content; max-width:calc(100vw - 24px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:8px; padding:7px 14px 7px 10px; border:0; border-radius:18px; background:#1b5e20; color:#fff; font-size:14px; font-weight:600; box-shadow:var(--shadow); }
@@ -55,6 +55,19 @@
   #results .kind { color:var(--muted); font-size:14px; }
   #results .empty { padding:10px 16px; color:var(--muted); }
   #results .hd { padding:8px 16px 4px; font-size:12px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  #menu #mapsBtn { display:none !important; }   /* Saved Maps lives in the search panel now */
+  #results .hd.sh { padding:4px 8px 0; text-transform:none; letter-spacing:0; }
+  #results .hd.sh .sh-b { min-height:36px; padding:6px 8px; gap:8px; font:700 12px/1.2 system-ui, sans-serif; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; justify-content:space-between; }
+  #results .hd.sh .sh-c { transition:transform .2s; flex:none; }
+  #results .hd.sh .sh-b[aria-expanded="false"] .sh-c { transform:rotate(-90deg); }
+  #results .hd.sub { padding:6px 16px 2px 28px; font-size:11.5px; }
+  #results .chips button { width:auto; min-height:36px; padding:0 12px; gap:6px; border:1px solid var(--line); border-radius:18px; background:#fff; font-size:14px; }
+  body.dark #results .chips button { background:#303134; }
+  body:has(#results:not([hidden])) #csTools { visibility:hidden; }   /* the search panel sits over the Tools button while it's open */
+  body:has(#results:not([hidden])) .top { z-index:1200; }
+  #results .spmaps button { display:inline-flex; align-items:center; gap:6px; }
+  #results .spmaps .mdot { width:10px; height:10px; border-radius:50%; background:var(--mc); flex:none; }
+  #results .spmaps button[aria-current="true"] { border-color:var(--mc); box-shadow:inset 0 0 0 1px var(--mc); font-weight:700; }
   #results .hd .hdi { display:inline-block; vertical-align:-3px; margin-right:6px; color:var(--blue, #1a73e8); }
   #results .attr { padding:6px 16px 2px; font-size:11px; color:var(--muted); }
   #results .nm small { display:block; font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
@@ -1347,12 +1360,23 @@ function queueGeo(text) {
     if (!list.hidden && q.value.trim() === text) showResults();
   }, 450);
 }
+// folding headings in the search panel, remembered on this phone
+const SP_FOLD = 'myMapSearchFold';
+const spFolded = () => { try { const v = JSON.parse(store.get(SP_FOLD) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const spOpen = k => !spFolded().includes(k);
+const spHead = (k, label) => `<li class="hd sh"><button type="button" class="sh-b" data-fold="${k}" aria-expanded="${spOpen(k)}"><span>${label}</span><svg class="sh-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>`;
+const SP_MAPS = [['main', '#1a73e8'], ['at', '#1b5e20'], ['sup', '#4e342e'], ['trk', '#e65100']];
+const spMapChips = () => SP_MAPS.slice().sort((a, b) => MAP_NAMES[a[0]].localeCompare(MAP_NAMES[b[0]])).map(([id, c]) => `<button type="button" data-map="${id}" aria-current="${curMap === id}" style="--mc:${c}"><span class="mdot" aria-hidden="true"></span>${esc(MAP_NAMES[id])}</button>`).join('');
 function showResults() {
   const text = q.value.trim(), found = matches(q.value);
   const cc = parseCoords(text);
-  let html = text ? '' : `<li class="hd">Nearby</li><li><div class="chips">${chipsHtml()}</div></li>`;
+  // MJ (Dec 20): the search panel holds Saved Maps, Nearby, My Places and Recent Searches, each one folding on its heading
+  let html = text ? '' : spHead('maps', 'Saved Maps') + (spOpen('maps') ? `<li><div class="chips spmaps">${spMapChips()}</div></li>` : '')
+    + spHead('near', 'Nearby') + (spOpen('near') ? `<li><div class="chips">${chipsHtml()}</div></li>` : '');
   if (cc) html += `<li class="hd">Coordinates</li><li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}</small></span></button></li>`;
-  if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places yet. Use Point, Line or Area to add one, or search for an address.</li>'; }
+  if (!text) html += spHead('places', 'My Places');
+  if (!text && !spOpen('places')) { /* folded: heading only */ }
+  else if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places on this map yet. Use Point, Line or Area to add one, or search for an address.</li>'; }
   else if (found.length) {
     // MJ (Dec 18): saved places sorted into their groups (Home, Work, Camping, Truck Stops and your own), groups A to Z
     const pg = window.mapthis316 && window.mapthis316.pinGroups, gname = l => { const p = l.feature.properties, g = p.group; return g && pg ? (pg.nameOf(g) || g) : p.route ? 'Saved Routes' : ''; };
@@ -1361,12 +1385,12 @@ function showResults() {
     // MJ (Dec 19): each group heading shows the group's picture
     const gid = k => { const l = byGroup.get(k)[0], p = l.feature.properties; return p.group || (p.route ? '_routes' : ''); };
     const gic = k => { const id = gid(k), I = window.mapthis316 && window.mapthis316.icons; return id && I && pg && pg.iconOf ? `<span class="hdi">${I.svg(pg.iconOf(id), 16)}</span>` : ''; };
-    html += keys.map(k => `<li class="hd">${gic(k)}${k ? 'Your places \u00b7 ' + esc(k) : (keys.length > 1 ? 'Your places \u00b7 No Group' : 'Your places')}</li>` + byGroup.get(k).map(l => {
+    html += keys.map(k => `<li class="hd${text ? '' : ' sub'}">${gic(k)}${text ? (k ? 'My Places \u00b7 ' + esc(k) : (keys.length > 1 ? 'My Places \u00b7 No Group' : 'My Places')) : (k ? esc(k) : keys.length > 1 ? 'No Group' : '')}</li>` + byGroup.get(k).map(l => {
       const p = l.feature.properties;
       return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${isCircle(l) ? 'Circle' : KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`;
     }).join('')).join('');
   } else html += '<li class="empty">No saved places match.</li>';
-  if (!text) { const rec = recentList(); if (rec.length) html += '<li class="hd">Recent</li>' + rec.map((r, i) => `<li><button type="button" data-rec="${i}"><span class="dot geo"></span><span class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></button></li>`).join(''); }
+  if (!text) { const rec = recentList(); if (rec.length) html += spHead('recent', 'Recent Searches') + (!spOpen('recent') ? '' : rec.map((r, i) => `<li><button type="button" data-rec="${i}"><span class="dot geo"></span><span class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></button></li>`).join('')); }
   if (text.length >= 3 && !cc) {
     html += '<li class="hd">Addresses and Places</li>';
     if (geoFor !== text) { html += '<li class="empty">Searching\u2026</li>'; queueGeo(text); }
@@ -1386,6 +1410,10 @@ function refreshResults() { if (!list.hidden) showResults(); }
 q.addEventListener('focus', showResults);
 q.addEventListener('input', showResults);
 list.addEventListener('click', e => {
+  const fb = e.target.closest('button[data-fold]');
+  if (fb) { const k = fb.dataset.fold, f = spFolded().filter(x => x !== k); if (spOpen(k)) f.push(k); store.set(SP_FOLD, JSON.stringify(f)); showResults(); const nb = list.querySelector(`button[data-fold="${k}"]`); nb && nb.focus({ preventScroll: true }); return; }
+  const mb = e.target.closest('button[data-map]');
+  if (mb) { hideResults(); q.blur(); if (mb.dataset.map !== curMap) switchMap(mb.dataset.map); return; }
   const c = e.target.closest('button[data-ll]');
   if (c) { const [a, b] = c.dataset.ll.split(',').map(Number); hideResults(); q.blur(); tempPin([a, b], 'Coordinates', '', 16, fmtLL(L.latLng(a, b))); return; }
   const g = e.target.closest('button[data-geo]');
@@ -4626,7 +4654,7 @@ async function mapsBox() {
     <div class="row"><button value="cancel">Close</button></div>`);
   if (MAP_NAMES[pick]) switchMap(pick);
 }
-$('mapsBtn').onclick = mapsBox;
+$('mapsBtn').onclick = mapsBox; $('mapsBtn').hidden = true;   // MJ (Dec 20): Saved Maps moved into the search panel
 $('mapPill').onclick = mapsBox;
 if (curMap === 'at') enterAT(!drawn.getLayers().length); else if (curMap === 'sup') enterSup(); else if (curMap === 'trk') enterTrk(false);
 
@@ -4639,7 +4667,7 @@ const CATS = {
   groceries: { label: 'Groceries', q: 'nwr["shop"~"^(supermarket|convenience|grocery)$"]', color: '#188038' },
   charging: { label: 'EV Charging', q: 'nwr["amenity"="charging_station"]', color: '#12b5cb' }
 };
-const chipsHtml = () => Object.entries(CATS).map(([k, c]) => `<button type="button" data-cat="${k}">${c.label}</button>`).join('');
+const chipsHtml = () => Object.entries(CATS).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, c]) => `<button type="button" data-cat="${k}">${c.label}</button>`).join('');
 $('nearChips').innerHTML = chipsHtml();
 const near = { layer: L.layerGroup().addTo(map), seq: 0, items: [] };
 function nearMsg(t) { $('nearMsg').hidden = !t; $('nearMsg').textContent = t || ''; }
