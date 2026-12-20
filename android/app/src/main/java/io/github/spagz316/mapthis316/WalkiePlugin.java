@@ -8,6 +8,10 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.media.AudioAttributes;
+import android.media.VolumeProvider;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.KeyEvent;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -36,6 +40,9 @@ import com.getcapacitor.annotation.PermissionCallback;
  * - vibrate(): the buzz that goes with the incoming alert (the web page can't buzz inside the app)
  * - setPtt / learnPtt / clearPtt / pttStatus: a Bluetooth or wired push-to-talk button, press and hold to talk
  *   (MJ, Dec 19). Sends "ptt" {down} on press and let go; "Set PTT Button" learns any button you press.
+ *   A volume key set as the PTT button also works with the screen off or the app in the background (MJ, Dec 20):
+ *   the media session then takes the volume keys (a "remote" volume), and the other volume key still changes the
+ *   music volume as usual.
  * No Google Play services, no Firebase, nothing sent anywhere by this code.
  */
 @CapacitorPlugin(name = "Walkie", permissions = { @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" }) })
@@ -51,16 +58,39 @@ public class WalkiePlugin extends Plugin {
     private boolean pttOn = false, learning = false;
     private int pttCode = -1;
     private MediaSession session;
+    // everything below runs on the main thread: keys from the activity, the session's callbacks and the timers
+    private final Handler main = new Handler(Looper.getMainLooper());
+    // what was last sent to the map ("ptt" {down}), so the same press is never sent twice from two paths
+    private boolean sentDown = false;
+    // true while the session holds the volume keys (a volume key is the PTT button and PTT is on)
+    private boolean remoteVolume = false;
+    private VolumeProvider volumeKeys;
+    // the volume-key path (screen off or another app in front): is the PTT key held, did key repeats arrive,
+    // and is the other volume key being pressed right now
+    private boolean volDown = false, volRepeats = false, otherVolHeld = false;
+    // Android sends repeats while a key is held only when a window gets the key (screen on). With the screen off it
+    // sends one "down" and then one "up" (an adjust of 0), so the let-go comes from that "up". Once repeats are seen,
+    // a gap of about 700 ms with none also counts as let go. If neither ever comes, the mic closes after 60 seconds.
+    private static final long QUIET_MS = 700, SAFETY_MS = 60000;
+    private final Runnable volLetGo = () -> { volDown = false; volRepeats = false; setDown(false); };
+
     private SharedPreferences prefs() { return getContext().getSharedPreferences("walkie", Context.MODE_PRIVATE); }
     private static boolean headsetKey(int c) {
         return c == KeyEvent.KEYCODE_HEADSETHOOK || c == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || c == KeyEvent.KEYCODE_MEDIA_PLAY || c == KeyEvent.KEYCODE_MEDIA_PAUSE;
     }
+    private static boolean volumeKey(int c) { return c == KeyEvent.KEYCODE_VOLUME_UP || c == KeyEvent.KEYCODE_VOLUME_DOWN; }
     private static boolean neverTake(int c) {
         return c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_HOME || c == KeyEvent.KEYCODE_POWER || c == KeyEvent.KEYCODE_APP_SWITCH;
     }
     static String keyName(int c) {
         String n = KeyEvent.keyCodeToString(c);
         return n.startsWith("KEYCODE_") ? n.substring(8).replace('_', ' ') : n;
+    }
+    /** Tells the map the PTT button went down or came up, only when that changes. */
+    private void setDown(boolean down) {
+        if (down == sentDown) return;
+        sentDown = down;
+        JSObject o = new JSObject(); o.put("down", down); notifyListeners("ptt", o);
     }
     /** From the activity (keys while the map is on screen) and the media session (Bluetooth buttons). */
     boolean handleKey(KeyEvent e) {
@@ -77,10 +107,36 @@ public class WalkiePlugin extends Plugin {
         if (!pttOn) return false;
         boolean match = pttCode >= 0 ? c == pttCode : headsetKey(c);
         if (!match) return false;
-        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) { JSObject o = new JSObject(); o.put("down", true); notifyListeners("ptt", o); }
-        else if (e.getAction() == KeyEvent.ACTION_UP) { JSObject o = new JSObject(); o.put("down", false); notifyListeners("ptt", o); }
+        // the map is on screen and has the key itself (true hold to talk), so the volume-key path stands down
+        main.removeCallbacks(volLetGo); volDown = false; volRepeats = false;
+        if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) setDown(true);
+        else if (e.getAction() == KeyEvent.ACTION_UP) setDown(false);
         return true;
     }
+    /** Volume keys that reach the session (screen off, or another app in front): +1 up, -1 down, 0 when a key is let go. */
+    private void onVolumeKey(int direction) {
+        boolean ptt = pttOn && !learning && volumeKey(pttCode);
+        int mine = pttCode == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
+        if (ptt && direction == mine) {
+            main.removeCallbacks(volLetGo);
+            if (volDown) volRepeats = true; else { volDown = true; setDown(true); }
+            main.postDelayed(volLetGo, volRepeats ? QUIET_MS : SAFETY_MS);
+            return;
+        }
+        if (direction == 0) {
+            // a key came up: the other volume key's let-go, or the PTT key's
+            if (otherVolHeld) { otherVolHeld = false; return; }
+            if (volDown) { main.removeCallbacks(volLetGo); volLetGo.run(); }
+            return;
+        }
+        // the other volume key still changes the music volume, so the phone isn't stuck at one volume
+        otherVolHeld = true;
+        try {
+            AudioManager am = audio();
+            if (am != null) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, direction > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+        } catch (Exception ignored) {}
+    }
+    /** The session is kept only while PTT is on or a button is being learned (battery). */
     private void updateSession() {
         boolean want = pttOn || learning;
         if (want && session == null) {
@@ -92,31 +148,54 @@ public class WalkiePlugin extends Plugin {
                     if (handleKey(ke)) return true;
                     return super.onMediaButtonEvent(i);
                 }
-            });
+            }, main);
             session.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE)
                 .setState(PlaybackState.STATE_PLAYING, 0, 1f).build());
             session.setActive(true);
+            remoteVolume = false;
         } else if (!want && session != null) {
-            session.setActive(false); session.release(); session = null;
+            session.setActive(false); session.release(); session = null; remoteVolume = false;
         }
+        // a volume key as the PTT button: the session takes the volume keys so they arrive with the screen off too.
+        // Otherwise the volume keys stay with the phone as usual.
+        boolean wantRemote = session != null && pttOn && !learning && volumeKey(pttCode);
+        if (session != null && wantRemote != remoteVolume) {
+            if (wantRemote) {
+                if (volumeKeys == null) volumeKeys = new VolumeProvider(VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, 50) {
+                    @Override
+                    public void onAdjustVolume(int direction) { main.post(() -> onVolumeKey(direction)); }
+                };
+                session.setPlaybackToRemote(volumeKeys);
+            } else {
+                session.setPlaybackToLocal(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA).build());
+            }
+            remoteVolume = wantRemote;
+        }
+        if (!wantRemote) { main.removeCallbacks(volLetGo); volDown = false; volRepeats = false; otherVolHeld = false; }
+        // PTT turned off (or the button changed) in the middle of a press: let go so the mic doesn't stay open
+        if (!pttOn && sentDown) setDown(false);
     }
     private JSObject pttInfo() {
         JSObject o = new JSObject(); o.put("on", pttOn); o.put("learning", learning); o.put("code", pttCode);
         o.put("name", pttCode >= 0 ? keyName(pttCode) : ""); return o;
     }
+    // the plugin methods run on Capacitor's own thread; the session work goes to the main thread like the keys
     @PluginMethod
-    public void setPtt(PluginCall call) { pttOn = Boolean.TRUE.equals(call.getBoolean("on", false)); updateSession(); call.resolve(pttInfo()); }
+    public void setPtt(PluginCall call) { boolean on = Boolean.TRUE.equals(call.getBoolean("on", false)); main.post(() -> { pttOn = on; updateSession(); call.resolve(pttInfo()); }); }
     @PluginMethod
-    public void learnPtt(PluginCall call) { learning = !Boolean.FALSE.equals(call.getBoolean("on", true)); updateSession(); call.resolve(pttInfo()); }
+    public void learnPtt(PluginCall call) { boolean on = !Boolean.FALSE.equals(call.getBoolean("on", true)); main.post(() -> { learning = on; updateSession(); call.resolve(pttInfo()); }); }
     @PluginMethod
-    public void clearPtt(PluginCall call) { pttCode = -1; prefs().edit().remove("pttCode").apply(); call.resolve(pttInfo()); }
+    public void clearPtt(PluginCall call) { main.post(() -> { pttCode = -1; prefs().edit().remove("pttCode").apply(); if (sentDown) setDown(false); updateSession(); call.resolve(pttInfo()); }); }
     @PluginMethod
-    public void pttStatus(PluginCall call) { call.resolve(pttInfo()); }
+    public void pttStatus(PluginCall call) { main.post(() -> call.resolve(pttInfo())); }
 
     @Override
     public void load() {
         instance = this;
+        // the learned PTT button stays saved across restarts; only Use Headset Button (clearPtt) removes it.
+        // PTT itself comes back on when the map calls setPtt at start (pttSync in talk.js).
         pttCode = prefs().getInt("pttCode", -1);
         OnAirService.onStoppedByUser = () -> notifyListeners("onAirStopped", new JSObject());
         if (Build.VERSION.SDK_INT >= 26) {

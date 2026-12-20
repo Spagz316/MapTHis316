@@ -61,7 +61,9 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    // a push-to-talk button (Bluetooth, wired or built in) goes to the Walkie-Talkie first while it's set up
+    // a push-to-talk button (Bluetooth, wired or built in) goes to the Walkie-Talkie first while it's set up.
+    // While the map is on screen this is the path for a volume key too (true hold to talk); a key taken here never
+    // reaches the session's volume-key path, and the plugin sends each press only once either way.
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         WalkiePlugin w = WalkiePlugin.instance;
