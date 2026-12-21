@@ -4814,12 +4814,31 @@ async function wake(on) {
   } catch { }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && trk.on && !trk.paused) wake(true); });
+// Dec 21 (MJ: GPS "all over the place" while parked): distance and points go through the same drift rule as the
+// odometer (makeDriftPath in drive-aids.js), one per recording, so a parked phone adds no points and no distance.
+// On foot, on a bike or on the Land Nav & Trails Map it counts from walking pace instead of about 7 mph.
+const trkSlow = () => ['foot', 'bike'].includes(mode) || curMap === 'at';
 function onFix(pos) {
-  const { latitude, longitude, accuracy } = pos.coords, ll = L.latLng(latitude, longitude);
+  const { latitude, longitude, accuracy, speed } = pos.coords, ll = L.latLng(latitude, longitude);
   showMe(ll, accuracy);
   if (!trk.on || trk.paused) return;
   if (accuracy > 75 && trk.pts.length) return;             // skip very rough fixes
-  const last = trk.pts.length ? L.latLng(trk.pts[trk.pts.length - 1]) : null;
+  const at = pos.timestamp || Date.now(), mk = window.mapthis316 && window.mapthis316.makeDriftPath;
+  if (mk) {
+    if (!trk.pts.length || trk.gap || !trk.path) {           // the first fix (or the first after Resume) starts the line here
+      trk.path = mk({ minV: () => trkSlow() ? 1.0 : 0 }); trk.path.feed(ll, accuracy, at, speed);
+      trk.gap = false; trk.pts.push([latitude, longitude]); trk.line.addLatLng(ll);
+    } else {
+      const r = trk.path.feed(ll, accuracy, at, speed);
+      if (!r.pts.length) return;                             // parked, or not yet clearly a move
+      trk.dist += r.m;
+      r.pts.forEach(p => { const q = trk.pts[trk.pts.length - 1]; if (q && q[0] === p.ll.lat && q[1] === p.ll.lng) return; trk.pts.push([p.ll.lat, p.ll.lng]); trk.line.addLatLng(p.ll); });
+    }
+    const end = L.latLng(trk.pts[trk.pts.length - 1]);
+    if (!map.getBounds().pad(-0.15).contains(end)) map.panTo(end);
+    trkStore(); trkUi(); return;
+  }
+  const last = trk.pts.length ? L.latLng(trk.pts[trk.pts.length - 1]) : null;   // older page without the drift rule
   if (last) {
     const d = map.distance(last, ll);
     if (d < Math.max(3, Math.min(accuracy || 0, 20)) && !trk.gap) return;   // ignore GPS jitter
@@ -4839,7 +4858,7 @@ function stopWatch() { if (trk.watch != null) navigator.geolocation.clearWatch(t
 function startTrack() {
   if (!navigator.geolocation) { toast('Location isn’t available in this browser'); return; }
   closePopups(); stopModes();
-  Object.assign(trk, { on: true, paused: false, pts: [], dist: 0, ms: 0, since: Date.now(), gap: false });
+  Object.assign(trk, { on: true, paused: false, pts: [], dist: 0, ms: 0, since: Date.now(), gap: false, path: null });
   trk.line = L.polyline([], { color: current, weight: 5, opacity: .9, pmIgnore: true, interactive: false }).addTo(map);
   $('trackbar').hidden = false; document.body.classList.add('recording');
   $('tTrack').setAttribute('aria-pressed', true); $('tTrack').classList.add('rec');

@@ -308,7 +308,10 @@
   // One drift rule for every mile counter (odometer, trip log, state miles): feed it each fix and it answers how many
   // metres to count now (usually 0, then a batch once five moves in a row look like a real drive). Each counter keeps
   // its own gate. Returns { m, ll } where ll is the spot counted to.
+  // o.minV (metres a second, a number or a function): a lower "you're moving" speed for walking and biking (Track
+  // recording on foot); every mile counter leaves it out and keeps ODO_V.
   function makeDriftGate(o = {}) {
+    const minV = () => { const v = typeof o.minV === 'function' ? o.minV() : o.minV; return v > 0 ? v : ODO_V; };
     const g = { last: o.last || null, pend: 0, streak: 0, from: null, seen: o.last ? o.last.at : 0, vs: [], bad: 0 };
     // stop-and-go: the phone's speed held steadily at walking pace or more for 8 seconds (parked phones only spike now and then)
     const creeping = at => { const w = g.vs.filter(x => at - x.at <= 10000); return w.length >= 4 && at - w[0].at >= 8000 && w.every(x => x.v >= 1.5) && w.reduce((t, x) => t + x.v, 0) / w.length >= 2; };
@@ -321,7 +324,7 @@
       if (at <= g.last.at || at <= g.seen) return 0;                                  // an older fix arriving late: already past it
       const quiet = at - g.seen; g.seen = at;
       if (v != null) { g.vs.push({ at, v }); if (g.vs.length > 30) g.vs.shift(); }
-      const a = acc || 15, gap = at - g.last.at, d = map.distance(g.last.ll, ll), dt = Math.max(0.5, gap / 1000);
+      const V = minV(), a = acc || 15, gap = at - g.last.at, d = map.distance(g.last.ll, ll), dt = Math.max(0.5, gap / 1000);
       if (quiet > 120000) {
         // a gap: the GPS dropped out (tunnel, garage), the screen went off, or the map was closed. Only a clear trip
         // counts (well past any drift), as the straight line between, a little short of the road miles.
@@ -335,11 +338,11 @@
       g.bad = 0;
       const vNow = v != null ? v : d / dt;
       const fits = v == null || d <= v * dt * 1.5 + a / 2 + 5;                        // the move matches the phone's speed (drift jumps don't)
-      const moving = v != null && (v >= ODO_V || creeping(at));
+      const moving = v != null && (v >= V || creeping(at));
       const rolling = moving && d >= Math.max(15, 1.5 * a) && fits;                     // the phone says you're moving, and you moved well past its error
       const farOff = v == null && d > Math.max(60, 4 * a);                            // no speed from the phone: only a clear move counts
       if (!rolling && !farOff) {
-        if (vNow < ODO_V && !moving) { if (g.streak < 5) back(); else { g.pend = 0; g.streak = 0; g.from = null; } }   // stopped
+        if (vNow < V && !moving) { if (g.streak < 5) back(); else { g.pend = 0; g.streak = 0; g.from = null; } }   // stopped
         else if (!fits && g.streak < 5) back();                                       // a drift jump before it looked like a drive
         return 0;                                                                     // rolling slowly: wait until the move is bigger than the error
       }
@@ -352,6 +355,25 @@
     return g;
   }
   app.makeDriftGate = makeDriftGate;
+  // For lines drawn from GPS (Track recording, the breadcrumb trail), MJ Dec 21: "all over the place" while parked.
+  // Feed it each fix; it answers { m, pts }: the metres the drift rule counts now and the points to draw (oldest
+  // first, each { ll, at }). A point is drawn only once the rule has counted the move to it, so drift draws nothing.
+  function makeDriftPath(o = {}) {
+    let held = [], mk = null;
+    const g = makeDriftGate({ ...o, onMark: (ll, at) => { mk = { ll, at }; } });
+    return { gate: g, feed(ll, acc, at, v) {
+      const prev = g.last; mk = null;
+      const m = g.feed(ll, acc, at, v);
+      if (m > 0) {
+        const pts = g.streak ? held.concat(mk ? [mk] : []) : (mk ? [mk] : []);   // no streak: across a gap, the new spot only
+        held = []; return { m, pts };
+      }
+      if (!g.streak) held = [];                                                  // drift went back, or you stopped
+      else if (mk) { if (g.streak === 1 && prev) held = [prev]; held.push(mk); } // a drive may be starting: hold it
+      return { m: 0, pts: [] };
+    } };
+  }
+  app.makeDriftPath = makeDriftPath;
   const odoGate = makeDriftGate({ bridge: true, last: odoLast, onMark: (ll, at) => odoMark(ll, at) });
   function odoAdd(ll, acc, at, v) {
     at = at || Date.now();
