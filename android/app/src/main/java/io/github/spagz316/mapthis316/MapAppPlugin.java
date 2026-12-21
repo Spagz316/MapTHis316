@@ -190,6 +190,13 @@ public class MapAppPlugin extends Plugin implements TrackStore.Sink {
         call.resolve(o);
     }
 
+    /** Panic Wipe: erase the fixes kept for the screen-off catch-up, so the trail and miles can't rebuild from them. */
+    @PluginMethod
+    public void clearTrack(PluginCall call) {
+        TrackStore.clear();
+        call.resolve(statusJson());
+    }
+
     // ---------- alerts with the screen off ----------
     /**
      * {active: true, ahead, rings, states, timed}: the map is going to the background, watch these.

@@ -110,7 +110,9 @@
   const geo = navigator.geolocation;
   if (!Nat || !geo || typeof geo.watchPosition !== 'function') return;
   const KEY = 'myMapBgTrack', ASKED = 'myMapBgBatteryAsked';
-  const bg = { want: ls.get(KEY) !== '0', pending: false, running: false, lastSeq: 0, last: null, busy: false, listeners: new Set(), lastFixAt: 0, fallback: false, quietMs: 20000 };
+  const bg = { want: ls.get(KEY) !== '0', pending: false, running: false, lastSeq: 0, last: null, busy: false, listeners: new Set(), lastFixAt: 0, fallback: false, quietMs: 45000 };
+  // quietMs: the service parked asks for a fix only every 30 s, so 20 s of quiet (before Dec 21) restarted the
+  // WebView's GPS about every 30 s at a truck stop. Now only longer than the parked interval counts as gone quiet.
   const orig = { watch: geo.watchPosition.bind(geo), clear: geo.clearWatch.bind(geo), get: geo.getCurrentPosition.bind(geo) };
   const subs = new Map(); let nextId = 700001;
   const R = Math.PI / 180;
@@ -345,7 +347,13 @@
       follow();
     }).catch(follow);
   }
-  const api = { bg, setOn, catchUp, checkQuiet, refreshPerm, isOn: () => bg.running, subs, screen: scr, screenSet };
+  // Panic Wipe (privacy.js, Dec 21): the phone forgets the fixes it kept for the catch-up, and this page feeds no more
+  // of them before it reloads, so the trail and miles can't rebuild after the wipe
+  async function clearTrack() {
+    bg.busy = true;
+    try { if (Nat.clearTrack) await Nat.clearTrack(); } catch { }
+  }
+  const api = { bg, setOn, catchUp, checkQuiet, refreshPerm, clearTrack, isOn: () => bg.running, subs, screen: scr, screenSet };
   window.mapthis316AndroidApp = api;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ui); else ui();
 })();

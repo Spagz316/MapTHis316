@@ -61,6 +61,12 @@ final class TrackStore {
         return seq;
     }
 
+    /** Panic Wipe: forget every kept fix. Numbering carries on, so nothing older can come back as new. */
+    static synchronized void clear() {
+        kept.clear();
+        lastKept = null;
+    }
+
     static double metres(double[] a, double[] b) {
         double r = Math.PI / 180;
         double x = (b[3] - a[3]) * r * Math.cos((a[2] + b[2]) / 2 * r);

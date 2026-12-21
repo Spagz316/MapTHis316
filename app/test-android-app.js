@@ -81,7 +81,8 @@ function run(prefs) {
           speak: async ({ text }) => { (nat.spoken = nat.spoken || []).push(text); },
           voices: async () => ({ voices: [{ name: 'en-us-x-rhvoice-alan', lang: 'en-US' }, { name: 'en-gb-espeak', lang: 'en-GB' }], chosen: nat.voice || '' }),
           setVoice: async ({ name }) => { nat.voice = name; return { ok: true }; },
-          stopSpeaking: async () => { nat.calls.push('stopSpeaking'); }
+          stopSpeaking: async () => { nat.calls.push('stopSpeaking'); },
+          clearTrack: async () => { nat.calls.push('clearTrack'); nat.kept = []; return st(); }
         },
         CapacitorHttp: { get: async ({ url }) => { nat.http.push(url); return { status: 200, data: { ac: [] }, headers: {} }; } }
       } };
@@ -286,6 +287,62 @@ function run(prefs) {
   const mi5 = dom5.window.mapthis316.driveAids.odo.wk / 1609.344;
   ok(mi5 > 8.5 && mi5 < 9.8, 'reopening the app counts the drive made while it was closed (' + mi5.toFixed(2) + ' mi for about 9.3 mi)');
   dom5.window.close();
+
+  // ---------- GPS fix set (Dec 21) ----------
+  const MI = 1609.344;
+  { // fix 1: the page reloads while tracking runs, mid-trip: the phone's kept fixes are replayed, the trip counts none twice
+    const now = Date.now(), N = 3600, stepMs = 2000, kept = [];
+    for (let i = 0; i < N; i++) kept.push({ time: now - (N - 1 - i) * stepMs, lat: 41.0 + (i * 50) / 111195, lng: -72.0, acc: 5, speed: 25, heading: 0 });
+    const tripStart = kept[1800].time, lastF = kept[N - 1], before = 1800 * 50;
+    const L0 = { ll: [+lastF.lat.toFixed(6), lastF.lng], t: lastF.time };
+    const domR = run({ myMapBgTrack: '1', myMapCrumbs: '1', myMapTrips: JSON.stringify({ active: { start: tripStart, miles: before, path: [[kept[1800].lat, -72]], last: L0, from: [kept[1800].lat, -72], to: L0.ll, map: 'trk' }, trips: [] }) });
+    const nR = domR.window.__nat; nR.running = true; kept.forEach(f => nR.push(f, false));
+    await new Promise(r => domR.window.addEventListener('load', r)); await wait(5000);
+    const db = JSON.parse(domR.window.localStorage.getItem('myMapTrips') || '{}'), tm = db.active ? db.active.miles : -1;
+    ok(Math.abs(tm - before) < 1, `app reopened mid-trip: the replay adds nothing to the trip (${(before / MI).toFixed(1)} mi before, ${(tm / MI).toFixed(1)} after; about double before the fix)`);
+    domR.window.close();
+  }
+  { // fix 2: Panic Wipe erases the phone's kept fixes before the reload, so nothing rebuilds after it
+    const domW = run({ myMapBgTrack: '1', myMapCrumbs: '1' });
+    const nW = domW.window.__nat; nW.running = true;
+    let la = 42.0, tt = Date.now() - 3600e3; for (let i = 0; i < 600; i++) { la += 50 / 111320; tt += 2000; nW.push({ time: tt, lat: la, lng: -71.0, acc: 6, speed: 25, heading: 0 }, false); }
+    await new Promise(r => domW.window.addEventListener('load', r)); await wait(2500);
+    ok(domW.window.mapthis316.driveAids.odo.wk > 10000, 'before the wipe the drive is counted (' + (domW.window.mapthis316.driveAids.odo.wk / MI).toFixed(1) + ' mi)');
+    domW.window.mapthis316.privacy.panicWipe(); await wait(300);
+    ok(nW.calls.includes('clearTrack') && nW.kept.length === 0, 'Panic Wipe tells the phone to erase its kept GPS fixes');
+    domW.window.dispatchEvent(new domW.window.Event('pagehide'));
+    ok(!domW.window.localStorage.getItem('myMapCrumbTrail') && !domW.window.localStorage.getItem('myMapOdometer'), 'nothing is written back as the page closes after the wipe');
+    const keptAfter = nW.kept.slice(); domW.window.close();
+    const domW2 = run({});   // the reload, with whatever the phone still keeps
+    keptAfter.forEach(f => domW2.window.__nat.push(f, false)); domW2.window.__nat.running = true;
+    await new Promise(r => domW2.window.addEventListener('load', r)); await wait(2500);
+    const tr = domW2.window.mapthis316.crumbs.trailMiles(), om = domW2.window.mapthis316.driveAids.odo.wk;
+    ok(tr === 0 && om === 0, `after the wipe's reload the trail and miles stay at zero (${(tr / MI).toFixed(1)} mi trail, ${(om / MI).toFixed(1)} mi; the whole drive came back before the fix)`);
+    domW2.window.close();
+  }
+  { // fix 5: parked with the map open, the service sends a fix every 30 s: that isn't a stall, so the WebView GPS stays off
+    const domP = run({ myMapBgTrack: '1', myMapSpeedo: '1', myMapCrumbs: '1' });
+    await new Promise(r => domP.window.addEventListener('load', r)); await wait(400);
+    const aP = domP.window.mapthis316AndroidApp, nP = domP.window.__nat;
+    ok(aP.bg.running && domP.window.__webWatch.size === 0, 'tracking on: one GPS (the service)');
+    let starts = 0, t = Date.now();
+    for (let k = 0; k < 6; k++) {   // three minutes parked: a fix every 30 s, the map checks for quiet every 5 s in between
+      for (let s5 = 5; s5 <= 30; s5 += 5) { aP.bg.lastFixAt = Date.now() - s5 * 1000; if (aP.checkQuiet()) starts++; }
+      t += 30000; nP.push({ time: t, lat: 42.5, lng: -71.0, acc: 8, speed: 0, heading: 0 }, true); await wait(5);
+    }
+    ok(starts === 0 && domP.window.__webWatch.size === 0, `parked 3 minutes with a fix every 30 s: the WebView GPS never restarts (${starts} restarts; 6 before the fix)`);
+    aP.bg.lastFixAt = Date.now() - 50000;
+    ok(aP.checkQuiet() && domP.window.__webWatch.size >= 1, 'a real stall (no fix for 45 s or more) still falls back to the normal GPS');
+    domP.window.close();
+  }
+  { // fixes 2 and 4: the phone side
+    const SRC = path.join(ROOT, 'android', 'app', 'src', 'main', 'java', 'io', 'github', 'spagz316', 'mapthis316');
+    const ts = fs.readFileSync(path.join(SRC, 'TrackStore.java'), 'utf8'), mp = fs.readFileSync(path.join(SRC, 'MapAppPlugin.java'), 'utf8'), sv = fs.readFileSync(path.join(SRC, 'TrackerService.java'), 'utf8');
+    ok(/static synchronized void clear\(\)\s*\{\s*kept\.clear\(\);\s*lastKept = null;/.test(ts) && /@PluginMethod\s+public void clearTrack\(PluginCall call\)\s*\{\s*TrackStore\.clear\(\);/.test(mp), 'the app has clearTrack, which empties the kept fixes');
+    ok(/NO_FIX_MS = 2 \* 60000/.test(sv) && /SEARCH_MS = \{ 10000, 30000, 60000 \}/.test(sv) && /if \(ms > askedMs\)/.test(sv), 'no fix for 2 minutes: the tracker eases off to 10 s, 30 s, then 60 s');
+    ok(/wasSearching && askedMs != normal\) request\(normal\)/.test(sv) && /onDestroy\(\)[\s\S]*handler\.removeCallbacks\(noFixCheck\)/.test(sv), 'the next fix puts it back to normal, and the check stops with the service');
+    ok(!/stopSelf\(\);\s*\/\/ no fix|auto-?stop/i.test(sv), 'no auto-stop added (that is for Friday)');
+  }
 
   // ---------- Auto Car/Truck Switch: the phone side (manifest and plugin) ----------
   {

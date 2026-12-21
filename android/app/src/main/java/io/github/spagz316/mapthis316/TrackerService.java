@@ -15,8 +15,10 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.SystemClock;
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
@@ -27,6 +29,8 @@ import androidx.core.content.ContextCompat;
  * Uses Android's own GPS (LocationManager), not Google Play services, so it works on GrapheneOS with or without
  * sandboxed Google Play. When you've been parked for 3 minutes it asks for a fix only every 30 seconds; driving off
  * switches back to every second.
+ * Dec 21: with no fix at all for 2 minutes (indoors, a garage, the sleeper berth) it eases off step by step, asking
+ * every 10 s, then 30 s, then 60 s, instead of searching every second all night. The next fix puts it back to normal.
  */
 public class TrackerService extends Service implements LocationListener {
     static final String ACTION_STOP = "io.github.spagz316.mapthis316.STOP_TRACKING";
@@ -38,11 +42,35 @@ public class TrackerService extends Service implements LocationListener {
     private static final long REST_MS = 30000;
     private static final long PARK_MS = 3 * 60000;
     private static final float PARK_M = 40f;
+    private static final long NO_FIX_MS = 2 * 60000;               // no fix for this long: ease off one step
+    private static final long[] SEARCH_MS = { 10000, 30000, 60000 }; // the steps
+    private static final long CHECK_MS = 15000;
 
     private LocationManager lm;
     private boolean listening = false; // this service has asked Android for GPS (the map's "running" flag can be set before the service starts)
     private boolean resting = false;
     private double[] still = null; // where and when you stopped moving
+    private long askedMs = FAST_MS; // how often GPS is asked for now
+    private boolean searching = false; // eased off because no fix came
+    private long quietSince = 0; // when the last fix came, or the last ease-off step (elapsed time)
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable noFixCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (!listening) return;
+            if (SystemClock.elapsedRealtime() - quietSince >= NO_FIX_MS) {
+                for (long ms : SEARCH_MS) {
+                    if (ms > askedMs) {
+                        searching = true;
+                        request(ms);
+                        break;
+                    }
+                }
+                quietSince = SystemClock.elapsedRealtime(); // the next step waits another 2 minutes
+            }
+            handler.postDelayed(this, CHECK_MS);
+        }
+    };
 
     static boolean start(Context ctx) {
         Intent i = new Intent(ctx, TrackerService.class);
@@ -92,7 +120,11 @@ public class TrackerService extends Service implements LocationListener {
             listening = true;
             resting = false;
             still = null;
+            searching = false;
+            quietSince = SystemClock.elapsedRealtime();
             request(FAST_MS);
+            handler.removeCallbacks(noFixCheck);
+            handler.postDelayed(noFixCheck, CHECK_MS);
         }
         // If Android ever stops the app, don't restart tracking by itself: you turn it back on in the map.
         return START_NOT_STICKY;
@@ -123,6 +155,7 @@ public class TrackerService extends Service implements LocationListener {
         try {
             lm.removeUpdates(this);
             lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, everyMs, 0f, this, Looper.getMainLooper());
+            askedMs = everyMs;
         } catch (SecurityException | IllegalArgumentException e) {
             stopSelf();
         }
@@ -130,6 +163,9 @@ public class TrackerService extends Service implements LocationListener {
 
     @Override
     public void onLocationChanged(@NonNull Location l) {
+        quietSince = SystemClock.elapsedRealtime();
+        boolean wasSearching = searching;
+        searching = false;
         double[] p = TrackStore.add(l);
         TrackStore.Sink s = TrackStore.sink;
         if (s != null) {
@@ -153,6 +189,9 @@ public class TrackerService extends Service implements LocationListener {
             resting = true;
             request(REST_MS);
         }
+        // a fix after easing off: back to how often it asked before (every second, or every 30 s parked)
+        long normal = resting ? REST_MS : FAST_MS;
+        if (wasSearching && askedMs != normal) request(normal);
     }
 
     @Override
@@ -165,6 +204,7 @@ public class TrackerService extends Service implements LocationListener {
     public void onDestroy() {
         running = false;
         listening = false;
+        handler.removeCallbacks(noFixCheck);
         if (lm != null) {
             try {
                 lm.removeUpdates(this);
