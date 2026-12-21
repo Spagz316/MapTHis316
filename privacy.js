@@ -114,10 +114,15 @@
 
   // ---------- Panic Wipe ----------
   async function panicWipe() {
+    // Dec 21: in the Android app the phone also keeps the last couple of days of GPS fixes for the screen-off catch-up;
+    // erase those first, or the trail and miles would rebuild from them after the reload. (The website has none.)
+    try { const aa = window.mapthis316AndroidApp; if (aa && typeof aa.clearTrack === 'function') await Promise.race([aa.clearTrack(), new Promise(r => setTimeout(r, 1500))]); } catch { }
     try { const keys = []; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); keys.forEach(k => localStorage.removeItem(k)); } catch { }
     try { sessionStorage.clear(); } catch { }
     try { if (indexedDB.databases) (await indexedDB.databases()).forEach(d => d.name && indexedDB.deleteDatabase(d.name)); } catch { }
     try { if (window.caches) (await caches.keys()).filter(k => !/shell/.test(k)).forEach(k => caches.delete(k)); } catch { }   // saved map tiles show where you've been
+    // nothing on this page may write again before the reload (the trail and Explored Map save as the page closes)
+    try { Storage.prototype.setItem = function () { }; } catch { }
     toast('Everything this map kept on the phone is erased. Reloading\u2026', 2500);
     setTimeout(() => { try { location.reload(); } catch { } }, 1200);
   }

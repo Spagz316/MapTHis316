@@ -4,8 +4,13 @@
 // Google). Everything is kept only on this phone (localStorage, key myMapExplored, so Back up / Restore includes it).
 // The options box shows how much you've uncovered, imports GPX files (for example from World Uncovered) and your
 // breadcrumb trail, and exports everything you've uncovered as GPX, so it's never locked in.
-// How it's kept: the world is cut into squares about 100 m (330 ft) on a side; a square is uncovered when you pass
-// within about 80 m of it.
+// How it's kept: the world is cut into squares about 33 m (110 ft) on a side; a square is uncovered when you pass
+// within about 12 m of it, so a drive clears a band about 60 m (200 ft) wide along the road.
+// MJ (Dec 21): the cleared area was "a little on the big side". It was 100 m squares cleared within 80 m (a band
+// about 200 to 300 m wide). Squares saved the old way are kept: each old square becomes the nine to twelve small
+// squares over it.
+// Zoomed far out (where a small square is under a pixel and 100 m is a couple of pixels) the cover is drawn from the
+// old 100 m squares, worked out as you go, so drawing stays as quick as before.
 (() => {
   const app = window.mapthis316;
   const menu = document.querySelector('.layers .lmenu');
@@ -13,21 +18,36 @@
   const { map } = app;
   const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const ON_KEY = 'myMapExploredOn', DATA_KEY = 'myMapExplored';
-  const STEP = 0.0009;                 // degrees of latitude per square (about 100 m)
-  const R = 80;                        // metres: how close you pass to uncover a square
-  const SAMPLE = 40;                   // metres between points filled in along a path
+  const STEP = 0.0003;                 // degrees of latitude per square (about 33 m)
+  const R = 12;                        // metres: how close you pass to uncover a square
+  const SAMPLE = 10;                   // metres between points filled in along a path
+  const OLD_STEP = 0.0009;             // the squares before Dec 21 (about 100 m): read and turned into small ones; also the far-out drawing
   const JOIN = 3000;                   // metres: a gap this long isn't filled in (tunnel, bad fix, new trip)
   const MAX_ACC = 60, MAX_SPEED = 75;  // skip rough fixes and impossible jumps
   const M_LAT = 111320, SQMI_PER_KM2 = 0.386102;
 
   // ---------- the squares ----------
   const rows = new Map();   // row -> Set of columns
+  const big = new Map();    // the same, as 100 m squares, for drawing zoomed far out
   let count = 0, dirty = false;
-  const rowLat = r => (r + 0.5) * STEP;
-  const lngStep = r => STEP / Math.max(0.05, Math.cos(rowLat(r) * Math.PI / 180));
+  const rowLatS = (r, st) => (r + 0.5) * st;
+  const lngStepS = (r, st) => st / Math.max(0.05, Math.cos(rowLatS(r, st) * Math.PI / 180));
+  const rowLat = r => rowLatS(r, STEP), lngStep = r => lngStepS(r, STEP);
   const rowOf = lat => Math.floor(lat / STEP);
-  const colOf = (r, lng) => Math.floor(lng / lngStep(r));
-  function addCell(r, c) { let s = rows.get(r); if (!s) rows.set(r, s = new Set()); if (!s.has(c)) { s.add(c); count++; dirty = true; return true; } return false; }
+  function addBig(r, c) {
+    const lat = rowLat(r), lng = (c + 0.5) * lngStep(r), br = Math.floor(lat / OLD_STEP), bc = Math.floor(lng / lngStepS(br, OLD_STEP));
+    let s = big.get(br); if (!s) big.set(br, s = new Set()); s.add(bc);
+  }
+  function addCell(r, c) { let s = rows.get(r); if (!s) rows.set(r, s = new Set()); if (!s.has(c)) { s.add(c); count++; dirty = true; addBig(r, c); return true; } return false; }
+  // an old 100 m square becomes every small square that overlaps it, so nothing that was clear goes grey again
+  function addOld(br, bc) {
+    const bl = lngStepS(br, OLD_STEP), w = bc * bl, e = w + bl, k = Math.round(OLD_STEP / STEP);
+    for (let r = br * k - 1; r <= br * k + k; r++) {
+      if (Math.floor(rowLat(r) / OLD_STEP) !== br) continue;
+      const ls = lngStep(r);
+      for (let c = Math.floor(w / ls) - 1; c <= Math.floor(e / ls) + 1; c++) if ((c + 1) * ls - w > ls * 0.01 && e - c * ls > ls * 0.01) addCell(r, c);
+    }
+  }
   // uncover every square within R metres of a point
   function mark(lat, lng) {
     const r0 = rowOf(lat); let n = 0;
@@ -57,25 +77,61 @@
   const sqmi = n => n * Math.pow(STEP * M_LAT / 1000, 2) * SQMI_PER_KM2;
   const fmtArea = n => { const a = sqmi(n); return a < 10 ? a.toFixed(2) : a < 100 ? a.toFixed(1) : Math.round(a).toLocaleString(); };
 
-  // ---------- kept on the phone: each row as its columns, sorted and delta-coded in base 36 ----------
+  // ---------- kept on the phone (v2): rows in order, each as runs of squares side by side, all in base 36 ----------
+  // "rowStep:run,run;rowStep:run..." where a run is "start" or "start.extra" (extra = how many more squares follow).
+  // The first run starts from the row before's first run, the others from the end of the run before, so a road
+  // costs a few characters a row.
+  function encode() {
+    const out = []; let pr = null, pf = 0;
+    [...rows.keys()].sort((a, b) => a - b).forEach(r => {
+      const cs = [...rows.get(r)].sort((a, b) => a - b); if (!cs.length) return;
+      const runs = []; let end = null;
+      for (let i = 0; i < cs.length; i++) {
+        let j = i; while (j + 1 < cs.length && cs[j + 1] === cs[j] + 1) j++;
+        const st = end == null ? cs[i] - pf : cs[i] - end;
+        if (end == null) pf = cs[i];
+        runs.push(st.toString(36) + (j > i ? '.' + (j - i).toString(36) : ''));
+        end = cs[j] + 1; i = j;
+      }
+      out.push((pr == null ? r : r - pr).toString(36) + ':' + runs.join(',')); pr = r;
+    });
+    return out.join(';');
+  }
+  function decode(str) {
+    let pr = null, pf = 0;
+    for (const row of String(str || '').split(';')) {
+      const k = row.indexOf(':'); if (k < 1) continue;
+      const dr = parseInt(row.slice(0, k), 36); if (!isFinite(dr)) continue;
+      const r = pr == null ? dr : pr + dr; pr = r; let end = null;
+      for (const t of row.slice(k + 1).split(',')) {
+        const [a, b] = t.split('.'), st = parseInt(a, 36), n = b ? parseInt(b, 36) : 0; if (!isFinite(st) || !isFinite(n) || n > 100000) continue;
+        const c0 = end == null ? pf + st : end + st; if (end == null) pf = c0;
+        for (let c = c0; c <= c0 + n; c++) addCell(r, c);
+        end = c0 + n + 1;
+      }
+    }
+  }
   function save() {
     if (!dirty) return; dirty = false;
-    const o = { v: 1, step: STEP, rows: {} };
-    rows.forEach((s, r) => { const cs = [...s].sort((a, b) => a - b); let p = 0; o.rows[r.toString(36)] = cs.map(c => { const d = c - p; p = c; return d.toString(36); }).join(','); });
-    try { localStorage.setItem(DATA_KEY, JSON.stringify(o)); }
+    try { localStorage.setItem(DATA_KEY, JSON.stringify({ v: 2, step: STEP, d: encode() })); }
     catch { dirty = true; toast('The phone is out of room for the Explored Map', 4000); }
   }
   function load() {
-    rows.clear(); count = 0;
+    rows.clear(); big.clear(); count = 0;
+    let moved = false;
     try {
-      const o = JSON.parse(store.get(DATA_KEY) || 'null'); if (!o || o.step !== STEP || !o.rows) return;
-      for (const [rk, list] of Object.entries(o.rows)) {
-        const r = parseInt(rk, 36); if (!isFinite(r)) continue; let p = 0; const s = new Set();
-        for (const d of String(list).split(',')) { const v = parseInt(d, 36); if (!isFinite(v)) continue; p += v; s.add(p); }
-        if (s.size) { rows.set(r, s); count += s.size; }
+      const o = JSON.parse(store.get(DATA_KEY) || 'null');
+      if (o && o.v === 2 && o.step === STEP) decode(o.d);
+      else if (o && o.step === OLD_STEP && o.rows) {   // saved before Dec 21 (or a backup from then): 100 m squares, each into the small ones over it
+        for (const [rk, list] of Object.entries(o.rows)) {
+          const r = parseInt(rk, 36); if (!isFinite(r)) continue; let p = 0;
+          for (const d of String(list).split(',')) { const v = parseInt(d, 36); if (!isFinite(v)) continue; p += v; addOld(r, p); }
+        }
+        moved = count > 0;
       }
     } catch { }
-    dirty = false;
+    dirty = moved;
+    if (moved) save();   // kept the new way from now on
   }
   load();
   let saveT = null; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 15000); };
@@ -103,16 +159,20 @@
     const dark = document.body.classList.contains('dark');
     g.fillStyle = dark ? 'rgba(10,12,16,0.62)' : 'rgba(70,74,82,0.5)'; g.fillRect(0, 0, size.x, size.y);
     g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
-    const b = map.getBounds(), rMin = rowOf(b.getSouth()) - 1, rMax = rowOf(b.getNorth()) + 1;
+    const b = map.getBounds(), c0 = map.getCenter();
+    // a small square under about a pixel and a half: draw the 100 m squares instead (same look that far out, far fewer)
+    const smallPx = map.latLngToContainerPoint([c0.lat, c0.lng]).y - map.latLngToContainerPoint([c0.lat + STEP, c0.lng]).y;
+    const st = smallPx < 1.5 ? OLD_STEP : STEP, set = st === STEP ? rows : big;
+    const rMin = Math.floor(b.getSouth() / st) - 1, rMax = Math.floor(b.getNorth() / st) + 1;
     const pad = map.getZoom() >= 15 ? 1 : 0.6;
     for (let r = rMin; r <= rMax; r++) {
-      const s = rows.get(r); if (!s) continue;
-      const ls = lngStep(r), cMin = Math.floor(b.getWest() / ls) - 1, cMax = Math.floor(b.getEast() / ls) + 1;
-      const top = map.latLngToContainerPoint([(r + 1) * STEP, b.getWest()]).y, bot = map.latLngToContainerPoint([r * STEP, b.getWest()]).y;
+      const s = set.get(r); if (!s) continue;
+      const ls = lngStepS(r, st), cMin = Math.floor(b.getWest() / ls) - 1, cMax = Math.floor(b.getEast() / ls) + 1;
+      const top = map.latLngToContainerPoint([(r + 1) * st, b.getWest()]).y, bot = map.latLngToContainerPoint([r * st, b.getWest()]).y;
       const h = Math.max(1.2, bot - top);
       for (const c of s) {
         if (c < cMin || c > cMax) continue;
-        const x0 = map.latLngToContainerPoint([r * STEP, c * ls]).x, x1 = map.latLngToContainerPoint([r * STEP, (c + 1) * ls]).x;
+        const x0 = map.latLngToContainerPoint([r * st, c * ls]).x, x1 = map.latLngToContainerPoint([r * st, (c + 1) * ls]).x;
         g.fillRect(x0 - pad, top - pad, Math.max(1.2, x1 - x0) + 2 * pad, h + 2 * pad);
       }
     }
@@ -249,7 +309,7 @@
     const open = app.openDialog; if (!open) return;
     const st = byState();
     const r = await open(`<h2>Explored Map</h2>
-      <p class="xp-stats"><b>${esc(fmtArea(count))} sq mi</b> uncovered${count ? `, ${count.toLocaleString()} squares about 330 ft across` : ''}</p>
+      <p class="xp-stats"><b>${esc(fmtArea(count))} sq mi</b> uncovered${count ? `, ${count.toLocaleString()} squares about 110 ft across` : ''}</p>
       ${st.length ? `<p>${st.slice(0, 6).map(([k, v]) => `${esc(k)}: ${esc(fmtArea(v))} sq mi`).join(' \u00b7 ')}</p>` : ''}
       <div class="xp-acts">
         <button type="button" id="xpImport">Import GPX Files</button>
@@ -269,7 +329,7 @@
       document.getElementById('xpClear').onclick = async e => {
         e.preventDefault();
         const yes = app.confirmBox ? await app.confirmBox('Clear the Explored Map? Everything you\u2019ve uncovered goes back to grey. Export it as GPX first if you might want it back.', 'Clear') : confirm('Clear everything uncovered?');
-        if (!yes) return; rows.clear(); count = 0; dirty = true; save(); draw(); updBtn(); toast('Explored Map cleared');
+        if (!yes) return; rows.clear(); big.clear(); count = 0; dirty = true; save(); draw(); updBtn(); toast('Explored Map cleared');
       };
     });
     return r;
@@ -278,5 +338,5 @@
   updBtn(); draw();
   if (on) gpsIfAllowed();
   app.explored = { setOn, mark, addLine, importFiles, parseGpx, toGpx, exportGpx, addCrumbs, save, load, draw, optionsBox, onPos,
-    get count() { return count; }, get on() { return on; }, sqmi: () => sqmi(count), rows, STEP };
+    get count() { return count; }, get on() { return on; }, sqmi: () => sqmi(count), rows, big, STEP, R, encode };
 })();

@@ -29,6 +29,9 @@
     const a = db.active; if (!a) return;
     const c = pos.coords, now = pos.timestamp || Date.now();
     if (c.accuracy && c.accuracy > 25) return;
+    // Dec 21: in the app, reopening after a swipe-away replays the phone's kept fixes, some from before this trip
+    // started. A trip only counts fixes after its own start and after the last fix it already counted.
+    if (now < a.start || (a.last && now <= a.last.t)) return;
     const acc = c.accuracy;
     const ll = [+c.latitude.toFixed(6), +c.longitude.toFixed(6)];
     if (!a.from) a.from = ll;
@@ -192,7 +195,8 @@
   setInterval(() => { if (!document.hidden) mapCheck(); }, 15000);
   U.on(() => render());
   // a trip left running keeps counting after a reload only if the phone already allows location; otherwise tap Resume
-  if (db.active) { db.active.last = null; (async () => { try { if (navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (db.active) { watchOn(); render(); } }); } catch { } render(); })(); }
+  // the trip keeps its last counted fix (and its time) across a reload, so fixes the app replays aren't counted twice
+  if (db.active) { (async () => { try { if (navigator.permissions && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') watchOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (db.active) { watchOn(); render(); } }); } catch { } render(); })(); }
 
   const css = document.createElement('style');
   css.textContent = `

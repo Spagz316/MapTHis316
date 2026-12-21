@@ -6,6 +6,9 @@
 // sent anywhere. Points are thinned (about every 300 m on straight roads, closer on bends) and the oldest are dropped
 // past a limit, so the map stays quick. A web page can't use GPS while the phone is locked or the map is in the
 // background, so the trail only grows while the map is open on screen.
+// Dec 21 (MJ: the trail is "all over the place"): points go through the same drift rule as the odometer
+// (app.makeDriftPath), so a parked phone adds nothing and a drive draws a clean line. The time of the last point is
+// kept with the trail, so fixes the Android app replays after a reload aren't drawn a second time.
 (() => {
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
@@ -39,12 +42,13 @@
   function loadTrail() {
     try {
       const o = JSON.parse(store.get(TRAIL_KEY) || 'null');
-      if (o && Array.isArray(o.segs)) return { segs: o.segs.map(decode).filter(s => s.length), since: o.since || null };
+      if (o && Array.isArray(o.segs)) return { segs: o.segs.map(decode).filter(s => s.length), since: o.since || null, keptAt: +o.at || 0 };
     } catch { }
-    return { segs: [], since: null };
+    return { segs: [], since: null, keptAt: 0 };
   }
 
-  const cr = { on: store.get(ON_KEY) === '1', watch: null, dirty: false, last: null, lastAt: 0, anchor: null, float: null, resume: false, saveT: null, ...loadTrail() };
+  const cr = { on: store.get(ON_KEY) === '1', watch: null, dirty: false, last: null, lastAt: 0, anchor: null, float: null, resume: false, saveT: null, path: null, ...loadTrail() };
+  if (cr.keptAt) cr.lastAt = cr.keptAt;
   const count = () => cr.segs.reduce((n, s) => n + s.length, 0);
   function trim() {
     let n = count();
@@ -56,11 +60,11 @@
   function save() {
     if (!cr.dirty) return;
     trim();
-    const body = JSON.stringify({ v: 1, since: cr.since, segs: cr.segs.filter(s => s.length > 1).map(encode) });
+    const body = JSON.stringify({ v: 1, since: cr.since, at: cr.lastAt || 0, segs: cr.segs.filter(s => s.length > 1).map(encode) });
     try { localStorage.setItem(TRAIL_KEY, body); cr.dirty = false; }
     catch {   // storage full: drop the oldest quarter and try once more
       const drop = Math.ceil(cr.segs.length / 4); cr.segs.splice(0, drop);
-      try { localStorage.setItem(TRAIL_KEY, JSON.stringify({ v: 1, since: cr.since, segs: cr.segs.filter(s => s.length > 1).map(encode) })); cr.dirty = false; toast('Phone storage is full, so the oldest part of your trail was dropped', 4000); } catch { }
+      try { localStorage.setItem(TRAIL_KEY, JSON.stringify({ v: 1, since: cr.since, at: cr.lastAt || 0, segs: cr.segs.filter(s => s.length > 1).map(encode) })); cr.dirty = false; toast('Phone storage is full, so the oldest part of your trail was dropped', 4000); } catch { }
     }
   }
 
@@ -107,7 +111,23 @@
     cr.last = ll; cr.lastAt = at; cr.dirty = true;
     return true;
   }
-  function onPos(pos) { const c = pos.coords; if (addFix(c.latitude, c.longitude, c.accuracy, pos.timestamp || Date.now())) redraw(); }
+  // through the drift rule first: only moves it counts are drawn (one rule for every trail on a map, slower on foot)
+  const slow = () => ['foot', 'bike'].includes(app.mode) || app.curMap === 'at';
+  function gated(lat, lng, acc, at, v) {
+    if (!cr.on || !isFinite(lat) || !isFinite(lng)) return false;
+    at = at || Date.now();
+    if (cr.lastAt && at <= cr.lastAt) return false;                         // already drawn up to here (a replay after a reload)
+    if (!app.makeDriftPath) return addFix(lat, lng, acc, at);               // older page without the drift rule
+    if (!cr.path) {
+      const seg = cr.segs[cr.segs.length - 1], end = seg && seg[seg.length - 1];
+      cr.path = app.makeDriftPath({ minV: () => slow() ? 1.0 : 0, last: end && cr.lastAt ? { ll: L.latLng(end[0], end[1]), at: cr.lastAt } : null });
+    }
+    const r = cr.path.feed(L.latLng(lat, lng), acc, at, v);
+    let any = false;
+    r.pts.forEach(p => { if (addFix(p.ll.lat, p.ll.lng, null, p.at)) any = true; });
+    return any;
+  }
+  function onPos(pos) { const c = pos.coords; if (gated(c.latitude, c.longitude, c.accuracy, pos.timestamp || Date.now(), c.speed)) redraw(); }
 
   // ---------- GPS ----------
   function gpsOn() {
@@ -123,7 +143,7 @@
   async function gpsIfAllowed() {
     try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') gpsOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (cr.on) gpsIfAllowed(); }); } catch { }
   }
-  map.on('locationfound', e => { if (cr.on && addFix(e.latlng.lat, e.latlng.lng, e.accuracy, Date.now())) redraw(); });
+  map.on('locationfound', e => { if (cr.on && gated(e.latlng.lat, e.latlng.lng, e.accuracy, Date.now(), null)) redraw(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { save(); cr.resume = cr.watch != null; gpsOff(); }
     else if (cr.resume && cr.on) { cr.resume = false; gpsOn(); }
@@ -135,7 +155,7 @@
     clearInterval(cr.saveT); cr.saveT = null;
     if (on) {
       redraw(); if (!map.hasLayer(layer)) layer.addTo(map);
-      cr.last = null; cr.anchor = null; cr.float = null;   // a new piece starts from wherever you are now
+      cr.last = null; cr.anchor = null; cr.float = null; cr.path = null;   // a new piece starts from wherever you are now
       if (fromTap) gpsOn(); else gpsIfAllowed();
       cr.saveT = setInterval(save, SAVE_EVERY);
     } else { save(); gpsOff(); map.removeLayer(layer); }
@@ -159,7 +179,7 @@
     if (r === 'show') { fitTrail(); return; }
     if (r !== 'clear') return;
     if (typeof confirmBox === 'function' && !(await confirmBox('Clear your whole breadcrumb trail? This can\u2019t be undone unless you have a backup.', 'Clear Trail'))) return;
-    cr.segs = []; cr.since = null; cr.last = null; cr.anchor = null; cr.float = null; cr.dirty = true; save(); redraw();
+    cr.segs = []; cr.since = null; cr.last = null; cr.anchor = null; cr.float = null; cr.path = null; cr.dirty = true; save(); redraw();
     toast('Breadcrumb trail cleared', 2500);
   }
 
@@ -188,5 +208,5 @@
 
   if (cr.on) setOn(true, false); else updBtn();
   setTimeout(updBtn, 1500);
-  app.crumbs = { cr, setOn, addFix, save, load: loadTrail, encode, decode, count, trailMiles, fitTrail, options, MAX_POINTS };
+  app.crumbs = { cr, setOn, addFix, gated, onPos, save, load: loadTrail, encode, decode, count, trailMiles, fitTrail, options, MAX_POINTS };
 })();
