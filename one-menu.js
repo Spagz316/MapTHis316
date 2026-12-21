@@ -1,7 +1,8 @@
 // MapTHis316 add-on: one menu at a time (MJ, Dec 19: menus and submenus "would close out normally. However,
 // applications do it." Two menus open at once left the lower one untappable on the Pixel).
 // - Opening a menu closes whichever other menu is open: Layers, the tools column with its More menu and colours,
-//   Help and the route sheet. A menu inside another (More and Colours inside the tools column) keeps its parent open.
+//   Help, the route sheet, search results and the panels (Nearby, Store Pins, Corridor, Driving Hours, Golden Hour,
+//   Walkie-Talkie). Directions, Measure and Record stay up: they're things you're doing. A menu inside another (More and Colours inside the tools column) keeps its parent open.
 // - A tap on the map closes the open menu.
 // - Back (the phone's Back button or gesture, and the browser's) closes the open menu or dialog first, before it
 //   leaves the page or the app.
@@ -17,7 +18,17 @@
     { id: 'palette', el: () => $('palette'), btn: () => $('colorBtn'), parent: 'tools' },
     { id: 'help', el: () => $('helpBox') },
     { id: 'route', el: () => $('routeMenu'), close: () => { if (app.routeMenu) app.routeMenu.hide(); else { const e = $('routeMenu'); if (e) e.hidden = true; } } },
+    // panels (MJ, Dec 21: "It should be matched to the big GPS makers"): one at a time, like Google Maps and Garmin.
+    // Directions, Measure and Record stay up while you open something else, because they're things you're doing.
+    { id: 'search', el: () => $('results') },
+    { id: 'nearby', el: () => $('nearbar'), close: () => clickX('nearClose') },
+    { id: 'brands', el: () => $('brandbar'), close: () => clickX('brandClose') },
+    { id: 'corridor', el: () => $('corrbar'), close: () => clickX('corrClose') },
+    { id: 'hours', el: () => $('hosbar'), close: () => clickX('hosClose') },
+    { id: 'gold', el: () => $('goldbar'), close: () => clickX('goldClose') },
+    { id: 'walkie', el: () => $('tkBox'), open: () => { const b = $('tkBox'); return !!(b && b.classList.contains('open')); }, close: () => clickX('tkChip') },
   ];
+  function clickX(id) { const b = $(id); if (b) b.click(); }
   const byId = Object.fromEntries(MENUS.map(m => [m.id, m]));
   const isOpen = m => m.open ? m.open() : shown(m.el());
   function closeOne(m) {
@@ -44,10 +55,10 @@
   function watch() {
     mo.disconnect();
     mo.observe(body, { attributes: true, attributeFilter: ['class'] });
-    MENUS.forEach(m => { const e = m.el && m.el(); if (e) mo.observe(e, { attributes: true, attributeFilter: ['hidden'] }); });
+    MENUS.forEach(m => { const e = m.el && m.el(); if (e) mo.observe(e, { attributes: true, attributeFilter: ['hidden', 'class'] }); });
     const d = $('dlg'); if (d) mo.observe(d, { attributes: true, attributeFilter: ['open'] });
   }
-  watch(); setTimeout(watch, 1500);   // the route sheet and Help are added by their own add-ons
+  watch(); setTimeout(watch, 1500); setTimeout(watch, 5000);   // the route sheet, Help and the walkie panel are added by their own add-ons
 
   // a tap on the map closes the open menu
   if (app.map) app.map.on('click', () => { MENUS.forEach(closeOne); });
