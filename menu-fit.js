@@ -48,7 +48,7 @@
   .layers .lmenu .lg-h { white-space:normal; }
   .layers .lmenu .lg-h .lg-t { min-width:auto; overflow-wrap:normal; word-break:normal; line-height:1.2; }   /* break between words only ("Truckin g" no more) */
   .layers .lmenu .lg-b > button { white-space:normal; text-align:left; line-height:1.25; }   /* long switch names wrap inside the menu instead of running off its edge */
-  #trkTools { left:calc(74px + env(safe-area-inset-left)); }   /* trucking tools panel sits right of the tools column, not under it */
+  #trkTools { left:calc(79px + env(safe-area-inset-left)); }   /* trucking tools panel sits right of the tools column, not under it */
   .layers .lmenu .lg-h .lg-n { flex:none; margin-left:6px; }
   #menu { min-width:230px; max-width:calc(100vw - 92px); }
   #menu .mf-g { display:flex; flex-direction:column; }
@@ -134,6 +134,8 @@
   .dock button { font-weight:700; font-size:13px; color:var(--ink, #202124); text-shadow:0 1px 1.5px rgba(0,0,0,.18); }
   @media (max-width: 420px) { .dock button { font-size:11.5px; letter-spacing:-.15px; } }
   @media (max-width: 370px) { .dock button { font-size:11px; } }
+  /* MJ, Dec 21: the tools bar a little wider (about 10%), on every map; the trucking tools column copies it */
+  .dock button { width:57px; } @media (max-width: 420px) { .dock button { width:53px; } }
   body.dark .dock button { text-shadow:0 1px 2px rgba(0,0,0,.7); }
   body.hivis.dark .dock button { color:#fff; font-weight:800; }`;
   document.head.appendChild(words);
