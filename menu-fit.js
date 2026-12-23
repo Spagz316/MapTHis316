@@ -78,6 +78,13 @@
   #menu .mf-sh .mf-c { width:16px; height:16px; flex:none; transition:transform .15s; color:var(--muted); } #menu .mf-sh[aria-expanded="true"] .mf-c { transform:rotate(180deg); }
   #menu .mf-sh .mf-i { width:20px; height:20px; flex:none; }
   #menu .mf-sb { display:flex; flex-direction:column; padding:4px 0 4px 8px; margin:2px 0 4px 6px; border-radius:10px; } #menu .mf-sb[hidden] { display:none; }
+  /* Dec 21 check (plan, Friday): each Screen & Battery switch shows whether it's on, in day colors as well as at night */
+  #menu .mf-sb .sw-pill { position:relative; padding-right:52px !important; }
+  #menu .mf-sb .sw-pill::after { content:'Off'; position:absolute; right:6px; top:50%; transform:translateY(-50%); min-width:34px; padding:2px 7px; border-radius:10px;
+    font-size:12px; font-weight:700; text-align:center; background:#eceff1; color:#546e7a; border:1px solid #cfd8dc; }
+  #menu .mf-sb .sw-pill[aria-pressed="true"]::after { content:'On'; background:#e6f4ea; color:#137333; border-color:#81c995; }
+  body.dark #menu .mf-sb .sw-pill::after { background:#37474f; color:#cfd8dc; border-color:#546e7a; }
+  body.dark #menu .mf-sb .sw-pill[aria-pressed="true"]::after { background:#1e4620; color:#a8dab5; border-color:#34a853; }
   #menu .mf-b[hidden] { display:none; }
   #menu .mf-g + .mf-g { border-top:1px solid var(--line, #dadce0); }
   #menu .mh { max-width:46%; }`;
@@ -269,6 +276,8 @@
   function moveScreen() {
     let moved = false;
     SCREEN.forEach(id => { const el = document.getElementById(id); if (el && el.parentNode !== scrBody) { titleItem(el); scrBody.appendChild(el); moved = true; } });
+    // a plain on/off switch gets an On or Off pill (the ones whose name already says their setting, like Night Mode, don't)
+    SCREEN.forEach(id => { const el = document.getElementById(id); if (el && el.hasAttribute('aria-pressed') && !/:/.test(el.textContent)) el.classList.add('sw-pill'); });
     const lab = el => [...el.childNodes].filter(n => !(n.classList && (n.classList.contains('aa') || n.tagName === 'svg'))).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim();   // labels can sit in a span
     [...scrBody.children].filter(isItem).sort((x, y) => lab(x).localeCompare(lab(y))).forEach(el => scrBody.appendChild(el));
     scr.hidden = ![...scrBody.children].some(el => isItem(el) && !el.hidden);
