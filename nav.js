@@ -79,6 +79,9 @@
   css.textContent = `
   #navTop { position:absolute; z-index:1003; left:8px; right:8px; top:calc(8px + env(safe-area-inset-top)); display:none; gap:10px; align-items:center;
     background:#0b6e3d; color:#fff; border-radius:14px; padding:10px 12px; box-shadow:var(--shadow); }
+  /* MJ (Dec 23): the menus' pale panel colour (menu-fit.js) covered the green, leaving white words on a near-white box by day.
+     The turn banner keeps its own green in day, night and High Visibility; the blue trim stays. */
+  body #navTop, body.dark #navTop, body.hivis #navTop, body.hivis.dark #navTop { --bg:#0b6e3d; background-color:#0b6e3d !important; color:#fff; }
   #navTop .na { width:44px; height:44px; flex:none; display:grid; place-items:center; }
   #navTop .nd { font-size:24px; font-weight:700; line-height:1.1; } #navTop .nt { font-size:16px; line-height:1.25; }
   #navTop .nthen { font-size:13px; opacity:.85; margin-top:2px; }
