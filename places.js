@@ -159,7 +159,11 @@
     const labels = map.getZoom() >= 14;
     active(m).forEach(p => {
       const here = !!db.open[p.id];
-      L.circle([p.lat, p.lng], { radius: p.r, className: `plring pl-${p.tag}${here ? ' pl-here' : ''}`, weight: 1.5, opacity: 0.85, fillOpacity: 0.06, interactive: false, pmIgnore: true, snapIgnore: true }).addTo(st.layer);
+      // MJ (Dec 23): geofences stand out more: bolder dashes, each dash edged in black, with a white trim outside the black
+      const cs = { radius: p.r, fill: false, interactive: false, pmIgnore: true, snapIgnore: true, lineCap: 'butt', pane: map.getPane('ringCase') ? 'ringCase' : 'overlayPane' };
+      L.circle([p.lat, p.lng], { ...cs, color: '#fff', weight: 10, opacity: .95, className: 'plcase' }).addTo(st.layer);
+      L.circle([p.lat, p.lng], { ...cs, color: '#000', weight: 7, opacity: 1, dashArray: '12 9', className: 'plcase' }).addTo(st.layer);
+      L.circle([p.lat, p.lng], { radius: p.r, className: `plring pl-${p.tag}${here ? ' pl-here' : ''}`, dashArray: '12 9', lineCap: 'butt', weight: 4, opacity: 0.85, fillOpacity: 0.06, interactive: false, pmIgnore: true, snapIgnore: true }).addTo(st.layer);
       // a wide see-through band on the line is what you tap, so the inside of the ring still takes long-presses
       L.circle([p.lat, p.lng], { radius: p.r, className: 'plhit', weight: 18, opacity: 0, fill: false, pmIgnore: true, snapIgnore: true, bubblingMouseEvents: false })
         .bindPopup(() => popup(p), { maxWidth: 290 }).addTo(st.layer);
@@ -384,9 +388,9 @@
   // ---------- styles ----------
   const css = document.createElement('style');
   css.textContent = `
-  .leaflet-pane path.plring { stroke-width:1.5px; }
+  .leaflet-pane path.plring { stroke-width:4px; stroke-opacity:1; }
   path.plring.pl-trucking { stroke:#e65100; fill:#e65100; } path.plring.pl-personal { stroke:#2e7d32; fill:#2e7d32; } path.plring.pl-both { stroke:#6a1b9a; fill:#6a1b9a; }
-  path.plring.pl-here { stroke-width:2.5px; fill-opacity:.12; }
+  path.plring.pl-here { stroke-width:5px; fill-opacity:.12; }
   .leaflet-pane > svg path.plhit.leaflet-interactive { pointer-events:stroke; }
   .pllb { pointer-events:none; }
   .pllbl { position:absolute; left:0; top:0; transform:translate(-50%, -100%); white-space:nowrap; pointer-events:auto; cursor:pointer;
@@ -410,8 +414,8 @@
   body.dark .pldet { color:#ffab40; }
   body.dark #plPill.over { background:#4e2600; color:#ffcc80; box-shadow:0 0 0 1.5px #ffab40; }
   /* high visibility: stronger lines, bigger text */
-  body.hivis path.plring { stroke-width:2.5px; stroke-opacity:1; }
-  body.hivis path.plring.pl-here { stroke-width:3.5px; }
+  body.hivis path.plring { stroke-width:5px; stroke-opacity:1; }
+  body.hivis path.plring.pl-here { stroke-width:6px; }
   body.hivis .pllbl { font-size:13px; font-weight:800; background:#fff; color:#000; box-shadow:0 0 0 1.5px #000; }
   body.hivis #plPill { font-size:15px; font-weight:800; border:2px solid #000; background:#fff; color:#000; }
   body.hivis #plPill.over { background:#ffea00; color:#000; }

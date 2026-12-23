@@ -1259,10 +1259,26 @@ function save() {
   if (!store.set(mapKey(curMap), JSON.stringify(drawn.toGeoJSON())) && !warned) { warned = true; toast('This browser isn\u2019t saving the map. Export KML to keep your places.', 4000); }
   refreshResults();
 }
+// MJ (Dec 23): radius circles and geofences stand out more: bolder dashes, each dash edged in black, with a white trim
+// outside the black. The edge and trim are two more rings drawn just under the circle, following it as it moves or resizes.
+if (!map.getPane('ringCase')) { map.createPane('ringCase'); map.getPane('ringCase').style.zIndex = 395; map.getPane('ringCase').style.pointerEvents = 'none'; }
+function ringCase(l, dash, w) {
+  const o = { pane: 'ringCase', fill: false, interactive: false, pmIgnore: true, snapIgnore: true, lineCap: 'butt' };
+  if (!l._case) {
+    l._case = [L.circle(l.getLatLng(), { ...o, radius: l.getRadius(), color: '#fff', opacity: .95 }), L.circle(l.getLatLng(), { ...o, radius: l.getRadius(), color: '#000', opacity: 1 })];
+    const sync = () => l._case.forEach(c => { c.setLatLng(l.getLatLng()); c.setRadius(l.getRadius()); });
+    const sr = l.setRadius, sl = l.setLatLng;
+    l.setRadius = function (r) { const x = sr.call(this, r); sync(); return x; };
+    l.setLatLng = function (ll) { const x = sl.call(this, ll); sync(); return x; };
+    l.on('add', () => l._case.forEach(c => c.addTo(map))).on('remove', () => l._case.forEach(c => c.remove())).on('pm:edit pm:drag pm:dragend pm:change', sync);
+    if (map.hasLayer(l)) l._case.forEach(c => c.addTo(map));
+  }
+  l._case[0].setStyle({ weight: w + 6 }); l._case[1].setStyle({ weight: w + 3, dashArray: dash });
+}
 function paint(l) {
   const c = l.feature.properties.color;
   if (l instanceof L.Marker) l.setIcon(pinIcon(c));
-  else if (isCircle(l)) { l.setStyle(isRed(c) ? { color: '#c40000', weight: 5, opacity: 1, dashArray: '14 9', lineCap: 'butt', fill: false } : { color: okColor(c), weight: 3, opacity: .95, dashArray: '12 9', lineCap: 'butt', fill: false }); markRed(l, isRed(c)); }
+  else if (isCircle(l)) { l.setStyle(isRed(c) ? { color: '#c40000', weight: 5, opacity: 1, dashArray: '14 9', lineCap: 'butt', fill: false } : { color: okColor(c), weight: 4, opacity: 1, dashArray: '12 9', lineCap: 'butt', fill: false }); ringCase(l, isRed(c) ? '14 9' : '12 9', isRed(c) ? 5 : 4); markRed(l, isRed(c)); }
   else { l.setStyle(pathStyle(c)); markRed(l, isRed(c)); }
 }
 function popupFor(l) {
