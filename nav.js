@@ -296,15 +296,17 @@
     const r = nv.route, steps = r.steps, total = nv.cum[nv.cum.length - 1];
     let k = nv.stepAt.findIndex((d, i) => i > 0 && d > cur + 8); if (k < 0) k = steps.length - 1;
     const st = steps[k], toNext = Math.max(0, nv.stepAt[k] - cur), left = Math.max(0, total - cur);
-    top.querySelector('.na').innerHTML = arrow(st);
-    top.querySelector('.nd').textContent = fmtDist(toNext);
-    top.querySelector('.nt').textContent = text(st);
-    const nx = steps[k + 1]; top.querySelector('.nthen').textContent = nx ? 'Then ' + text(nx).replace(/^./, c => c.toLowerCase()) : '';
+    // only what changed is written (MJ, Dec 23: the panels over the map blinked; fewer redraws while the map moves)
+    const na = top.querySelector('.na'), svg = arrow(st); if (na.dataset.svg !== svg) { na.dataset.svg = svg; na.innerHTML = svg; }
+    const setT = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+    setT(top.querySelector('.nd'), fmtDist(toNext));
+    setT(top.querySelector('.nt'), text(st));
+    const nx = steps[k + 1]; setT(top.querySelector('.nthen'), nx ? 'Then ' + text(nx).replace(/^./, c => c.toLowerCase()) : '');
     const secLeft = r.time * (left / (total || 1));
     const tc = t => t.replace(/\b(min|h|mi|ft|km)\b/g, u => u === 'h' ? 'Hr' : u[0].toUpperCase() + u.slice(1));
-    bot.querySelector('.nb-arr b').textContent = clock(Date.now() + secLeft * 1000);
-    bot.querySelector('.nb-left b').textContent = tc(fmtMin(secLeft));
-    bot.querySelector('.nb-left span').textContent = tc(fmtDist(left));
+    setT(bot.querySelector('.nb-arr b'), clock(Date.now() + secLeft * 1000));
+    setT(bot.querySelector('.nb-left b'), tc(fmtMin(secLeft)));
+    setT(bot.querySelector('.nb-left span'), tc(fmtDist(left)));
     return { k, st, toNext, left };
   }
   function callouts(k, st, toNext, speedMs) {
@@ -354,7 +356,7 @@
   function arrive() {
     if (nv.arrived) return; nv.arrived = true;
     speak(`You have arrived at ${app.dir.name}`);
-    top.querySelector('.na').innerHTML = arrow({ arrive: true });
+    { const na = top.querySelector('.na'); na.innerHTML = arrow({ arrive: true }); delete na.dataset.svg; }
     top.querySelector('.nd').textContent = 'Arrived'; top.querySelector('.nt').textContent = app.dir.name || ''; top.querySelector('.nthen').textContent = '';
     const s = nv.seq; setTimeout(() => { if (nv.seq === s) stop(false); }, 12000);
   }

@@ -423,16 +423,20 @@
   }
   const odoFmt = m => U.odo(m);   // miles or km
   // the box shows truck miles while the map is in Truck mode and every mile otherwise, so nothing extra goes on screen
+  // MJ (Dec 23, screen blinks in the drive view): write to the speed box and the limit sign only when something changed,
+  // so the panels over the map are redrawn as little as possible while the map moves and turns
+  function setT(el, v) { v = String(v); if (el.textContent !== v) el.textContent = v; }
+  function setH(el, v) { v = !!v; if (el.hidden !== v) el.hidden = v; }
   function renderOdo() {
     odoRoll();
     // MJ (Dec 20): Truck Miles on the trucking map, Car Miles everywhere else
     const tk = truckMode(), o = tk ? truck : car;
     odoEl.classList.toggle('truck', tk);
-    odoEl.querySelector('.od-wk').textContent = odoFmt(o.wk);
-    odoEl.querySelector('.od-mo').textContent = odoFmt(o.mo);
-    odoEl.querySelector('.od-yr').textContent = odoFmt(o.yr);
+    setT(odoEl.querySelector('.od-wk'), odoFmt(o.wk));
+    setT(odoEl.querySelector('.od-mo'), odoFmt(o.mo));
+    setT(odoEl.querySelector('.od-yr'), odoFmt(o.yr));
     const w = U.duWord, W = w.charAt(0).toUpperCase() + w.slice(1), kind = tk ? 'Truck' : 'Car';
-    odoEl.querySelector('.od-u').textContent = `${kind} ${W}`;   // Title Case (MJ's rule)
+    setT(odoEl.querySelector('.od-u'), `${kind} ${W}`);   // Title Case (MJ's rule)
     odoEl.title = `Weekly, monthly and yearly ${kind.toLowerCase()} ${w}`;
     odoEl.setAttribute('aria-label', `${kind} ${w}: this week ${odoFmt(o.wk)} ${w}, this month ${odoFmt(o.mo)} ${w}, this year ${odoFmt(o.yr)} ${w}. Tap for resets.`);
   }
@@ -497,12 +501,15 @@
 
   function renderNavLim() {
     const show = !!gr.route && sp.watch != null;
-    navLim.hidden = !show; document.body.classList.toggle('navlim', show);
+    // a new route (a reroute) clears the old one for a moment: wait 1.5 s before hiding, so the sign doesn't blink
+    if (!show && !navLim.hidden) { if (!renderNavLim.t) renderNavLim.t = setTimeout(() => { renderNavLim.t = 0; if (!(gr.route && sp.watch != null)) { setH(navLim, true); document.body.classList.remove('navlim'); } }, 1500); return; }
+    if (renderNavLim.t) { clearTimeout(renderNavLim.t); renderNavLim.t = 0; }
+    setH(navLim, !show); document.body.classList.toggle('navlim', show);
     if (!show) return;
     const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000;
     const lim = fresh ? sp.limit : null, tk = app.mode === 'truck' && fresh && sp.hgv != null;
-    navLim.querySelector('b').textContent = lim != null ? U.limit(lim) : '--';
-    const h = navLim.querySelector('.nl-hgv'); h.hidden = !tk; h.textContent = tk ? `Trucks ${U.limit(sp.hgv)}` : '';
+    setT(navLim.querySelector('b'), lim != null ? U.limit(lim) : '--');
+    const h = navLim.querySelector('.nl-hgv'); setH(h, !tk); setT(h, tk ? `Trucks ${U.limit(sp.hgv)}` : '');
     const mph = fresh && sp.speed != null ? Math.round(sp.speed * MPH) : null;
     const top = tk ? sp.hgv : lim;
     navLim.classList.toggle('over', mph != null && top != null && mph > top);
@@ -511,17 +518,17 @@
   }
   function renderSpeed() {
     renderNavLim();
-    speedo.hidden = !sp.on; odoEl.hidden = !sp.on; spWrap.hidden = !sp.on;
+    setH(speedo, !sp.on); setH(odoEl, !sp.on); setH(spWrap, !sp.on);
     if (sp.on) renderOdo();
     if (!sp.on) return;
     const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000;
     const mph = fresh && sp.speed != null ? Math.max(0, Math.round(sp.speed * MPH)) : null;
     const shown = fresh && sp.speed != null ? Math.max(0, U.speedMs(sp.speed)) : null;   // mph or km/h on screen; the limit check stays in mph
-    speedo.querySelector('.sp-now b').textContent = shown == null ? '--' : shown;
-    speedo.querySelector('.sp-now small').textContent = U.su;
+    setT(speedo.querySelector('.sp-now b'), shown == null ? '--' : shown);
+    setT(speedo.querySelector('.sp-now small'), U.su);
     const lim = speedo.querySelector('.sp-lim'), hg = speedo.querySelector('.sp-hgv');
-    lim.hidden = sp.limit == null || !fresh; lim.querySelector('b').textContent = sp.limit != null ? U.limit(sp.limit) : '';
-    hg.hidden = sp.hgv == null; hg.textContent = sp.hgv != null ? `Trucks ${U.limit(sp.hgv)}` : '';
+    setH(lim, sp.limit == null || !fresh); setT(lim.querySelector('b'), sp.limit != null ? U.limit(sp.limit) : '');
+    setH(hg, sp.hgv == null); setT(hg, sp.hgv != null ? `Trucks ${U.limit(sp.hgv)}` : '');
     const over = mph != null && sp.limit != null && mph > sp.limit;
     speedo.classList.toggle('over', over); spWrap.classList.toggle('over', over); speedo.classList.toggle('nogps', sp.watch == null);
     speedo.setAttribute('aria-label', mph == null ? 'Speedometer: no GPS speed yet. Tap to use GPS.' : `Speed ${shown} ${U.su}${sp.limit != null ? `, limit ${U.limit(sp.limit)}` : ', limit not listed'}${over ? ', over the limit' : ''}`);
