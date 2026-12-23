@@ -441,7 +441,8 @@
 
   // ---------- start ----------
   placeHiVis(); placeDriveBtn();
-  setHiVis(store.get(HIVIS_KEY) !== '0', false);   // on unless switched off
+  // Dec 21 check (plan, Friday): High Visibility starts off on a new phone; a phone that used the map before keeps it as it was
+  setHiVis(store.get(HIVIS_KEY) === '1' || (store.get(HIVIS_KEY) == null && !window.MT_NEW_PHONE), false);
   // Android lets the compass run without a tap; iPhone needs a tap on the compass first
   if (store.get(FACE_KEY) === '1' && typeof (window.DeviceOrientationEvent || {}).requestPermission !== 'function') startFacing(true);
   map.on('locationfound', e => { st.lastFix = e.latlng; });

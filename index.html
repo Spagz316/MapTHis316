@@ -649,6 +649,7 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 
+<script>/* a phone that never opened the map before has no myMap settings yet (read before anything is saved) */ try { window.MT_NEW_PHONE = !Object.keys(localStorage).some(k => /^myMap/.test(k)); } catch { window.MT_NEW_PHONE = false; }</script>
 <script src="vendor/leaflet-1.9.4/dist/leaflet.js"></script>
 <script src="vendor/leaflet-geoman-2.20.9/dist/leaflet-geoman.js"></script>
 <script src="units.js"></script>
@@ -1201,7 +1202,9 @@ function setBig(on) {
   const t = document.getElementById('bigText'); if (t) t.setAttribute('aria-pressed', on);
   map.invalidateSize();
 }
-setBig(store.get(BIG_KEY) !== '0');   // on unless switched off
+// Dec 21 check (plan, Friday): Bigger Map Text starts off on a new phone, like the big GPS apps; a phone that already
+// used the map before this change keeps it as it was (it was on unless switched off)
+setBig(store.get(BIG_KEY) === '1' || (store.get(BIG_KEY) == null && !window.MT_NEW_PHONE));
 let tileErr = 0;
 Object.values(bases).forEach(b => b.layer.on('tileerror', onTileError));
 setBase(baseName);
