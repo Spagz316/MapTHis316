@@ -112,6 +112,7 @@
   panel.textContent = `
   :is(${PANEL_SEL}) { --bg:#eef3fb; background-color:var(--bg) !important; }
   .leaflet-popup-content-wrapper + .leaflet-popup-tip-container .leaflet-popup-tip { background:#eef3fb; }
+  :root { --mt-topo:${TOPO('%231a73e8')}; --mt-topo-n:${TOPO('%238ab4f8')}; }
   :is(${HEAD_SEL}) { background-image:${TOPO('%231a73e8')}; background-repeat:repeat-x; background-position:right center; background-size:auto 100%; }
   body.dark :is(${PANEL_SEL}) { --bg:#172238; --line:#2e3b55; }
   body.dark .leaflet-popup-content-wrapper + .leaflet-popup-tip-container .leaflet-popup-tip { background:#172238; }

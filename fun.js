@@ -32,6 +32,11 @@
     geyser: `<g transform="translate(16 16) scale(.075)"><clipPath id="fc-yellowstone"><circle r="193"/></clipPath> <g clip-path="url(#fc-yellowstone)"> <rect x="-200" y="-200" width="400" height="400" fill="#10233f"/> <path d="M-200 -110C-90 -175 -20 -70 80 -140S180 -130 200 -160V-100C150 -80 100 -110 40 -75S-110 -110 -200 -55Z" fill="#35d9a0" opacity=".55"/> <g fill="#ffe98a"><circle cx="-120" cy="-150" r="5"/><circle cx="110" cy="-70" r="4"/><circle cx="-135" cy="-30" r="4"/><circle cx="140" cy="-30" r="5"/></g> <path d="M-200 80L-110 -10L-55 55L10 -5L90 65L140 15L200 75V200H-200Z" fill="#14603a"/> <rect x="-200" y="90" width="400" height="110" fill="#8a6a3a"/> <ellipse cx="0" cy="135" rx="140" ry="46" fill="#f08a3c"/><ellipse cx="0" cy="135" rx="112" ry="36" fill="#ffd23f"/><ellipse cx="0" cy="135" rx="82" ry="27" fill="#43c6b4"/><ellipse cx="0" cy="135" rx="46" ry="16" fill="#1467a8"/> <g fill="#eef8ff"><path d="M-14 130C-22 60 -30 10 -12 -60H12C30 10 22 60 14 130Z"/><circle cx="0" cy="-72" r="34"/><circle cx="-32" cy="-52" r="22"/><circle cx="34" cy="-50" r="24"/><circle cx="-10" cy="-104" r="20"/><circle cx="20" cy="-96" r="17"/></g> <g transform="translate(-118,62)" fill="#3a2415"><path d="M-48 40V10C-48 -28 -5 -42 18 -20C35 -18 52 -8 52 14L42 30H30V44H18V28H-22V44H-34V30Z"/><path d="M26 -16q4 -16 16 -18q-8 10 -4 20Z" fill="#e8dcc0"/><circle cx="34" cy="0" r="5" fill="#ffd23f"/></g> </g> <circle r="200" fill="none" stroke="#d4af37" stroke-width="14"/></g>`,
     ice: `<g transform="scale(.2)"><defs><radialGradient id="fc-ant-s" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#2b2a63"/><stop offset="1" stop-color="#0b0a1c"/></radialGradient></defs> <circle cx="80" cy="80" r="74" fill="url(#fc-ant-s)" stroke="#c9a227" stroke-width="5"/> <g fill="#fff" opacity=".8"><circle cx="34" cy="50" r="1.4"/><circle cx="124" cy="42" r="1.8"/><circle cx="116" cy="70" r="1.1"/><circle cx="46" cy="28" r="1.2"/><circle cx="102" cy="22" r="1"/></g> <path d="M62 52 L40 108 H120 L98 52 Z" fill="#7dfcc0" opacity=".2"/> <ellipse cx="80" cy="40" rx="15" ry="11" fill="#7dfcc0"/> <ellipse cx="80" cy="47" rx="31" ry="9" fill="#9aa3b8"/> <g fill="#ffe27a"><circle cx="62" cy="48" r="2.4"/><circle cx="80" cy="51" r="2.4"/><circle cx="98" cy="48" r="2.4"/></g> <path d="M80 66 L122 118 H38 Z" fill="#c9a227"/><path d="M80 66 L122 118 H80 Z" fill="#8a6d18"/> <path d="M68 96 Q80 86 92 96 Q80 106 68 96 Z" fill="#0b0a1c"/><circle cx="80" cy="96" r="3.6" fill="#7dfcc0"/> <path d="M18 116 L34 108 L48 118 L66 112 L82 121 L100 113 L116 119 L130 108 L142 116 Q128 146 80 154 Q32 146 18 116 Z" fill="#dff3ff"/> <path d="M34 108 L40 128 L48 118 Z M100 113 L108 134 L116 119 Z" fill="#a9d6f2"/></g>`,
     oldman: `<path d="M6 27V18l3-4 2-6 4-3 4 2 1 3-2 2 2 2-2 1 1 2-3 1 1 2-3 2 1 3-1 2Z" fill="#9e9e9e" stroke="#424242" stroke-width="1"/><path d="M17 10l-2 1M18 15l-3 .5M16 19l-2 .5" stroke="#424242" stroke-width="1" stroke-linecap="round"/><circle cx="16" cy="12.5" r=".9" fill="#212121"/><path d="M19 27l4-7 4 7Z" fill="#66bb6a" stroke="#2e7d32" stroke-width=".8"/>`,
+    katahdin: `<path d="M3 25 12 10l4 5 3-4 10 14Z" fill="#5d4037"/><path d="M12 10l-2.2 3.6 2.2-1 1.6 1.6L16 15Z" fill="#fff"/><path d="M3 25h26" stroke="#2e7d32" stroke-width="2.4"/><path d="M5 25l2-4 2 4M22 25l2-4 2 4" fill="#2e7d32"/><circle cx="24" cy="8" r="2.8" fill="#ffb300"/>`,
+    choc: `<rect x="7" y="8" width="18" height="17" rx="2" fill="#5d4037" stroke="#3e2723" stroke-width="1"/><path d="M13 8v17M19 8v17M7 14h18M7 20h18" stroke="#3e2723" stroke-width="1"/><path d="M7 8h18v5H7z" fill="#c0c0c0" opacity=".9"/><path d="M11 7c0-2 2-3 3-1M17 6c1-2 3-1 3 1" fill="none" stroke="#a1887f" stroke-width="1.2" stroke-linecap="round"/>`,
+    quarter: `<path d="M7 26V12h18v14" fill="#f8bbd0" stroke="#880e4f" stroke-width="1"/><path d="M6 12h20M6 17.5h20" stroke="#212121" stroke-width="1.4"/><path d="M8 17.5v-4M11 17.5v-4M14 17.5v-4M18 17.5v-4M21 17.5v-4M24 17.5v-4" stroke="#212121" stroke-width=".9"/><rect x="10" y="19.5" width="4" height="6.5" fill="#2e7d32"/><rect x="18" y="19.5" width="4" height="6.5" fill="#2e7d32"/><path d="M16 4c-1.5 2-1.5 4 0 6 1.5-2 1.5-4 0-6Zm-3 3.5c1 0 2 .8 3 2.5-1.6.2-3-.5-3-2.5Zm6 0c-1 0-2 .8-3 2.5 1.6.2 3-.5 3-2.5Z" fill="#c9a227"/>`,
+    glacier: `<path d="M3 24 10 11l4 6 3-5 12 12Z" fill="#cfd8dc"/><path d="M10 11l-2 4 2-1 2 2 2 1Z" fill="#fff"/><path d="M9 24c2-4 5-6 7-6s6 2 7 6Z" fill="#81d4fa" stroke="#0277bd" stroke-width=".9"/><path d="M12 22l1.5-2M16 21v-2M20 22l-1.5-2" stroke="#e1f5fe" stroke-width="1.1" stroke-linecap="round"/><path d="M3 26h26" stroke="#0288d1" stroke-width="2"/>`,
+    pole: `<rect x="14" y="9" width="4" height="18" fill="#fff" stroke="#b71c1c" stroke-width=".8"/><path d="M14 11l4-2M14 15l4-2M14 19l4-2M14 23l4-2M14 27l4-2" stroke="#d32f2f" stroke-width="1.6"/><circle cx="16" cy="7" r="3" fill="#ffd54f" stroke="#f9a825" stroke-width=".8"/><path d="M7 27h18" stroke="#90caf9" stroke-width="2.2" stroke-linecap="round"/><circle cx="8" cy="11" r=".9" fill="#90caf9"/><circle cx="24" cy="13" r="1" fill="#90caf9"/><circle cx="22" cy="6" r=".8" fill="#90caf9"/>`,
     museum: `<circle cx="16" cy="16" r="14" fill="#0d1b3e" stroke="#c9a227" stroke-width="2"/><path d="M7 24 16 7l9 17Z" fill="#cfd8dc" stroke="#c9a227" stroke-width="1.2"/>`
       + `<path d="M16 7v-3" stroke="#c9a227" stroke-width="1.6" stroke-linecap="round"/>${eyes(13.3, 18.7, 17.5, 1.9)}<circle cx="18.7" cy="17.5" r="2.5" fill="none" stroke="#c9a227" stroke-width=".9"/>`
       + `<path d="M13.4 21.3l2.6 1.3 2.6-1.3v2.6l-2.6-1.3-2.6 1.3Z" fill="#c62828"/>`
@@ -48,6 +53,11 @@
     { id: 'yellowstone', art: 'geyser', name: 'Old Faithful, Yellowstone', ll: [44.4605, -110.8281], fact: 'The first national park in the world, full of geysers and hot springs. Old Faithful erupts about every hour and a half; stay on the boardwalks, the ground and water are scalding.', addr: 'Old Faithful, Yellowstone National Park, WY 82190', act: 'wiggle' },
     { id: 'antarctica', art: 'ice', name: 'Antarctica', ll: [-64.7743, -64.0538], fact: 'The coldest, windiest and driest continent, almost all of it under ice. Nobody lives there for good: only scientists at research stations, like Palmer Station here on the Antarctic Peninsula.', act: 'wiggle' },
     { id: 'oldman', art: 'oldman', name: 'Old Man of the Mountain Memorial', ll: [44.1607, -71.6828], fact: 'New Hampshire\u2019s famous rock face on Cannon Mountain, the state symbol. The face fell in 2003; at the memorial by Profile Lake, steel profilers line up to show you where he looked out over the notch.', addr: 'Profile Lake, Franconia Notch Pkwy, Franconia, NH 03580', act: 'wiggle' },
+    { id: 'katahdin', art: 'katahdin', name: 'Mount Katahdin', ll: [45.9044, -68.9213], fact: 'Maine\u2019s highest peak and the northern end of the Appalachian Trail, about 2,200 miles from Springer Mountain in Georgia. It sits in Baxter State Park, and the climb is steep and rocky.', addr: 'Baxter State Park, 64 Balsam Dr, Millinocket, ME 04462', act: 'wiggle' },
+    { id: 'hershey', art: 'choc', name: 'Hershey\u2019s Chocolate World', ll: [40.2877, -76.6533], fact: 'The chocolate town\u2019s free visitor center, with a chocolate-making tour ride. The streetlights on Chocolate Avenue are shaped like candy.', addr: '101 Chocolate World Way, Hershey, PA 17033', act: 'wiggle' },
+    { id: 'frenchquarter', art: 'quarter', name: 'French Quarter, New Orleans', ll: [29.9574, -90.0629], fact: 'The oldest part of New Orleans, with iron-lace balconies, jazz on the corners and beignets at the old French Market. Jackson Square is its heart.', addr: 'Jackson Square, New Orleans, LA 70116', act: 'wiggle' },
+    { id: 'mendenhall', art: 'glacier', name: 'Mendenhall Glacier', ll: [58.4161, -134.5459], fact: 'A 13-mile river of ice just outside Juneau, Alaska, with a visitor center, trails and a waterfall beside it. It has been shrinking back for many years.', addr: '6000 Glacier Spur Rd, Juneau, AK 99801', act: 'wiggle' },
+    { id: 'northpole', art: 'pole', name: 'Toward the North Pole', ll: [84.8, 0], fact: 'The North Pole itself is past the top edge of this map, out on the frozen Arctic Ocean, about 360 miles farther north. No land, just moving sea ice.', act: 'wave' },
     { id: 'usmc', art: 'museum', name: 'National Museum of the Marine Corps', ll: [38.54411, -77.34332], fact: 'The museum with the tall slanted spire that recalls the Iwo Jima flag raising, beside Marine Corps Base Quantico. Free to visit.', addr: '1775 Semper Fidelis Way, Triangle, VA 22172', act: 'wave',
       photo: { src: 'https://commons.wikimedia.org/wiki/Special:FilePath/Marine_Corp_Museum_Exterior_View.jpg?width=320', credit: 'Photo: Bobt54, Wikimedia Commons, CC BY 3.0', link: 'https://commons.wikimedia.org/wiki/File:Marine_Corp_Museum_Exterior_View.jpg' } }
   ];
@@ -57,7 +67,8 @@
   .fun-pin svg { width:32px; height:32px; display:block; overflow:visible; }
   .fun-pin.go-wiggle { animation:funWig .7s ease-in-out 1; }
   .fun-pin.go-wave { animation:funWig .9s ease-in-out 1; }
-  .fun-pin.go-snap .jaw { animation:funSnap .25s ease-in-out 3; transform-origin:18px 18.5px; transform-box:view-box; }
+  .fun-pin.go-snap { animation:funSnap .25s ease-in-out 3; }
+  .fun-pin img { width:32px; height:32px; display:block; pointer-events:none; -webkit-user-select:none; user-select:none; }
   .fun-pin.go-saucer { animation:funHop .6s ease-in-out 1; }
   @keyframes funWig { 0%,100% { transform:rotate(0) } 20% { transform:rotate(-14deg) } 40% { transform:rotate(12deg) } 60% { transform:rotate(-8deg) } 80% { transform:rotate(5deg) } }
   @keyframes funSnap { 0%,100% { transform:rotate(0) } 50% { transform:rotate(22deg) } }
@@ -69,9 +80,12 @@
   .fun-card .cr { font-size:11px; color:var(--muted, #5f6368); }`;
   document.head.appendChild(css);
   // each pin sits on a small round badge in its own color, so it reads on any map, day or night
-  const RING = { ufo: '#00897b', alien: '#33691e', gator: '#1b5e20', croc: '#827717', fudge: '#4e342e', oldman: '#546e7a' };
+  const RING = { ufo: '#00897b', alien: '#33691e', gator: '#1b5e20', croc: '#827717', fudge: '#4e342e', oldman: '#546e7a', katahdin: '#2e7d32', choc: '#5d4037', quarter: '#6a1b9a', glacier: '#0277bd', pole: '#c62828' };
   const svg = (a, bare) => `<svg viewBox="0 0 32 32" aria-hidden="true">${bare || !RING[a] ? '' : `<circle cx="16" cy="16" r="15" fill="#fffde7" stroke="${RING[a]}" stroke-width="2"/>`}`
     + (/gator|croc/.test(a) && !bare ? `<g transform="translate(-1.5 -1) scale(1.1)">${ART[a]}</g>` : ART[a]) + '</svg>';
+  // MJ (Dec 23): the pins seemed to jump while pinch-zooming on the iPhone. Each pin is now a picture (like the map's
+  // own pins) instead of drawing inside the page, which iPhone browsers can redraw late while the map scales
+  const pic = a => `<img src="data:image/svg+xml,${encodeURIComponent(svg(a).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" '))}" width="32" height="32" alt="" draggable="false">`;
   const layer = L.layerGroup();
   const play = (el, act) => { if (!el) return; el.classList.remove('go-' + act); void el.offsetWidth; el.classList.add('go-' + act); setTimeout(() => el.classList.remove('go-' + act), 1200); };
   function saucer() {
@@ -79,8 +93,30 @@
     const s = document.createElement('div'); s.className = 'fun-saucer'; s.innerHTML = svg('ufo', true); document.body.appendChild(s);
     setTimeout(() => s.remove(), 2600);
   }
+  // MJ (Dec 23): Route 66 on the same Fun Spots switch: a retro two-tone line drawn town to town from Chicago to Santa
+  // Monica (a guide to the old road, not every bend of it), with Route 66 shields at the big stops. Drawn once, no server
+  const R66 = [[41.8789,-87.6247],[41.525,-88.0817],[41.0945,-88.4256],[40.8809,-88.6298],[40.4842,-88.9937],[40.1484,-89.3648],[39.7817,-89.6501],
+    [39.1753,-89.654],[38.8114,-89.9532],[38.627,-90.1994],[38.482,-90.7413],[38.0628,-91.4035],[37.9514,-91.7713],[37.6806,-92.6638],[37.209,-93.2923],
+    [37.1765,-94.3102],[37.0842,-94.5133],[37.0759,-94.6394],[36.8745,-94.8775],[36.6387,-95.1541],[36.3126,-95.6161],[36.154,-95.9928],[35.9987,-96.1142],
+    [35.7487,-96.6589],[35.7017,-96.8809],[35.6528,-97.4781],[35.4676,-97.5164],[35.5323,-97.955],[35.5156,-98.9673],[35.412,-99.4043],[35.2148,-100.249],
+    [35.2023,-101.1063],[35.222,-101.8313],[35.2428,-102.4285],[35.2745,-102.6646],[35.1717,-103.725],[34.9387,-104.6825],[34.9901,-106.0492],[35.0844,-106.6504],
+    [35.1473,-107.8514],[35.5281,-108.7426],[34.9022,-110.1582],[35.0242,-110.6974],[35.1983,-111.6513],[35.2495,-112.191],[35.3255,-112.8741],[35.5292,-113.4255],
+    [35.1894,-114.053],[35.0264,-114.3838],[34.8481,-114.6141],[34.5583,-115.7442],[34.7211,-116.1636],[34.8958,-117.0173],[34.5362,-117.2928],[34.1083,-117.2898],
+    [34.1478,-118.1445],[34.0928,-118.3287],[34.01,-118.4961]];
+  const R66_STOPS = [[0, 'Chicago, Illinois', 'The start: Adams Street by Michigan Avenue, where the Begin Route 66 sign stands.'], [9, 'St. Louis, Missouri', 'The Chain of Rocks Bridge, with its famous bend over the Mississippi, carried Route 66 here.'],
+    [21, 'Tulsa, Oklahoma', 'Home of the Route 66 neon signs and the Blue Whale of Catoosa just up the road.'], [26, 'Oklahoma City, Oklahoma', 'Route 66 runs right through the middle of the state capital.'],
+    [32, 'Amarillo, Texas', 'Cadillac Ranch, the row of half-buried cars, sits just west of town.'], [38, 'Albuquerque, New Mexico', 'Central Avenue is old Route 66, lined with neon motels.'],
+    [43, 'Flagstaff, Arizona', 'Mountain town on the old road, near the Grand Canyon turnoff.'], [47, 'Kingman, Arizona', 'The Route 66 museum, and the steep old road over Sitgreaves Pass to Oatman.'],
+    [52, 'Barstow, California', 'Desert rail town with a Route 66 museum in the old Harvey House.'], [57, 'Santa Monica, California', 'The end of the trail sign stands on the pier by the Pacific.']];
+  map.createPane('r66').style.zIndex = 395;
+  L.polyline(R66, { pane: 'r66', color: '#fff3e0', weight: 7, opacity: .95, lineJoin: 'round', interactive: false }).addTo(layer);
+  L.polyline(R66, { pane: 'r66', color: '#8d2e0f', weight: 3.4, opacity: 1, dashArray: '10 5', lineJoin: 'round', interactive: false }).addTo(layer);
+  const SHIELD = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 30" width="26" height="28"><path d="M3 2h22c0 3 1 4 2 5-1 10-6 18-13 21C7 25 2 17 1 7c1-1 2-2 2-5Z" fill="#fff" stroke="#1a1a1a" stroke-width="1.8"/><path d="M3 9h22" stroke="#1a1a1a" stroke-width="1.1"/><text x="14" y="7.6" font-family="Arial,sans-serif" font-size="5" font-weight="700" text-anchor="middle" fill="#1a1a1a">ROUTE</text><text x="14" y="20" font-family="Arial,sans-serif" font-size="11" font-weight="800" text-anchor="middle" fill="#1a1a1a">66</text></svg>`;
+  const shieldIcon = L.divIcon({ className: '', iconSize: [26, 28], iconAnchor: [13, 14], popupAnchor: [0, -12], html: `<img class="r66-shield" src="data:image/svg+xml,${encodeURIComponent(SHIELD)}" width="26" height="28" alt="" draggable="false">` });
+  R66_STOPS.forEach(([i, name, fact]) => L.marker(R66[i], { icon: shieldIcon, title: `Route 66: ${name}`, keyboard: false, pmIgnore: true, zIndexOffset: 150 })
+    .bindPopup(() => `<div class="pop fun-card"><b>Route 66: ${esc(name)}</b><p>${esc(fact)}</p><p>Historic Route 66 ran about 2,400 miles from Chicago to Santa Monica. The line is drawn town to town, so follow the brown Historic Route 66 signs on the road.</p></div>`).addTo(layer));
   SPOTS.forEach(p => {
-    const m = L.marker(p.ll, { icon: L.divIcon({ className: '', iconSize: [32, 32], iconAnchor: [16, 26], popupAnchor: [0, -24], html: `<div class="fun-pin" data-fun="${p.id}">${svg(p.art)}</div>` }),
+    const m = L.marker(p.ll, { icon: L.divIcon({ className: '', iconSize: [32, 32], iconAnchor: [16, 26], popupAnchor: [0, -24], html: `<div class="fun-pin" data-fun="${p.id}">${pic(p.art)}</div>` }),
       title: p.name, keyboard: false, pmIgnore: true, zIndexOffset: 200 });
     m.bindPopup(() => `<div class="pop fun-card"><b>${esc(p.name)}</b><p>${esc(p.fact)}</p>${p.addr ? `<p>${esc(p.addr)}</p>` : ''}`
       + (p.photo ? `<img src="${p.photo.src}" alt="${esc(p.name)}" loading="lazy" referrerpolicy="no-referrer"><a class="cr" href="${p.photo.link}" target="_blank" rel="noopener">${esc(p.photo.credit)}</a>` : '') + '</div>');
@@ -92,7 +128,7 @@
   btn.type = 'button'; btn.id = 'funBtn';
   function paint() {
     btn.setAttribute('aria-pressed', String(on));
-    btn.innerHTML = `<span class="aa" aria-hidden="true"><svg viewBox="0 0 32 32" width="22" height="22">${ART.ufo}</svg></span>Fun Spots<small class="mh">Cartoon pins at a few famous fun places, like Area 51 and the Florida gators. Tap one for a surprise.</small>`;
+    btn.innerHTML = `<span class="aa" aria-hidden="true"><svg viewBox="0 0 32 32" width="22" height="22">${ART.ufo}</svg></span>Fun Spots<small class="mh">Cartoon pins at famous fun places, like Area 51 and the Florida gators, plus old Route 66 from Chicago to Santa Monica. Tap one for a surprise.</small>`;
   }
   function set(v) { on = v; store.set(KEY, v ? '1' : '0'); if (v) layer.addTo(map); else map.removeLayer(layer); paint(); }
   btn.addEventListener('click', e => { e.stopPropagation(); set(!on); });

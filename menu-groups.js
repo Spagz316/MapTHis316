@@ -19,12 +19,12 @@
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
     // stay on every map, in My Travels
     { id: 'landnav', name: 'Land Nav & Trails', only: 'at', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
-    { id: 'travels', name: 'My Travels', ids: ['crumbsBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
+    { id: 'travels', name: 'My Travels', ids: ['crumbsBtn', 'crumbsRecBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn', 'talkBtn'] },
     { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
     { id: 'stores', name: 'Store Pins by State', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
-    { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'hospBtn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn', 'funBtn'] },
-    { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
+    { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'hospBtn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn', 'funBtn', 'savedPinsBtn'] },
+    { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'latBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
     { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'keySrvBtn', 'talkRelayBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
     { id: 'more', name: 'More', ids: [] }];
   // a small picture for each section heading
@@ -65,8 +65,11 @@
   const tsubOf = id => TSUB.find(t => t.ids.includes(id));
   // MJ (Dec 23): drop-down sub-groups inside Land Nav & Trails, so it isn't cluttered: the four Appalachian Trail
   // switches together, and Center and Live Coordinates together; each folds open with a tap and remembers it
-  const LSUB = [{ n: 'appalachian trail', name: 'Appalachian Trail', ids: ['atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] }, { n: 'coordinates', name: 'Coordinates', ids: ['ctrBtn', 'liveLLBtn'] }];
-  const lsubOf = id => LSUB.find(t => t.ids.includes(id));
+  // MJ (Dec 23): Explored Map in My Travels, Grid with the coordinates, a Terrain drop-down, and one Traffic drop-down
+  const LSUB = [{ g: 'landnav', n: 'appalachian trail', name: 'Appalachian Trail', ids: ['atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
+    { g: 'landnav', n: 'coordinates', name: 'Coordinates', ids: ['ctrBtn', 'gridBtn', 'liveLLBtn'] }, { g: 'landnav', n: 'terrain', name: 'Terrain', ids: ['elevBtn', 'grnBtn'] },
+    { g: 'travels', n: 'explored map', name: 'Explored Map', ids: ['exploredBtn', 'exploredSetBtn'] }, { g: 'traffic', n: 'traffic', name: 'Traffic', ids: ['b511Btn', 'trafBtn', 'trafKeyBtn'] }];
+  const lsubOf = (g, id) => LSUB.find(t => t.g === g && t.ids.includes(id));
   const SUB_KEY = 'myMapSubOpen'; let subOpen = []; try { subOpen = JSON.parse(ls.get(SUB_KEY) || '[]'); } catch { }
   const legend = menu.querySelector('#legend');
   const box = {};
@@ -85,7 +88,7 @@
     h.innerHTML = `<span class="lf-t"></span><span class="lg-n" hidden></span><svg class="lg-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     h.querySelector('.lf-t').textContent = t.name;
     h.addEventListener('click', e => { e.stopPropagation(); subOpen = subOpen.includes(t.n) ? subOpen.filter(x => x !== t.n) : [...subOpen, t.n]; ls.set(SUB_KEY, JSON.stringify(subOpen)); paint(); });
-    box.landnav.body.appendChild(h); });
+    h.dataset.subg = t.g; box[t.g].body.appendChild(h); });
   TSUB.forEach(t => { const h = document.createElement('div'); h.className = 'lg-sub'; h.dataset.lgr = t.n; h.dataset.tsub = t.n; h.textContent = t.name; h.style.setProperty('--sc', t.color); box.trip.body.appendChild(h); });
 
   // where an item sits inside its group: in the order above; a block that follows a switch (like the clearance key
@@ -106,8 +109,9 @@
       if (ph && ph.parentNode === menu) place(ph);
       const host = ph && ph.closest('.lg-b');
       target = host ? host : box.more.body; r = (ph ? rank(ph) : '\uffff') + '\u0001';
+      if (ph && ph.dataset.lsub) el.dataset.lsub = ph.dataset.lsub;
     } else { titleLabel(el); target = h ? box[h.g.id].body : box.more.body; r = el.dataset.lgPin || label(el);
-      const lsb = h && h.g.id === 'landnav' && lsubOf(el.id); if (lsb) { r = lsb.n + '\u0001' + r; el.dataset.lsub = lsb.n; }
+      const lsb = h && lsubOf(h.g.id, el.id); if (lsb) { r = lsb.n + '\u0001' + r; el.dataset.lsub = lsb.n; }
       const ts = h && h.g.id === 'trip' && tsubOf(el.id); if (ts) { r = ts.n + r; el.dataset.tsub = ts.n; el.style.setProperty('--sc', ts.color); } }   // lgPin: a row that sits paired under another
     el.dataset.lgr = r;
     const after = [...target.children].find(c => rank(c) > r);
@@ -123,9 +127,9 @@
   function paint() {
     GROUPS.forEach(g => {
       const b = box[g.id];
-      if (g.id === 'landnav') b.body.querySelectorAll('.lg-fold').forEach(h => { const k = h.dataset.lsubH, open = subOpen.includes(k), sw = [...b.body.querySelectorAll(`button[data-lsub="${k}"]:not([hidden])`)];
-        setHidden(h, !sw.length); if (b.body.classList.contains('fold-' + k.replace(/ /g, '-')) === open) b.body.classList.toggle('fold-' + k.replace(/ /g, '-'), !open);
-        setAttr(h, 'aria-expanded', String(open)); h.classList.toggle('open', open); const on = sw.filter(x => x.getAttribute('aria-pressed') === 'true').length, ne = h.querySelector('.lg-n'), t = on ? `${on} on` : '';
+      b.body.querySelectorAll(':scope > .lg-fold').forEach(h => { const k = h.dataset.lsubH, open = subOpen.includes(k), sw = [...b.body.querySelectorAll(`:scope > button[data-lsub="${k}"]:not([hidden])`)];
+        setHidden(h, !sw.length); b.body.querySelectorAll(`:scope > [data-lsub="${k}"]`).forEach(x => { if (x.classList.contains('sub-shut') === open) x.classList.toggle('sub-shut', !open); });
+        setAttr(h, 'aria-expanded', String(open)); if (h.classList.contains('open') !== open) h.classList.toggle('open', open); const on = sw.filter(x => x.getAttribute('aria-pressed') === 'true').length, ne = h.querySelector('.lg-n'), t = on ? `${on} on` : '';
         setHidden(ne, !t); if (ne.textContent !== t) ne.textContent = t; });
       if (g.id === 'trip') b.body.querySelectorAll('.lg-sub').forEach(h => setHidden(h, !b.body.querySelector(`button[data-tsub="${h.dataset.tsub}"]:not([hidden])`)));
       const items = [...b.body.children].filter(c => !c.hidden && !c.classList.contains('lg-sub') && !c.classList.contains('lg-fold'));
@@ -189,7 +193,8 @@
     } finally { if (app.toast) app.toast = toast0; }
     ls.set(ONLY_KEY, JSON.stringify(kept));
   }
-  let lastMap = null; const mgCheck = () => { const m = (window.mapthis316 && window.mapthis316.curMap) || 'main'; if (m !== lastMap) { lastMap = m; carry(m); paint(); } };
+  let lastMap = null; const mgCheck = () => { const m = (window.mapthis316 && window.mapthis316.curMap) || 'main'; document.body.classList.toggle('mt-on-at', m === 'at'); if (m !== lastMap) { lastMap = m; carry(m); paint(); } };
+  document.body.classList.toggle('mt-on-at', ((window.mapthis316 && window.mapthis316.curMap) || 'main') === 'at');
   document.addEventListener('mapthis316:map', () => setTimeout(mgCheck, 0)); setInterval(() => { if (!document.hidden) mgCheck(); }, 15000);   // map switches announce themselves; this is a safety net
   if (document.readyState !== 'complete') addEventListener('load', () => setTimeout(sweep, 0));
 
@@ -212,8 +217,22 @@
   .layers .lmenu .lg-fold .lf-t { flex:1; } .layers .lmenu .lg-fold .lg-c { flex:none; transition:transform .15s; } .layers .lmenu .lg-fold.open .lg-c { transform:rotate(180deg); }
   .layers .lmenu .lg-fold[hidden] { display:none; }
   .layers .lmenu .lg-b > [data-lsub] { margin-left:10px; }
-  .layers .lmenu .lg-b.fold-appalachian-trail > [data-lsub="appalachian trail"], .layers .lmenu .lg-b.fold-coordinates > [data-lsub="coordinates"] { display:none !important; }
+  .layers .lmenu .lg-b > .sub-shut { display:none !important; }
   body.dark .layers .lmenu .lg-fold { color:#8ab4f8; }
+  /* MJ (Dec 23): faint themed backgrounds, day and night, none in High Visibility: highway lines for Traffic & Weather,
+     a dotted trail with a backpacker (316 on the pack lid, compass on the hip belt) for My Travels, tiny planes and ships
+     for Live Planes & Ships, and contour lines in every part of Land Nav & Trails */
+  .layers .lmenu .lgrp[data-g="traffic"] .lg-b { background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='420' viewBox='0 0 300 420' fill='none' stroke-linecap='round'%3E%3Cg stroke='%231a73e8' stroke-opacity='0.1'%3E%3Cpath d='M-10 70c60-20 120-25 170 0s100 50 150 45' stroke-width='14'/%3E%3Cpath d='M40 -10c20 80 60 140 70 220s-10 150 10 220' stroke-width='12'/%3E%3Cpath d='M-10 170c70 20 130 0 180-40s90-70 140-90' stroke-width='10'/%3E%3Cpath d='M-10 330c60-30 120-20 170-50s90-60 150-60' stroke-width='12'/%3E%3C/g%3E%3Cg stroke='%231a73e8' stroke-opacity='0.16' stroke-width='1.6' stroke-dasharray='8 8'%3E%3Cpath d='M-10 70c60-20 120-25 170 0s100 50 150 45'/%3E%3Cpath d='M40 -10c20 80 60 140 70 220s-10 150 10 220'/%3E%3Cpath d='M-10 170c70 20 130 0 180-40s90-70 140-90'/%3E%3Cpath d='M-10 330c60-30 120-20 170-50s90-60 150-60'/%3E%3C/g%3E%3C/svg%3E") repeat-y center top / 100% auto; }
+  body.dark .layers .lmenu .lgrp[data-g="traffic"] .lg-b { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='420' viewBox='0 0 300 420' fill='none' stroke-linecap='round'%3E%3Cg stroke='%238ab4f8' stroke-opacity='0.1'%3E%3Cpath d='M-10 70c60-20 120-25 170 0s100 50 150 45' stroke-width='14'/%3E%3Cpath d='M40 -10c20 80 60 140 70 220s-10 150 10 220' stroke-width='12'/%3E%3Cpath d='M-10 170c70 20 130 0 180-40s90-70 140-90' stroke-width='10'/%3E%3Cpath d='M-10 330c60-30 120-20 170-50s90-60 150-60' stroke-width='12'/%3E%3C/g%3E%3Cg stroke='%238ab4f8' stroke-opacity='0.16' stroke-width='1.6' stroke-dasharray='8 8'%3E%3Cpath d='M-10 70c60-20 120-25 170 0s100 50 150 45'/%3E%3Cpath d='M40 -10c20 80 60 140 70 220s-10 150 10 220'/%3E%3Cpath d='M-10 170c70 20 130 0 180-40s90-70 140-90'/%3E%3Cpath d='M-10 330c60-30 120-20 170-50s90-60 150-60'/%3E%3C/g%3E%3C/svg%3E"); }
+  .layers .lmenu .lgrp[data-g="travels"] .lg-b { background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='130' viewBox='0 0 120 130'%3E%3Cg opacity='.4'%3E%3Cg fill='%23a4c2f4'%3E%3Cpath d='M38 12c10-8 26-8 36 0h-36Z'/%3E%3Ccircle cx='56' cy='22' r='10'/%3E%3Crect x='14' y='34' width='26' height='38' rx='9'/%3E%3Crect x='16' y='24' width='26' height='12' rx='6'/%3E%3Cpath d='M40 34l22-1 2 40-22 1Z'/%3E%3Cpath d='M62 40l12 13 8 5-3 4-9-5-10-11Z'/%3E%3Cpath d='M46 74l-8 26-10 18 7 3 11-19 7-24Z'/%3E%3Cpath d='M56 74l10 18 4 26h8l-4-28-10-18Z'/%3E%3C/g%3E%3Cpath d='M80 50l5 66' stroke='%23a4c2f4' stroke-width='3' stroke-linecap='round'/%3E%3Crect x='42' y='68' width='22' height='4' rx='2' fill='%232c3e5c'/%3E%3Cpath d='M47 72l-1 6' stroke='%232c3e5c' stroke-width='1.4'/%3E%3Ccircle cx='46' cy='82' r='5' fill='%23fff' stroke='%23c45100' stroke-width='1.8'/%3E%3Cpath d='M46 78.5l1.4 3.5h-2.8Z' fill='%23d32f2f'/%3E%3Cpath d='M46 85.5l1.4-3.5h-2.8Z' fill='%231a237e'/%3E%3Ctext x='29' y='33.5' font-family='Arial,sans-serif' font-size='9' font-weight='800' text-anchor='middle' fill='%23c45100'%3E316%3C/text%3E%3C/g%3E%3C/svg%3E") no-repeat right 4px bottom 4px / 84px auto, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300' fill='none'%3E%3Cpath d='M-10 40c50 10 90 50 120 90s60 70 110 70 60 40 50 110' stroke='%231a73e8' stroke-opacity='0.25' stroke-width='3' stroke-dasharray='2 9' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left top / 100% 100%; padding-bottom:90px; }
+  body.dark .layers .lmenu .lgrp[data-g="travels"] .lg-b { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='130' viewBox='0 0 120 130'%3E%3Cg opacity='.4'%3E%3Cg fill='%234e6a9a'%3E%3Cpath d='M38 12c10-8 26-8 36 0h-36Z'/%3E%3Ccircle cx='56' cy='22' r='10'/%3E%3Crect x='14' y='34' width='26' height='38' rx='9'/%3E%3Crect x='16' y='24' width='26' height='12' rx='6'/%3E%3Cpath d='M40 34l22-1 2 40-22 1Z'/%3E%3Cpath d='M62 40l12 13 8 5-3 4-9-5-10-11Z'/%3E%3Cpath d='M46 74l-8 26-10 18 7 3 11-19 7-24Z'/%3E%3Cpath d='M56 74l10 18 4 26h8l-4-28-10-18Z'/%3E%3C/g%3E%3Cpath d='M80 50l5 66' stroke='%234e6a9a' stroke-width='3' stroke-linecap='round'/%3E%3Crect x='42' y='68' width='22' height='4' rx='2' fill='%23d0dbef'/%3E%3Cpath d='M47 72l-1 6' stroke='%23d0dbef' stroke-width='1.4'/%3E%3Ccircle cx='46' cy='82' r='5' fill='%23e8eef9' stroke='%23fdd663' stroke-width='1.8'/%3E%3Cpath d='M46 78.5l1.4 3.5h-2.8Z' fill='%23d32f2f'/%3E%3Cpath d='M46 85.5l1.4-3.5h-2.8Z' fill='%231a237e'/%3E%3Ctext x='29' y='33.5' font-family='Arial,sans-serif' font-size='9' font-weight='800' text-anchor='middle' fill='%23fdd663'%3E316%3C/text%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300' fill='none'%3E%3Cpath d='M-10 40c50 10 90 50 120 90s60 70 110 70 60 40 50 110' stroke='%238ab4f8' stroke-opacity='0.25' stroke-width='3' stroke-dasharray='2 9' stroke-linecap='round'/%3E%3C/svg%3E"); }
+  .layers .lmenu .lgrp[data-g="live"] .lg-b { background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='200' viewBox='0 0 220 200'%3E%3Cg fill='%231a73e8' fill-opacity='0.12'%3E%3Cg transform='translate%2830 30%29 rotate%28-20%29'%3E%3Cpath d='M0 0l7-2 3-6h2l-2 6 5 1v2l-5 1 2 6h-2l-3-6-7-2Z'/%3E%3C/g%3E%3Cg transform='translate%28150 60%29 rotate%2815%29'%3E%3Cpath d='M0 0l7-2 3-6h2l-2 6 5 1v2l-5 1 2 6h-2l-3-6-7-2Z'/%3E%3C/g%3E%3Cg transform='translate%2890 140%29 rotate%28-35%29'%3E%3Cpath d='M0 0l7-2 3-6h2l-2 6 5 1v2l-5 1 2 6h-2l-3-6-7-2Z'/%3E%3C/g%3E%3Cg transform='translate%28170 150%29 rotate%280%29'%3E%3Cpath d='M0 0h16l-3 4H3Z'/%3E%3Cpath d='M5 0V-5h5v5'/%3E%3Cpath d='M7 -5v-3'/%3E%3C/g%3E%3Cg transform='translate%2840 100%29 rotate%280%29'%3E%3Cpath d='M0 0h16l-3 4H3Z'/%3E%3Cpath d='M5 0V-5h5v5'/%3E%3Cpath d='M7 -5v-3'/%3E%3C/g%3E%3Cg transform='translate%28120 20%29 rotate%280%29'%3E%3Cpath d='M0 0h16l-3 4H3Z'/%3E%3Cpath d='M5 0V-5h5v5'/%3E%3Cpath d='M7 -5v-3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") repeat left top / 220px auto; }
+  body.dark .layers .lmenu .lgrp[data-g="live"] .lg-b { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='200' viewBox='0 0 220 200'%3E%3Cg fill='%238ab4f8' fill-opacity='0.14'%3E%3Cg transform='translate%2830 30%29 rotate%28-20%29'%3E%3Cpath d='M0 0l7-2 3-6h2l-2 6 5 1v2l-5 1 2 6h-2l-3-6-7-2Z'/%3E%3C/g%3E%3Cg transform='translate%28150 60%29 rotate%2815%29'%3E%3Cpath d='M0 0l7-2 3-6h2l-2 6 5 1v2l-5 1 2 6h-2l-3-6-7-2Z'/%3E%3C/g%3E%3Cg transform='translate%2890 140%29 rotate%28-35%29'%3E%3Cpath d='M0 0l7-2 3-6h2l-2 6 5 1v2l-5 1 2 6h-2l-3-6-7-2Z'/%3E%3C/g%3E%3Cg transform='translate%28170 150%29 rotate%280%29'%3E%3Cpath d='M0 0h16l-3 4H3Z'/%3E%3Cpath d='M5 0V-5h5v5'/%3E%3Cpath d='M7 -5v-3'/%3E%3C/g%3E%3Cg transform='translate%2840 100%29 rotate%280%29'%3E%3Cpath d='M0 0h16l-3 4H3Z'/%3E%3Cpath d='M5 0V-5h5v5'/%3E%3Cpath d='M7 -5v-3'/%3E%3C/g%3E%3Cg transform='translate%28120 20%29 rotate%280%29'%3E%3Cpath d='M0 0h16l-3 4H3Z'/%3E%3Cpath d='M5 0V-5h5v5'/%3E%3Cpath d='M7 -5v-3'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); }
+  .layers .lmenu .lgrp[data-g="landnav"] .lg-b, .layers .lmenu .lgrp[data-g="landnav"] .lg-fold { background-image:var(--mt-topo); background-repeat:repeat; background-size:160px 60px; }
+  body.dark .layers .lmenu .lgrp[data-g="landnav"] .lg-b, body.dark .layers .lmenu .lgrp[data-g="landnav"] .lg-fold { background-image:var(--mt-topo-n); }
+  body.mt-on-at dialog { background-image:var(--mt-topo); background-repeat:repeat; background-size:160px 60px; }
+  body.dark.mt-on-at dialog { background-image:var(--mt-topo-n); }
+  body.hivis .layers .lmenu .lgrp .lg-b, body.hivis .layers .lmenu .lgrp .lg-fold, body.hivis.mt-on-at dialog { background-image:none !important; padding-bottom:4px; }
   body.dark .layers .lmenu .lg-n { color:#8ab4f8; background:rgba(138,180,248,.16); }
   body.hivis .layers .lmenu .lg-h { color:#000; }
   body.dark.hivis .layers .lmenu .lg-h { color:#fff; }
