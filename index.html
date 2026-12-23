@@ -506,6 +506,7 @@
   .pop-addr { font-size:13px; font-weight:600; line-height:1.3; margin:0 0 7px; padding-right:14px; } .pop-addr.pop-ll { font-weight:500; font-variant-numeric:tabular-nums; color:var(--muted, #5f6368); }
   .layers .legend div { display:flex; align-items:center; gap:8px; min-height:22px; color:var(--ink); }
   .layers .legend svg { width:34px; height:10px; flex:none; }
+  .layers .legend div.lg-hd { font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); min-height:18px; margin-top:4px; }
   .coord .trailmi { margin:3px 0 0; font-size:13px; font-weight:600; color:#1b5e20; }
   .layers .legend p { margin:4px 0 0; line-height:1.3; }
   .leaflet-pane.leaflet-bounds-pane, .leaflet-pane.leaflet-trucks-pane { pointer-events:none; }
@@ -2969,7 +2970,7 @@ const meshLL = mls => mls.coordinates.map(line => line.map(c => [c[1], c[0]]));
 function legendHtml() {
   const row = (color, dash, w, label, halo) => `<div><svg viewBox="0 0 34 10" aria-hidden="true">${halo ? `<path d="M2 5h30" stroke="${halo}" stroke-width="${w + 3}" stroke-linecap="round"/>` : ''}<path d="M2 5h30" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="${dash && dash.startsWith('1 ') ? 'round' : 'butt'}"/></svg>${label}</div>`;
   let h = '';
-  if (bnd.on) h += Object.values(BND).map(b => row(b.color, b.dash, b.w, b.label)).join('')
+  if (bnd.on) h += '<div class="lg-hd">Boundary Lines, Biggest to Smallest</div>' + Object.values(BND).map(b => row(b.color, b.dash, b.w, b.label)).join('') + '<div class="lg-hd">Regions</div>'
     + [['W', 'West'], ['MW', 'Midwest'], ['S', 'South'], ['NE', 'Northeast']].map(([k, n]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${REGION_FILL[k]}" stroke="#6a1b9a" stroke-width="1.5"/></svg>${n}</div>`).join('');
   h += row(RADIUS_COLOR, '6 4', 2.5, 'Radius circles');
   if (hgv.on) h += row('#ffea00', '', 5, 'Designated truck routes', '#212121');

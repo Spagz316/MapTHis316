@@ -59,6 +59,10 @@
     el.querySelectorAll(':scope > span:not(.aa)').forEach(sp => { if (!sp.children.length && /[a-z]/.test(sp.textContent)) fix(sp); });
   }
   const home = new Map(); GROUPS.forEach(g => g.ids.forEach((id, k) => home.set(id, { g, k })));
+  // MJ (Dec 23): Trip Planning in three small groups, each with its own color: Plan, Logs and Trucking
+  const TSUB = [{ n: '1', name: 'Plan', color: '#1a73e8', ids: ['tpRouteBtn', 'tpFuelBtn'] }, { n: '2', name: 'Logs', color: '#188038', ids: ['tpTripBtn', 'fuelEcoBtn', 'geofBtn'] },
+    { n: '3', name: 'Trucking', color: '#e65100', ids: ['tpAheadBtn', 'hosBtn', 'tpStopsBtn', 'tpExitBtn'] }];
+  const tsubOf = id => TSUB.find(t => t.ids.includes(id));
   const legend = menu.querySelector('#legend');
   const box = {};
   let open = ls.get(KEY) || '';
@@ -72,6 +76,7 @@
     box[g.id] = { w, body: w.querySelector('.lg-b'), head: w.querySelector('.lg-h'), g };
     if (legend) menu.insertBefore(w, legend); else menu.appendChild(w);
   });
+  TSUB.forEach(t => { const h = document.createElement('div'); h.className = 'lg-sub'; h.dataset.lgr = t.n; h.dataset.tsub = t.n; h.textContent = t.name; h.style.setProperty('--sc', t.color); box.trip.body.appendChild(h); });
 
   // where an item sits inside its group: in the order above; a block that follows a switch (like the clearance key
   // under Low Clearance Bridges) stays right after it
@@ -91,7 +96,8 @@
       if (ph && ph.parentNode === menu) place(ph);
       const host = ph && ph.closest('.lg-b');
       target = host ? host : box.more.body; r = (ph ? rank(ph) : '\uffff') + '\u0001';
-    } else { titleLabel(el); target = h ? box[h.g.id].body : box.more.body; r = el.dataset.lgPin || label(el); }   // lgPin: a row that sits paired under another
+    } else { titleLabel(el); target = h ? box[h.g.id].body : box.more.body; r = el.dataset.lgPin || label(el);
+      const ts = h && h.g.id === 'trip' && tsubOf(el.id); if (ts) { r = ts.n + r; el.dataset.tsub = ts.n; el.style.setProperty('--sc', ts.color); } }   // lgPin: a row that sits paired under another
     el.dataset.lgr = r;
     const after = [...target.children].find(c => rank(c) > r);
     target.insertBefore(el, after || null);
@@ -105,7 +111,9 @@
   const setAttr = (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v); };
   function paint() {
     GROUPS.forEach(g => {
-      const b = box[g.id], items = [...b.body.children].filter(c => !c.hidden);
+      const b = box[g.id];
+      if (g.id === 'trip') b.body.querySelectorAll('.lg-sub').forEach(h => setHidden(h, !b.body.querySelector(`button[data-tsub="${h.dataset.tsub}"]:not([hidden])`)));
+      const items = [...b.body.children].filter(c => !c.hidden && !c.classList.contains('lg-sub'));
       setHidden(b.w, !items.length || (g.only && g.only !== ((window.mapthis316 && window.mapthis316.curMap) || 'main')));
       const n = g.id === 'style' ? 0 : b.body.querySelectorAll('button[aria-pressed="true"]:not([hidden])').length;
       const cur = g.id === 'style' ? b.body.querySelector('[data-base][aria-checked="true"]') : null;
@@ -182,6 +190,8 @@
   .layers .lmenu .lg-c { flex:none; transition:transform .15s; }
   .layers .lmenu .lgrp.open .lg-c { transform:rotate(180deg); }
   .layers .lmenu .lg-b { padding:0 0 4px 6px; }
+  .layers .lmenu .lg-sub { font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:var(--sc); margin:8px 0 2px 4px; }
+  .layers .lmenu .lg-b > button[data-tsub] { border-left:3px solid var(--sc) !important; }
   .layers .lmenu .lg-b[hidden] { display:none; }
   body.dark .layers .lmenu .lg-n { color:#8ab4f8; background:rgba(138,180,248,.16); }
   body.hivis .layers .lmenu .lg-h { color:#000; }
