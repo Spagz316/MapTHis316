@@ -79,7 +79,7 @@
     ['Land Nav & Trails', 'Forests and Reserves', 'Shades forests, parks and reserves.', LAY + ' \u203a Land Nav & Trails \u203a Forests and Reserves (on the ' + LN + ')', 'grnBtn', 'park forest green'],
     ['Land Nav & Trails', 'Appalachian Trail', 'The whole trail as a bold green line with trail miles, plus AT shelters and campsites, trailheads and water as their own switches.', LAY + ' \u203a Land Nav & Trails (on the ' + LN + ')', 'atLineBtn', 'at appalachian springer katahdin shelters water'],
 
-    ['My Travels', 'Breadcrumb Trail', 'Leaves a trail of dots behind you so you can find your way back. On every map.', LAY + ' \u203a My Travels \u203a Breadcrumb Trail', 'crumbsBtn', 'breadcrumbs back track'],
+    ['My Travels', 'Breadcrumb Trail', 'Records a line of where you go, on every map, while the map is open (Record Breadcrumb Trail is on at first). Show Breadcrumb Trail puts the line on the map. It pauses while Ghost Mode is on and stays on this phone.', LAY + ' \u203a My Travels \u203a Show / Record Breadcrumb Trail', 'crumbsBtn', 'breadcrumbs back track record'],
     ['My Travels', 'Explored Map', 'Greys the map over and clears it for good wherever you go. Explored Map Options imports GPX files and exports what you\u2019ve uncovered. Kept only on this phone.', LAY + ' \u203a My Travels \u203a Explored Map', 'exploredBtn', 'fog of war game explored uncovered gpx'],
 
     ['Trucking', 'Truck Routes, Weight Limits, Low Bridges, No-Truck Roads', 'Shows roads and bridges that matter for a truck.', LAY + ' \u203a Trucking (on the ' + TN + ')', 'hgvBtn', 'hgv weight bridge clearance restriction'],

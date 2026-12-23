@@ -40,6 +40,8 @@
     const c = p && p.coords; if (!c) return;
     const ll = L.latLng(c.latitude, c.longitude); st.last = ll;
     try { app.showMe(ll, c.accuracy); } catch { }
+    // the same fix for anything else that records where you go (the breadcrumb trail), so it needs no GPS of its own
+    try { document.dispatchEvent(new CustomEvent('mapthis316:fix', { detail: p })); } catch { }
     if (app.locationAllowed) { try { app.locationAllowed(); } catch { } }
     if (!st.follow || in3d() || touching()) return;
     if (st.moving) return;   // a move is still under way: a second pan now lands in the wrong place

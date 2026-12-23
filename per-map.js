@@ -10,8 +10,8 @@
   const menu = document.querySelector('.layers .lmenu');
   if (!app || !menu || typeof window.switchMap !== 'function') return;
   const KEEP = new Set(['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn',
-    'speedoBtn', 'gradeBtn', 'stateAlertBtn', 'camerasBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'crumbsBtn', 'exploredBtn',
-    'geofBtn', 'talkBtn', 'liveTimerBtn', 'zoomBtnsBtn']);
+    'speedoBtn', 'gradeBtn', 'stateAlertBtn', 'camerasBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'crumbsBtn', 'crumbsRecBtn', 'exploredBtn',
+    'geofBtn', 'talkBtn', 'liveTimerBtn', 'zoomBtnsBtn', 'savedPinsBtn']);
   const kept = {};   // map id -> ids of the layer switches that were on when you left it
   // only switches that belong to the map you're on: a section this map doesn't show (like Land Nav & Trails away from
   // its map) keeps its own state for its own map
