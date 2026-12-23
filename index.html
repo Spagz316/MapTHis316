@@ -2784,7 +2784,7 @@ $('radiusBtn').onclick = () => {
 map.createPane('bounds').style.zIndex = 350; map.getPane('bounds').classList.add('leaflet-bounds-pane');
 map.createPane('trucks').style.zIndex = 360; map.getPane('trucks').classList.add('leaflet-trucks-pane');
 const BND = {
-  state: { label: 'State Lines', color: '#6a1b9a', w: 4, dash: '' },   // MJ (Dec 23): more prominent: solid, thicker, deeper purple
+  state: { label: 'State Lines', color: '#8e24aa', w: 3.2, dash: '1 8' },   // MJ (Dec 23): back to the round purple dots; every state still fully outlined
   county: { label: 'County Lines', color: '#ef6c00', w: 2.6, dash: '1 7' },
   city: { label: 'City Limits', color: '#d81b60', w: 2.4, dash: '1 6' },
   town: { label: 'Town and Village Lines', color: '#00838f', w: 2.4, dash: '1 6' },
@@ -2861,7 +2861,11 @@ const rail = { key: 'myMapRail', btn: 'railBtn', on: false, layer: L.layerGroup(
   // MJ (Dec 23): visible across the whole country at every zoom, as a layer of its own. Zoomed out, the main lines come
   // from a small file kept with the map (Natural Earth, public domain), so no server is asked; zoomed in, the detailed
   // OpenStreetMap tracks take over
-  wide: { file: 'us-rail.json', draw(d, layer, r) { (d.rail || []).forEach(f => L.polyline(unflat(f), { renderer: r, pane: 'rail', color: '#000', weight: 1.8, opacity: .9, interactive: false, pmIgnore: true }).addTo(layer)); } } };
+  // MJ (Dec 23): "make the tracks look like tracks": short, faint, thin cross ties (lighter than the rail line itself, MJ) under the rail line at every zoom, on the same
+  // canvas, so panning costs no more than before
+  wide: { file: 'us-rail.json', draw(d, layer, r) { (d.rail || []).forEach(f => { const ll = unflat(f);
+    L.polyline(ll, { renderer: r, pane: 'rail', color: '#000', weight: 4, opacity: .45, dashArray: '0.8 5', lineCap: 'butt', interactive: false, pmIgnore: true }).addTo(layer);
+    L.polyline(ll, { renderer: r, pane: 'rail', color: '#000', weight: 1.8, opacity: .9, interactive: false, pmIgnore: true }).addTo(layer); }); } } };
 // oceans, lakes, rivers, streams and brooks in a clear sea blue
 const SEA = '#0091ea', SEA_FILL = '#00b0ff';   // neon blue, to match the street map's water
 const WATER_W = { coastline: 5, river: 5.5, canal: 4.5, stream: 2.8, brook: 2.4, ditch: 1.8, drain: 1.8 };
