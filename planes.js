@@ -88,7 +88,10 @@
       if (!m) { m = L.marker([a.lat, a.lon], { icon: planeIcon(deg, ground), pmIgnore: true, keyboard: false, zIndexOffset: 300, title: (a.flight || a.r || a.hex).trim() }).addTo(pl.layer); pl.marks.set(a.hex, m); }
       else { m.setLatLng([a.lat, a.lon]); if (m._deg !== Math.round(deg) || m._gnd !== ground) m.setIcon(planeIcon(deg, ground)); }
       m._deg = Math.round(deg); m._gnd = ground; m._a = a;
-      m.unbindPopup(); m.bindPopup(() => popupHtml(m._a));
+      // the info box is tied to the plane once and stays open as it moves; its numbers refresh in place (it used to be
+      // re-tied on every update, which closed it)
+      if (!m.getPopup()) m.bindPopup(() => popupHtml(m._a));
+      else if (m.isPopupOpen()) m.getPopup().setContent(popupHtml(a));
     });
     pl.marks.forEach((m, hex) => { if (!seen.has(hex)) { if (m.isPopupOpen && m.isPopupOpen()) return; pl.layer.removeLayer(m); pl.marks.delete(hex); } });
     pl.count = pl.marks.size; updBtn();
