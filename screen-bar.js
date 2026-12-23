@@ -296,8 +296,10 @@
   #zoomPill { right:12px; border-radius:24px; }
   #zoomPill button { width:44px; height:48px; }
   #zoomPill #zpRe { display:none !important; }
-  /* live coordinates: in the row between the Tools button and Recenter */
+  /* live coordinates: in the row between the Tools button and Recenter, on the Land Nav & Trails Map */
   #liveLL { bottom:${ROW2} !important; max-width:calc(100% - 136px) !important; min-height:48px; }
+  body:not(.mt-onat) #liveLL { display:none !important; }
+  body.directions #liveLL, body.navigating #liveLL { display:none !important; }
   /* the A to Z tools list */
   #mtTools { position:absolute; z-index:1002; left:12px; bottom:${ROW3}; width:min(236px, calc(100% - 24px)); display:none; flex-direction:column;
     max-height:calc(var(--vbot, 100vh) - 128px - 80px - env(safe-area-inset-top, 0px) - ${SAB}); overflow:hidden;
@@ -348,7 +350,8 @@
   /* the top: map name and chips stay clear of the pill */
   .top:not(.mt-sbar) { width:min(400px, calc(100% - 90px)); }
   #mapPill { max-width:calc(100vw - 150px) !important; }
-  #note { max-width:min(400px, calc(100% - 84px)) !important; }
+  #note { max-width:min(400px, calc(100% - 84px)) !important; color:#3d3200; }
+  body.dark #note { background:#3b3418; border-color:#8a7428; color:#fdeeb3; }   /* the note was light text on pale yellow at night */
   /* night */
   body.dark #mtMode, body.dark #mtDirGo, body.dark #csTools.mt-cs, body.dark #locate.mt-rc, body.dark .mt-pill { background:#202124; outline-color:#8ab4f8; }
   body.dark #locate.mt-rc svg { stroke:#e8eaed; }

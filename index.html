@@ -1482,7 +1482,7 @@ function showResults() {
   if (cc) html += `<li class="hd">Coordinates</li><li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}</small></span></button></li>`;
   if (!text) html += spHead('places', 'My Places');
   if (!text && !spOpen('places')) { /* folded: heading only */ }
-  else if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places on this map yet. Use Point, Line or Area to add one, or search for an address.</li>'; }
+  else if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places on this map yet. Pick a search result and tap Save, or use Point in Tools (the three lines).</li>'; }
   else if (found.length) {
     // MJ (Dec 18): saved places sorted into their groups (Home, Work, Camping, Truck Stops and your own), groups A to Z
     const pg = window.mapthis316 && window.mapthis316.pinGroups, gname = l => { const p = l.feature.properties, g = p.group; return g && pg ? (pg.nameOf(g) || g) : p.route ? 'Saved Routes' : ''; };

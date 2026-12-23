@@ -134,7 +134,8 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'helpBtn';
-  btn.innerHTML = 'Help<small class="mh">What each feature does and where to tap</small>';
+  // the Help icon (Dec 21 check: Help was the one item in More with no picture)
+  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#1a73e8"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.9 2.4c-.8.4-1.3 1-1.3 1.9v.6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.3" r="1.3" fill="#fff"/></svg>Help<small class="mh">What each feature does and where to tap</small>';
   const clearBtn = document.getElementById('clear');
   clearBtn ? menu.insertBefore(btn, clearBtn) : menu.appendChild(btn);
   // MJ (Dec 19): the public contact address, on the Help page and behind Suggestions
