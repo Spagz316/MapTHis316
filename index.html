@@ -4571,12 +4571,22 @@ function openHos() {
 function closeHos() { $('hosbar').hidden = true; document.body.classList.remove('hos'); hosUi(); }
 // MJ (Dec 22): the Driving Hours bar covered the walkie-talkie's Hold to Talk button on the trucking map. While that round
 // button shows bottom left, the bar sits just above it, so both can be tapped
+// Friday build: the bottom buttons moved (speed box higher, Hold to Talk above the three-line button), so the bar sits above
+// whichever of them is under it, measured a frame later, once the talk button has moved
 function placeHos() {
-  const bar = $('hosbar'), p = document.getElementById('tkPtt'), tu = document.getElementById('tkUi');
+  const tu = document.getElementById('tkUi');
   if (tu && !placeHos.watch) { placeHos.watch = new MutationObserver(() => placeHos()); placeHos.watch.observe(tu, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); }
-  if (!bar || bar.hidden) return;
-  const r = p && p.offsetParent && getComputedStyle(p).visibility !== 'hidden' ? p.getBoundingClientRect() : null;
-  const v = r && r.height ? `${Math.round(innerHeight - r.top + 10)}px` : '';
+  if (placeHos.raf) return;
+  placeHos.raf = requestAnimationFrame(() => requestAnimationFrame(() => { placeHos.raf = 0; placeHosNow(); }));
+}
+function placeHosNow() {
+  const bar = $('hosbar'); if (!bar || bar.hidden) return;
+  if (bar.style.bottom) bar.style.bottom = '';
+  const br = bar.getBoundingClientRect();
+  let low = innerHeight;
+  ['tkPtt', 'spWrap', 'zoomPill'].forEach(id => { const e = document.getElementById(id); if (!e || !e.offsetParent || getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none') return;
+    const r = e.getBoundingClientRect(); if (r.height && r.left < br.right && r.right > br.left && r.bottom > br.bottom - 4 && r.top < br.bottom) low = Math.min(low, r.top); });
+  const v = low < innerHeight ? `${Math.round(innerHeight - low + 10)}px` : '';
   if (bar.style.bottom !== v) bar.style.bottom = v;
 }
 addEventListener('resize', () => placeHos());
@@ -5220,5 +5230,6 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="menu-fit.js"></script>
 <script src="per-map.js"></script>
 <script src="one-menu.js"></script>
+<script src="screen-bar.js"></script>
 </body>
 </html>

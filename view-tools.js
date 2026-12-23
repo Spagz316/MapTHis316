@@ -72,11 +72,13 @@
     options: { position: 'topright' },
     onAdd() {
       const box = L.DomUtil.create('div', 'leaflet-bar mt-view'); viewBox = box;
+      // MJ (Dec 23): a classic compass: a needle in a circle with ticks and N E S W, red north and white south
       box.innerHTML = `<button type="button" id="mtCompass" title="Compass" aria-label="Compass. North is up.">
-          <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="18" class="mt-ring"/>
-          <g id="mtFace" style="display:none"><path d="M20 20 12.5 4.5A17 17 0 0 1 27.5 4.5Z" class="mt-cone"/></g>
-          <g id="mtNeedle"><path d="M20 4.5 25 20H15Z" class="mt-n"/><path d="M20 35.5 15 20h10Z" class="mt-s"/><circle cx="20" cy="20" r="2.3" class="mt-hub"/>
-          <text x="20" y="13.2" text-anchor="middle" class="mt-nl">N</text></g></svg></button>
+          <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true"><circle cx="24" cy="24" r="22.5" class="mt-ring"/>
+          <g id="mtFace" style="display:none"><path d="M24 24 15 5.5A20.5 20.5 0 0 1 33 5.5Z" class="mt-cone"/></g>
+          <g id="mtNeedle"><path d="M39.9 8.1 36.4 11.6M39.9 39.9 36.4 36.4M8.1 39.9 11.6 36.4M8.1 8.1 11.6 11.6M33.3 3.3 32 6.4M44.7 14.7 41.6 16M44.7 33.3 41.6 32M33.3 44.7 32 41.6M14.7 44.7 16 41.6M3.3 33.3 6.4 32M3.3 14.7 6.4 16M14.7 3.3 16 6.4" class="mt-tick"/>
+          <g class="mt-dirs" text-anchor="middle"><text x="24" y="10" class="mt-nl">N</text><text x="41" y="27">E</text><text x="24" y="44">S</text><text x="7" y="27">W</text></g>
+          <path d="M24 12 28 24H20Z" class="mt-n"/><path d="M24 36 28 24H20Z" class="mt-s"/><circle cx="24" cy="24" r="1.8" class="mt-hub"/></g></svg></button>
         <button type="button" id="mt3d" title="Switch between a flat 2D map and a 3D drive view" aria-pressed="false">3D</button>`;
       L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
       box.querySelector('#mtCompass').addEventListener('click', compassTap);
@@ -90,6 +92,9 @@
   // move down to just below it, at whatever height it has (one to three lines), in 2D and in the 3D view.
   function clearBanner() {
     if (!viewBox) return;
+    return clearBannerOf(viewBox.closest('.mt-pill') || viewBox);   // Layers, Compass and 3D are one pill now (screen-bar.js): it moves as one
+  }
+  function clearBannerOf(viewBox) {
     const nt = document.getElementById('navTop'), cur = parseFloat(viewBox.style.marginTop) || 0;
     const show = nt && getComputedStyle(nt).display !== 'none' && nt.offsetHeight > 0;
     if (!show) { if (cur) viewBox.style.marginTop = ''; return; }
@@ -129,8 +134,8 @@
     if (st.mode === '3d' && st.headUp && !st.look) { const h = heading(); if (h != null) turnTo(h); }
     const b = st.mode === '3d' ? st.bearing : 0;
     const needle = document.getElementById('mtNeedle'), face = document.getElementById('mtFace'), cbtn = document.getElementById('mtCompass');
-    if (needle) needle.setAttribute('transform', `rotate(${(-b).toFixed(1)} 20 20)`);
-    if (face) { face.style.display = st.face != null ? '' : 'none'; if (st.face != null) face.setAttribute('transform', `rotate(${(st.face - b).toFixed(1)} 20 20)`); }
+    if (needle) needle.setAttribute('transform', `rotate(${(-b).toFixed(1)} 24 24)`);
+    if (face) { face.style.display = st.face != null ? '' : 'none'; if (st.face != null) face.setAttribute('transform', `rotate(${(st.face - b).toFixed(1)} 24 24)`); }
     if (cbtn) cbtn.setAttribute('aria-label', st.mode === '3d' && norm(b) > 1 && norm(b) < 359 ? `Compass. North is ${Math.round(norm(-b))} degrees from up. Tap for north up.` : 'Compass. North is up.');
     body.classList.toggle('mt-face', st.face != null);
     body.style.setProperty('--mt-face', (st.face || 0).toFixed(1) + 'deg');
@@ -347,9 +352,11 @@
   .mt-view button { width:44px; height:44px; border:0; padding:0; background:var(--bg, #fff); color:var(--ink, #202124); display:grid; place-items:center; cursor:pointer; }
   .mt-view button + button { border-top:1px solid var(--line, #dadce0); font:800 14px/1 system-ui, sans-serif; letter-spacing:.3px; }
   .mt-view #mt3d[aria-pressed="true"] { color:var(--blue, #1a73e8); }
-  .mt-view .mt-ring { fill:#fff; stroke:#5f6368; stroke-width:1.5; }
-  .mt-view .mt-n { fill:#d93025; } .mt-view .mt-s { fill:#9aa0a6; } .mt-view .mt-hub { fill:#fff; stroke:#5f6368; stroke-width:1; }
-  .mt-view .mt-nl { fill:#fff; font:800 7px/1 system-ui, sans-serif; }
+  .mt-view .mt-ring { fill:#fff; stroke:#6b7280; stroke-width:1.5; }
+  .mt-view .mt-tick { stroke:#6b7280; stroke-width:1.5; fill:none; }
+  .mt-view .mt-dirs { font:700 8px/1 system-ui, sans-serif; fill:#111; } .mt-view .mt-dirs .mt-nl { fill:#e0362c; }
+  .mt-view .mt-n { fill:#e0362c; } .mt-view .mt-s { fill:#fff; stroke:#6b7280; stroke-width:1; } .mt-view .mt-hub { fill:#fff; stroke:#6b7280; stroke-width:1; }
+  body.dark .mt-view .mt-dirs { fill:#e8eaed; } body.dark .mt-view .mt-dirs .mt-nl { fill:#ff6b5e; } body.dark .mt-view .mt-tick { stroke:#9aa0a6; }
   .mt-view .mt-cone { fill:rgba(26,115,232,.35); }
   #mtNeedle, #mtFace { transition:transform .3s; }
   body.dark .mt-view .mt-ring { fill:#303134; stroke:#9aa0a6; } body.dark .mt-view .mt-hub { fill:#303134; } body.dark .mt-view .mt-cone { fill:rgba(138,180,248,.4); }
