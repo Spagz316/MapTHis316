@@ -192,7 +192,7 @@
   sw.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" stroke-width="2"/><path d="M8 15a4 4 0 0 1 8 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="m12 15 2-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="csl">Clean Screen While Driving</span>';
   function updSwitch() {
     sw.setAttribute('aria-pressed', driveOn);
-    sw.querySelector('.csl').textContent = !driveOn ? 'Clean screen while driving' : st.driving ? 'Clean screen while driving: on, driving' : 'Clean screen while driving: on';
+    sw.querySelector('.csl').textContent = !driveOn ? 'Clean Screen While Driving' : st.driving ? 'Clean Screen While Driving: On, Driving' : 'Clean Screen While Driving: On';
   }
   sw.addEventListener('click', e => {
     e.stopPropagation();

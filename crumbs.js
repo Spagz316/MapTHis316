@@ -194,7 +194,7 @@
   set.addEventListener('click', e => { e.stopPropagation(); options(); });
   function updBtn() {
     btn.setAttribute('aria-pressed', cr.on);
-    btn.querySelector('.crl').textContent = cr.on ? (cr.watch != null || !navigator.geolocation ? 'Breadcrumb trail: on' : 'Breadcrumb trail: tap Locate to start') : 'Breadcrumb trail';
+    btn.querySelector('.crl').textContent = cr.on ? (cr.watch != null || !navigator.geolocation ? 'Breadcrumb Trail: On' : 'Breadcrumb Trail: Tap Locate to Start') : 'Breadcrumb Trail';
     set.hidden = !cr.on && count() < 2;
   }
   const menu = document.querySelector('.layers .lmenu');
