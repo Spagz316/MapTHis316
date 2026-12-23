@@ -23,6 +23,8 @@
     face: null,          // which way the phone points, degrees from north, or null when unknown
     faceOn: false,       // compass sensor in use
     gpsHead: null,       // direction of travel from GPS, when moving
+    routeHead: null,     // while on a route: the direction of the route line where you are (nav.js), used at any speed
+    lastHead: null, lastHeadAt: 0,   // the last direction you were moving, kept while you're stopped
     look: false,         // in 3D: you swiped the map to look around, so it stops following and turning until Recentre
     watch: null, lastFix: null, stage: null, tilt: null, ctlHost: null, saved: null, raf: 0
   };
@@ -122,7 +124,20 @@
   }
 
   // ---------- drawing: needle, cone, map turn ----------
-  function heading() { return st.gpsHead != null ? st.gpsHead : st.face; }
+  // Friday build (MJ's plan): on a route the view turns with the route line, not the phone, at any speed. Off a route it
+  // turns with the way you're moving; stopped (a red light, parked) it keeps the last way you were moving instead of
+  // swinging to the phone's compass. The compass is used only before you've moved, or 10 minutes after you stopped.
+  function heading() {
+    if (st.routeHead != null) return st.routeHead;
+    if (st.gpsHead != null) return st.gpsHead;
+    if (st.lastHead != null && Date.now() - st.lastHeadAt < 600000) return st.lastHead;
+    return st.face;
+  }
+  function setRouteHead(h) {
+    st.routeHead = h == null || isNaN(h) ? null : norm(h);
+    if (st.routeHead != null) { st.lastHead = st.routeHead; st.lastHeadAt = Date.now(); }
+    schedule();
+  }
   function schedule() { if (!st.raf) st.raf = requestAnimationFrame(draw); }
   function draw() {
     st.raf = 0;
@@ -275,7 +290,8 @@
     const c = pos.coords, ll = L.latLng(c.latitude, c.longitude);
     st.lastFix = ll;
     if (app.showMe) { try { app.showMe(ll, c.accuracy); } catch { } }
-    st.gpsHead = (typeof c.speed === 'number' && c.speed > 2 && typeof c.heading === 'number' && !isNaN(c.heading)) ? c.heading : null;
+    st.gpsHead = (typeof c.speed === 'number' && c.speed > 2 && typeof c.heading === 'number' && !isNaN(c.heading) && (c.accuracy == null || c.accuracy <= 40)) ? c.heading : null;
+    if (st.gpsHead != null) { st.lastHead = st.gpsHead; st.lastHeadAt = Date.now(); }
     if (st.mode === '3d' && !st.look && !(app.followMe && app.followMe.touching)) map.setView(ll, map.getZoom(), { animate: true, duration: 0.8 });
     schedule();
   }
@@ -448,5 +464,5 @@
   map.on('locationfound', e => { st.lastFix = e.latlng; });
   draw();
 
-  app.view = { setMode, mode: () => st.mode, setHiVis, get hiVisOn() { return hvOn; }, compassTap, gotHeading, state: st };
+  app.view = { setMode, mode: () => st.mode, setHiVis, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, state: st };
 })();

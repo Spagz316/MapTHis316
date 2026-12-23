@@ -463,6 +463,7 @@
   body.dark #wxList .wxal { background:#4a3300; color:#ffe0b2; }
   #dirbar .mode { display:flex; align-items:center; justify-content:center; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }   /* MJ (Dec 19): centered under Start, Save, Share and Route */
   #routes .tag-slow { color:#d93025; font-weight:700; }   /* MJ (Dec 19): anything that adds time shows in red */
+  #steps .sdl { display:block; color:#d93025; font-weight:700; font-size:13px; } body.dark #steps .sdl { color:#f28b82; }
   body.dark #routes .tag-slow { color:#f28b82; }
   #dirbar .mode button { min-height:34px; padding:0 14px; border:1px solid var(--line); border-radius:17px; background:#fff; font-size:14px; }
   #dirbar .mode button[aria-checked="true"] { border-color:var(--blue); color:var(--blue); background:#e8f0fe; font-weight:600; }
@@ -1464,7 +1465,8 @@ async function frontDoor(h) {
     return [lat + best.y * t / ky, lon + best.x * t / kx];
   } catch { return h.ll; }
 }
-async function pickGeo(h) { hideResults(); q.blur(); const ll = await frontDoor(h); addRecent(ll, h.title, h.sub); tempPin(ll, h.title, h.sub, 16, h.sub); }
+async function pickGeo(h) { hideResults(); q.blur(); const ll = await frontDoor(h); if (h.street) geoStreet = { ll: L.latLng(ll), street: h.street }; addRecent(ll, h.title, h.sub); tempPin(ll, h.title, h.sub, 16, h.sub); }
+let geoStreet = null;   // the street in the address you just picked, so directions end on it (Friday build)
 // folding headings in the search panel, remembered on this phone
 const SP_FOLD = 'myMapSearchFold';
 const spFolded = () => { try { const v = JSON.parse(store.get(SP_FOLD) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -2254,15 +2256,21 @@ async function valhallaReq(body) {
       legs: legs.map(lg => ({ dist: ((lg.summary && lg.summary.length) || 0) * 1000, time: (lg.summary && lg.summary.time) || 0 })) };
   });
 }
-async function truckRoutes(from, to, pts) {
-  const v = veh(), opt = { height: +v.h.toFixed(2), width: +v.w.toFixed(2), length: +v.l.toFixed(1), weight: +v.wt.toFixed(2), axle_load: +v.ax.toFixed(2), hazmat: !!v.hz };
-  if ($('avTolls').checked) opt.use_tolls = 0;
-  if ($('avHwy').checked) opt.use_highways = 0;
-  if ($('avFerry').checked) opt.use_ferry = 0;
+async function truckRoutes(from, to, pts, opt) {
+  opt = opt || {};
+  const v = veh(), tk = { height: +v.h.toFixed(2), width: +v.w.toFixed(2), length: +v.l.toFixed(1), weight: +v.wt.toFixed(2), axle_load: +v.ax.toFixed(2), hazmat: !!v.hz };
+  if ($('avTolls').checked) tk.use_tolls = 0;
+  if ($('avHwy').checked) tk.use_highways = 0;
+  if ($('avFerry').checked) tk.use_ferry = 0;
   const locs = (pts || [from, to]).map(p => ({ lat: p.lat, lon: p.lng }));
-  const body = { locations: locs, costing: 'truck', costing_options: { truck: opt }, units: 'kilometers', alternates: locs.length === 2 ? 4 : 0, language: 'en-US' };
+  if (opt.head != null && isFinite(opt.head)) Object.assign(locs[0], { heading: Math.round(((opt.head % 360) + 360) % 360), heading_tolerance: 60 });   // start the way you're heading
+  if (opt.street) Object.assign(locs[locs.length - 1], { street: opt.street });   // end on the street in the address, not the road behind
+  const body = { locations: locs, costing: 'truck', costing_options: { truck: tk }, units: 'kilometers', alternates: locs.length === 2 && !opt.one ? 4 : 0, language: 'en-US' };
   try { return await valhallaReq(body); }
-  catch (e) { if (!e.answered || e.code === 442 || e.code === 171) throw e; body.alternates = 0; return valhallaReq(body); }
+  catch (e) {
+    if ((opt.head != null || opt.street) && [170, 171, 172].includes(e.code)) return truckRoutes(from, to, pts, { ...opt, head: null, street: '' });   // the heading or street can't be met here: ask without them
+    if (!e.answered || e.code === 442 || e.code === 171) throw e; body.alternates = 0; return valhallaReq(body);
+  }
 }
 async function vehicleBox() {
   const v = veh();
@@ -2304,10 +2312,16 @@ const dir = { to: null, name: '', from: null, fromLabel: 'your location', vias: 
 const fmtMin = s => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
 const fmtMi = m => MT_UNITS.dist(m);   // miles and feet, or km and meters (Units in the three dots menu)
 function dirMsg(t) { $('dirMsg').hidden = !t; $('dirMsg').textContent = t || ''; }
-async function osrmAt(base, coords, avoid) {
-  const url = base + coords.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=full&geometries=geojson&steps=true&alternatives=' + (coords.length === 2 ? 3 : 'false')
-    + (avoid.length ? '&exclude=' + avoid.join(',') : '');
+// opt.head: the way you're heading (degrees), so the route starts that way, like the big GPS apps (Friday build);
+// opt.one: a single route, no choices (a reroute while driving asks for one route first)
+async function osrmAt(base, coords, avoid, opt) {
+  opt = opt || {};
+  const head = opt.head != null && isFinite(opt.head) ? Math.round(((opt.head % 360) + 360) % 360) : null;
+  const url = base + coords.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=full&geometries=geojson&steps=true&alternatives=' + (coords.length === 2 && !opt.one ? 3 : 'false')
+    + (avoid.length ? '&exclude=' + avoid.join(',') : '') + (head != null ? '&bearings=' + head + ',60' + ';'.repeat(coords.length - 1) : '');
   const r = await fetch(url); let j = null; try { j = await r.json(); } catch { }
+  // the heading can't always be met (a one-way, a dead end): ask again without it
+  if (head != null && (!r.ok || !j || j.code !== 'Ok') && !(j && /Invalid/i.test(j.code || ''))) return osrmAt(base, coords, avoid, { ...opt, head: null });
   if (!r.ok || !j || j.code !== 'Ok') { const e = new Error((j && j.code) || 'http'); e.bad = !!(j && /Invalid/i.test(j.code || '')); throw e; }
   return j.routes.map(rt => {
     const legs = rt.legs || [], steps = [];
@@ -2322,18 +2336,18 @@ async function osrmAt(base, coords, avoid) {
       legs: legs.map(lg => ({ dist: lg.distance || 0, time: lg.duration || 0 })) };
   });
 }
-async function osrm(coords) {
-  if (mode === 'foot' || mode === 'bike') return osrmAt(mode === 'foot' ? FOOT_URL : BIKE_URL, coords, []);
+async function osrm(coords, opt) {
+  if (mode === 'foot' || mode === 'bike') return osrmAt(mode === 'foot' ? FOOT_URL : BIKE_URL, coords, [], opt);
   const avoid = avoidList();
-  if (!avoid.length) return osrmAt(ROUTE_URL, coords, []);
-  try { return await osrmAt(ROUTE_URL, coords, avoid); }
+  if (!avoid.length) return osrmAt(ROUTE_URL, coords, [], opt);
+  try { return await osrmAt(ROUTE_URL, coords, avoid, opt); }
   catch (e) {
-    try { return await osrmAt(ROUTE_URL2, coords, avoid); }
+    try { return await osrmAt(ROUTE_URL2, coords, avoid, opt); }
     catch {
       avoidFailed = true;
       // the free service often takes only one thing to avoid at a time: keep ferries out first, then tolls, then highways
-      for (const one of ['ferry', 'toll', 'motorway'].filter(a => avoid.includes(a))) { try { return await osrmAt(ROUTE_URL, coords, [one]); } catch { } }
-      return osrmAt(ROUTE_URL, coords, []);
+      for (const one of ['ferry', 'toll', 'motorway'].filter(a => avoid.includes(a))) { try { return await osrmAt(ROUTE_URL, coords, [one], opt); } catch { } }
+      return osrmAt(ROUTE_URL, coords, [], opt);
     }
   }
 }
@@ -2341,15 +2355,18 @@ const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
 function stepText(st) {
   if (st.text) return st.text;
   const m = st.maneuver || {}, mod = m.modifier || '', road = st.name || st.ref || '', onto = road ? ` onto ${road}` : '';
+  // Friday build: exit numbers and the names on the signs, where OSRM has them ("Take exit 5 toward Concord onto I 93 North")
+  const ex = String(st.exits || '').split(';')[0].trim(), dest = String(st.destinations || '').split(/[,;]/).map(x => x.replace(/^[^:]*:\s*/, '').trim()).filter(Boolean).slice(0, 2).join(' and ');
+  const toward = dest ? ` toward ${dest}` : '';
   switch (m.type) {
     case 'depart': return `Head ${['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(((m.bearing_after || 0) % 360) / 45) % 8]}${road ? ' on ' + road : ''}`;
     case 'arrive': return mod && mod !== 'straight' ? `Arrive at ${dir.name}, on the ${mod.replace('slight ', '')}` : `Arrive at ${dir.name}`;
     case 'turn': case 'end of road': return mod === 'uturn' ? `Make a U-turn${onto}` : `Turn ${mod}${onto}${m.type === 'end of road' ? ' at the end of the road' : ''}`;
     case 'continue': case 'new name': return mod && !/straight/.test(mod) ? `Keep ${mod.replace('slight ', '')}${onto}` : `Continue${onto || ' straight'}`;
     case 'merge': return `Merge${mod ? ' ' + mod.replace('slight ', '') : ''}${onto}`;
-    case 'on ramp': return `Take the ramp${mod ? ' on the ' + mod.replace('slight ', '') : ''}${onto}`;
-    case 'off ramp': return `Take the exit${mod ? ' on the ' + mod.replace('slight ', '') : ''}${onto}`;
-    case 'fork': return `Keep ${mod.replace('slight ', '') || 'straight'} at the fork${onto}`;
+    case 'on ramp': return `Take the ramp${mod ? ' on the ' + mod.replace('slight ', '') : ''}${onto}${toward}`;
+    case 'off ramp': return `Take ${ex ? 'exit ' + ex : 'the exit'}${mod ? ' on the ' + mod.replace('slight ', '') : ''}${toward}${onto}`;
+    case 'fork': return `Keep ${mod.replace('slight ', '') || 'straight'} at the fork${toward}${onto}`;
     case 'roundabout': case 'rotary': case 'roundabout turn': return `At the roundabout, take exit ${m.exit || 1}${onto}`;
     case 'exit roundabout': case 'exit rotary': return `Leave the roundabout${onto}`;
     default: return cap(`${m.type || 'continue'}${mod ? ' ' + mod : ''}${onto}`);
@@ -2363,13 +2380,49 @@ function renderSteps() {
   // MJ (Dec 19): each step shows the clock time you'd get there, in that place's time zone, and a line where the route enters another zone
   const k = routeClock(r, new Date(departAt(r))), me = devZone(), meOff = w => tzOffset(me, w);
   const clock = (w, z) => z ? `${tzClock(w, z, tzDayKey(w, z) !== tzDayKey(nowTime(), z))}${tzOffset(z, w) !== meOff(w) ? ' ' + tzAbbr(z, w) : ''}` : tzClock(w, me);
+  // delays in red under the step they're on (Friday build): a ferry, or a 511 event along that stretch
+  const dl = routeDelays(r), total = r.steps.reduce((a, s) => a + (s.distance || 0), 0) || 1, scale = (dl.events.length && r.coords.length > 1 ? r.dist : total) / total;
+  let from = 0;
+  const starts = r.steps.map(s => { const a = from; from += (s.distance || 0) * scale; return a; });
   $('steps').innerHTML = r.steps.map((st, i) => {
-    const c = k.steps[i];
-    let h = `<li value="${i + 1}"><span class="sc">${esc(clock(c.when, c.z))}</span>${esc(stepText(st))}${st.distance > 30 && !(st.arrive || st.maneuver?.type === 'arrive') ? ` <span class="sd">then ${fmtMi(st.distance)}</span>` : ''}</li>`;
+    const c = k.steps[i], a = starts[i], b = i + 1 < starts.length ? starts[i + 1] : Infinity;
+    const notes = [/ferry/i.test(st.mode || '') || /\bferry\b/i.test(st.text || '') ? 'Ferry: allow time to wait and board' : '']
+      .concat(dl.events.filter(e => e.d >= a && e.d < b).map(e => `${e.kind}${e.title ? ' on ' + e.title : ''}`)).filter(Boolean);
+    let h = `<li value="${i + 1}"><span class="sc">${esc(clock(c.when, c.z))}</span>${esc(stepText(st))}${st.distance > 30 && !(st.arrive || st.maneuver?.type === 'arrive') ? ` <span class="sd">then ${fmtMi(st.distance)}</span>` : ''}${notes.map(t => `<span class="sdl">\u26a0 ${esc(t)}</span>`).join('')}</li>`;
     for (const x of k.cross) if (x.after === i) h += `<li class="tzx"><span class="sc">${esc(tzClock(x.when, x.z) + ' ' + tzAbbr(x.z, x.when))}</span>Entering ${esc(x.name)} (${esc(tzShift(x.shift))})</li>`;
     return h;
   }).join('');
 }
+// Friday build (MJ, Dec 19: anything that adds time shows in red): delays along a route, for the Route Description, the
+// turn list and the turn banner. Ferries, and, while the 511 layer is on, its crashes, closures, roadwork, winter
+// conditions and events within about 150 m of the route (travel info alone isn't a delay).
+const delayMemo = new WeakMap();
+function routeDelays(r) {
+  if (!r || !r.coords || r.transit) return { events: [], ferry: false };
+  const items = (typeof l511 !== 'undefined' && l511.on && l511.items) || [], stamp = (typeof l511 !== 'undefined' && l511.at) || 0;
+  const m = delayMemo.get(r); if (m && m.stamp === stamp && m.n === items.length) return m.out;
+  const out = { ferry: !!r.ferry, events: [] };
+  if (items.length) {
+    const c = r.coords, cum = [0]; for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + L.latLng(c[i - 1]).distanceTo(c[i]));
+    const lats = c.map(p => p[0]), lngs = c.map(p => p[1]), pad = 0.003;
+    const box = [Math.min(...lats) - pad, Math.max(...lats) + pad, Math.min(...lngs) - pad, Math.max(...lngs) + pad];
+    items.forEach(it => {
+      if (it.kind === 'generalInfo' || it.lat < box[0] || it.lat > box[1] || it.lng < box[2] || it.lng > box[3]) return;
+      const kx = 111320 * Math.cos(it.lat * Math.PI / 180), ky = 110540; let best = { off: Infinity, d: 0 };
+      for (let i = 1; i < c.length; i++) {
+        const ax = (c[i - 1][1] - it.lng) * kx, ay = (c[i - 1][0] - it.lat) * ky, bx = (c[i][1] - it.lng) * kx, by = (c[i][0] - it.lat) * ky, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, off = Math.hypot(ax + t * dx, ay + t * dy);
+        if (off < best.off) best = { off, d: cum[i - 1] + t * (cum[i] - cum[i - 1]) };
+      }
+      if (best.off <= 150) out.events.push({ d: best.d, kind: (E511[it.kind] || E511.generalInfo).l, title: it.title || '', text: it.text || '' });
+    });
+    out.events.sort((a, b) => a.d - b.d);
+  }
+  delayMemo.set(r, { stamp, n: items.length, out });
+  return out;
+}
+window.MT_ROUTE_DELAYS = routeDelays;
+document.addEventListener('mapthis316:511', () => { if (dir.routes && dir.routes[dir.pick]) { renderSteps(); drawRoutesList(); } });
 // the zone file arrives after the first look: redo the times that depend on it
 document.addEventListener('mapthis316:tz', () => {
   if (dir.routes && dir.routes[dir.pick]) { renderSteps(); arriveUpd(); if (wx.on && $('wxList').children.length) loadWeather(); }
@@ -2430,11 +2483,11 @@ async function transitRoutes(from, to) {
 // list goes in pieces of up to 24 stops, one after another, and the pieces are joined into one route. Each waypoint
 // gets its own line in the written directions, and the route keeps where each leg ends for arrival times.
 const WP_CHUNK = 24;
-async function viaRoute(pts) {
+async function viaRoute(pts, opt) {
   const truck = mode === 'truck', out = { dist: 0, time: 0, coords: [], steps: [], legs: [], toll: false, ferry: false, vias: true };
   for (let i = 0; i < pts.length - 1; i += WP_CHUNK - 1) {
-    const part = pts.slice(i, i + WP_CHUNK);
-    const r = (truck ? await truckRoutes(part[0], part[part.length - 1], part) : await osrm(part))[0];
+    const part = pts.slice(i, i + WP_CHUNK), o = { one: true, head: i === 0 && opt ? opt.head : null, street: i + WP_CHUNK >= pts.length && opt ? opt.street : '' };
+    const r = (truck ? await truckRoutes(part[0], part[part.length - 1], part, o) : await osrm(part, o))[0];
     if (!r) throw new Error('no route');
     const base = out.legs.length, last = i + WP_CHUNK >= pts.length;
     out.coords.push(...(out.coords.length ? r.coords.slice(1) : r.coords));
@@ -2454,8 +2507,50 @@ async function viaRoute(pts) {
   }
   return out;
 }
+// Friday build (MJ's plan): new directions from where you are start the way you're heading, the route ends on the street
+// in the address, and no route choice doubles back on itself (drives out and back along the same road).
+// A typed address ends at the front of the building: the route service picks the nearest road, which can be the one behind
+// it. The street named in the address is looked for among the roads near the spot (OSRM's own nearest service, same
+// servers as the routes) and the route ends on it. Trucks: Valhalla takes the street name itself.
+const streetOf = t => { const m = /^\s*\d+[A-Za-z]?(?:-\d+)?\s+([^,]+?)\s*(?:,|$)/.exec(String(t || '')); return m && /[A-Za-z]{2}/.test(m[1]) ? m[1] : ''; };
+const ABBR = { st: 'street', ave: 'avenue', av: 'avenue', rd: 'road', dr: 'drive', ln: 'lane', blvd: 'boulevard', hwy: 'highway', pkwy: 'parkway', ct: 'court', pl: 'place', ter: 'terrace', cir: 'circle', sq: 'square', tpke: 'turnpike', n: 'north', s: 'south', e: 'east', w: 'west', mt: 'mount', ft: 'fort' };
+const streetKey = t => String(t || '').toLowerCase().replace(/[.']/g, '').split(/[^a-z0-9]+/).filter(Boolean).map(w => ABBR[w] || w).join(' ');
+async function streetEnd() {
+  const to = L.latLng(dir.to);
+  if (!dir.street || mode === 'truck' || mode === 'transit') return to;
+  const key = `${mode}|${to.lat.toFixed(6)},${to.lng.toFixed(6)}|${dir.street}`;
+  if (dir.endFor === key) return dir.endLL || to;
+  dir.endFor = key; dir.endLL = null;
+  try {
+    const base = (mode === 'foot' ? FOOT_URL : mode === 'bike' ? BIKE_URL : ROUTE_URL).replace('/route/v1/', '/nearest/v1/');
+    const r = await Promise.race([fetch(`${base}${to.lng.toFixed(6)},${to.lat.toFixed(6)}?number=10`), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 2500))]);
+    const j = await r.json(), want = streetKey(dir.street);
+    const hit = (j && j.waypoints || []).find(w => { const k = streetKey(w.name); return k && (k === want || k.includes(want) || want.includes(k)) && w.distance < 200; });
+    if (hit && dir.endFor === key) dir.endLL = L.latLng(hit.location[1], hit.location[0]);
+  } catch { }
+  return dir.endLL || to;
+}
+function routeOpt() {
+  const nv = window.mapthis316 && window.mapthis316.nav;
+  const head = dir.fromLabel === 'your location' && nv && nv.headingNow ? nv.headingNow(dir.from) : null;
+  return { head, street: dir.street || '' };
+}
+function doublesBack(r) {
+  if ((r.steps || []).some(st => (st.maneuver && st.maneuver.modifier === 'uturn') || /\bU-turn\b/i.test(st.text || ''))) return true;
+  const c = r.coords, s = []; let acc = 0, last = null;
+  for (let i = 0; i < c.length; i++) { const p = L.latLng(c[i]); if (last) acc += last.distanceTo(p); if (!s.length || acc - s[s.length - 1].d >= 25) s.push({ p, d: acc, i }); last = p; }
+  const brg = (a, b) => { const y = Math.sin((b.lng - a.lng) * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180), x = Math.cos(a.lat * Math.PI / 180) * Math.sin(b.lat * Math.PI / 180) - Math.sin(a.lat * Math.PI / 180) * Math.cos(b.lat * Math.PI / 180) * Math.cos((b.lng - a.lng) * Math.PI / 180); return Math.atan2(y, x) * 180 / Math.PI; };
+  for (let a = 1; a < s.length - 1; a++) for (let b = a + 4; b < s.length - 1 && s[b].d - s[a].d < 2000; b++) {
+    if (s[a].p.distanceTo(s[b].p) > 12) continue;
+    const d = Math.abs(((brg(s[a].p, s[a + 1].p) - brg(s[b].p, s[b + 1].p)) % 360 + 540) % 360 - 180);
+    if (d > 150) return true;   // back over the same spot, the other way
+  }
+  return false;
+}
 async function findRoutes() {
-  const seq = ++dir.seq, from = L.latLng(dir.from), to = L.latLng(dir.to);
+  const seq = ++dir.seq, from = L.latLng(dir.from), ro = routeOpt();
+  let to = L.latLng(dir.to);
+  if (dir.street && mode !== 'transit' && mode !== 'truck') { dirMsg('Finding routes\u2026'); to = await streetEnd(); if (seq !== dir.seq) return; }
   if (mode === 'transit') {
     dirMsg('Finding transit\u2026'); $('routes').innerHTML = ''; dir.layers.clearLayers(); dir.routes = []; renderSteps(); clearWx();
     let rs = [];
@@ -2470,7 +2565,7 @@ async function findRoutes() {
   if (dir.vias.length) {
     dirMsg('Finding the route through your waypoints\u2026'); $('routes').innerHTML = ''; dir.layers.clearLayers(); dir.routes = []; renderSteps(); clearWx();
     let r = null;
-    try { r = await viaRoute([from, ...dir.vias.map(w => L.latLng(w.ll)), to]); }
+    try { r = await viaRoute([from, ...dir.vias.map(w => L.latLng(w.ll)), to], ro); }
     catch (e) {
       if (seq !== dir.seq) return;
       dirMsg(inClaude ? 'Directions work at your GitHub Pages address.' : e && e.code === 442 ? 'No truck route was found through these waypoints for this vehicle.' : 'No route came back through these waypoints. Try again, or move a waypoint onto a road.');
@@ -2484,7 +2579,7 @@ async function findRoutes() {
   dirMsg('Finding routes\u2026'); $('routes').innerHTML = ''; dir.layers.clearLayers(); dir.routes = []; renderSteps();
   let routes = []; avoidFailed = false; clearWx();
   const truck = mode === 'truck';
-  try { routes = truck ? await truckRoutes(from, to) : await osrm([from, to]); }
+  try { routes = truck ? await truckRoutes(from, to, null, ro) : await osrm([from, to], ro); }
   catch (e) {
     if (seq !== dir.seq) return;
     if (truck && e.code === 442) dirMsg('No truck route was found for this vehicle. A height, weight or hazmat limit may block every way there, or the points may be off the road network.');
@@ -2494,7 +2589,9 @@ async function findRoutes() {
   if (seq !== dir.seq) return;
   if (!routes.length) { dirMsg('No driving route was found between these points.'); return; }
   if (truck) {
-    routes.sort((a, b) => a.time - b.time); dir.routes = routes.slice(0, 5); dir.pick = 0;
+    routes.sort((a, b) => a.time - b.time);
+    { const fine = routes.filter(r => !doublesBack(r)); if (fine.length) routes = fine; }
+    dir.routes = routes.slice(0, 5); dir.pick = 0;
     const n = dir.routes.length;
     dirMsg(`${n === 1 ? 'Only one truck route came back' : n + ' truck routes came back'} for this trip.${avoidList().length ? ' Avoiding tolls or highways is a preference for trucks, so a route may still use them where there\u2019s no other way.' : ''}`);
     drawRoutes(true); return;
@@ -2506,22 +2603,40 @@ async function findRoutes() {
     const len = Math.hypot(dLat, dLng) || 1e-9;
     const off = k => L.latLng(mid.lat + (-dLng / len) * k * len, mid.lng + ((dLat / len) * k * len) / Math.cos(mid.lat * Math.PI / 180));
     const vias = [0.25, -0.25, 0.45, -0.45].map(off);
-    const extra = await Promise.all(vias.map(v => osrm([from, v, to]).then(r => r[0]).catch(() => null)));
+    const extra = await Promise.all(vias.map(v => osrm([from, v, to], { head: ro.head }).then(r => r[0]).catch(() => null)));
     if (seq !== dir.seq) return;
     const fastest = Math.min(...routes.map(r => r.time));
     for (const r of extra) {
       if (!r || routes.length >= 5) continue;
       if (r.time > fastest * 1.6) continue;                       // a big detour isn't a sensible option
+      if (doublesBack(r)) continue;                               // out to the side point and back the same way
       if (routes.some(x => sameAs(r, x) || Math.abs(x.time - r.time) < 20 && Math.abs(x.dist - r.dist) < 150)) continue;
       routes.push(r);
     }
   }
   routes.sort((a, b) => a.time - b.time);
+  { const fine = routes.filter(r => !doublesBack(r)); if (fine.length) routes = fine; }   // keep a route that doubles back only when it's the only one
   dir.routes = routes.slice(0, 5); dir.pick = 0;
   const note = dir.routes.length < 5 ? `${dir.routes.length === 1 ? 'Only one sensible route' : dir.routes.length + ' different routes'} for this trip.` : '';
   dirMsg(avoidFailed ? 'The free route service couldn\u2019t avoid everything you picked for this trip, so these routes may use some tolls, highways or ferries. ' + note : note);
   drawRoutes(true);
 }
+// Friday build: a reroute while driving. One route, from where you are, starting the way you're heading, through the
+// stops not reached yet, in order. The old line stays on the map until the new one arrives; nothing is cleared first.
+async function quickRoute(ll, head) {
+  if (!dir.to || mode === 'transit') throw new Error('no trip');
+  const seq = ++dir.seq, from = L.latLng(ll), to = await streetEnd(), o = { one: true, head, street: dir.street || '' };
+  const r = dir.vias.length ? await viaRoute([from, ...dir.vias.map(w => L.latLng(w.ll)), to], o)
+    : (mode === 'truck' ? await truckRoutes(from, to, null, o) : await osrm([from, to], o))[0];
+  if (seq !== dir.seq) { const e = new Error('stale'); e.stale = true; throw e; }
+  if (!r) throw new Error('no route');
+  dir.from = from; dir.fromLabel = 'your location'; $('dirFromLabel').textContent = 'your location';
+  if (dir.startMk) dir.startMk.setLatLng(from);
+  dir.routes = [r]; dir.pick = 0; dirMsg('');
+  drawRoutes(false);
+  return r;
+}
+window.MT_ROUTING = { quickRoute, doublesBack };   // nav.js reroutes through this
 function dirRefit() {
   if (!dir.routes.length) return;
   // MJ (Dec 23): a reroute while driving jumped out to the whole trip. While navigating, the camera stays on you at the
@@ -2535,6 +2650,13 @@ function dirRefit() {
   for (const [i, room] of [[0, sz.x], [1, sz.y]]) { const over = tl[i] + br[i] - (room - 160); if (over > 0) { const k = Math.max(0, 1 - over / (tl[i] + br[i])); tl[i] = Math.round(tl[i] * k); br[i] = Math.round(br[i] * k); } }
   map.fitBounds(L.latLngBounds(dir.routes.flatMap(r => r.coords)), { paddingTopLeft: tl, paddingBottomRight: br, maxZoom: 17 });
 }
+function drawRoutesList() {
+  const fastest = dir.routes[0];
+  $('routes').innerHTML = dir.routes.map((r, i) => { const n = routeDelays(r).events.length; return `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
+    <span class="sw2" style="background:${ROUTE_COLORS[i]}"></span><span class="tm">${fmtMin(r.time)}</span><span class="ds">${fmtMi(r.dist)}</span>
+    ${r.transit ? `<span class="tag">Leave ${esc(tzClock(new Date(r.start), devZone()))}${r.transfers ? ` \u00b7 ${r.transfers} ${r.transfers === 1 ? 'change' : 'changes'}` : ''}</span>`
+      : i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(60 * (Math.round(r.time / 60) - Math.round(fastest.time / 60)))}</span>`}${n ? `<span class="tag tag-slow">\u26a0 ${n === 1 ? '1 Delay' : n + ' Delays'}</span>` : ''}</button></li>`; }).join('');
+}
 function drawRoutes(fit) {
   dir.layers.clearLayers();
   dir.routes.forEach((r, i) => {
@@ -2547,11 +2669,7 @@ function drawRoutes(fit) {
     L.polyline(sel.coords, { color: ROUTE_COLORS[dir.pick], weight: 6, opacity: 1, pmIgnore: true, interactive: false, className: `mt-rt-sel mt-rc${dir.pick}` }).addTo(dir.layers);
     if (fit) dirRefit();
   }
-  const fastest = dir.routes[0];
-  $('routes').innerHTML = dir.routes.map((r, i) => `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
-    <span class="sw2" style="background:${ROUTE_COLORS[i]}"></span><span class="tm">${fmtMin(r.time)}</span><span class="ds">${fmtMi(r.dist)}</span>
-    ${r.transit ? `<span class="tag">Leave ${esc(tzClock(new Date(r.start), devZone()))}${r.transfers ? ` \u00b7 ${r.transfers} ${r.transfers === 1 ? 'change' : 'changes'}` : ''}</span>`
-      : i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(60 * (Math.round(r.time / 60) - Math.round(fastest.time / 60)))}</span>`}</button></li>`).join('');
+  drawRoutesList();
   renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset();
   $('wxBox').hidden = !sel;
   if (sel && wx.on) loadWeather();
@@ -2567,10 +2685,11 @@ function pickStart() {
   dirMsg('Tap the map where you want to start.'); $('routes').innerHTML = ''; $('arrive').hidden = true; dir.layers.clearLayers();
   map.once('click', e => setStart(e.latlng, 'the point you picked'));
 }
-function openDirections(to, name) {
+function openDirections(to, name, street) {
   tzLoad();
   closePopups(); stopModes(); hideResults(); closeNearby();
   dir.to = L.latLng(to); dir.name = name || 'this spot';
+  dir.street = street || (geoStreet && geoStreet.ll.distanceTo(dir.to) < 60 ? geoStreet.street : '') || streetOf(dir.name); dir.endFor = ''; dir.endLL = null;
   $('dirTo').textContent = `To ${dir.name}`;
   const t = `${dir.to.lat.toFixed(6)},${dir.to.lng.toFixed(6)}`;
   $('dirG').href = `https://www.google.com/maps/dir/?api=1&destination=${t}&travelmode=driving`;
@@ -2659,7 +2778,7 @@ async function loadWeather() {
   const leave = dep.mode !== 'now' ? departAt(r) : Date.now() + (+$('wxLeave').value || 0) * 3600e3, pts = routeSamples(r), tz = routeZones(r);
   pts.forEach(p => { p.eta = leave + r.time * p.frac * 1000; const g = tz.segs.find(s => p.d < s.d1) || tz.segs[tz.segs.length - 1]; p.z = (g && g.z) || tzAt(p.ll.lat, p.ll.lng); });
   const url = `${WX_URL}?latitude=${pts.map(p => p.ll.lat.toFixed(3)).join(',')}&longitude=${pts.map(p => p.ll.lng.toFixed(3)).join(',')}`
-    + '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,snowfall&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&forecast_days=7';
+    + '&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m,snowfall,is_day&temperature_unit=fahrenheit&wind_speed_unit=mph&timeformat=unixtime&forecast_days=7';
   let data;
   try { const res = await fetch(url); if (!res.ok) throw new Error('http'); data = await res.json(); }
   catch { if (seq === wx.seq) wxMsg(inClaude ? 'Weather works at your GitHub Pages address.' : 'The weather forecast isn\u2019t reachable right now. Try again in a moment.'); return; }
@@ -2673,7 +2792,9 @@ async function loadWeather() {
     if (best > 2 * 3600e3) return { p, when, where, none: true };
     const code = h.weather_code[k], [icon0, word] = WMO(code), snow = (h.snowfall && h.snowfall[k] > 0) || (code >= 71 && code <= 77) || code === 85 || code === 86;
     // MJ (Dec 23): a moon instead of the sun at night, by sunrise and sunset where you'll be at that time
-    const icon = code <= 2 && isNight(new Date(p.eta), p.ll.lat, p.ll.lng) ? '\ud83c\udf19' : icon0;
+    // Friday build: the forecast's own day or night flag for that hour, the same one the speedometer box's weather uses
+    const night = h.is_day && h.is_day[k] != null ? h.is_day[k] === 0 : isNight(new Date(p.eta), p.ll.lat, p.ll.lng);
+    const icon = code <= 2 && night ? '\ud83c\udf19' : icon0;
     return { p, when, where, icon, word, t: Math.round(h.temperature_2m[k]), pp: h.precipitation_probability ? h.precipitation_probability[k] : null, wind: Math.round(h.wind_speed_10m[k]), snow };
   });
   // MJ (Dec 23): "declutter the screen and remove the weather points": no weather bubbles on the map any more; the forecast
@@ -3880,6 +4001,7 @@ async function load511() {
         }).addTo(l511.layer);
     });
     l511.at = Date.now(); l511.msg = `${S.src}: ${l511.items.length} events, checked ${tzClock(new Date(), devZone())}.`;
+    document.dispatchEvent(new CustomEvent('mapthis316:511'));   // routes mark their delays in red (Friday build)
   } catch (e) {
     l511.msg = `${S.siteName} wouldn\u2019t load here. It may not allow web pages to read it, or the key may be wrong. Use the ${S.siteName} site instead.`;
   }
@@ -3888,7 +4010,7 @@ async function load511() {
 function set511(on) {
   l511.on = on; store.set(ON511, on ? '1' : '0'); clearInterval(l511.timer);
   if (on) { l511.layer.addTo(map); load511(); l511.timer = setInterval(() => l511.on && load511(), 5 * 60e3); }
-  else { map.removeLayer(l511.layer); l511.layer.clearLayers(); l511.items = []; }
+  else { map.removeLayer(l511.layer); l511.layer.clearLayers(); l511.items = []; document.dispatchEvent(new CustomEvent('mapthis316:511')); }
   $('b511Btn')?.setAttribute('aria-pressed', on); updLegend();
 }
 async function box511() {

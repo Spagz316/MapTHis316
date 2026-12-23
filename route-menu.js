@@ -1,5 +1,6 @@
 // MapTHis316 add-on: the Route menu (MJ, Dec 19), laid out like the route sheet MJ liked, in our own style with the blue trim.
-// Route button in the directions panel or in the turn-by-turn bar. Its items run A to Z:
+// Friday build: it is no longer a separate sheet. It lives inside the directions panel (one sheet, see below).
+// Route button in the directions panel or the arrival panel while driving. Its items run A to Z:
 //   Offline Maps       - the Offline maps window, so the map you look over stays on the phone
 //   Road Restrictions  - the truck check along this route (trucking map only)
 //   Route Description  - one line: the main roads, distance, time, and tolls or ferries
@@ -197,11 +198,14 @@
       <p class="rs-sel"><i style="background:${col(pick)}"></i>${esc(pick)}: ${esc(D(v))} (${(v / tot * 100).toFixed(1)}%)</p>`;
   }
   const stackPick = new Map();
-  // ---------- the Route sheet: three tabs, stat cards, your stops, rows, sharing, + and Start (MJ, Dec 19) ----------
-  const sheet = document.createElement('div');
-  sheet.id = 'routeMenu'; sheet.className = 'mt-trim'; sheet.hidden = true; sheet.setAttribute('role', 'dialog'); sheet.setAttribute('aria-label', 'Route');
-  document.body.appendChild(sheet);
-  L.DomEvent.disableClickPropagation(sheet); L.DomEvent.disableScrollPropagation(sheet);
+  // ---------- One-sheet directions (Friday build, MJ's plan) ----------
+  // The directions panel and the Route sheet are one sheet now, in the spirit of Magic Earth's route sheet. Slim, it shows
+  // the time, distance and route choices; one tap opens the whole route. Three tabs: Info (everything the directions panel
+  // had, plus the stat cards, your stops, Route Description, Weather Along the Way, Wikipedia Along the Way, Turn-by-Turn
+  // and sharing), Climb Details and Terrain Details. While driving, the arrival panel opens the same sheet above it.
+  // Every feature of both is kept. Anything that adds time (delays) shows in red.
+  const bar = $('dirbar');
+  if (!bar) return;
   const IC = {
     info: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
     climb: '<svg viewBox="0 0 24 24" width="26" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 19 9 8l4 6 3-4 6 9Z"/></svg>',
@@ -215,64 +219,171 @@
     start: '<svg viewBox="0 0 24 24" width="20" height="20" fill="#1a73e8"><path d="M12 2 4 21l8-4 8 4Z"/></svg>',
     pin: '<svg viewBox="0 0 24 24" width="20" height="20" fill="#d93025"><path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12Zm0-9a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"/></svg>',
   };
+  IC.wiki = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6h5M16.5 6h5M4 6l4.5 12L12 9l3.5 9L20 6"/></svg>';
+  IC.turns = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21v-8a4 4 0 0 1 4-4h8m-5-5 5 5-5 5"/></svg>';
+  IC.grade = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6v13h18Z"/></svg>';
   let tab = 'info';
-  const open = new Set();
+  const open = new Set();   // Terrain Details sections you folded shut
   const nav = () => app.nav && app.nav.on;
   const trk = () => app.curMap === 'trk';
   const clockOf = t => { try { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: !(U && U.h24 && U.h24()) }); } catch { return ''; } };
   function rrCount() { const l = $('rchkList'); return l && l.children.length ? l.children.length : null; }
   function wxRows() { const l = $('wxList'); return l ? [...l.children] : []; }
+  const delays = r => { try { return (window.MT_ROUTE_DELAYS && r ? window.MT_ROUTE_DELAYS(r) : null) || { events: [] }; } catch { return { events: [] }; } };
 
-  function rowsInfo() {
-    const r = route(), live = app.liveWx && app.liveWx.now;
-    const offOn = app.store && app.store.get('myMapOffline') === '1';
-    const n = rrCount(), wr = wxRows();
-    const temps = wr.map(li => { const m = /(-?\d+)\u00b0/.exec(li.textContent); return m ? +m[1] : null; }).filter(v => v != null);
-    const list = [
-      { id: 'off', label: 'Offline Maps', icon: IC.off, sub: offOn ? 'On: the map you look over stays on this phone.' : 'Off. Tap to keep the map you look over.' },
-      trk() && { id: 'rr', label: 'Road Restrictions', icon: IC.rr, count: n, sub: n == null ? 'Tap to check this route for your truck.' : n ? '' : 'Nothing found for your truck.', warn: !!n },
-      { id: 'desc', label: 'Route Description', icon: IC.desc, sub: '' },
-      { id: 'wx', label: 'Route Weather', icon: IC.wx, sub: temps.length ? `${Math.max(...temps)}\u00b0 / ${Math.min(...temps)}\u00b0 along the way` : live && U ? `${U.temp(live.f)} where you are` : 'Tap for the weather along the way.' },
-      // MJ (Dec 19): the full turn list lives here too, so the driving bar's arrival panel opens straight into it
-      { id: 'turns', label: 'Turn-by-Turn', icon: IC.desc, count: (() => { const ol = document.getElementById('steps'); return ol && ol.children.length || null; })(), sub: '' },
-    ].filter(Boolean);
-    return list.sort((a, b) => a.label.localeCompare(b.label));
+  // ----- the parts of the sheet -----
+  const mk = (tag, id, cls, html) => { const e = document.createElement(tag); if (id) e.id = id; if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
+  const tabsEl = mk('div', 'dsTabs', 'rs-top');
+  const pane = mk('div', 'dsPane', 'rs-body');
+  const head = mk('div', 'dsHead');
+  const rowsEl = mk('div', 'dsRows');
+  const shareEl = mk('div', 'dsShareRow', 'rs-share', `<button type="button" data-i="share">${IC.share} Share Route</button><button type="button" data-i="gpx">${IC.share} Share As GPX</button>`);
+  const foot = mk('div', 'dsFoot', 'rs-foot', `<button type="button" class="rs-plus" data-i="addwp" aria-label="Add Waypoint" title="Add Waypoint">+</button><button type="button" class="rs-go" data-i="go">Start</button>`);
+  const after = $('dsApp') || $('dsRoutes') || $('dsSum') || bar.querySelector('.dh');
+  after.after(tabsEl); tabsEl.after(pane);
+  // the stat cards and your stops come after the route choices and the Leaving time, so those stay in view half open
+  const arrive = $('arrive'); if (arrive) arrive.after(head); else pane.after(head);
+  const da = bar.querySelector('.da');
+  if (da) { da.before(rowsEl); da.before(shareEl); } else { bar.appendChild(rowsEl); bar.appendChild(shareEl); }
+  bar.appendChild(foot);
+
+  // ----- rows, A to Z: a tap opens each one in place -----
+  const row = (id, label, icon, sub) => {
+    const d = mk('details', null, 'rs-d ds-row');
+    d.dataset.row = id;
+    d.innerHTML = `<summary>${icon}<span class="rs-rt"><b>${label}</b><small class="ds-sub">${sub || ''}</small></span><span class="rs-ch" aria-hidden="true">\u203a</span></summary>`;
+    return d;
+  };
+  const mirror = (d, el) => { const f = () => { if (d.hidden !== el.hidden) d.hidden = el.hidden; }; f(); new MutationObserver(f).observe(el, { attributes: true, attributeFilter: ['hidden'] }); };
+  const offRow = mk('button', null, 'rs-row ds-row ds-off'); offRow.type = 'button'; offRow.dataset.i = 'off'; offRow.dataset.row = 'off';
+  const R = {
+    off: offRow,
+    rr: row('rr', 'Road Restrictions', IC.rr), desc: row('desc', 'Route Description', IC.desc),
+    grade: row('grade', 'Steep Downhills', IC.grade), wx: row('wx', 'Weather Along the Way', IC.wx),
+    wiki: row('wiki', 'Wikipedia Along the Way', IC.wiki, 'Places with Wikipedia articles near the route'),
+  };
+  R.desc.appendChild(mk('div', null, 'rs-b ds-desc'));
+  R.wiki.appendChild(mk('div', null, 'rs-b ds-wiki', '<p class="rs-p rs-m">Open to look up places along the route.</p>'));
+  const adopt = (d, el) => { if (!el) return; d.appendChild(el); mirror(d, el); };
+  adopt(R.rr, $('rchkBox')); adopt(R.wx, $('wxBox'));
+  const steps = $('stepsBox');
+  if (steps) { steps.classList.add('rs-d', 'ds-row'); steps.dataset.row = 'turns'; R.turns = steps; }
+  function order() {
+    const g = $('gradeBox'); if (g && g.parentNode !== R.grade) adopt(R.grade, g);
+    if (!$('gradeBox')) R.grade.hidden = true;
+    const list = [['Offline Maps', R.off], ['Road Restrictions', R.rr], ['Route Description', R.desc], ['Steep Downhills', R.grade], ['Turn-by-Turn', R.turns], ['Weather Along the Way', R.wx], ['Wikipedia Along the Way', R.wiki]].filter(x => x[1]);
+    list.sort((a, b) => a[0].localeCompare(b[0])).forEach(([, el]) => rowsEl.appendChild(el));
   }
-  function bodyOf(id) {
-    const r = route();
-    if (id === 'desc') return `<p class="rs-p">${esc(describe(r))}</p>`;
-    if (id === 'turns') { const ol = document.getElementById('steps'); return ol && ol.children.length ? `<ol class="rs-turns">${ol.innerHTML}</ol>` : '<p class="rs-p rs-m">No turns to list for this route.</p>'; }
-    if (id === 'wx') { const l = $('wxList'); return l && l.children.length ? `<ol class="rm-wx">${l.innerHTML}</ol>` : `<p class="rs-p rs-m">Getting the weather along the way\u2026</p>`; }
-    if (id === 'rr') {
-      const l = $('rchkList'), m = $('rchkMsg');
-      if (l && l.children.length) return `<ol class="rm-rr">${l.innerHTML}</ol>`;
-      if (m && !m.hidden && m.textContent) return `<p class="rs-p">${esc(m.textContent)}</p>`;
-      return `<p class="rs-p rs-m">Checking for low bridges, weight limits and no-truck roads\u2026</p>`;
-    }
-    return '';
+  order();
+  new MutationObserver(m => { if (m.some(x => [...x.addedNodes].some(n => n.id === 'gradeBox'))) order(); }).observe(bar, { childList: true });
+  R.rr.addEventListener('toggle', () => { if (!R.rr.open) return; const b = $('rchkBtn'), l = $('rchkList'); if (b && !b.disabled && !(l && l.children.length)) b.click(); });
+  R.wx.addEventListener('toggle', () => { if (!R.wx.open) return; const b = $('wxBtn'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });
+  R.desc.addEventListener('toggle', () => { if (R.desc.open) paintDesc(); });
+  R.wiki.addEventListener('toggle', () => { if (R.wiki.open) loadWiki(); });
+
+  // ----- Route Description, with any delays in red -----
+  function paintDesc() {
+    const box = R.desc.querySelector('.ds-desc'), r = route(); if (!box) return;
+    if (!r) { box.innerHTML = '<p class="rs-p rs-m">Get directions first.</p>'; return; }
+    const d = app.dir, fast = d.routes && d.routes.length ? Math.min(...d.routes.map(x => x.time)) : r.time, extra = Math.round((r.time - fast) / 60);
+    const dl = delays(r), red = [];
+    if (extra > 0) red.push(`${extra} min slower than the fastest route`);
+    if (r.ferry) red.push('Ferry crossing: allow time to wait and board');
+    dl.events.forEach(e => red.push(`${e.kind}${e.title ? ' on ' + e.title : ''}, ${at(e.d)}`));
+    const h = `<p class="rs-p">${esc(describe(r))}</p>${red.map(t => `<p class="rs-p ds-delay">\u26a0 ${esc(t)}</p>`).join('')}`;
+    if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
   }
-  function infoTab() {
-    const r = route(); if (!r) return '<p class="rs-p">Get directions first.</p>';
+
+  // ----- Wikipedia Along the Way: a few points along the route, free Wikipedia geosearch, no key, only when opened -----
+  const WIKI = 'https://en.wikipedia.org/w/api.php', WIKI_HDR = { 'Api-User-Agent': 'MapTHis316/1.0 (personal web map)' };
+  const wikiCache = new WeakMap();
+  async function loadWiki() {
+    const box = R.wiki.querySelector('.ds-wiki'), r = route(); if (!box || !r) return;
+    if (wikiCache.has(r)) { const c = wikiCache.get(r); if (c.html) { box.innerHTML = c.html; return; } if (c.busy) return; }
+    const c = { busy: true }; wikiCache.set(r, c);
+    box.innerHTML = '<p class="rs-p rs-m">Looking up places along the route\u2026</p>';
+    const pts = r.coords.map(x => L.latLng(x)), cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i - 1].distanceTo(pts[i]));
+    const total = cum[cum.length - 1] || 1, n = Math.max(2, Math.min(6, Math.round(total / 30000) + 2)), rad = Math.round(Math.max(1000, Math.min(10000, total / (n - 1) / 2)));
+    const at0 = d => { let i = cum.findIndex(v => v >= d); if (i < 1) i = Math.max(1, i < 0 ? pts.length - 1 : 1); const f = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return L.latLng(pts[i - 1].lat + (pts[i].lat - pts[i - 1].lat) * f, pts[i - 1].lng + (pts[i].lng - pts[i - 1].lng) * f); };
+    const seen = new Map();
+    try {
+      for (let k = 0; k < n; k++) {
+        const p = at0(total * k / (n - 1));
+        const res = await fetch(`${WIKI}?action=query&list=geosearch&gscoord=${p.lat.toFixed(5)}|${p.lng.toFixed(5)}&gsradius=${rad}&gslimit=12&format=json&origin=*`, { headers: WIKI_HDR });
+        if (!res.ok) throw new Error('wiki');
+        const j = await res.json();
+        ((j.query && j.query.geosearch) || []).forEach(g => { if (!seen.has(g.pageid)) seen.set(g.pageid, g); });
+      }
+    } catch { c.busy = false; wikiCache.delete(r); box.innerHTML = '<p class="rs-p rs-m">Wikipedia isn\u2019t reachable right now. Try again in a moment.</p>'; return; }
+    // where each place sits along the route, and how far off it
+    const list = [...seen.values()].map(g => {
+      const kx = 111320 * Math.cos(g.lat * Math.PI / 180), ky = 110540; let best = { off: Infinity, d: 0 };
+      for (let i = 1; i < pts.length; i++) {
+        const ax = (pts[i - 1].lng - g.lon) * kx, ay = (pts[i - 1].lat - g.lat) * ky, bx = (pts[i].lng - g.lon) * kx, by = (pts[i].lat - g.lat) * ky, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, off = Math.hypot(ax + t * dx, ay + t * dy);
+        if (off < best.off) best = { off, d: cum[i - 1] + t * (cum[i] - cum[i - 1]) };
+      }
+      return { ...g, d: best.d, off: best.off };
+    }).filter(g => g.off < rad * 1.5).sort((a, b) => a.d - b.d).slice(0, 20);
+    c.html = list.length ? `<ol class="ds-wl">${list.map(g => `<li><a href="https://en.m.wikipedia.org/wiki/${encodeURIComponent(String(g.title).replace(/ /g, '_'))}" target="_blank" rel="noopener">${esc(g.title)}</a><small>${esc(at(g.d))} \u00b7 ${esc(U && U.dist ? U.dist(g.off) : D(g.off))} off the route</small></li>`).join('')}</ol><p class="rs-note">From Wikipedia (CC BY-SA). Only looked up when you open this list.</p>`
+      : '<p class="rs-p rs-m">No Wikipedia articles near this route.</p>';
+    c.busy = false;
+    if (route() === r) box.innerHTML = c.html;
+  }
+
+  // ----- stat cards and your stops, at the top of Info -----
+  function paintHead() {
+    const r = route(); if (!r) { if (head.innerHTML) head.innerHTML = ''; return; }
     const dep = app.departAt ? app.departAt(r) : Date.now(), arr = dep + r.time * 1000;
     const wr = wxRows(), lastWx = wr.length ? wr[wr.length - 1] : null;
     const arrWx = lastWx ? (/(\S+)\s*(-?\d+\u00b0[FC]?)/u.exec(lastWx.querySelector('.w') ? lastWx.querySelector('.w').textContent : lastWx.textContent) || []) : [];
-    const n = rrCount();
-    const vias = (app.dir.vias || []);
-    return `<div class="rs-cards">
+    const n = rrCount(), vias = (app.dir.vias || []), dl = delays(r);
+    const h = `<div class="rs-cards">
         <div class="rs-card"><small>Distance</small><b>${esc(fmtMi(r.dist))}</b>${trk() && n ? `<span class="rs-warn">\u26a0 ${Number(n)}</span>` : ''}</div>
-        <div class="rs-card"><small>Duration</small><b>${esc(fmtMin(r.time))}</b></div>
+        <div class="rs-card"><small>Duration</small><b>${esc(fmtMin(r.time))}</b>${dl.events.length ? `<span class="ds-delay">\u26a0 ${dl.events.length === 1 ? '1 Delay' : dl.events.length + ' Delays'}</span>` : ''}</div>
         <div class="rs-card"><small>Arrive At</small><b>${esc(clockOf(arr))}</b>${arrWx[2] ? `<span>${esc(arrWx[1])} ${esc(arrWx[2])}</span>` : ''}</div>
       </div>
       <div class="rs-stop">${IC.start}<span>${esc(app.dir.fromLabel === 'your location' ? 'My Position' : (app.dir.fromLabel || 'Start').replace(/^./, c => c.toUpperCase()))}</span></div>
       <ol class="wp-l rs-wps"${vias.length ? '' : ' hidden'}></ol>
-      <div class="rs-stop">${IC.pin}<span>${esc(app.dir.name || 'Destination')}</span></div>
-      ${rowsInfo().map(it => `<button type="button" class="rs-row" data-i="${it.id}" aria-expanded="${open.has(it.id)}">${it.icon}<span class="rs-rt"><b>${esc(it.label)}${it.count ? ` <em>(${Number(it.count)})</em>` : ''}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span>${it.warn ? '<span class="rs-wb" aria-label="Warning">\u26a0</span>' : ''}<span class="rs-ch" aria-hidden="true">\u203a</span></button>${open.has(it.id) ? `<div class="rs-b" data-b="${it.id}">${bodyOf(it.id)}</div>` : ''}`).join('')}
-      <div class="rs-share"><button type="button" data-i="share">${IC.share} Share Route</button><button type="button" data-i="gpx">${IC.share} Share As GPX</button></div>`;
+      <div class="rs-stop">${IC.pin}<span>${esc(app.dir.name || 'Destination')}</span></div>`;
+    const sig = h + vias.map(v => v.name).join('|');
+    if (head.dataset.sig !== sig) { head.dataset.sig = sig; head.innerHTML = h; const wl = head.querySelector('.rs-wps'); if (wl && app.waypoints) app.waypoints.mount(wl); }
+    // row notes
+    const offOn = app.store && app.store.get('myMapOffline') === '1';
+    offRow.innerHTML = `${IC.off}<span class="rs-rt"><b>Offline Maps</b><small>${offOn ? 'On: the map you look over stays on this phone.' : 'Off. Tap to keep the map you look over.'}</small></span><span class="rs-ch" aria-hidden="true">\u203a</span>`;
+    const temps = wr.map(li => { const m = /(-?\d+)\u00b0/.exec(li.textContent); return m ? +m[1] : null; }).filter(v => v != null), live = app.liveWx && app.liveWx.now;
+    R.wx.querySelector('.ds-sub').textContent = temps.length ? `${Math.max(...temps)}\u00b0 / ${Math.min(...temps)}\u00b0 along the way` : live && U ? `${U.temp(live.f)} where you are` : 'Tap for the weather along the way.';
+    R.rr.querySelector('.ds-sub').textContent = n == null ? 'Tap to check this route for your truck.' : n ? `${n} found for your truck` : 'Nothing found for your truck.';
+    R.rr.classList.toggle('ds-warn', !!n);
+    if (R.desc.open) paintDesc();
+    const go = foot.querySelector('.rs-go'); if (go) go.hidden = nav() || app.mode === 'transit';
+  }
+  let hT = null; const soon = () => { clearTimeout(hT); hT = setTimeout(paintHead, 60); };
+  ['routes', 'wxList', 'rchkList', 'steps'].forEach(id => { const e = $(id); if (e) new MutationObserver(soon).observe(e, { childList: true, subtree: true }); });
+  document.addEventListener('mapthis316:511', soon); document.addEventListener('mapthis316:units', soon);
+
+  // ----- tabs: Info, Climb Details, Terrain Details, and Route Overview -----
+  function paintTabs() {
+    const over = app.nav && app.nav.state && app.nav.state.over;
+    const tabs = [['info', 'Info', IC.info], ['climb', 'Climb Details', IC.climb], ['terr', 'Terrain Details', IC.terr]];
+    tabsEl.innerHTML = `<div class="rs-tabs" role="tablist">${tabs.map(([k, l, ic]) => `<button type="button" role="tab" class="rs-tab" data-tab="${k}" aria-selected="${tab === k}" aria-label="${l}" title="${l}">${ic}</button>`).join('')}</div>
+      <button type="button" class="rs-round" data-i="over" aria-label="${over ? 'Resume Driving View' : 'Route Overview'}" title="${over ? 'Resume Driving View' : 'Route Overview'}" aria-pressed="${!!over}">${IC.over}</button>`;
+  }
+  function paintPane() {
+    if (tab === 'info') { pane.innerHTML = ''; return; }
+    const keep = bar.scrollTop;
+    pane.innerHTML = tab === 'climb' ? climbTab() : terrTab();
+    bar.scrollTop = keep;
+  }
+  function setTab(t) {
+    tab = t; body.classList.toggle('ds-tabx', t !== 'info');
+    paintTabs(); paintPane(); if (t === 'info') paintHead();
   }
   function climbTab() {
     const r = route(); if (!r) return '';
     const p = cof(r).prof;
-    if (!p) { profile(r).then(() => { if (tab === 'climb') paint(); }).catch(() => { if (tab === 'climb') { const b = sheet.querySelector('.rs-body'); if (b) b.innerHTML = '<p class="rs-p">Heights aren\u2019t reachable right now. Try again in a moment.</p>'; } }); return '<p class="rs-p rs-m">Getting the heights along the route\u2026</p>'; }
+    if (!p) { profile(r).then(() => { if (tab === 'climb') paintPane(); }).catch(() => { if (tab === 'climb') { const b = pane; if (b) b.innerHTML = '<p class="rs-p">Heights aren\u2019t reachable right now. Try again in a moment.</p>'; } }); return '<p class="rs-p rs-m">Getting the heights along the route\u2026</p>'; }
     const cards = [['Ascent', '\u2197', H(p.up)], ['Descent', '\u2198', H(p.down)], ['Highest', '\u2191', H(p.z[p.hi])], ['Lowest', '\u2193', H(p.z[p.lo])]];
     const climbs = p.climbs.map(c => `<tr><td class="rs-ci" aria-hidden="true">\u25e2</td><td>${esc(at(c.a))} to ${esc(at(c.b))}<br><small>${esc(H(c.za))} to ${esc(H(c.zb))}</small></td><td>${esc(D(c.len))}</td><td>${pc(c.g)}</td></tr>`).join('');
     const more = [
@@ -290,8 +401,8 @@
   function terrTab() {
     const r = route(); if (!r) return '';
     const c = cof(r), p = c.prof;
-    if (!p) { profile(r).then(() => { if (tab === 'terr') paint(); }).catch(() => { }); return '<p class="rs-p rs-m">Getting the terrain along the route\u2026</p>'; }
-    if (!c.ways && !c.waysProm && !c.waysErr) waysOf(r).then(() => { if (tab === 'terr') paint(); }).catch(() => { c.waysErr = true; if (tab === 'terr') paint(); });
+    if (!p) { profile(r).then(() => { if (tab === 'terr') paintPane(); }).catch(() => { }); return '<p class="rs-p rs-m">Getting the terrain along the route\u2026</p>'; }
+    if (!c.ways && !c.waysProm && !c.waysErr) waysOf(r).then(() => { if (tab === 'terr') paintPane(); }).catch(() => { c.waysErr = true; if (tab === 'terr') paintPane(); });
     const t = p.terr, tot = p.total || 1, pct = v => `${(v / tot * 100).toFixed(1)}%`;
     const cards = [['Climbing', '\u2197', t.climb], ['Descending', '\u2198', t.desc], ['Flat', '\u2194', t.flat]];
     const steep = { '0 to 2%': t.bands[0], '2 to 4%': t.bands[1], '4 to 6%': t.bands[2], '6 to 9%': t.bands[3], '9% And Up': t.bands[4] };
@@ -305,142 +416,137 @@
       + sec('t-ways', 'Way Types', w ? stack('ways', w.ways) : later)
       + '<p class="rs-note">Heights from Open-Meteo; road types and surfaces from OpenStreetMap.</p>';
   }
-  function paint() {
-    if (sheet.hidden) return;
-    const over = app.nav && app.nav.state && app.nav.state.over;
-    const tabs = [['info', 'Info', IC.info], ['climb', 'Climb Details', IC.climb], ['terr', 'Terrain Details', IC.terr]];
-    const sc = sheet.querySelector('.rs-body'), keep = sc ? sc.scrollTop : 0;
-    sheet.innerHTML = `<div class="rs-top">
-        <div class="rs-tabs" role="tablist">${tabs.map(([k, l, ic]) => `<button type="button" role="tab" class="rs-tab" data-tab="${k}" aria-selected="${tab === k}" aria-label="${l}" title="${l}">${ic}</button>`).join('')}</div>
-        <button type="button" class="rs-round" data-i="over" aria-label="${over ? 'Resume Driving View' : 'Route Overview'}" title="${over ? 'Resume Driving View' : 'Route Overview'}" aria-pressed="${!!over}">${IC.over}</button>
-        <button type="button" class="rs-round rm-x" aria-label="Close the Route menu">\u2715</button></div>
-      <div class="rs-body">${tab === 'info' ? infoTab() : tab === 'climb' ? climbTab() : terrTab()}</div>
-      ${tab === 'info' ? `<div class="rs-foot"><button type="button" class="rs-plus" data-i="addwp" aria-label="Add Waypoint" title="Add Waypoint">+</button>${nav() ? '' : '<button type="button" class="rs-go" data-i="go">Start</button>'}</div>` : ''}`;
-    const wl = sheet.querySelector('.rs-wps'); if (wl && app.waypoints) app.waypoints.mount(wl);
-    const nb = sheet.querySelector('.rs-body'); if (nb) nb.scrollTop = keep;
-  }
-  function place() {
-    const nb = $('navBot');
-    const bottom = nav() && nb ? Math.max(8, Math.round(innerHeight - nb.getBoundingClientRect().top) + 8) : 8;
-    sheet.style.bottom = bottom + 'px';
-    sheet.style.maxHeight = `calc(100% - ${bottom + 70}px - env(safe-area-inset-top))`;
+  // ----- open and close: the slim bar, the full sheet, and the same sheet while driving -----
+  const isOpen = () => !bar.hidden && (nav() ? body.classList.contains('ds-navopen') : body.classList.contains('ds-full'));
+  function placeNav() {
+    const nb = $('navBot'), nt = $('navTop'), h = nb ? Math.max(8, Math.round(innerHeight - nb.getBoundingClientRect().top) + 8) : 8;
+    bar.style.setProperty('--nb-h', h + 'px');
+    bar.style.setProperty('--nt-h', (nt ? Math.round(nt.getBoundingClientRect().bottom) + 8 : 70) + 'px');   // clear of the turn banner
   }
   function show() {
     if (!route()) { toast('Get directions first'); return; }
-    sheet.hidden = false; body.classList.add('rs-open');
-    paint(); place();
+    if (nav()) { placeNav(); if (app.dirSheet && app.dirSheet.state !== 'full') app.dirSheet.set('full'); body.classList.add('ds-navopen'); }
+    else if (app.dirSheet) app.dirSheet.set('full');
+    if (tab !== 'info') setTab('info'); else { paintTabs(); paintHead(); }
+    bar.scrollTop = 0;
   }
-  function hide() { sheet.hidden = true; body.classList.remove('rs-open'); }
-  function toggleMenu() { sheet.hidden ? show() : hide(); }
-
-  function unfold(id) {
-    if (open.has(id)) { open.delete(id); paint(); return; }
-    open.add(id); paint();
-    if (id === 'wx') { const b = $('wxBtn'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); watchFill($('wxList'), 'wx'); }
-    if (id === 'rr') { const b = $('rchkBtn'), l = $('rchkList'); if (b && !b.disabled && !(l && l.children.length)) b.click(); watchFill(l, 'rr'); watchFill($('rchkMsg'), 'rr'); }
+  function hide() {
+    if (body.classList.contains('ds-navopen')) { body.classList.remove('ds-navopen'); return; }
+    if (app.dirSheet && app.dirSheet.state !== 'min') app.dirSheet.set('min');
   }
-  function watchFill(el, id) {
-    if (!el || el.dataset.rmWatch) return; el.dataset.rmWatch = '1';
-    let t = null;
-    new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => { if (!sheet.hidden && tab === 'info') paint(); }, 150); })
-      .observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  function toggleMenu() { isOpen() ? hide() : show(); }
+  function openTurns() {
+    show();
+    if (R.turns) { R.turns.open = true; requestAnimationFrame(() => { try { bar.scrollTop = Math.max(0, R.turns.offsetTop - 60); } catch { } }); }
   }
   function overview() {
     if (nav() && app.nav.overview) { app.nav.state.over ? app.nav.resume() : app.nav.overview(); hide(); return; }
-    hide(); if (app.dirSheet) app.dirSheet.set('min'); if (app.dirRefit) app.dirRefit();
+    hide(); if (app.dirRefit) app.dirRefit();
   }
-  sheet.addEventListener('click', e => {
-    if (e.target.closest('.rm-x')) { hide(); return; }
-    const tb = e.target.closest('[data-tab]'); if (tb) { tab = tb.dataset.tab; paint(); return; }
-    const sg = e.target.closest('[data-seg]'); if (sg) { stackPick.set(sg.dataset.stack, sg.dataset.seg); paint(); return; }
-    const sm = e.target.closest('summary'); if (sm) { const d2 = sm.parentElement, k = d2.dataset.k; setTimeout(() => { d2.open ? open.delete(k + ':shut') : open.add(k + ':shut'); }, 0); return; }
+  bar.addEventListener('click', e => {
+    if (!e.target.closest('#dsTabs, #dsPane, #dsHead, #dsRows, #dsShareRow, #dsFoot')) return;
+    const tb = e.target.closest('[data-tab]'); if (tb) { setTab(tb.dataset.tab); return; }
+    const sg = e.target.closest('[data-seg]'); if (sg) { stackPick.set(sg.dataset.stack, sg.dataset.seg); paintPane(); return; }
+    const sm = e.target.closest('#dsPane summary'); if (sm) { const d2 = sm.parentElement, k = d2.dataset.k; setTimeout(() => { d2.open ? open.delete(k + ':shut') : open.add(k + ':shut'); }, 0); return; }
     const b = e.target.closest('[data-i]'); if (!b) return;
     const id = b.dataset.i;
     if (id === 'off') { hide(); const o = $('offlineBtn'); if (o) o.click(); return; }
     if (id === 'over') { overview(); return; }
     if (id === 'gpx') { shareGpx(); return; }
-    if (id === 'share') { hide(); if (app.shareRoute) app.shareRoute(); return; }
+    if (id === 'share') { if (app.shareRoute) app.shareRoute(); return; }
     if (id === 'addwp') { if (app.waypoints) app.waypoints.openAdd(); return; }
     if (id === 'go') { hide(); const g = $('navStart'); if (g) g.click(); return; }
-    unfold(id);
   });
-
-  // the Route button up in the directions header, beside Save and Share (shows whenever they do)
-  const sh = $('dsShare'), dh = document.querySelector('#dirbar .dh');
+  // while driving, the sheet's X closes the sheet, not the trip (End Navigation ends the trip)
+  const dc = $('dirClose');
+  if (dc) dc.addEventListener('click', e => { if (nav() && body.classList.contains('ds-navopen')) { e.stopImmediatePropagation(); e.preventDefault(); hide(); } }, true);
+  // the Route button in the header: the whole route in one tap
+  const sh = $('dsShare'), dh = bar.querySelector('.dh');
   if (dh) {
     const rb = document.createElement('button'); rb.type = 'button'; rb.id = 'dirRoute'; rb.className = 'ds-save'; rb.textContent = 'Route';
-    rb.setAttribute('aria-label', 'Route menu: overview, climb and terrain details, weather, sharing and more');
+    rb.setAttribute('aria-label', 'The whole route: overview, climb and terrain details, weather, Wikipedia, sharing and more');
     rb.addEventListener('click', e => { e.stopPropagation(); toggleMenu(); });
     if (sh && sh.parentNode === dh) { dh.insertBefore(rb, sh.nextSibling); rb.hidden = sh.hidden; new MutationObserver(() => { rb.hidden = sh.hidden; }).observe(sh, { attributes: true, attributeFilter: ['hidden'] }); }
     else dh.insertBefore(rb, dh.querySelector('#dirClose'));
   }
-  const bar = $('dirbar');
-  if (bar) new MutationObserver(() => { if (bar.hidden) { hide(); open.clear(); tab = 'info'; } }).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
-  const routesEl = $('routes'); if (routesEl) new MutationObserver(() => { if (!sheet.hidden) paint(); }).observe(routesEl, { childList: true });
+  new MutationObserver(() => { if (bar.hidden) { body.classList.remove('ds-navopen'); open.clear(); if (tab !== 'info') setTab('info'); [R.desc, R.wiki, R.wx, R.rr, R.grade, R.turns].forEach(d => { if (d) d.open = false; }); } }).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
   let navWas = false;
-  new MutationObserver(() => { const n = body.classList.contains('navigating'); if (n !== navWas) { navWas = n; if (!sheet.hidden) { paint(); place(); } } }).observe(body, { attributes: true, attributeFilter: ['class'] });
-  addEventListener('resize', () => { if (!sheet.hidden) place(); });
+  new MutationObserver(() => { const n = body.classList.contains('navigating'); if (n !== navWas) { navWas = n; if (!n) body.classList.remove('ds-navopen'); paintTabs(); paintHead(); } }).observe(body, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', () => { if (body.classList.contains('ds-navopen')) placeNav(); });
+  paintTabs(); paintHead();
 
   const css = document.createElement('style');
   css.textContent = `
-  #routeMenu { position:absolute; z-index:1004; left:8px; right:8px; margin:0 auto; max-width:480px; display:flex; flex-direction:column;
-    background:var(--bg, #fff); color:var(--ink, #202124); border-radius:20px; box-shadow:var(--shadow, 0 2px 10px rgba(0,0,0,.3)); overflow:hidden; }
-  #routeMenu[hidden] { display:none; }
-  body.rs-open:not(.navigating) #dirbar { visibility:hidden; }
-  #routeMenu .rs-top { display:flex; align-items:center; gap:8px; padding:10px 10px 6px; }
-  #routeMenu .rs-tabs { flex:1; display:flex; justify-content:center; gap:14px; }
-  #routeMenu .rs-tab { border:0; background:none; color:var(--muted, #5f6368); padding:6px 6px 4px; border-bottom:3px solid transparent; }
-  #routeMenu .rs-tab[aria-selected="true"] { color:#1a73e8; border-bottom-color:#1a73e8; }
-  #routeMenu .rs-round { width:44px; height:44px; border-radius:22px; border:2px solid var(--ink, #202124); background:var(--bg, #fff); color:inherit; display:grid; place-items:center; font-size:18px; flex:none; }
-  #routeMenu .rs-round[aria-pressed="true"] { background:#1a73e8; border-color:#1a73e8; color:#fff; }
-  #routeMenu .rs-body { overflow:auto; overscroll-behavior:contain; padding:4px 12px 10px; }
-  #routeMenu .rs-cards { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:10px; }
-  #routeMenu .rs-card { border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:16px; padding:8px 6px; text-align:center; display:flex; flex-direction:column; gap:2px; }
-  #routeMenu .rs-card small { color:var(--muted, #5f6368); font-size:12.5px; } #routeMenu .rs-card b { font-size:19px; } #routeMenu .rs-card span { font-size:14px; font-weight:600; }
-  #routeMenu .rs-warn { color:#b3261e; }
-  #routeMenu .rs-stop, #routeMenu .rs-wps li { display:flex; align-items:center; gap:10px; min-height:48px; padding:0 12px; margin:0 0 8px; border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:24px; font-size:16px; font-weight:600; }
-  #routeMenu .rs-wps { margin:0; } #routeMenu .rs-wps[hidden] { display:none; } #routeMenu .rs-wps li { border-top:1px solid var(--line, #dadce0); }
-  #routeMenu .rs-row { display:flex; align-items:center; gap:12px; width:100%; min-height:56px; margin:0 0 8px; padding:8px 14px; border:0; outline:2px solid #1a73e8; outline-offset:-2px; border-radius:24px;
-    background:var(--chip, rgba(127,127,127,.12)); color:inherit; font:inherit; text-align:left; }
-  #routeMenu .rs-rt { flex:1; min-width:0; } #routeMenu .rs-rt b { font-size:16px; } #routeMenu .rs-rt em { font-style:normal; color:var(--muted, #5f6368); }
-  #routeMenu .rs-rt small { display:block; color:var(--muted, #5f6368); font-size:13px; margin-top:2px; }
-  #routeMenu .rs-ch { font-size:24px; color:var(--muted, #5f6368); transition:transform .2s; } #routeMenu .rs-row[aria-expanded="true"] .rs-ch { transform:rotate(90deg); }
-  #routeMenu .rs-wb { color:#b3261e; font-size:20px; }
-  #routeMenu .rs-b { padding:0 12px 10px; font-size:14px; margin-top:-4px; }
-  #routeMenu .rs-share { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:4px; }
-  #routeMenu .rs-share button { display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; border:0; outline:2px solid #1a73e8; outline-offset:-2px; border-radius:24px; background:var(--chip, rgba(127,127,127,.12)); color:inherit; font:inherit; font-weight:600; }
-  #routeMenu .rs-foot { display:flex; gap:10px; padding:8px 12px 12px; }
-  #routeMenu .rs-plus { width:56px; height:56px; border-radius:28px; border:0; background:#1a73e8; color:#fff; font-size:30px; line-height:1; flex:none; }
-  #routeMenu .rs-go { flex:1; min-height:56px; border:0; border-radius:28px; background:#0b6e3d; color:#fff; font-size:19px; font-weight:700; }
-  #routeMenu .rs-h3 { margin:4px 0 8px; font-size:16px; }
-  #routeMenu .rs-c4 { grid-template-columns:repeat(4, 1fr); } #routeMenu .rs-c4 .rs-card b { font-size:16px; }
-  #routeMenu .rs-gbox { border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:16px; padding:8px; margin-bottom:10px; }
-  #routeMenu .rs-ct { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:6px; } #routeMenu .rs-ct th { text-align:left; font-weight:500; color:var(--muted, #5f6368); padding:6px 4px; border-bottom:1px solid var(--line, #eee); }
-  #routeMenu .rs-ct td { padding:6px 4px; border-bottom:1px solid var(--line, #f1f3f4); vertical-align:top; } #routeMenu .rs-ct small { color:var(--muted, #5f6368); }
-  #routeMenu .rs-ci { color:#5f6368; } #routeMenu .rs-na { text-align:center; color:var(--muted, #5f6368); padding:14px 4px !important; }
-  #routeMenu .rs-stack { display:flex; gap:2px; height:34px; border-radius:10px; overflow:hidden; margin:2px 0 6px; }
-  #routeMenu .rs-seg { border:0; padding:0; min-width:4px; } #routeMenu .rs-seg[aria-pressed="true"] { box-shadow:inset 0 0 0 3px rgba(255,255,255,.85), inset 0 0 0 5px #1a73e8; }
-  #routeMenu .rs-sel { display:flex; align-items:center; gap:8px; margin:2px 0 4px; font-size:14px; } #routeMenu .rs-sel i { width:12px; height:12px; border-radius:6px; flex:none; }
-  #routeMenu .rs-graph { width:100%; height:auto; display:block; color:var(--ink, #202124); }
-  #routeMenu .rs-kv > div { display:flex; justify-content:space-between; gap:10px; padding:8px 2px; border-top:1px solid var(--line, #eee); font-size:14px; } #routeMenu .rs-kv b { text-align:right; }
-  #routeMenu .rs-kv .rs-bad b { color:#b3261e; }
-  #routeMenu .rs-p { margin:4px 0; line-height:1.35; } #routeMenu .rs-m { color:var(--muted, #5f6368); } #routeMenu .rs-note { color:var(--muted, #5f6368); font-size:12px; margin:8px 0 2px; } #routeMenu .rs-turns { margin:4px 0; padding-left:22px; max-height:42vh; overflow:auto; line-height:1.35; } #routeMenu .rs-turns li { margin:3px 0; }
-  #routeMenu .rs-d { border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:14px; margin:0 0 8px; padding:0 12px; }
-  #routeMenu .rs-d summary { display:flex; justify-content:space-between; gap:8px; min-height:44px; align-items:center; font-weight:600; cursor:pointer; list-style:none; }
-  #routeMenu .rs-d summary::-webkit-details-marker { display:none; } #routeMenu .rs-d summary b { font-weight:500; color:var(--muted, #5f6368); font-size:14px; }
-  #routeMenu .rs-d[open] { padding-bottom:8px; }
-  #routeMenu .rs-bar { display:grid; grid-template-columns:8.5em 1fr; gap:2px 8px; align-items:center; font-size:13px; margin:5px 0; }
-  #routeMenu .rs-bt { height:8px; border-radius:4px; background:var(--line, #e8eaed); overflow:hidden; } #routeMenu .rs-bt i { display:block; height:100%; background:#1a73e8; }
-  #routeMenu .rs-bv { grid-column:2; color:var(--muted, #5f6368); font-size:12px; }
-  #routeMenu ol { margin:4px 0; padding-left:18px; } #routeMenu ol button { display:none; }
-  #routeMenu .rm-wx { list-style:none; padding:0; } #routeMenu .rm-wx li { display:flex; gap:8px; align-items:baseline; padding:4px 0; border-bottom:1px solid var(--line, #f1f3f4); }
-  #routeMenu .rm-wx .t { flex:none; min-width:68px; font-weight:600; font-variant-numeric:tabular-nums; } #routeMenu .rm-wx .w { flex:1; } #routeMenu .rm-wx .w small { display:block; color:var(--muted, #5f6368); font-size:12.5px; }
+  /* the one sheet: Info, Climb Details and Terrain Details tabs live in the directions panel */
+  #dirbar #dsTabs { display:flex; align-items:center; gap:8px; padding:6px 0 4px; position:sticky; top:22px; z-index:1; background:var(--bg); }
+  #dirbar .rs-tabs { flex:1; display:flex; justify-content:center; gap:14px; }
+  #dirbar .rs-tab { border:0; background:none; color:var(--muted, #5f6368); padding:6px 6px 4px; border-bottom:3px solid transparent; }
+  #dirbar .rs-tab[aria-selected="true"] { color:#1a73e8; border-bottom-color:#1a73e8; }
+  #dirbar .rs-round { width:44px; height:44px; border-radius:22px; border:2px solid var(--ink, #202124); background:var(--bg, #fff); color:inherit; display:grid; place-items:center; font-size:18px; flex:none; }
+  #dirbar .rs-round[aria-pressed="true"] { background:#1a73e8; border-color:#1a73e8; color:#fff; }
+  body.ds-half:not(.ds-navopen) #dirbar #dsTabs { display:none; }   /* half open is the quick look: route choices first */
+  #dirbar #dsPane:empty { display:none; } #dirbar #dsPane { padding:4px 0 10px; }
+  body.ds-tabx #dirbar.ds > :not(.ds-grab):not(.dh):not(#dsTabs):not(#dsPane) { display:none !important; }
+  #dirbar .rs-cards { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:4px 0 10px; }
+  #dirbar .rs-card { border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:16px; padding:8px 6px; text-align:center; display:flex; flex-direction:column; gap:2px; }
+  #dirbar .rs-card small { color:var(--muted, #5f6368); font-size:12.5px; } #dirbar .rs-card b { font-size:19px; } #dirbar .rs-card span { font-size:14px; font-weight:600; }
+  #dirbar .rs-warn, #dirbar .ds-delay { color:#d93025; font-weight:700; } body.dark #dirbar .rs-warn, body.dark #dirbar .ds-delay { color:#f28b82; }
+  #dirbar .rs-stop, #dirbar .rs-wps li { display:flex; align-items:center; gap:10px; min-height:48px; padding:0 12px; margin:0 0 8px; border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:24px; font-size:16px; font-weight:600; }
+  #dirbar .rs-wps { margin:0; padding:0; list-style:none; } #dirbar .rs-wps[hidden] { display:none; }
+  #dirbar #dsHead:empty { display:none; }
+  #dirbar #dsRows { margin-top:8px; }
+  #dirbar .ds-row { width:100%; margin:0 0 8px; border:0; outline:2px solid #1a73e8; outline-offset:-2px; border-radius:24px; background:var(--chip, rgba(127,127,127,.12)); color:inherit; font:inherit; text-align:left; padding:0 14px; }
+  #dirbar .ds-row[hidden] { display:none !important; }
+  #dirbar .ds-row > summary, #dirbar button.ds-row { display:flex; align-items:center; gap:12px; min-height:56px; padding:6px 0; list-style:none; cursor:pointer; font-weight:400; }
+  #dirbar .ds-row > summary::-webkit-details-marker { display:none; }
+  #dirbar .ds-row .rs-rt { flex:1; min-width:0; } #dirbar .ds-row .rs-rt b { font-size:16px; } #dirbar .ds-row .rs-rt small { display:block; color:var(--muted, #5f6368); font-size:13px; margin-top:2px; }
+  #dirbar .ds-row .rs-rt small:empty { display:none; }
+  #dirbar .ds-row .rs-ch { font-size:24px; color:var(--muted, #5f6368); transition:transform .2s; } #dirbar details.ds-row[open] > summary .rs-ch { transform:rotate(90deg); }
+  #dirbar details.ds-row[open] { padding-bottom:10px; }
+  #dirbar .ds-row.ds-warn .rs-rt small { color:#d93025; font-weight:700; }
+  /* the Turn-by-Turn list is a row too: its own summary gets the icon and the arrow */
+  #dirbar #stepsBox.ds-row > summary { font-size:16px; font-weight:700; }
+  #dirbar #stepsBox.ds-row > summary::before { content:''; width:22px; height:22px; flex:none; background:currentColor; -webkit-mask:var(--ic) center/contain no-repeat; mask:var(--ic) center/contain no-repeat;
+    --ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 21v-8a4 4 0 0 1 4-4h8m-5-5 5 5-5 5'/%3E%3C/svg%3E"); }
+  #dirbar #stepsBox.ds-row > summary::after { content:'\\203a'; margin-left:auto; font-size:24px; font-weight:400; color:var(--muted, #5f6368); transition:transform .2s; }
+  #dirbar #stepsBox.ds-row[open] > summary::after { transform:rotate(90deg); }
+  #dirbar #stepsBox.ds-row #steps { margin:0 0 4px; }
+  #dirbar .ds-row #wxBtn { display:none; } #dirbar .ds-row #wxBox, #dirbar .ds-row #rchkBox, #dirbar .ds-row #gradeBox { margin:0; border:0; padding:0; background:none; }
+  #dirbar .ds-row #gradeBox .gh { display:none; }
+  #dirbar .ds-row .rs-b { padding:0 2px; font-size:14px; }
+  #dirbar .ds-wl { margin:4px 0; padding-left:20px; } #dirbar .ds-wl li { margin:6px 0; } #dirbar .ds-wl small { display:block; color:var(--muted, #5f6368); font-size:12.5px; }
+  #dirbar .rs-share { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:4px 0 8px; }
+  #dirbar .rs-share button { display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; border:0; outline:2px solid #1a73e8; outline-offset:-2px; border-radius:24px; background:var(--chip, rgba(127,127,127,.12)); color:inherit; font:inherit; font-weight:600; }
+  #dirbar #dsFoot { display:flex; gap:10px; padding:8px 0 4px; position:sticky; bottom:calc(-10px - env(safe-area-inset-bottom)); background:var(--bg); z-index:1; }
+  body:not(.ds-full) #dirbar #dsFoot, body.ds-tabx #dirbar #dsFoot { display:none; }
+  #dirbar .rs-plus { width:56px; height:56px; border-radius:28px; border:0; background:#1a73e8; color:#fff; font-size:30px; line-height:1; flex:none; }
+  #dirbar .rs-go { flex:1; min-height:56px; border:0; border-radius:28px; background:#0b6e3d; color:#fff; font-size:19px; font-weight:700; } #dirbar .rs-go[hidden] { display:none; }
+  /* the stops sit in the cards area now, so the separate waypoint box hides while the whole route is open */
+  body.ds-full #dirbar #wpBox { display:none; }
+  #dirbar .rs-h3 { margin:4px 0 8px; font-size:16px; }
+  #dirbar .rs-c4 { grid-template-columns:repeat(4, 1fr); } #dirbar .rs-c4 .rs-card b { font-size:16px; }
+  #dirbar .rs-gbox { border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:16px; padding:8px; margin-bottom:10px; }
+  #dirbar .rs-ct { width:100%; border-collapse:collapse; font-size:13px; margin-bottom:6px; } #dirbar .rs-ct th { text-align:left; font-weight:500; color:var(--muted, #5f6368); padding:6px 4px; border-bottom:1px solid var(--line, #eee); }
+  #dirbar .rs-ct td { padding:6px 4px; border-bottom:1px solid var(--line, #f1f3f4); vertical-align:top; } #dirbar .rs-ct small { color:var(--muted, #5f6368); }
+  #dirbar .rs-ci { color:#5f6368; } #dirbar .rs-na { text-align:center; color:var(--muted, #5f6368); padding:14px 4px !important; }
+  #dirbar .rs-stack { display:flex; gap:2px; height:34px; border-radius:10px; overflow:hidden; margin:2px 0 6px; }
+  #dirbar .rs-seg { border:0; padding:0; min-width:4px; } #dirbar .rs-seg[aria-pressed="true"] { box-shadow:inset 0 0 0 3px rgba(255,255,255,.85), inset 0 0 0 5px #1a73e8; }
+  #dirbar .rs-sel { display:flex; align-items:center; gap:8px; margin:2px 0 4px; font-size:14px; } #dirbar .rs-sel i { width:12px; height:12px; border-radius:6px; flex:none; }
+  #dirbar .rs-graph { width:100%; height:auto; display:block; color:var(--ink, #202124); }
+  #dirbar .rs-kv > div { display:flex; justify-content:space-between; gap:10px; padding:8px 2px; border-top:1px solid var(--line, #eee); font-size:14px; } #dirbar .rs-kv b { text-align:right; }
+  #dirbar .rs-kv .rs-bad b { color:#b3261e; }
+  #dirbar .rs-p { margin:4px 0; line-height:1.35; } #dirbar .rs-m { color:var(--muted, #5f6368); } #dirbar .rs-note { color:var(--muted, #5f6368); font-size:12px; margin:8px 0 2px; }
+  #dirbar #dsPane .rs-d { border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:14px; margin:0 0 8px; padding:0 12px; }
+  #dirbar #dsPane .rs-d summary { display:flex; justify-content:space-between; gap:8px; min-height:44px; align-items:center; font-weight:600; cursor:pointer; list-style:none; }
+  #dirbar #dsPane .rs-d summary::-webkit-details-marker { display:none; } #dirbar #dsPane .rs-d summary b { font-weight:500; color:var(--muted, #5f6368); font-size:14px; }
+  #dirbar #dsPane .rs-d[open] { padding-bottom:8px; }
   @media (max-width: 430px) { #dirbar .dh .ds-save, #dirbar .dh .ds-go { padding:4px 9px; } #dirbar .dh { gap:6px; } }
-  body.dark #routeMenu { background:var(--bg, #202124); color:#e8eaed; } body.dark #routeMenu .rs-round { border-color:#e8eaed; background:#202124; }`;
+  body.dark #dirbar .rs-round { border-color:#e8eaed; background:#202124; }
+  /* while driving: the same sheet opens above the arrival panel, with the trip itself locked (no route choices or modes) */
+  body.navigating.ds-navopen #dirbar.ds { display:block !important; visibility:visible !important; bottom:var(--nb-h, 150px); left:8px; right:8px; border-radius:16px; max-height:calc(100% - var(--nb-h, 150px) - var(--nt-h, 100px)); padding-bottom:10px; z-index:1004; }
+  body.navigating #dirbar .mode, body.navigating #dirbar .from, body.navigating #dirbar .avoid, body.navigating #dirbar #routes, body.navigating #dirbar #dsRoutes, body.navigating #dirbar #dsSum,
+  body.navigating #dirbar #dsApp, body.navigating #dirbar #arrive, body.navigating #dirbar #truckNote, body.navigating #dirbar #dirMsg, body.navigating #dirbar .dh > button:not(#dirClose), body.navigating #dirbar #wpBox { display:none !important; }
+  body.navigating.ds-navopen #dirbar #dsFoot { display:flex; } body.navigating #dirbar #dsFoot .rs-go { display:none; }`;
   document.head.appendChild(css);
-  function openTurns() {
-    open.clear(); open.add('turns'); tab = 'info'; show();
-    const row = sheet.querySelector('.rs-row[data-i="turns"]'); if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
-  }
-  app.routeMenu = { show, hide, toggle: toggleMenu, openTurns, describe, gpx, profile, waysOf, setTab: t => { tab = t; paint(); }, get open() { return !sheet.hidden; } };
+  app.routeMenu = { show, hide, toggle: toggleMenu, openTurns, describe, gpx, profile, waysOf, setTab, get open() { return isOpen(); } };
 })();
