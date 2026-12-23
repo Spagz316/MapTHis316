@@ -271,13 +271,26 @@
     const set = (k, v) => { if (ps.getPropertyValue(k) !== v) ps.setProperty(k, v); };
     set('top', Math.round(dr.top) + 'px'); set('bottom', 'auto'); set('left', Math.round(dr.right + 8) + 'px');
     set('width', Math.round(dr.width) + 'px'); set('height', Math.round(dr.height) + 'px');
-    if (bs) { set('--tt-bw', bs.width); set('--tt-bh', bs.height); set('--tt-fs', bs.fontSize); }
+    if (bs) { set('--tt-bw', bs.width); set('--tt-bh', bs.height); }
+    // MJ (Dec 21, again Dec 23): the letters must match the toolbox. The text size is no longer copied from the toolbox:
+    // with the phone's larger text setting, the Android app reads back the already enlarged size and enlarged it a
+    // second time. Both columns now take their size from the same CSS (menu-fit.js values), so the phone's setting
+    // enlarges them alike.
     // same look as the tools bar: its background, trim, corners, shadow and padding, and its buttons' text and corners
     // (written only when the tools bar's own value changes, so the 2-second check costs nothing while it's steady: battery)
     const ds = getComputedStyle(dock);
     for (const k of ['background-color', 'border-top', 'border-right', 'border-bottom', 'border-left', 'outline', 'outline-offset', 'box-shadow', 'border-radius', 'padding']) { const v = ds.getPropertyValue(k); if (lookSeen['p:' + k] !== v) { lookSeen['p:' + k] = v; ps.setProperty(k, v); } }
     if (bs) for (const x of panel.querySelectorAll(':scope > button')) { const xs = x.style;
-      for (const k of ['color', 'font-size', 'font-weight', 'line-height', 'letter-spacing', 'text-shadow', 'border-radius', 'padding']) { const v = bs.getPropertyValue(k); if (x.dataset['lk' + k.replace(/-/g, '')] !== v) { x.dataset['lk' + k.replace(/-/g, '')] = v; xs.setProperty(k, v); } } }
+      for (const k of ['color', 'font-family', 'font-weight', 'text-shadow', 'border-radius', 'padding']) { const v = bs.getPropertyValue(k); if (x.dataset['lk' + k.replace(/-/g, '')] !== v) { x.dataset['lk' + k.replace(/-/g, '')] = v; xs.setProperty(k, v); } } }
+    // a word wider than the button (very large phone text): a step smaller, never split mid-word
+    const fitKey = (bs ? bs.width : '') + '|' + innerWidth + '|' + panel.textContent;
+    if (lookSeen.fit !== fitKey) { lookSeen.fit = fitKey; for (const x of panel.querySelectorAll(':scope > button')) {
+      const sp = x.querySelector('span'); if (!sp) continue;
+      const wide = () => { const w = x.clientWidth - 2; if (w <= 0) return false; const r = document.createRange(); const t = sp.firstChild; if (!t || t.nodeType !== 3) return false;
+        let i = 0; for (const word of t.textContent.split(' ')) { r.setStart(t, i); r.setEnd(t, i + word.length); if (r.getBoundingClientRect().width > w) return true; i += word.length + 1; } return false; };
+      x.classList.remove('tt-fit1', 'tt-fit2');
+      if (wide()) { x.classList.add('tt-fit1'); if (wide()) { x.classList.remove('tt-fit1'); x.classList.add('tt-fit2'); } }
+    } }
     // A to Z like the tools bar (MJ: everything is alphabetized)
     const btns = [...panel.querySelectorAll(':scope > button')];
     const name = x => x.dataset.az || (x.dataset.az = (x.textContent || x.getAttribute('aria-label') || '').trim().replace(/[:(].*$/, '').trim());   // first name it showed, so a live label doesn't make it jump
@@ -333,7 +346,11 @@
   #trkTools::-webkit-scrollbar { display:none; }
   #trkTools .tt-h { display:none !important; }
   #trkTools button { flex:none; flex-direction:column; justify-content:center; align-items:center; text-align:center; gap:3px; width:var(--tt-bw, 52px); min-height:var(--tt-bh, 54px);
-    padding:4px 1px; border-radius:12px; font:700 var(--tt-fs, 13px)/1.15 system-ui, sans-serif; color:var(--ink, #202124); overflow-wrap:anywhere; hyphens:auto; }
+    padding:4px 1px; border-radius:12px; font:700 13px/normal system-ui, sans-serif; color:var(--ink, #202124); overflow-wrap:normal; word-break:normal; hyphens:manual; }
+  /* same sizes as the toolbox (menu-fit.js), so both grow alike with the phone's text size; words never split mid-word */
+  @media (max-width: 420px) { #trkTools > button { font-size:11.5px; letter-spacing:-.15px; } }
+  @media (max-width: 370px) { #trkTools > button { font-size:11px; } }
+  #trkTools > button.tt-fit1 { font-size:10px; letter-spacing:-.2px; } #trkTools > button.tt-fit2 { font-size:9px; letter-spacing:-.25px; }
   #trkTools button svg { width:22px; height:22px; flex:none; }
   .frtag, .lgetag { display:inline-block; padding:2px 7px; border-radius:6px; font:800 12px/1.2 system-ui, sans-serif; white-space:nowrap; border:2px solid #000; box-shadow:0 1px 3px rgba(0,0,0,.5); }
   .frtag { background:#00c853; color:#000; }

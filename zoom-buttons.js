@@ -2,8 +2,8 @@
 // buttons and a Recentre button under them, in the same blue trim as the menus.
 // - Zoom Buttons switch in More > Settings (moved from Layers, Dec 19). Off by default on phones, since you can pinch;
 //   remembered in myMapZoomBtns. On a computer + and - always show.
-// - Recentre shows only once you've moved the map away from your spot (or, while driving, away from the drive view),
-//   whatever the switch says. Tap it to follow you again; while driving it goes back to the drive view.
+// - Recentre always shows, whatever the switch says. Tap it to follow you again; it never turns live location off.
+//   While a route is running it shows only once you've moved the map, and goes back to the drive view.
 // - While driving with Clean Screen on, + and - hide with everything else; Recentre still shows when it's needed.
 // Battery: no timers or GPS of its own; it only checks after the map moves.
 (() => {
@@ -40,8 +40,7 @@
   re.onclick = e => {
     e.stopPropagation();
     if (app.nav && app.nav.on) app.nav.resume();
-    else { const b = document.getElementById('locate'); if (b) b.click(); }
-    setTimeout(paint, 900);
+    else if (app.followMe) app.followMe.follow();
   };
 
   const coarse = matchMedia('(pointer: coarse)');
@@ -49,7 +48,7 @@
   function needRe() {
     const nav = app.nav;
     if (nav && nav.on) return !!(nav.state.over || !nav.state.autoZ || (app.followMe && app.followMe.on && !app.followMe.following));
-    return !!(app.followMe && app.followMe.on && !app.followMe.following);
+    return !!app.followMe;
   }
   // sit just above whatever is along the bottom right (speedometer, the driving bar)
   function place() {
@@ -70,7 +69,7 @@
     if (!hide) place();
   }
   map.on('moveend zoomend dragend', paint);
-  document.getElementById('locate')?.addEventListener('click', () => setTimeout(paint, 900));
+  document.addEventListener('mapthis316:follow', paint);   // following started or stopped (follow-me.js)
   new MutationObserver(paint).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   { const fc = document.getElementById('dieselChip'); if (fc) new MutationObserver(paint).observe(fc, { attributes: true, attributeFilter: ['hidden'] }); }   // the fuel pill in the corner when the speedometer is off
   addEventListener('resize', paint);
@@ -82,7 +81,7 @@
   function paintBtn() {
     btn.setAttribute('aria-checked', String(on));
     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 7.5h5M12 5v5M9.5 16.5h5"/></svg>Zoom Buttons'
-      + `<small class="mh">${on ? 'On: the + and - buttons stay on screen, above Recentre.' : 'Off: pinch to zoom. Recentre still shows when you move away from your spot.'}</small>`;
+      + `<small class="mh">${on ? 'On: the + and - buttons stay on screen, above Recentre.' : 'Off: pinch to zoom. Recentre still shows.'}</small>`;
   }
   btn.addEventListener('click', e => { e.stopPropagation(); set(!on, true); });
   function set(v, say) {
