@@ -73,6 +73,11 @@
   const sections = Object.keys(S).sort();
   const svg = (id, size = 24) => { const i = LIB[id] || LIB.pin; return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i.body}</svg>`; };
   // a map pin with the picture in white inside its head
+  // MJ (Dec 23): colorful icons in POI Groups and the picker, one color per section, like the app's other menus
+  const SEC_COLOR = { Camp: '#e65100', Driving: '#1a73e8', Everyday: '#5e35b1', Navigation: '#00897b', Safety: '#d93025', Trail: '#2e7d32', Water: '#0288d1', Wildlife: '#8d6e63' };
+  const SEC_DARK = { Camp: '#ffb74d', Driving: '#8ab4f8', Everyday: '#b39ddb', Navigation: '#4db6ac', Safety: '#f28b82', Trail: '#81c784', Water: '#4fc3f7', Wildlife: '#bcaaa4' };
+  const color = id => { const i = LIB[id] || LIB.pin; const dark = document.body.classList.contains('dark'); return ((dark ? SEC_DARK : SEC_COLOR)[i && i.sec]) || (dark ? '#8ab4f8' : '#1a73e8'); };
+  const csvg = (id, size) => `<span class="ic-c" style="color:${color(id)}">${svg(id, size)}</span>`;
   const pinHtml = (id, color) => `<svg width="32" height="44" viewBox="0 0 32 44" xmlns="http://www.w3.org/2000/svg"><path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 43 16 43s15-16 15-27.2C31 7.6 24.3 1 16 1z" fill="${color}" stroke="#fff" stroke-width="2"/><g transform="translate(6.5 6) scale(.79)" style="color:#fff">${svg(id).replace('<svg ', '<svg x="0" y="0" ')}</g></svg>`;
   const pinIcon = (id, color) => window.L.divIcon({ className: 'pin pgi-pin', iconSize: [32, 44], iconAnchor: [16, 43], popupAnchor: [0, -38], html: pinHtml(id, color) });
   // a picker: sections with headings, icons A to Z; resolves with an icon id or null
@@ -80,7 +85,7 @@
     if (!app.openDialog) return null;
     const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
     const r = await app.openDialog(`<h2>${esc(title || 'Pick an Icon')}</h2><div class="icp">${sections.map(sec => `<p class="icp-h">${esc(sec)}</p><div class="icp-g">${
-      Object.values(LIB).filter(i => i.sec === sec).map(i => `<button type="button" value="ic:${i.id}" class="icp-b${i.id === current ? ' on' : ''}" title="${esc(i.name)}" aria-label="${esc(i.name)}">${svg(i.id, 26)}<span>${esc(i.name)}</span></button>`).join('')}</div>`).join('')}</div>
+      Object.values(LIB).filter(i => i.sec === sec).map(i => `<button type="button" value="ic:${i.id}" class="icp-b${i.id === current ? ' on' : ''}" title="${esc(i.name)}" aria-label="${esc(i.name)}">${csvg(i.id, 26)}<span>${esc(i.name)}</span></button>`).join('')}</div>`).join('')}</div>
       <div class="row"><button value="cancel">Cancel</button></div>`, () => {
       document.querySelectorAll('.icp-b').forEach(b => b.onclick = () => { const f = b.closest('form') || b.closest('dialog'); window.__icpPick = b.value.slice(3); const d = b.closest('dialog'); if (d) d.close('ic'); });
     });
@@ -94,5 +99,5 @@
   .icp-b.on { border-color:#1a73e8; box-shadow:0 0 0 2px #1a73e8 inset; }
   .pgi-pin { background:none; border:0; }`;
   document.head.appendChild(css);
-  app.icons = { LIB, sections, svg, pinIcon, pinHtml, pick };
+  app.icons = { LIB, sections, svg, csvg, color, pinIcon, pinHtml, pick };
 })();

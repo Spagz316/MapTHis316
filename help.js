@@ -94,7 +94,7 @@
 
     ['Places', 'Open Now and 24-Hour Only', 'Shows only places that are open now, or open around the clock.', LAY + ' \u203a Places', 'openBtn', 'hours open'],
     ['Places', 'Hospitals', 'A red circle with a white H for each hospital, its grounds outlined in red up close. Tap one for the phone number and directions.', LAY + ' \u203a Places \u203a Hospitals', 'hospBtn', 'hospital emergency er medical'],
-    ['Places', 'Place Groups, Wikipedia Nearby, Radio Repeaters', 'Group your pins, see Wikipedia articles near you, or find GMRS and ham radio repeaters.', LAY + ' \u203a Places', 'pinGroupsBtn', 'wikipedia radio ham groups'],
+    ['Places', 'POI Groups, Wikipedia Nearby, Radio Repeaters', 'Group your pins, see Wikipedia articles near you, or find GMRS and ham radio repeaters.', LAY + ' \u203a Places', 'pinGroupsBtn', 'wikipedia radio ham groups'],
     ['Places', 'Lines & Areas', 'Boundary lines, railroad tracks, power lines and other outlined areas.', LAY + ' \u203a Lines & Areas', 'bndBtn', 'boundary rail power lines'],
     ['Places', 'Store Pins by State', 'One switch per brand (Dunkin\u2019, Home Depot) for New England, saved in the map so it works with no signal. On My Map and the ' + TN + '.', LAY + ' \u203a Store Pins by State', 'storeDunkinBtn', 'stores dunkin home depot coffee hardware brand'],
 

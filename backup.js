@@ -10,7 +10,7 @@
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const PREFIX = 'myMap', APP = 'MapTHis316', VERSION = 1;
   const NAMES = {   // what the main stored items hold, in plain words, for the restore summary
-    myMap: 'My Map pins and shapes', myMapPinGroups: 'Place groups', myMapIfta: 'IFTA state miles log',
+    myMap: 'My Map pins and shapes', myMapPinGroups: 'POI Groups', myMapIfta: 'IFTA state miles log',
     myMapStops: 'Shipper and receiver stop cards', myMapTrips: 'Trip log', myMapBrands: 'Store pins', myMapHos: 'Driving hours', myMapOdometer: 'Weekly, monthly and yearly miles', myMapFuelLog: 'Fuel economy fill-ups', myMapFuelOn: 'Fuel economy switch', myMapTrails: 'Hiking trails switch', myMapHospitals: 'Hospitals switch', myMapElev: 'Elevation switch', myMapMileMarkers: 'Interstate mile markers switch', myMapCameras: 'Speed Cameras switch', myMapKeyServer: 'Key Server Address', myMapZoomBtns: 'Zoom buttons switch', myMapAutoSw: 'Auto Car/Truck Switch settings', myMapLiveTimer: 'Live feeds auto-off switch', myMapAtLine: 'Appalachian Trail layer', myMapAtStops: 'AT shelters and campsites layer', myMapAtHeads: 'AT trailheads layer', myMapAtWater: 'AT water sources layer',
     myMapCrumbTrail: 'Breadcrumb trail', myMapNavMute: 'Navigation voice muted', myMapNavVoice: 'Navigation voice', myMapExplored: 'Explored Map', myMapExploredOn: 'Explored Map switch', myMapPlaces: 'Geofence places', myMapPlaceVisits: 'Place visits',
     myMapStoreDunkin: "Dunkin' stores layer", myMapStoreHomeDepot: 'Home Depot stores layer',

@@ -98,10 +98,10 @@
   async function groupsBox() {
     if (typeof openDialog !== 'function') return;
     const c = counts(), hs = hiddenSet();
-    const row = (id, name, del) => `<label class="pgrow"><input type="checkbox" data-g="${esc(id)}" ${hs.has(id) ? '' : 'checked'}>${id !== NONE && app.icons ? `<button type="button" class="pgic" data-ic="${esc(id)}" aria-label="Pick the icon for ${esc(name)}">${app.icons.svg(iconOf(id), 22)}</button>` : ''} <span>${esc(name)}</span> <small>${c[id] || 0}</small>${del ? `<button type="button" class="pgdel" data-del="${esc(id)}" aria-label="Delete group ${esc(name)}">Delete</button>` : ''}</label>`;
-    const r = await openDialog(`<h2>Place Groups</h2><p>Untick a group to hide its places. Put a place in a group with Edit on its pin.</p>
+    const row = (id, name, del) => `<label class="pgrow"><input type="checkbox" data-g="${esc(id)}" ${hs.has(id) ? '' : 'checked'}>${id !== NONE && app.icons ? `<button type="button" class="pgic" data-ic="${esc(id)}" aria-label="Pick the icon for ${esc(name)}">${app.icons.csvg(iconOf(id), 22)}</button>` : ''} <span>${esc(name)}</span> <small>${c[id] || 0}</small>${del ? `<button type="button" class="pgdel" data-del="${esc(id)}" aria-label="Delete group ${esc(name)}">Delete</button>` : ''}</label>`;
+    const r = await openDialog(`<h2>POI Groups</h2><p>Untick a group to hide its places. Put a place in a group with Edit on its pin.</p>
       <div id="pgList">${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => row(g.id, g.name, true)).join('')}${row(NONE, 'No Group', false)}</div>
-      <p class="pgrt">${app.icons ? `<button type="button" class="pgic" data-ic="_routes" aria-label="Pick the icon for Saved Routes">${app.icons.svg(iconOf('_routes'), 22)}</button> Saved Routes icon` : ''}</p>
+      <p class="pgrt">${app.icons ? `<button type="button" class="pgic" data-ic="_routes" aria-label="Pick the icon for Saved Routes">${app.icons.csvg(iconOf('_routes'), 22)}</button> Saved Routes icon` : ''}</p>
       <label for="pgNew">Add a Group</label><input type="text" id="pgNew" placeholder="e.g. Shippers" autocomplete="off">
       <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => {
       document.querySelectorAll('.pgic').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); pickFor = b.dataset.ic; const d = b.closest('dialog'); if (d) d.close('icon'); });
@@ -118,14 +118,14 @@
     }
     const nn = (document.getElementById('pgNew') || {}).value; if (nn && nn.trim()) add(nn);
     saveCfg(); applyAll(); updBtn();
-    toast(cfg.hidden.length ? `${cfg.hidden.length} group${cfg.hidden.length === 1 ? '' : 's'} hidden` : 'All place groups showing', 2200);
+    toast(cfg.hidden.length ? `${cfg.hidden.length} group${cfg.hidden.length === 1 ? '' : 's'} hidden` : 'All POI groups showing', 2200);
   }
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'pinGroupsBtn';
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 21s5-5.2 5-9a5 5 0 0 0-10 0c0 3.8 5 9 5 9Z" fill="#1a73e8"/><path d="M17 17s4-4.1 4-7.1a4 4 0 0 0-8 0c0 3 4 7.1 4 7.1Z" fill="#e65100"/></svg></span><span class="pgl">Place Groups</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 21s5-5.2 5-9a5 5 0 0 0-10 0c0 3.8 5 9 5 9Z" fill="#1a73e8"/><path d="M17 17s4-4.1 4-7.1a4 4 0 0 0-8 0c0 3 4 7.1 4 7.1Z" fill="#e65100"/></svg></span><span class="pgl">POI Groups</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); groupsBox(); });
-  function updBtn() { btn.querySelector('.pgl').textContent = cfg.hidden.length ? `Place groups: ${cfg.hidden.length} hidden` : 'Place groups'; btn.setAttribute('aria-pressed', cfg.hidden.length > 0); }
+  function updBtn() { btn.querySelector('.pgl').textContent = cfg.hidden.length ? `POI Groups: ${cfg.hidden.length} hidden` : 'POI Groups'; btn.setAttribute('aria-pressed', cfg.hidden.length > 0); }
   const menu = document.querySelector('.layers .lmenu');
   if (menu) { const a = menu.querySelector('#stateAlertBtn') || menu.querySelector('#ctrBtn'); a ? a.after(btn) : menu.appendChild(btn); }
 
@@ -136,6 +136,7 @@
   .pop p.pnotes { white-space:pre-line; border-left:3px solid #1a73e8; padding-left:7px; }
   .pgrow { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line, #dadce0); font-weight:600; }
   .pgrow small { color:var(--muted, #5f6368); font-weight:400; } .pgrow span { flex:1; }
+  .pgic .ic-c, .icp-b .ic-c { display:grid; place-items:center; }
   .pgic { border:1px solid var(--line, #dadce0); background:var(--bg, #fff); color:inherit; border-radius:8px; width:34px; height:34px; display:grid; place-items:center; padding:0; flex:none; }
   .pgrt { display:flex; align-items:center; gap:8px; font-weight:600; }
   .pgrow .pgdel { border:1px solid #e00000; background:#e00000; color:#fff; font-weight:600; font-size:13px; border-radius:14px; padding:2px 10px; }   /* MJ (Dec 20): every Delete button is red */
