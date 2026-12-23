@@ -449,6 +449,8 @@
   #wxList li { display:flex; gap:8px; padding:6px 0; border-bottom:1px solid #f1f3f4; align-items:baseline; }
   #wxList .t { flex:none; min-width:74px; max-width:130px; font-weight:600; font-variant-numeric:tabular-nums; }
   #wxList .w { flex:1; } #wxList .w small { display:block; color:var(--muted); font-size:13px; }
+  #wxList .wxal { display:block; margin-top:3px; padding:2px 6px; border-radius:6px; background:#fff3cd; color:#5c2b00; border-left:3px solid #e65100; font-size:13px; font-weight:700; }
+  body.dark #wxList .wxal { background:#4a3300; color:#ffe0b2; }
   #dirbar .mode { display:flex; align-items:center; justify-content:center; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }   /* MJ (Dec 19): centered under Start, Save, Share and Route */
   #routes .tag-slow { color:#d93025; font-weight:700; }   /* MJ (Dec 19): anything that adds time shows in red */
   body.dark #routes .tag-slow { color:#f28b82; }
@@ -600,7 +602,7 @@
       <label>Leaving <select id="wxLeave"><option value="0">Now</option><option value="1">In 1 Hour</option><option value="2">In 2 Hours</option><option value="3">In 3 Hours</option><option value="6">In 6 Hours</option><option value="12">In 12 Hours</option><option value="24">Tomorrow, Same Time</option></select></label></div>
     <p class="msg" id="wxMsg" hidden></p>
     <ol id="wxList"></ol>
-    <p class="attr" id="wxAttr" hidden>Weather forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a></p>
+    <p class="attr" id="wxAttr" hidden>Weather forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. Alerts from the National Weather Service.</p>
   </div>
   <div class="da"><button type="button" id="dirSave">Save This Route</button><span id="dirOpen">Open In <a id="dirA" target="_blank" rel="noopener">Apple Maps</a> &middot; <a id="dirG" target="_blank" rel="noopener">Google Maps</a><span id="dirMWrap"> &middot; <a id="dirM" rel="noopener">Magic Earth</a></span> &middot; <a id="dirW" target="_blank" rel="noopener">Waze</a></span></div>
   <p class="attr" id="dirAttr">Driving routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors</p>
@@ -2492,7 +2494,7 @@ modeUi();
 
 // weather along the chosen route, at the time you'd reach each spot
 const WX_URL = 'https://api.open-meteo.com/v1/forecast';
-// MJ (Dec 18): weather icons along the route are on unless switched off (kept on this phone)
+// MJ (Dec 18): weather along the route is on unless switched off (kept on this phone); since Dec 23 it shows in the list only
 const WX_ON_KEY = 'myMapWxOn';
 const wx = { on: store.get(WX_ON_KEY) !== '0', seq: 0, layer: L.layerGroup().addTo(map) };
 $('wxBtn').setAttribute('aria-pressed', wx.on);
@@ -2513,7 +2515,7 @@ async function wxAlerts(rows, seq) {
       }).map(a => ({ event: String(a.event || 'Weather alert').slice(0, 80), until: a.ends || a.expires ? fmt(a.ends || a.expires, x.p.z) : '' }))
         .filter((a, i, arr) => arr.findIndex(b => b.event === a.event) === i).slice(0, 4);
       x.alertsChecked = true;
-      if (x.alerts.length && x.mk) { const sp = x.mk.getElement && x.mk.getElement()?.querySelector('span'); if (sp) { sp.classList.add('wxwarn'); sp.insertAdjacentText('afterbegin', '\u26a0\ufe0f '); } }
+      if (x.alerts.length) { const li = document.querySelector(`#wxList li[data-wx="${x.row}"] .w`); if (li) li.insertAdjacentHTML('beforeend', x.alerts.map(a => `<span class="wxal" role="note">\u26a0\ufe0f ${esc(a.event)}${a.until ? ` until ${esc(a.until)}` : ''}</span>`).join('')); }
     } catch { }
   }));
 }
@@ -2556,18 +2558,11 @@ async function loadWeather() {
     const code = h.weather_code[k], [icon, word] = WMO(code), snow = (h.snowfall && h.snowfall[k] > 0) || (code >= 71 && code <= 77) || code === 85 || code === 86;
     return { p, when, where, icon, word, t: Math.round(h.temperature_2m[k]), pp: h.precipitation_probability ? h.precipitation_probability[k] : null, wind: Math.round(h.wind_speed_10m[k]), snow };
   });
-  // each icon sits on the route and opens what it'll be like when you get there, with any weather alert then
-  const wxPop = x => `<div class="pop wxpop"><b>${esc(x.where)}, ${esc(x.when)}</b><p class="wxbig">${x.icon} ${MT_UNITS.temp(x.t)}, ${esc(x.word.toLowerCase())}</p>`
-    + `<p>${x.pp != null ? `${x.snow ? 'Snow' : 'Rain'} chance ${x.pp}% \u00b7 ` : ''}Wind ${MT_UNITS.speed(x.wind)} ${MT_UNITS.su}</p>`
-    + (x.alerts && x.alerts.length ? x.alerts.map(a => `<p class="wxal">\u26a0\ufe0f ${esc(a.event)}${a.until ? ` until ${esc(a.until)}` : ''}</p>`).join('') : (x.alertsChecked ? '<p class="wxok">No weather alerts here for that time.</p>' : ''))
-    + '<p class="attr">Forecast by Open-Meteo.com. Alerts from the National Weather Service.</p></div>';
-  rows.forEach(x => {
-    if (x.none) return;
-    x.mk = L.marker(x.p.ll, { icon: L.divIcon({ className: 'wxmk', iconSize: [0, 0], html: `<span>${x.icon} ${MT_UNITS.tempN(x.t)}\u00b0</span>` }), keyboard: false, pmIgnore: true, zIndexOffset: 300, title: `${x.where}, ${x.when}: ${x.word}, ${MT_UNITS.temp(x.t)}` })
-      .bindPopup(() => wxPop(x)).addTo(wx.layer);
-  });
+  // MJ (Dec 23): "declutter the screen and remove the weather points": no weather bubbles on the map any more; the forecast
+  // and any Weather Service alert show in the Weather Along the Way list below (alerts added to their row as they come in)
+  rows.forEach((x, i) => { x.row = i; });
   wxAlerts(rows.filter(x => !x.none), seq);
-  $('wxList').innerHTML = rows.map(x => `<li><span class="t">${esc(x.when)}</span><span class="w">${x.none ? `${esc(x.where)}: no forecast yet for this time`
+  $('wxList').innerHTML = rows.map((x, i) => `<li data-wx="${i}"><span class="t">${esc(x.when)}</span><span class="w">${x.none ? `${esc(x.where)}: no forecast yet for this time`
     : `${x.icon} ${MT_UNITS.temp(x.t)}, ${esc(x.word.toLowerCase())}<small>${esc(x.where)} \u00b7 ${x.pp != null ? `${x.snow ? 'snow' : 'rain'} ${x.pp}% \u00b7 ` : ''}wind ${MT_UNITS.speed(x.wind)} ${MT_UNITS.su}</small>`}</span></li>`).join('');
   wxMsg(rows.every(x => x.none) ? 'No forecast is available yet for these times.' : ''); $('wxAttr').hidden = false;
 }
