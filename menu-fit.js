@@ -347,3 +347,49 @@
   #mapPill, #dirTo, dialog h2, #helpBox h2, #routeMenu .rs-h3, .mf-h b, .lmenu .mg-h { font-family:'MTFun', system-ui, sans-serif; letter-spacing:.2px; }`;
   document.head.appendChild(st);
 })();
+// MJ (Dec 23, "declutter the screen"): the map credits show as one short line of small grey text at the bottom left for
+// about five seconds when the map opens, or until the map is touched, then fold away. A layer with its own credit shows
+// its line the same way when it's switched on. Credits whose providers ask for them to stay on the map while their layer
+// shows (Esri imagery and hillshade, TomTom and HERE traffic) stay as that same small line while those layers are on.
+// The full list, with links, is in Help > Map Credits (OpenStreetMap's guideline allows this; see the release notes).
+(() => {
+  const app = window.mapthis316 || {}, map = app.map;
+  const ac = map && map.attributionControl; if (!ac || typeof ac.getContainer !== 'function') return;
+  try { ac.setPosition('bottomleft'); } catch { }
+  ac.setPrefix(false);   // no Leaflet flag: the line stays short (Leaflet is credited in Help)
+  const el = ac.getContainer(); if (!el) return;
+  el.classList.add('mt-attr');
+  const STAY = /Esri|TomTom|\bHERE\b/;   // providers whose terms ask for the credit on the map while their layer shows
+  let until = 0, t = 0;
+  const stay = () => STAY.test(el.textContent || '');
+  function place() {
+    // sit just above whatever is along the bottom left (the coordinates box, the round three-dot button, the directions bar)
+    let low = innerHeight;
+    for (const id of ['liveLL', 'csPeek', 'dirbar', 'navBot', 'tkChip']) {
+      const e = document.getElementById(id); if (!e || !e.offsetParent) continue;
+      const r = e.getBoundingClientRect(); if (r.height && r.left < innerWidth * 0.6 && r.bottom > innerHeight - 260) low = Math.min(low, r.top);
+    }
+    el.parentElement.style.bottom = Math.max(0, Math.round(innerHeight - low + 2)) + 'px';
+  }
+  function paint() {
+    const show = Date.now() < until || stay();
+    el.classList.toggle('mt-attr-off', !show);
+    if (show) place();
+  }
+  function showFor(ms) { until = Date.now() + ms; clearTimeout(t); t = setTimeout(paint, ms + 30); paint(); }
+  showFor(5000);
+  map.getContainer().addEventListener('pointerdown', () => { if (until > Date.now()) { until = 0; paint(); } }, { capture: true, passive: true });
+  map.on('layeradd', e => { if (e.layer && typeof e.layer.getAttribution === 'function' && e.layer.getAttribution()) setTimeout(() => showFor(5000), 0); });
+  map.on('layerremove', () => setTimeout(paint, 0));
+  addEventListener('resize', () => { if (!el.classList.contains('mt-attr-off')) place(); });
+  const css = document.createElement('style');
+  css.textContent = `
+  .leaflet-control-attribution.mt-attr { background:none !important; box-shadow:none !important; padding:0 6px !important; margin:0 0 2px 0 !important;
+    font:500 10px/1.3 system-ui, sans-serif !important; color:#5f6368 !important; max-width:calc(100vw - 90px); white-space:normal; pointer-events:auto;
+    text-shadow:0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+  .leaflet-control-attribution.mt-attr a { color:inherit !important; text-decoration:none; }
+  body.dark .leaflet-control-attribution.mt-attr { color:#c8cdd3 !important; text-shadow:0 0 2px #000, 0 0 2px #000, 0 0 3px #000; }
+  .leaflet-control-attribution.mt-attr.mt-attr-off { display:none !important; }`;
+  document.head.appendChild(css);
+  app.mapCredits = { show: () => showFor(5000) };
+})();

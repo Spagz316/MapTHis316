@@ -71,7 +71,7 @@
   const ViewCtl = L.Control.extend({
     options: { position: 'topright' },
     onAdd() {
-      const box = L.DomUtil.create('div', 'leaflet-bar mt-view');
+      const box = L.DomUtil.create('div', 'leaflet-bar mt-view'); viewBox = box;
       box.innerHTML = `<button type="button" id="mtCompass" title="Compass" aria-label="Compass. North is up.">
           <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="18" class="mt-ring"/>
           <g id="mtFace" style="display:none"><path d="M20 20 12.5 4.5A17 17 0 0 1 27.5 4.5Z" class="mt-cone"/></g>
@@ -84,7 +84,31 @@
       return box;
     }
   });
+  let viewBox = null;
   new ViewCtl().addTo(map);
+  // MJ (Dec 23): the turn banner covered the compass. While it shows, the compass and 3D buttons (and anything under them)
+  // move down to just below it, at whatever height it has (one to three lines), in 2D and in the 3D view.
+  function clearBanner() {
+    if (!viewBox) return;
+    const nt = document.getElementById('navTop'), cur = parseFloat(viewBox.style.marginTop) || 0;
+    const show = nt && getComputedStyle(nt).display !== 'none' && nt.offsetHeight > 0;
+    if (!show) { if (cur) viewBox.style.marginTop = ''; return; }
+    const r = viewBox.getBoundingClientRect(); if (!r.height || !viewBox.offsetHeight) return;   // hidden (Clean Screen while driving): nothing to move
+    const k = (r.height / viewBox.offsetHeight) || 1;   // the 3D view scales its controls
+    const want = nt.getBoundingClientRect().bottom + 8;
+    // set, then measure again: the 3D view's scaled, leaned-back controls don't move one for one (up to 3 tries)
+    let m = Math.max(0, Math.round((want - (r.top - cur * k)) / k));
+    for (let i = 0; i < 3; i++) {
+      viewBox.style.marginTop = m ? m + 'px' : '';
+      const off = want - viewBox.getBoundingClientRect().top;
+      if (off <= 0.5 && off > -3) break;
+      m = Math.max(0, Math.round(m + off / k));
+    }
+  }
+  let ntSeen = null;
+  const watchBanner = () => { const nt = document.getElementById('navTop'); if (nt && nt !== ntSeen && typeof ResizeObserver === 'function') { ntSeen = nt; new ResizeObserver(() => requestAnimationFrame(clearBanner)).observe(nt); } requestAnimationFrame(clearBanner); setTimeout(clearBanner, 700); };   // again once the 3D view has settled
+  new MutationObserver(watchBanner).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', () => requestAnimationFrame(clearBanner));
 
   function compassTap() {
     if (st.mode === '3d') {
