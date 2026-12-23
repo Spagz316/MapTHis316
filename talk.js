@@ -961,6 +961,7 @@
   #tkBox.open { z-index:1002; width:min(366px, calc(100% - 24px)); }
   #tkChip { flex:none; display:flex; align-items:center; gap:6px; border:0; border-radius:16px; padding:6px 10px 6px 12px; background:var(--bg); color:var(--ink);
     box-shadow:var(--shadow); font:600 13px/1.2 system-ui, sans-serif; max-width:100%; }
+  #tkChip { max-width:100%; min-width:0; }
   #tkChip .tk-ct { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #tkChip .tk-c, .tk-h .tk-c { flex:none; transition:transform .15s; }
   #tkBox.open #tkChip .tk-c { transform:rotate(180deg); }
@@ -1040,22 +1041,51 @@
   // MJ (Dec 20): on the trucking map the open tools bar (and its trucking column) covered the talk button and the
   // folded chip. While the tools are out, both slide right of the columns, and go back when the tools are put away.
   // Only runs when the body's classes change or the screen turns (battery).
+  // MJ (Dec 23): the speed box and the round arrow button covered Hold To Talk and the Walkie-Talkie bar, also with both
+  // tool menus open. So the talk button and the folded bar also keep clear of the buttons on the right (zoom, the round
+  // arrow, the speed box) and the coordinates box: the bar gets narrower first, and moves up only when it can't fit.
+  const vis = e => e && !e.hidden && e.offsetParent !== null && getComputedStyle(e).display !== 'none';
+  const hits = (a, c) => c.left < a.right + 6 && c.right > a.left - 6 && c.top < a.bottom + 6 && c.bottom > a.top - 6;
   function clearOfTools() {
-    const cols = [];
+    const cols = [], obs = [];
     for (const sel of ['.dock', '#trkTools']) {
-      const e = document.querySelector(sel); if (!e || e.hidden || e.offsetParent === null || getComputedStyle(e).display === 'none') continue;
+      const e = document.querySelector(sel); if (!vis(e)) continue;
       const r = e.getBoundingClientRect(); if (r.width && r.height) cols.push(r);
     }
+    for (const sel of ['#spWrap', '#zpIn', '#zpOut', '#zpRe', '#liveLL', '#csPeek']) {
+      const e = document.querySelector(sel); if (!vis(e)) continue;
+      const r = e.getBoundingClientRect(); if (r.width && r.height) obs.push(r);
+    }
+    let floorTop = innerHeight;   // the bar never sits lower than the talk button's top
     for (const el of [ptt, box]) {
-      if (el === box && box.classList.contains('open')) { if (el.style.left) el.style.left = ''; if (el.style.maxWidth) el.style.maxWidth = ''; continue; }   // the open panel sits above the tools anyway
-      const r = el.getBoundingClientRect(), w = r.width || 88;
-      // a column that reaches down beside where this sits (it only ever moves sideways, so its height stays put)
-      const hit = cols.filter(c => c.bottom > r.top && c.top < r.bottom && c.left < 12 + w);
-      const edge = hit.length ? Math.max(...hit.map(c => c.right)) : 0;
-      const left = edge > 40 ? Math.round(edge + 8) : 0;
-      const L = left ? left + 'px' : '', M = left ? `calc(100% - ${left + 12}px)` : '';   // the open panel stays inside the screen
-      if (el.style.left !== L) el.style.left = L;
-      if (el === box && el.style.maxWidth !== M) el.style.maxWidth = M;
+      const open = el === box && box.classList.contains('open');
+      if (open) { for (const k of ['left', 'maxWidth', 'bottom']) if (el.style[k]) el.style[k] = ''; continue; }   // the open panel sits above the tools anyway
+      if (el.hidden || !vis(el)) continue;
+      el.style.bottom = ''; if (el === box) el.style.maxWidth = '';
+      let bottomPx = innerHeight - el.getBoundingClientRect().bottom;
+      if (el === box && floorTop < innerHeight) bottomPx = Math.max(bottomPx, innerHeight - floorTop + 8);
+      let left = 0, maxW = 0;
+      for (let pass = 0; pass < 4; pass++) {
+        el.style.bottom = Math.round(bottomPx) + 'px';
+        // sideways: right of a tool column that reaches down beside it
+        const r0 = el.getBoundingClientRect(), w = r0.width || 88;
+        const hit = cols.filter(c => c.bottom > r0.top && c.top < r0.bottom && c.left < 12 + w);
+        const edge = hit.length ? Math.max(...hit.map(c => c.right)) : 0;
+        left = edge > 40 ? Math.round(edge + 8) : 0;
+        el.style.left = left ? left + 'px' : '';
+        if (el === box) el.style.maxWidth = left ? `calc(100% - ${left + 12}px)` : '';
+        const r = el.getBoundingClientRect();
+        const block = obs.filter(c => hits(r, c));
+        if (!block.length) break;
+        if (el === box) {   // narrower first: stop short of the buttons on its right
+          const right = block.filter(c => c.left > r.left + 60);
+          const room = right.length ? Math.min(...right.map(c => c.left)) - r.left - 8 : 0;
+          if (right.length === block.length && room >= 150) { maxW = room; el.style.maxWidth = room + 'px'; if (!obs.some(c => hits(el.getBoundingClientRect(), c))) break; }
+        }
+        bottomPx = innerHeight - Math.min(...block.map(c => c.top)) + 8;   // then up, above what's in the way
+      }
+      if (el === ptt) floorTop = ptt.getBoundingClientRect().top;
+      if (bottomPx === innerHeight - el.getBoundingClientRect().bottom && !left && !maxW && !el.style.bottom) continue;
     }
   }
   const soonClear = () => requestAnimationFrame(clearOfTools);
@@ -1063,7 +1093,7 @@
   new MutationObserver(soonClear).observe(box, { attributes: true, attributeFilter: ['class'] });   // panel opened or folded
   addEventListener('resize', soonClear);
   document.addEventListener('mapthis316:map', soonClear);
-  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(soonClear); ['.dock', '#trkTools'].forEach(sel => { const e = document.querySelector(sel); if (e) ro.observe(e); }); }
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(soonClear); ['.dock', '#trkTools', '#spWrap', '#liveLL', '#zpRe'].forEach(sel => { const e = document.querySelector(sel); if (e) ro.observe(e); }); }
   { const tt = document.getElementById('trkTools'); if (tt) new MutationObserver(soonClear).observe(tt, { attributes: true, attributeFilter: ['hidden'] }); }
   natListen();
   render();
