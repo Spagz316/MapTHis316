@@ -33,7 +33,7 @@
     if (st && st.CallSign) out.call = String(st.CallSign).replace(/@+$/, '').trim();
     return out;
   }
-  const NAV = ['Under way using engine', 'At anchor', 'Not under command', 'Restricted manoeuvrability', 'Constrained by draught', 'Moored', 'Aground', 'Fishing', 'Under way sailing'];
+  const NAV = ['Under way using engine', 'At anchor', 'Not under command', 'Restricted maneuverability', 'Constrained by draft', 'Moored', 'Aground', 'Fishing', 'Under way sailing'];
   function kind(t) {
     if (!t) return { k: 'other', label: 'Vessel' };
     if (t === 30) return { k: 'fish', label: 'Fishing' };

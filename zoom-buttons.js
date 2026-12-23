@@ -29,10 +29,10 @@
 
   const ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
   const pill = document.createElement('div');
-  pill.id = 'zoomPill'; pill.className = 'zoom-btns'; pill.setAttribute('role', 'group'); pill.setAttribute('aria-label', 'Zoom and recentre');
+  pill.id = 'zoomPill'; pill.className = 'zoom-btns'; pill.setAttribute('role', 'group'); pill.setAttribute('aria-label', 'Zoom and recenter');
   pill.innerHTML = `<div class="zp-z"><button type="button" id="zpIn" aria-label="Zoom in" title="Zoom in">${ico('<path d="M12 5v14M5 12h14"/>')}</button>`
     + `<button type="button" id="zpOut" aria-label="Zoom out" title="Zoom out">${ico('<path d="M5 12h14"/>')}</button></div>`
-    + `<button type="button" id="zpRe" aria-label="Recentre on you" title="Recentre on you" hidden>${ico('<path d="M12 3 5 20l7-4 7 4Z" fill="currentColor" fill-opacity=".18" stroke-linejoin="round"/>')}</button>`;
+    + `<button type="button" id="zpRe" aria-label="Recenter on you" title="Recenter on you" hidden>${ico('<path d="M12 3 5 20l7-4 7 4Z" fill="currentColor" fill-opacity=".18" stroke-linejoin="round"/>')}</button>`;
   document.body.appendChild(pill);
   const zz = pill.querySelector('.zp-z'), re = pill.querySelector('#zpRe');
   pill.querySelector('#zpIn').onclick = e => { e.stopPropagation(); map.zoomIn(); };
@@ -81,7 +81,7 @@
   function paintBtn() {
     btn.setAttribute('aria-checked', String(on));
     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 7.5h5M12 5v5M9.5 16.5h5"/></svg>Zoom Buttons'
-      + `<small class="mh">${on ? 'On: the + and - buttons stay on screen, above Recentre.' : 'Off: pinch to zoom. Recentre still shows.'}</small>`;
+      + `<small class="mh">${on ? 'On: the + and - buttons stay on screen, above Recenter.' : 'Off: pinch to zoom. Recenter still shows.'}</small>`;
   }
   btn.addEventListener('click', e => { e.stopPropagation(); set(!on, true); });
   function set(v, say) {
