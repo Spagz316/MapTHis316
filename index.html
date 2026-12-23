@@ -29,6 +29,7 @@
   #q { flex:1; height:44px; border:0; outline:0; background:none; font-size:16px; }
   #q::placeholder { color:var(--muted); }
   .round { width:44px; height:44px; flex:none; border:0; border-radius:50%; background:none; display:grid; place-items:center; color:var(--muted); }
+  #qClose[hidden] { display:none; } #qClose { width:36px; height:36px; } #qClose svg { width:20px; height:20px; }
   .round:hover { background:#f1f3f4; color:var(--blue); }
   #results { margin:6px 0 0; padding:6px 0; list-style:none; background:var(--bg); border-radius:14px; box-shadow:var(--shadow); max-height:min(62vh, 480px); overflow:auto; overscroll-behavior:contain; }
   #results[hidden] { display:none; }
@@ -509,6 +510,7 @@
   <form class="search" id="searchForm" role="search">
     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" style="color:var(--blue)"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9.5" r="2.5" fill="currentColor"/></svg>
     <input id="q" type="search" placeholder="Search your places or any address" aria-label="Search your places or any address" autocomplete="off" aria-controls="results">
+    <button class="round" id="qClose" type="button" aria-label="Close the search list" title="Close the search list" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     <button class="round" id="locate" type="button" aria-label="Show my location" title="Show my location">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
     </button>
@@ -1453,6 +1455,11 @@ const RECENT_KEY = 'myMapRecent';
 function recentList() { try { const r = JSON.parse(store.get(RECENT_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch { return []; } }
 function addRecent(ll, name, sub) { ll = L.latLng(ll); const r = recentList().filter(x => !(Math.abs(x.ll[0] - ll.lat) < 1e-4 && Math.abs(x.ll[1] - ll.lng) < 1e-4)); r.unshift({ ll: [+ll.lat.toFixed(6), +ll.lng.toFixed(6)], name, sub: sub || '' }); store.set(RECENT_KEY, JSON.stringify(r.slice(0, 8))); }
 const hideResults = () => { list.hidden = true; };
+// MJ (Dec 23): the search list had no way out but the keyboard's check mark, and the keyboard covered the lower screen.
+// An X beside the search box closes the list and the keyboard; what you typed stays, so a tap on the box brings it back.
+{ const qx = $('qClose'), sync = () => { qx.hidden = list.hidden; };
+  new MutationObserver(sync).observe(list, { attributes: true, attributeFilter: ['hidden'] }); sync();
+  qx.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); hideResults(); q.blur(); }); }
 function refreshResults() { if (!list.hidden) showResults(); }
 q.addEventListener('focus', showResults);
 q.addEventListener('input', showResults);
@@ -2044,6 +2051,33 @@ $('tClearPins').onclick = () => {
   if (!tempMarker) { toast('No dropped pins on the map', 1800); return; }
   map.removeLayer(tempMarker); tempMarker = null; toast('Dropped pins cleared. Saved places stay.', 2200);
 };
+// MJ (Dec 23): a picked, tapped or dropped pin sat low under its card. The pin and its card now sit in the middle of the
+// part of the map you can see: below the search bar and any panel at the top, above anything along the bottom.
+function freeBox() {
+  let top = 0, bot = innerHeight;
+  for (const sel of ['.top', '#dirbar', '#navTop', '#navBot', '#nearbar', '#brandbar', '#spWrap', '#tkPtt']) {
+    for (const e of document.querySelectorAll(sel)) {
+      if (!e.offsetParent && getComputedStyle(e).position !== 'fixed') continue;
+      if (e.hidden || getComputedStyle(e).display === 'none') continue;
+      const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+      if (r.top < innerHeight * 0.45) top = Math.max(top, r.bottom); else if (r.bottom > innerHeight * 0.55) bot = Math.min(bot, r.top);
+    }
+  }
+  if (bot - top < 160) { top = 0; bot = innerHeight; }
+  return { top, bot };
+}
+function centerPin(ll, cardH) {
+  const nv = window.mapthis316 && window.mapthis316.nav; if (nv && nv.on) return;   // never move the camera while navigating
+  const { top, bot } = freeBox(), room = bot - top, h = Math.min(cardH || 0, room - 60);
+  const want = L.point(map.getSize().x / 2, top + (room + h) / 2), mr = map.getContainer().getBoundingClientRect();
+  const at = map.latLngToContainerPoint(ll).add([mr.left, mr.top]);
+  const d = at.subtract(want); if (Math.abs(d.x) > 2 || Math.abs(d.y) > 2) map.panBy(d, { animate: false });
+}
+map.on('popupopen', e => {
+  const src = e.popup && e.popup._source; if (!(src instanceof L.Marker)) return;
+  setTimeout(() => { const el = e.popup.getElement && e.popup.getElement(); if (!el || !map.hasLayer(e.popup)) return;
+    centerPin(src.getLatLng(), el.getBoundingClientRect().height + 14); }, 0);
+});
 function tempPin(ll, name, sub, zoom, saveDesc = '') {
   if (tempMarker) map.removeLayer(tempMarker);
   ll = L.latLng(ll);
@@ -2479,6 +2513,7 @@ function openDirections(to, name) {
   $('dirM').href = `magicearth://?${andr ? 'get_directions&' : ''}drive_to&lat=${dir.to.lat.toFixed(6)}&lon=${dir.to.lng.toFixed(6)}`;
   $('dirMWrap').hidden = !(andr || ios);
   $('dirbar').hidden = false; document.body.classList.add('directions');
+  requestAnimationFrame(() => centerPin(dir.to, 0));   // MJ (Dec 23): the place stays in view, clear of the directions panel, while routes load
   if (dir.from) { findRoutes(); return; }
   if (!navigator.geolocation) { pickStart(); return; }
   dirMsg('Finding your location\u2026');
