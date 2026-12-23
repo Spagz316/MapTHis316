@@ -4500,9 +4500,21 @@ function openHos() {
   closePopups();
   if (!$('nearbar').hidden) closeNearby(); if (!$('brandbar').hidden) closeBrands(); if (!$('corrbar').hidden) closeCorr();
   if (typeof closeGold === 'function' && !$('goldbar').hidden) closeGold();
-  $('hosbar').hidden = false; document.body.classList.add('hos'); hosUi();
+  $('hosbar').hidden = false; document.body.classList.add('hos'); hosUi(); placeHos();
 }
 function closeHos() { $('hosbar').hidden = true; document.body.classList.remove('hos'); hosUi(); }
+// MJ (Dec 22): the Driving Hours bar covered the walkie-talkie's Hold to Talk button on the trucking map. While that round
+// button shows bottom left, the bar sits just above it, so both can be tapped
+function placeHos() {
+  const bar = $('hosbar'), p = document.getElementById('tkPtt'), tu = document.getElementById('tkUi');
+  if (tu && !placeHos.watch) { placeHos.watch = new MutationObserver(() => placeHos()); placeHos.watch.observe(tu, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); }
+  if (!bar || bar.hidden) return;
+  const r = p && p.offsetParent && getComputedStyle(p).visibility !== 'hidden' ? p.getBoundingClientRect() : null;
+  const v = r && r.height ? `${Math.round(innerHeight - r.top + 10)}px` : '';
+  if (bar.style.bottom !== v) bar.style.bottom = v;
+}
+addEventListener('resize', () => placeHos());
+new MutationObserver(() => placeHos()).observe(document.body, { attributes: true, attributeFilter: ['class'], childList: true, subtree: false });
 $('hosBtn').onclick = openHos;
 $('hosPill').onclick = openHos;
 $('hosClose').onclick = closeHos;

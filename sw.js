@@ -1,5 +1,5 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
-const SHELL = 'mapthis316-shell-v110', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v111', TILES = 'mapthis316-tiles';
 // map libraries, kept in the repo since Dec 20 (security review: no outside CDN can change the code)
 const LIBS = [
   './vendor/leaflet-1.9.4/dist/leaflet.css', './vendor/leaflet-1.9.4/dist/leaflet.js',
