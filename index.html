@@ -1357,13 +1357,41 @@ function queueGeo(text) {
       if (!r.ok) throw new Error('http');
       const j = await r.json();
       geoHits = (j.features || []).filter(f => f.geometry && f.geometry.type === 'Point')
-        .map(f => ({ ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]], ...geoLabel(f.properties || {}) }));
+        .map(f => { const p = f.properties || {}; return { ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]], ...geoLabel(p),
+          area: p.osm_type === 'W' || p.osm_type === 'R', ext: Array.isArray(p.extent) && p.extent.length === 4 ? p.extent : null, street: p.housenumber && p.street ? p.street : '' }; });
       geoErr = false;
     } catch (e) { if (e.name === 'AbortError') return; geoHits = []; geoErr = true; }
     geoFor = text;
     if (!list.hidden && q.value.trim() === text) showResults();
   }, 450);
 }
+// MJ (Dec 23): a typed address landed at the back of the building. For a building, the search service gives a point in
+// its middle, which can be nearer the street behind it. Like the big GPS apps, the pin goes to the front: the edge of the
+// building facing the street in its address. Looks the street up once (OpenStreetMap, the same servers as the map
+// layers), waits at most 2.5 seconds, and keeps the service's own point if that doesn't work out.
+async function frontDoor(h) {
+  if (!h.area || !h.ext || !h.street) return h.ll;
+  try {
+    const [lat, lon] = h.ll, st = h.street.replace(/["\\]/g, '');
+    const q = `[out:json][timeout:8];way["highway"]["name"="${st}"](around:150,${lat.toFixed(6)},${lon.toFixed(6)});out geom;`;
+    const j = await Promise.race([overpassJSON(q), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 2500))]);
+    // flat metres around the middle point
+    const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540, P = (la, lo) => [(lo - lon) * kx, (la - lat) * ky];
+    let best = null;
+    for (const w of (j.elements || [])) { const g = w.geometry || []; for (let i = 1; i < g.length; i++) {
+      const a = P(g[i - 1].lat, g[i - 1].lon), b = P(g[i].lat, g[i].lon), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+      const t = L2 ? Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / L2)) : 0, x = a[0] + t * dx, y = a[1] + t * dy, d = Math.hypot(x, y);
+      if (!best || d < best.d) best = { x, y, d }; } }
+    if (!best || best.d < 3 || best.d > 150) return h.ll;
+    // where the line from the middle to the street leaves the building's box, then 4 m back inside
+    const [w, n, e, s] = h.ext, b0 = P(s, w), b1 = P(n, e);
+    let t = 1;
+    for (const [v, lo, hi] of [[best.x, b0[0], b1[0]], [best.y, b0[1], b1[1]]]) { if (v > hi) t = Math.min(t, hi / v); else if (v < lo) t = Math.min(t, lo / v); }
+    t = Math.max(0, Math.min(t - 4 / best.d, 1 - 15 / best.d));   // and at least 15 m from the middle of the street, so it isn't in the road
+    return [lat + best.y * t / ky, lon + best.x * t / kx];
+  } catch { return h.ll; }
+}
+async function pickGeo(h) { hideResults(); q.blur(); const ll = await frontDoor(h); addRecent(ll, h.title, h.sub); tempPin(ll, h.title, h.sub, 16, h.sub); }
 // folding headings in the search panel, remembered on this phone
 const SP_FOLD = 'myMapSearchFold';
 const spFolded = () => { try { const v = JSON.parse(store.get(SP_FOLD) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -1421,7 +1449,7 @@ list.addEventListener('click', e => {
   const c = e.target.closest('button[data-ll]');
   if (c) { const [a, b] = c.dataset.ll.split(',').map(Number); hideResults(); q.blur(); tempPin([a, b], 'Coordinates', '', 16, fmtLL(L.latLng(a, b))); return; }
   const g = e.target.closest('button[data-geo]');
-  if (g) { const h = geoHits[+g.dataset.geo]; if (h) { hideResults(); q.blur(); addRecent(h.ll, h.title, h.sub); tempPin(h.ll, h.title, h.sub, 16, h.sub); } return; }
+  if (g) { const h = geoHits[+g.dataset.geo]; if (h) pickGeo(h); return; }
   const rb = e.target.closest('button[data-rec]');
   if (rb) { const r = recentList()[+rb.dataset.rec]; if (r) { hideResults(); q.blur(); tempPin(r.ll, r.name, r.sub, 16, r.sub); } return; }
   const b = e.target.closest('button[data-id]'); if (!b) return;
@@ -1436,7 +1464,7 @@ $('searchForm').addEventListener('submit', e => {
   const first = matches(q.value)[0];
   if (!first) {
     const h = geoFor === q.value.trim() && geoHits[0];
-    if (h) { hideResults(); q.blur(); addRecent(h.ll, h.title, h.sub); tempPin(h.ll, h.title, h.sub, 16, h.sub); return; }
+    if (h) { pickGeo(h); return; }
     toast('No saved places match that search'); return;
   }
   hideResults(); q.blur(); focusLayer(first);
