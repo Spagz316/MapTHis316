@@ -29,6 +29,7 @@
   #q { flex:1; height:44px; border:0; outline:0; background:none; font-size:16px; }
   #q::placeholder { color:var(--muted); }
   .round { width:44px; height:44px; flex:none; border:0; border-radius:50%; background:none; display:grid; place-items:center; color:var(--muted); }
+  body.card-open .dock, body.card-open #trkTools, body.card-open .leaflet-bar.layers, body.card-open .mt-view { visibility:hidden !important; }
   #qClose[hidden] { display:none; } #qClose { width:36px; height:36px; } #qClose svg { width:20px; height:20px; }
   .round:hover { background:#f1f3f4; color:var(--blue); }
   #results { margin:6px 0 0; padding:6px 0; list-style:none; background:var(--bg); border-radius:14px; box-shadow:var(--shadow); max-height:min(62vh, 480px); overflow:auto; overscroll-behavior:contain; }
@@ -2073,8 +2074,12 @@ function centerPin(ll, cardH) {
   const at = map.latLngToContainerPoint(ll).add([mr.left, mr.top]);
   const d = at.subtract(want); if (Math.abs(d.x) > 2 || Math.abs(d.y) > 2) map.panBy(d, { animate: false });
 }
+// MJ (Dec 22): the Tools, Layers, compass and 3D buttons sat on top of an open place card and hid its coordinates,
+// elevation and Copy button. They step aside while a place card is open and come back when it closes.
+map.on('popupclose', () => setTimeout(() => { const o = map._popup; if (!(o && map.hasLayer(o))) document.body.classList.remove('card-open'); }, 0));
 map.on('popupopen', e => {
   const src = e.popup && e.popup._source; if (!(src instanceof L.Marker)) return;
+  const pe = e.popup.getElement && e.popup.getElement(); if (pe && pe.querySelector('.pop')) document.body.classList.add('card-open');
   setTimeout(() => { const el = e.popup.getElement && e.popup.getElement(); if (!el || !map.hasLayer(e.popup)) return;
     centerPin(src.getLatLng(), el.getBoundingClientRect().height + 14); }, 0);
 });
@@ -2091,6 +2096,7 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
   el.insertBefore(coordRow(ll), el.querySelector('.acts'));
   el.querySelector('[data-a=ring]').onclick = () => { tempMarker.closePopup(); addCircleAt(ll); };
   el.querySelector('[data-a=save]').onclick = async () => {
+    if (tempMarker) tempMarker.closePopup();   // the card closes behind Save Place (MJ, Dec 22)
     // MJ (Dec 18): pick a group as you save, so the place shows under it in the search bar
     const pg = window.mapthis316 && window.mapthis316.pinGroups; let group = '';
     if (pg && typeof openDialog === 'function') {
