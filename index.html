@@ -229,6 +229,8 @@
   .layers .lmenu .thumb { width:26px; height:26px; border-radius:6px; flex:none; }
   .layers .lmenu hr { border:0; border-top:1px solid var(--line); margin:4px 2px; }
   .layers .lmenu .aa { width:26px; text-align:center; font-weight:700; flex:none; }
+  /* MJ, Dec 23: Live Ships blue, Live Planes purple (orange stays for truck, hazard and safety); lighter at night on the navy menu */
+  body.dark .layers .lmenu .shipIco { fill:#64b5f6; } body.dark .layers .lmenu .planeIco { fill:#ce93d8; }
   .layers .lmenu button[aria-pressed="true"] { color:var(--blue); font-weight:600; }
 
   .pop-up { position:absolute; z-index:1002; left:76px; top:calc(150px + env(safe-area-inset-top));

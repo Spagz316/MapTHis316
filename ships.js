@@ -205,7 +205,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'shipsBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#00838f" d="M4 15h16l-2.5 5h-11zM7 14V8h4V4h2v4h4v6z"/></svg></span><span class="shl">Live Ships</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path class="shipIco" fill="#1565c0" d="M4 15h16l-2.5 5h-11zM7 14V8h4V4h2v4h4v6z"/></svg></span><span class="shl">Live Ships</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!sh.on, true); });
   const set = document.createElement('button');
   set.type = 'button'; set.id = 'shipsSetBtn'; set.className = 'shset';

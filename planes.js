@@ -114,7 +114,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'planesBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path fill="#1a73e8" d="M12 2c.8 0 1.3.9 1.3 2v5.2l7.7 4.4v2l-7.7-2.2v4.8l2.4 1.8V22L12 21l-3.7 1v-2l2.4-1.8v-4.8L3 15.6v-2l7.7-4.4V4c0-1.1.5-2 1.3-2Z"/></svg></span><span class="pll">Live Planes</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path class="planeIco" fill="#7b1fa2" d="M12 2c.8 0 1.3.9 1.3 2v5.2l7.7 4.4v2l-7.7-2.2v4.8l2.4 1.8V22L12 21l-3.7 1v-2l2.4-1.8v-4.8L3 15.6v-2l7.7-4.4V4c0-1.1.5-2 1.3-2Z"/></svg></span><span class="pll">Live Planes</span>';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!pl.on, true); });
   async function relayDialog() {
     if (typeof app.openDialog !== 'function') return;
