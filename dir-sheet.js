@@ -21,7 +21,8 @@
   #dsSum b { color:var(--fg, inherit); font-size:17px; margin-right:6px; }
   body:not(.ds-min) #dsSum { display:none; }
   #dirbar .dh { display:flex; align-items:center; gap:8px; }
-  #dirbar .dh #dirTo { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  /* Dec 21 check (plan, Friday): the full destination name shows, on two or three lines if it's long, instead of being cut off */
+  #dirbar .dh #dirTo { flex:1; min-width:0; white-space:normal; overflow-wrap:anywhere; line-height:1.3; }
   #dirbar .ds-save { border:1px solid var(--line, #dadce0); background:var(--bg); color:var(--accent, #1a73e8); border-radius:16px; padding:4px 12px; font-weight:600; }
   #dirbar .ds-save[hidden] { display:none; }
   #dsRoutes { display:flex; gap:6px; overflow-x:auto; margin:4px 0 2px; padding-bottom:2px; scrollbar-width:none; }
