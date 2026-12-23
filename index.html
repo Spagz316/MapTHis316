@@ -1363,9 +1363,10 @@ function queueGeo(text) {
     geoCtl = new AbortController();
     // MJ (Dec 23): closest matches first, like the big GPS apps: search from where you are (the map center only when the
     // phone has no position yet), ask for more matches, sort them by distance and show how far each one is
-    const c = geoFrom();
+    const c = geoFrom(), pv = window.mapthis316 && window.mapthis316.privacy;
+    const ask = pv && typeof pv.ghost === 'function' && pv.ghost() ? map.getCenter() : c;   // Ghost Mode: your position never leaves the phone; distances are still worked out here
     try {
-      const r = await fetch(`${GEO_URL}?q=${encodeURIComponent(text)}&limit=15&lang=en&lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}`, { signal: geoCtl.signal });
+      const r = await fetch(`${GEO_URL}?q=${encodeURIComponent(text)}&limit=15&lang=en&lat=${ask.lat.toFixed(3)}&lon=${ask.lng.toFixed(3)}`, { signal: geoCtl.signal });
       if (!r.ok) throw new Error('http');
       const j = await r.json();
       geoHits = (j.features || []).filter(f => f.geometry && f.geometry.type === 'Point')
