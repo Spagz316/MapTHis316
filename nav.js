@@ -127,7 +127,13 @@
   [top, bot].forEach(el => { L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); });
   function paintMute() { const b = bot.querySelector('#navMute'); b.innerHTML = muted ? IC_MUTED : IC_VOL; b.title = muted ? 'Unmute' : 'Mute'; b.setAttribute('aria-pressed', String(muted)); b.setAttribute('aria-label', muted ? 'Turn the voice back on' : 'Mute the voice'); }
   bot.querySelector('#navMute').onclick = () => { muted = !muted; store.set(MUTE_KEY, muted ? '1' : '0'); paintMute(); if (muted) { try { speechSynthesis.cancel(); } catch { } } else speak('Voice on'); };
-  bot.querySelector('#navEnd').onclick = () => stop(true);
+  // MJ (Dec 23): leaving navigation took three taps (the Route menu's X, End Navigation, then the directions' X).
+  // End Navigation now does all three: it closes the Route menu, ends navigation and closes the directions.
+  bot.querySelector('#navEnd').onclick = () => {
+    try { app.routeMenu && app.routeMenu.hide(); } catch { }
+    stop(true);
+    const dc = document.getElementById('dirClose'); if (dc && document.body.classList.contains('directions')) dc.click();
+  };
   bot.querySelector('#navOver').onclick = () => nv.over ? resume() : app.routeMenu ? app.routeMenu.toggle() : overview();
   // MJ (Dec 19): the arrival panel is the one place for the route. Tap it or swipe it up and it opens into the route
   // sheet with the full turn list; during Route Overview a tap goes back to following you. The Route button is gone.
