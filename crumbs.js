@@ -21,6 +21,7 @@
   const MIN_STEP = 25;        // metres: ignore smaller moves (GPS jitter)
   const STRAIGHT_STEP = 300;  // metres: on a straight road keep a point this often
   const TURN = 12;            // degrees: a bend this sharp keeps a point sooner
+  const STRAY = 8;            // metres: keep a point whenever the straight line would stray this far from where you drove (MJ, Dec 22)
   const MAX_ACC = 60;         // metres: skip fixes rougher than this
   const GAP_MS = 5 * 60000;   // a pause this long starts a new piece of line
   const JUMP = 3000;          // metres: a jump this far (tunnel, bad fix) starts a new piece instead of drawing across
@@ -90,7 +91,19 @@
   const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
   // the last point of a piece "floats" with you until the road bends or you've gone STRAIGHT_STEP, then it's kept
   const P = ll => [+ll.lat.toFixed(5), +ll.lng.toFixed(5)];
-  function newPiece(ll, at) { cr.segs.push([P(ll)]); cr.anchor = ll; cr.float = null; cr.last = ll; cr.lastAt = at; }
+  function newPiece(ll, at) { cr.segs.push([P(ll)]); cr.anchor = ll; cr.float = null; cr.last = ll; cr.lastAt = at; cr.run = []; }
+  // how far (metres) the fixes since the last kept point lie from a straight line drawn from that point to here
+  function stray(a, b, pts) {
+    const k = Math.cos(a.lat * Math.PI / 180) * 111320, m = 110540;
+    const bx = (b.lng - a.lng) * k, by = (b.lat - a.lat) * m, L2 = bx * bx + by * by;
+    let worst = 0;
+    for (const p of pts) {
+      const px = (p.lng - a.lng) * k, py = (p.lat - a.lat) * m;
+      const t = L2 ? Math.max(0, Math.min(1, (px * bx + py * by) / L2)) : 0;
+      const dx = px - t * bx, dy = py - t * by; worst = Math.max(worst, Math.sqrt(dx * dx + dy * dy));
+    }
+    return worst;
+  }
   function addFix(lat, lng, acc, at) {
     if (!cr.on || !isFinite(lat) || !isFinite(lng)) return false;
     if (acc != null && acc > MAX_ACC) return false;
@@ -103,13 +116,14 @@
     if (moved / dt > MAX_SPEED && at - cr.lastAt <= GAP_MS) return false;   // a bad fix
     if (at - cr.lastAt > GAP_MS || moved > JUMP) { newPiece(ll, at); cr.dirty = true; return true; }
     const d = cr.anchor.distanceTo(ll);
-    if (d < MIN_STEP) return false;
-    const b = bearing(cr.anchor, ll);
-    if (cr.float && cr.anchor.distanceTo(cr.float) >= MIN_STEP && angDiff(b, bearing(cr.anchor, cr.float)) >= TURN) {
-      cr.anchor = cr.float; seg.push(P(ll)); cr.float = ll;             // the bend: keep where you were, float on
+    if (d < MIN_STEP) { if (moved >= 5) { (cr.run = cr.run || []).push(ll); if (cr.run.length > 400) cr.run.shift(); } return false; }
+    const b = bearing(cr.anchor, ll), run = cr.run || [];
+    const bend = cr.float && cr.anchor.distanceTo(cr.float) >= MIN_STEP && (angDiff(b, bearing(cr.anchor, cr.float)) >= TURN || stray(cr.anchor, ll, run) > STRAY);
+    if (bend) {
+      cr.anchor = cr.float; seg.push(P(ll)); cr.float = ll; cr.run = [];  // the bend: keep where you were, float on
     } else {
       if (cr.float) seg[seg.length - 1] = P(ll); else seg.push(P(ll));
-      if (d >= STRAIGHT_STEP) { cr.anchor = ll; cr.float = null; } else cr.float = ll;
+      if (d >= STRAIGHT_STEP) { cr.anchor = ll; cr.float = null; cr.run = []; } else { cr.float = ll; run.push(ll); if (run.length > 400) run.shift(); cr.run = run; }
     }
     cr.last = ll; cr.lastAt = at; cr.dirty = true;
     return true;
