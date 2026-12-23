@@ -1,5 +1,5 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
-const SHELL = 'mapthis316-shell-v112', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v113', TILES = 'mapthis316-tiles';
 // map libraries, kept in the repo since Dec 20 (security review: no outside CDN can change the code)
 const LIBS = [
   './vendor/leaflet-1.9.4/dist/leaflet.css', './vendor/leaflet-1.9.4/dist/leaflet.js',
@@ -31,7 +31,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   // add-on files (Low Clearance Bridges US; compass, 2D/3D view and high-visibility colours; live coordinates): newest copy when online, kept copy when not
-  if (url.origin === location.origin && /\/(bridges\.js|view-tools\.js|coords\.js|drive-aids\.js|fuel\.js|trucking-tools\.js|state-lines\.js|trip-log\.js|pin-groups\.js|icons\.js|stop-cards\.js|trip-planning\.js|places\.js|headsup\.js|planes\.js|ships\.js|backup\.js|crumbs\.js|saver\.js|clean-screen\.js|follow-me\.js|menu-groups\.js|trk-photo\.js|privacy\.js|one-menu\.js|img\/truck-trk\.webp|menu-fit\.js|per-map\.js|fonts\/fredoka-600\.woff2|activities\.js|measure\.js|heatmap\.js|grid\.js|land-nav\.js|live-wx\.js|route-menu\.js|waypoints\.js|elevation\.js|hillshade\.js|hospitals\.js|mile-markers\.js|cameras\.js|keyserver\.js|cameras\/(?:all|index)\.json|zoom-buttons\.js|auto-switch\.js|live-timer\.js|dir-tidy\.js|dir-sheet\.js|explored\.js|units\.js|tz\/us-zones\.json|nav\.js|talk\.js|stores\.js|stores\/[a-z]+\.json|help\.js|mm\/(?:index|[A-Z]{2})\.json|us-states\.json|at-trail\.json|low-clearance-bridges\.json|trk\/ne\.json)$/.test(url.pathname)) {
+  if (url.origin === location.origin && /\/(bridges\.js|view-tools\.js|coords\.js|drive-aids\.js|fuel\.js|trucking-tools\.js|state-lines\.js|trip-log\.js|pin-groups\.js|icons\.js|stop-cards\.js|trip-planning\.js|places\.js|headsup\.js|planes\.js|ships\.js|backup\.js|crumbs\.js|saver\.js|clean-screen\.js|follow-me\.js|menu-groups\.js|trk-photo\.js|privacy\.js|one-menu\.js|img\/truck-trk\.webp|menu-fit\.js|per-map\.js|fonts\/fredoka-600\.woff2|activities\.js|measure\.js|heatmap\.js|grid\.js|land-nav\.js|live-wx\.js|route-menu\.js|waypoints\.js|elevation\.js|hillshade\.js|hospitals\.js|mile-markers\.js|cameras\.js|keyserver\.js|cameras\/(?:all|index)\.json|zoom-buttons\.js|auto-switch\.js|live-timer\.js|dir-tidy\.js|dir-sheet\.js|explored\.js|units\.js|tz\/us-zones\.json|nav\.js|talk\.js|stores\.js|stores\/[a-z]+\.json|help\.js|mm\/(?:index|[A-Z]{2})\.json|us-states\.json|us-rail\.json|us-water\.json|at-trail\.json|low-clearance-bridges\.json|trk\/ne\.json)$/.test(url.pathname)) {
     // cache: 'no-cache' asks GitHub Pages whether the file changed, so a new version shows on the next open instead of up to 10 minutes later
     e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { if (r.ok) { const copy = r.clone(); caches.open(SHELL).then(c => c.put(req, copy)); } return r; })
       .catch(() => caches.match(req).then(r => r || Response.error())));

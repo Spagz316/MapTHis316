@@ -2778,7 +2778,7 @@ $('radiusBtn').onclick = () => {
 map.createPane('bounds').style.zIndex = 350; map.getPane('bounds').classList.add('leaflet-bounds-pane');
 map.createPane('trucks').style.zIndex = 360; map.getPane('trucks').classList.add('leaflet-trucks-pane');
 const BND = {
-  state: { label: 'State Lines', color: '#8e24aa', w: 3.2, dash: '1 8' },
+  state: { label: 'State Lines', color: '#6a1b9a', w: 4, dash: '' },   // MJ (Dec 23): more prominent: solid, thicker, deeper purple
   county: { label: 'County Lines', color: '#ef6c00', w: 2.6, dash: '1 7' },
   city: { label: 'City Limits', color: '#d81b60', w: 2.4, dash: '1 6' },
   town: { label: 'Town and Village Lines', color: '#00838f', w: 2.4, dash: '1 6' },
@@ -2842,12 +2842,17 @@ const rail = { key: 'myMapRail', btn: 'railBtn', on: false, layer: L.layerGroup(
   draw(el, layer) {
     if (!el.geometry || el.geometry.length < 2) return;
     const ll = el.geometry.filter(Boolean).map(p => [p.lat, p.lon]), main = el.tags && el.tags.railway === 'rail';
-    L.polyline(ll, { pane: 'rail', color: '#000', weight: main ? 9 : 7, opacity: .9, dashArray: '2 7', lineCap: 'butt', interactive: false, pmIgnore: true }).addTo(layer);
-    L.polyline(ll, { pane: 'rail', color: '#000', weight: main ? 3.5 : 2.5, opacity: 1, interactive: false, pmIgnore: true }).addTo(layer);
-  } };
+    // MJ (Dec 23): thinner, but not too thin (the cross ties were 9 px wide and the line 3.5 px)
+    L.polyline(ll, { pane: 'rail', color: '#000', weight: main ? 6 : 5, opacity: .85, dashArray: '1.5 6', lineCap: 'butt', interactive: false, pmIgnore: true }).addTo(layer);
+    L.polyline(ll, { pane: 'rail', color: '#000', weight: main ? 2.4 : 1.8, opacity: 1, interactive: false, pmIgnore: true }).addTo(layer);
+  },
+  // MJ (Dec 23): visible across the whole country at every zoom, as a layer of its own. Zoomed out, the main lines come
+  // from a small file kept with the map (Natural Earth, public domain), so no server is asked; zoomed in, the detailed
+  // OpenStreetMap tracks take over
+  wide: { file: 'us-rail.json', draw(d, layer, r) { (d.rail || []).forEach(f => L.polyline(unflat(f), { renderer: r, pane: 'rail', color: '#000', weight: 1.8, opacity: .9, interactive: false, pmIgnore: true }).addTo(layer)); } } };
 // oceans, lakes, rivers, streams and brooks in a clear sea blue
 const SEA = '#0091ea', SEA_FILL = '#00b0ff';   // neon blue, to match the street map's water
-const WATER_W = { coastline: 4.5, river: 5, canal: 4, stream: 2.8, brook: 2.4, ditch: 1.8, drain: 1.8 };
+const WATER_W = { coastline: 5, river: 5.5, canal: 4.5, stream: 2.8, brook: 2.4, ditch: 1.8, drain: 1.8 };
 map.createPane('water').style.zIndex = 336; map.getPane('water').classList.add('leaflet-bounds-pane');
 const water = { key: 'myMapWater', btn: 'waterBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 10, detail: 13,
   query: (bb, z) => `[out:json][timeout:25];(way["natural"="coastline"](${bb});way["waterway"~"^(river|canal)$"](${bb});way["natural"="water"](${bb});relation["natural"="water"](${bb});`
@@ -2862,13 +2867,31 @@ const water = { key: 'myMapWater', btn: 'waterBtn', on: false, layer: L.layerGro
         .bindPopup(`<div class="pop"><b>${esc(name)}</b><p>Water</p></div>`).addTo(layer);
     };
     if (kind === 'lake') {
-      const fillIt = r => L.polygon(r, { pane: 'water', stroke: false, fillColor: SEA_FILL, fillOpacity: .45, interactive: false, pmIgnore: true }).addTo(layer);
-      if (el.type === 'way' && el.geometry && el.geometry.length > 2) { const r = ring(el.geometry); fillIt(r); line(r, 2.5); }
-      else (el.members || []).forEach(m => { if (m.type === 'way' && m.geometry && m.geometry.length > 1 && m.role !== 'inner') { const r = ring(m.geometry); if (r.length > 3) fillIt(r); line(r, 2.5); } });
+      // MJ (Dec 23): tiny ponds made the zoomed-out water look speckled; they show once you're zoomed in close
+      const g0 = el.geometry || (el.members || []).flatMap(m => m.geometry || []), lat = g0.filter(Boolean).map(p => p.lat), lon = g0.filter(Boolean).map(p => p.lon);
+      if (map.getZoom() < 13 && lat.length && Math.max(Math.max(...lat) - Math.min(...lat), Math.max(...lon) - Math.min(...lon)) < 0.003) return;
+      // big lakes and bays (the Great Lakes, Lake Champlain, Mille Lacs) get a stronger fill and a thicker shore line
+      const big = lat.length && Math.max(Math.max(...lat) - Math.min(...lat), Math.max(...lon) - Math.min(...lon)) > 0.05;
+      const fillIt = r => L.polygon(r, { pane: 'water', stroke: false, fillColor: big ? SEA : SEA_FILL, fillOpacity: big ? .55 : .45, interactive: false, pmIgnore: true }).addTo(layer);
+      const sw = big ? 4 : 2.5;
+      if (el.type === 'way' && el.geometry && el.geometry.length > 2) { const r = ring(el.geometry); fillIt(r); line(r, sw); }
+      else (el.members || []).forEach(m => { if (m.type === 'way' && m.geometry && m.geometry.length > 1 && m.role !== 'inner') { const r = ring(m.geometry); if (r.length > 3) fillIt(r); line(r, sw); } });
       return;
     }
     if (el.geometry && el.geometry.length > 1) line(ring(el.geometry), WATER_W[kind] || 2.5);
-  } };
+  },
+  // MJ (Dec 23): visible across the whole country at every zoom: zoomed out, the coast, the big lakes and rivers come from a
+  // small file kept with the map (Natural Earth, public domain); zoomed in, the detailed OpenStreetMap water takes over
+  wide: { file: 'us-water.json', draw(d, layer, r) {
+    const o = { renderer: r, pane: 'water', interactive: false, pmIgnore: true };
+    // MJ (Dec 23): the big and important water stands out: the Great Lakes, the big lakes (Minnesota's among them), the coast with
+    // its bays and sounds (the Chesapeake), and the major rivers and shipping routes (Mississippi, Ohio, Hudson, St. Lawrence...)
+    (d.lakes || []).forEach(f => L.polygon(unflat(f), { ...o, color: SEA, weight: 1.2, fillColor: SEA_FILL, fillOpacity: .35 }).addTo(layer));
+    (d.lakesMajor || []).forEach(f => L.polygon(unflat(f), { ...o, color: SEA, weight: 3, fillColor: SEA, fillOpacity: .5 }).addTo(layer));
+    (d.rivers || []).forEach(f => L.polyline(unflat(f), { ...o, color: SEA, weight: 1.3, opacity: .85, lineJoin: 'round' }).addTo(layer));
+    (d.riversMajor || []).forEach(f => L.polyline(unflat(f), { ...o, color: SEA, weight: 3.2, opacity: 1, lineJoin: 'round', lineCap: 'round' }).addTo(layer));
+    (d.coast || []).forEach(f => L.polyline(unflat(f), { ...o, color: SEA, weight: 2.8, opacity: 1, lineJoin: 'round' }).addTo(layer));
+  } } };
 // power lines: the most vivid yellow, day and night, with a thin dark edge so they read on the light map (MJ, Dec 18); tower dots once zoomed in
 const POWER = '#ffea00', POWER_EDGE = '#1a1a1a';
 map.createPane('power').style.zIndex = 352; map.getPane('power').classList.add('leaflet-bounds-pane');
@@ -2888,7 +2911,8 @@ const extras = [grn, rail, areas, water, power];
 async function refreshExtra(o) {
   if (!o.on) return;
   const z = map.getZoom();
-  if (z < o.minZoom) { map.removeLayer(o.layer); return; }
+  if (z < o.minZoom) { map.removeLayer(o.layer); showWide(o, true); return; }
+  showWide(o, false);
   o.layer.addTo(map);
   const v = viewKey(), key = [v.s, v.w, v.n, v.e].map(x => x.toFixed(2)).join(',') + (o.detail && z >= o.detail ? 'f' : '');
   if (o.cache.has(key)) return;
@@ -2903,9 +2927,22 @@ async function refreshExtra(o) {
   if (o === power) showTowers();
   updLegend();
 }
+// the whole-country view of a layer (rail, water): its small file is read once, the first time it's needed, and drawn on
+// one canvas, so panning and zooming stay quick
+const unflat = f => { const a = []; for (let i = 0; i + 1 < f.length; i += 2) a.push([f[i], f[i + 1]]); return a; };
+function showWide(o, on) {
+  const w = o.wide; if (!w) return;
+  if (!on || !o.on) { if (w.layer) map.removeLayer(w.layer); return; }
+  if (!w.layer) {
+    w.layer = L.layerGroup(); w.r = L.canvas({ padding: 0.3, pane: o === rail ? 'rail' : 'water' });
+    w.p = w.p || fetch(w.file).then(r => { if (!r.ok) throw new Error('http'); return r.json(); }).then(d => { w.draw(d, w.layer, w.r); })
+      .catch(() => { w.p = null; w.layer = null; });
+  }
+  if (w.layer && map.getZoom() < o.minZoom && o.on) w.layer.addTo(map);
+}
 function setExtra(o, on) {
   o.on = on; store.set(o.key, on ? '1' : '0');
-  if (on) { refreshExtra(o); if (map.getZoom() < o.minZoom) toast('Zoom in a bit to see them', 2600); } else { map.removeLayer(o.layer); if (o.towers) map.removeLayer(o.towers); }
+  if (on) { refreshExtra(o); if (map.getZoom() < o.minZoom && !o.wide) toast('Zoom in a bit to see them', 2600); } else { map.removeLayer(o.layer); if (o.towers) map.removeLayer(o.towers); showWide(o, false); }
   if (o === water) document.body.classList.toggle('water-boost', on);
   updLegend();
 }
@@ -2927,7 +2964,7 @@ function legendHtml() {
   const box = k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${k.fill}" fill-opacity=".35" stroke="${k.color}" stroke-width="2.5" ${k.dash ? `stroke-dasharray="${k.dash.split(' ').map(n => n / 2).join(' ')}"` : ''}/></svg>${k.label}</div>`;
   if (grn.on) h += [AREA.forest, AREA.conservation, AREA.reservation].map(box).join('');
   if (areas.on) h += [AREA.military, AREA.golf, AREA.cemetery, AREA.water, AREA.industrial].map(box).join('');
-  if (rail.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#000" stroke-width="8" stroke-dasharray="1.5 4"/><path d="M2 5h30" stroke="#000" stroke-width="2.5"/></svg>Railroad Tracks</div>`;
+  if (rail.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#000" stroke-width="6" stroke-dasharray="1.5 4"/><path d="M2 5h30" stroke="#000" stroke-width="2"/></svg>Railroad Tracks</div>`;
   if (curMap === 'at' && typeof AT_KINDS !== 'undefined') h += (atSw('atLineBtn').on ? row('#fff', '', 4, 'Appalachian Trail', AT_COLOR) : '') + Object.entries(AT_KINDS).filter(([kk]) => (typeof AT_SW !== 'undefined' && AT_SW || []).some(sw => sw.on && sw.kinds && sw.kinds.includes(kk))).map(([, k]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
   if (curMap === 'sup' && typeof SUP_KINDS !== 'undefined') h += Object.values(SUP_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}</div>`).join('');
   if (curMap === 'trk' && typeof TRK_KINDS !== 'undefined') h += Object.values(TRK_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
@@ -2945,7 +2982,7 @@ function legendHtml() {
   if (drawn.getLayers().some(l => isRed(l.feature?.properties?.color))) h += row('#c40000', '', 4.5, 'Your red places, drawn bolder', '#fff');
   const z = map.getZoom(), notes = [];
   if (bnd.on) { notes.push('State lines are for the US.'); if (z < 8) notes.push('Zoom in for county lines.'); if (z < 11) notes.push('Zoom in closer for city and town lines.'); }
-  if ((grn.on && z < 11) || (rail.on && z < 11)) notes.push('Zoom in a bit for forests, reserves and railroad tracks.');
+  if (grn.on && z < 11) notes.push('Zoom in a bit for forests and reserves.');
   if (areas.on && z < 12) notes.push('Zoom in a bit for the other outlined areas.');
   if (water.on && z < 10) notes.push('Zoom in a bit for water.'); else if (water.on && z < 13) notes.push('Zoom in closer for streams and brooks.');
   if (power.on && z < 11) notes.push('Zoom in a bit for power lines.'); else if (power.on && z < 14) notes.push('Zoom in closer for towers and smaller lines.');
@@ -3078,7 +3115,8 @@ function setBounds(on) {
   if (on) {
     bnd.state.addTo(map);
     if (!bnd.atlasP) bnd.atlasP = atlas('states-10m.json').then(t => {
-      dashLine(meshLL(topojson.mesh(t, t.objects.states, (a, b) => a !== b)), BND.state).addTo(bnd.state);
+      // MJ (Dec 23): every state's whole outline, the coast and the Mexico and Canada sides too (before, only the lines between two states)
+      dashLine(meshLL(topojson.mesh(t, t.objects.states)), BND.state).addTo(bnd.state);
     }).catch(() => { bnd.failed = true; bnd.atlasP = null; updLegend(); });
     refreshOverlays();
   } else { [bnd.state, bnd.county, bnd.local].forEach(l => map.removeLayer(l)); updLegend(); }
