@@ -3530,7 +3530,7 @@ async function enterTrk(fit) {
     if (curMap !== 'trk') return;
     const c = {}; tkm.pois.forEach(p => c[p.kind] = (c[p.kind] || 0) + 1);
     toast(`New England Trucking Map: ${tkm.pois.length.toLocaleString()} places loaded`, 4000);
-    fit = fit || !drawn.getLayers().length;
+    fit = fit || (!drawn.getLayers().length && map.getZoom() < 6);   // only from a whole-country view; otherwise you keep your spot (MJ, Dec 23)
   }
   if (!tkm.layer.getLayers().length) drawTrk();
   if (fit && tkm.pois.length) map.fitBounds(L.latLngBounds(tkm.pois.map(p => [p.lat, p.lng])), { padding: [30, 30] });
@@ -4756,9 +4756,13 @@ function switchMap(id) {
   try { const s = store.get(mapKey(id)); if (s) load(JSON.parse(s)); } catch { }
   drawCircleLabels(); refreshResults();
   brands.sets.forEach(renderSet);
+  // MJ (Dec 23): switching maps, by hand or with the Auto Car/Truck Switch, keeps your spot, zoom and following instead of
+  // zooming out to the whole region; the new map's places and layers just appear around where you are
+  const keepC = map.getCenter(), keepZ = map.getZoom();
   leaveAT(); leaveSup(); leaveTrk();
-  if (id === 'at') enterAT(true); else if (id === 'trk') enterTrk(true); else if (id === 'sup') { if (drawn.getLayers().length) fitAll(); enterSup(); } else fitAll();
+  if (id === 'at') enterAT(false); else if (id === 'trk') enterTrk(false); else if (id === 'sup') enterSup();
   trkOnly();
+  if (!map.getCenter().equals(keepC, 1e-7) || map.getZoom() !== keepZ) map.setView(keepC, keepZ, { animate: false });
   toast(`Now on ${MAP_NAMES[id]}`);
   // tell the add-ons straight away, so none of them has to keep checking which map is on (battery)
   document.dispatchEvent(new CustomEvent('mapthis316:map', { detail: id }));
