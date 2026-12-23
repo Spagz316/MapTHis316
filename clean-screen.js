@@ -50,6 +50,7 @@
     background:rgba(32,33,36,.78); color:#fff; display:none; place-items:center; box-shadow:0 1px 6px rgba(0,0,0,.35); }
   #csPeek svg { width:24px; height:24px; }
   body.cs-drive:not(.cs-peek) #csPeek { display:grid; }
+  body.directions:not(.navigating) #csPeek { display:none !important; }   /* MJ (Dec 23): it covered Start while the directions were open */
   `;
   document.head.appendChild(css);
 
