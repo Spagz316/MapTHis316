@@ -2948,7 +2948,7 @@ function viewKey(minZoom) {
 }
 // The free map-data servers. overpass-api.de is the main one but is often full; when it says it's busy (or doesn't answer),
 // the same question goes to the next one, and a busy server is left alone for a minute so the map doesn't keep knocking.
-const OVERPASS_SERVERS = [OVERPASS_GET, 'https://overpass.private.coffee/api/interpreter', 'https://maps.vk.com/osm/tools/overpass/api/interpreter'];
+const OVERPASS_SERVERS = [OVERPASS_GET, 'https://overpass.private.coffee/api/interpreter', 'https://maps.vk.com/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];   // a fourth server since Dec 23
 const ovRest = new Map();   // server -> time it can be asked again
 let ovBest = 0;             // the server that answered last
 async function overpassJSON(query) {
@@ -4785,16 +4785,32 @@ if (curMap === 'at') enterAT(!drawn.getLayers().length); else if (curMap === 'su
 
 // ---------- nearby places from OpenStreetMap ----------
 const CATS = {
-  gas: { label: 'Gas', q: 'nwr["amenity"="fuel"]', color: '#d93025' },
-  food: { label: 'Food', q: 'nwr["amenity"~"^(restaurant|fast_food)$"]', color: '#e8710a' },
-  coffee: { label: 'Coffee', q: 'nwr["amenity"="cafe"]', color: '#795548' },
-  parking: { label: 'Parking', q: 'nwr["amenity"="parking"]["access"!~"^(private|no)$"]', color: '#1a73e8' },
-  groceries: { label: 'Groceries', q: 'nwr["shop"~"^(supermarket|convenience|grocery)$"]', color: '#188038' },
-  charging: { label: 'EV Charging', q: 'nwr["amenity"="charging_station"]', color: '#12b5cb' }
+  gas: { label: 'Gas', q: 'nwr["amenity"="fuel"]', ph: ['amenity:fuel'], color: '#d93025' },
+  food: { label: 'Food', q: 'nwr["amenity"~"^(restaurant|fast_food)$"]', ph: ['amenity:restaurant', 'amenity:fast_food'], color: '#e8710a' },
+  coffee: { label: 'Coffee', q: 'nwr["amenity"="cafe"]', ph: ['amenity:cafe'], color: '#795548' },
+  parking: { label: 'Parking', q: 'nwr["amenity"="parking"]["access"!~"^(private|no)$"]', ph: ['amenity:parking'], color: '#1a73e8' },
+  groceries: { label: 'Groceries', q: 'nwr["shop"~"^(supermarket|convenience|grocery)$"]', ph: ['shop:supermarket', 'shop:convenience', 'shop:grocery'], color: '#188038' },
+  charging: { label: 'EV Charging', q: 'nwr["amenity"="charging_station"]', ph: ['amenity:charging_station'], color: '#12b5cb' }
 };
 const chipsHtml = () => Object.entries(CATS).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, c]) => `<button type="button" data-cat="${k}">${c.label}</button>`).join('');
 $('nearChips').innerHTML = chipsHtml();
 const near = { layer: L.layerGroup().addTo(map), seq: 0, items: [] };
+const nearCache = new Map();
+// backup: Photon's nearby search with the category's OpenStreetMap tags (radius in km)
+async function photonNearby(c, at, radius) {
+  const u = new URL(GEO_URL.replace(/api\/?$/, 'reverse'));
+  u.searchParams.set('lat', at.lat.toFixed(5)); u.searchParams.set('lon', at.lng.toFixed(5));
+  u.searchParams.set('radius', (radius / 1000).toFixed(1)); u.searchParams.set('limit', '40');
+  (c.ph || []).forEach(t => u.searchParams.append('osm_tag', t));
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null, tm = ctl && setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(u, { signal: ctl ? ctl.signal : undefined }); if (!r.ok) throw new Error('http ' + r.status);
+    const j = await r.json();
+    return (j.features || []).map(f => { const p = f.properties || {}, g = (f.geometry || {}).coordinates || [];
+      if (g.length < 2) return null;
+      return { lat: g[1], lng: g[0], name: p.name || '', addr: [[p.housenumber, p.street].filter(Boolean).join(' '), p.city].filter(Boolean).join(', ') }; }).filter(Boolean);
+  } finally { if (tm) clearTimeout(tm); }
+}
 function nearMsg(t) { $('nearMsg').hidden = !t; $('nearMsg').textContent = t || ''; }
 function closeNearby() { near.seq++; near.layer.clearLayers(); $('nearbar').hidden = true; document.body.classList.remove('nearby'); }
 async function findNearby(cat) {
@@ -4809,18 +4825,31 @@ async function findNearby(cat) {
   $('nearList').innerHTML = ''; near.layer.clearLayers(); nearMsg('Looking nearby\u2026');
   const seq = ++near.seq, radius = 2500;
   const query = `[out:json][timeout:20];${c.q}(around:${radius},${at.lat.toFixed(5)},${at.lng.toFixed(5)});out center 60;`;
-  let els = [];
-  try {
-    els = (await overpassJSON(query)).elements || [];
-  } catch { if (seq === near.seq) nearMsg(inClaude ? 'Nearby places work at your GitHub Pages address.' : 'The free map-data servers are busy right now. Try again in a few minutes.'); return; }
+  // MJ (Dec 21-23): Nearby kept failing with "servers are busy". Now: a short memory of recent answers (10 minutes, about
+  // 100 m), four Overpass servers, and Photon (free OpenStreetMap search, no Google) as the backup when they're all busy
+  // (an answer is reused for the same kind of place within 10 minutes and 400 m, since the map refits after each answer)
+  let hit = null; nearCache.forEach(v => { if (!hit && v.cat === cat && Date.now() - v.t < 600000 && v.at.distanceTo(at) < 400) hit = v; });
+  let raw = hit ? hit.raw : null;
+  if (!raw) {
+    try {
+      raw = ((await overpassJSON(query)).elements || []).map(e => {
+        const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon; if (lat == null) return null;
+        const t = e.tags || {};
+        return { lat, lng, name: t.name || t.brand || t.operator || '', addr: [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', ') };
+      }).filter(Boolean);
+    } catch {
+      if (seq !== near.seq) return;
+      if (inClaude) { nearMsg('Nearby places work at your GitHub Pages address.'); return; }
+      try { raw = await photonNearby(c, at, radius); } catch { raw = null; }
+      if (seq !== near.seq) return;
+      if (!raw) { nearMsg('The free map-data servers are busy right now. Try again in a few minutes.'); return; }
+    }
+    if (nearCache.size > 40) nearCache.delete(nearCache.keys().next().value);
+    nearCache.set(`${cat}|${Date.now()}`, { cat, at, t: Date.now(), raw });
+  }
   if (seq !== near.seq) return;
-  near.items = els.map(e => {
-    const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon; if (lat == null) return null;
-    const t = e.tags || {}, ll = L.latLng(lat, lng);
-    const name = t.name || t.brand || t.operator || c.label;
-    const addr = [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', ');
-    return { ll, name, addr, d: at.distanceTo(ll) };
-  }).filter(Boolean).sort((a, b) => a.d - b.d).slice(0, 40);
+  near.items = raw.map(p => { const ll = L.latLng(p.lat, p.lng); return { ll, name: p.name || c.label, addr: p.addr, d: at.distanceTo(ll) }; })
+    .filter(it => it.d <= radius * 1.2).sort((a, b) => a.d - b.d).slice(0, 40);
   if (!near.items.length) { nearMsg(`No ${c.label.toLowerCase()} places found within ${fmtMi(radius)}.`); return; }
   nearMsg('');
   near.items.forEach((it, i) => L.circleMarker(it.ll, { radius: 8, color: '#fff', weight: 2, fillColor: c.color, fillOpacity: 1, pmIgnore: true })
