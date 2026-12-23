@@ -63,6 +63,11 @@
   const TSUB = [{ n: '1', name: 'Plan', color: '#1a73e8', ids: ['tpRouteBtn', 'tpFuelBtn'] }, { n: '2', name: 'Logs', color: '#188038', ids: ['tpTripBtn', 'fuelEcoBtn', 'geofBtn'] },
     { n: '3', name: 'Trucking', color: '#e65100', ids: ['tpAheadBtn', 'hosBtn', 'tpStopsBtn', 'tpExitBtn'] }];
   const tsubOf = id => TSUB.find(t => t.ids.includes(id));
+  // MJ (Dec 23): drop-down sub-groups inside Land Nav & Trails, so it isn't cluttered: the four Appalachian Trail
+  // switches together, and Center and Live Coordinates together; each folds open with a tap and remembers it
+  const LSUB = [{ n: 'appalachian trail', name: 'Appalachian Trail', ids: ['atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] }, { n: 'coordinates', name: 'Coordinates', ids: ['ctrBtn', 'liveLLBtn'] }];
+  const lsubOf = id => LSUB.find(t => t.ids.includes(id));
+  const SUB_KEY = 'myMapSubOpen'; let subOpen = []; try { subOpen = JSON.parse(ls.get(SUB_KEY) || '[]'); } catch { }
   const legend = menu.querySelector('#legend');
   const box = {};
   let open = ls.get(KEY) || '';
@@ -76,6 +81,11 @@
     box[g.id] = { w, body: w.querySelector('.lg-b'), head: w.querySelector('.lg-h'), g };
     if (legend) menu.insertBefore(w, legend); else menu.appendChild(w);
   });
+  LSUB.forEach(t => { const h = document.createElement('button'); h.type = 'button'; h.className = 'lg-fold'; h.dataset.lgr = t.n; h.dataset.lsubH = t.n;
+    h.innerHTML = `<span class="lf-t"></span><span class="lg-n" hidden></span><svg class="lg-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    h.querySelector('.lf-t').textContent = t.name;
+    h.addEventListener('click', e => { e.stopPropagation(); subOpen = subOpen.includes(t.n) ? subOpen.filter(x => x !== t.n) : [...subOpen, t.n]; ls.set(SUB_KEY, JSON.stringify(subOpen)); paint(); });
+    box.landnav.body.appendChild(h); });
   TSUB.forEach(t => { const h = document.createElement('div'); h.className = 'lg-sub'; h.dataset.lgr = t.n; h.dataset.tsub = t.n; h.textContent = t.name; h.style.setProperty('--sc', t.color); box.trip.body.appendChild(h); });
 
   // where an item sits inside its group: in the order above; a block that follows a switch (like the clearance key
@@ -97,6 +107,7 @@
       const host = ph && ph.closest('.lg-b');
       target = host ? host : box.more.body; r = (ph ? rank(ph) : '\uffff') + '\u0001';
     } else { titleLabel(el); target = h ? box[h.g.id].body : box.more.body; r = el.dataset.lgPin || label(el);
+      const lsb = h && h.g.id === 'landnav' && lsubOf(el.id); if (lsb) { r = lsb.n + '\u0001' + r; el.dataset.lsub = lsb.n; }
       const ts = h && h.g.id === 'trip' && tsubOf(el.id); if (ts) { r = ts.n + r; el.dataset.tsub = ts.n; el.style.setProperty('--sc', ts.color); } }   // lgPin: a row that sits paired under another
     el.dataset.lgr = r;
     const after = [...target.children].find(c => rank(c) > r);
@@ -112,8 +123,12 @@
   function paint() {
     GROUPS.forEach(g => {
       const b = box[g.id];
+      if (g.id === 'landnav') b.body.querySelectorAll('.lg-fold').forEach(h => { const k = h.dataset.lsubH, open = subOpen.includes(k), sw = [...b.body.querySelectorAll(`button[data-lsub="${k}"]:not([hidden])`)];
+        setHidden(h, !sw.length); if (b.body.classList.contains('fold-' + k.replace(/ /g, '-')) === open) b.body.classList.toggle('fold-' + k.replace(/ /g, '-'), !open);
+        setAttr(h, 'aria-expanded', String(open)); h.classList.toggle('open', open); const on = sw.filter(x => x.getAttribute('aria-pressed') === 'true').length, ne = h.querySelector('.lg-n'), t = on ? `${on} on` : '';
+        setHidden(ne, !t); if (ne.textContent !== t) ne.textContent = t; });
       if (g.id === 'trip') b.body.querySelectorAll('.lg-sub').forEach(h => setHidden(h, !b.body.querySelector(`button[data-tsub="${h.dataset.tsub}"]:not([hidden])`)));
-      const items = [...b.body.children].filter(c => !c.hidden && !c.classList.contains('lg-sub'));
+      const items = [...b.body.children].filter(c => !c.hidden && !c.classList.contains('lg-sub') && !c.classList.contains('lg-fold'));
       setHidden(b.w, !items.length || (g.only && g.only !== ((window.mapthis316 && window.mapthis316.curMap) || 'main')));
       const n = g.id === 'style' ? 0 : b.body.querySelectorAll('button[aria-pressed="true"]:not([hidden])').length;
       const cur = g.id === 'style' ? b.body.querySelector('[data-base][aria-checked="true"]') : null;
@@ -193,6 +208,12 @@
   .layers .lmenu .lg-sub { font-size:12px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:var(--sc); margin:8px 0 2px 4px; }
   .layers .lmenu .lg-b > button[data-tsub] { border-left:3px solid var(--sc) !important; }
   .layers .lmenu .lg-b[hidden] { display:none; }
+  .layers .lmenu .lg-fold { font-weight:700; justify-content:space-between; color:var(--blue, #1a73e8); }
+  .layers .lmenu .lg-fold .lf-t { flex:1; } .layers .lmenu .lg-fold .lg-c { flex:none; transition:transform .15s; } .layers .lmenu .lg-fold.open .lg-c { transform:rotate(180deg); }
+  .layers .lmenu .lg-fold[hidden] { display:none; }
+  .layers .lmenu .lg-b > [data-lsub] { margin-left:10px; }
+  .layers .lmenu .lg-b.fold-appalachian-trail > [data-lsub="appalachian trail"], .layers .lmenu .lg-b.fold-coordinates > [data-lsub="coordinates"] { display:none !important; }
+  body.dark .layers .lmenu .lg-fold { color:#8ab4f8; }
   body.dark .layers .lmenu .lg-n { color:#8ab4f8; background:rgba(138,180,248,.16); }
   body.hivis .layers .lmenu .lg-h { color:#000; }
   body.dark.hivis .layers .lmenu .lg-h { color:#fff; }
