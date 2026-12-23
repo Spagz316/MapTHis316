@@ -2868,7 +2868,11 @@ const rail = { key: 'myMapRail', btn: 'railBtn', on: false, layer: L.layerGroup(
     L.polyline(ll, { renderer: r, pane: 'rail', color: '#000', weight: 1.8, opacity: .9, interactive: false, pmIgnore: true }).addTo(layer); }); } } };
 // oceans, lakes, rivers, streams and brooks in a clear sea blue
 const SEA = '#0091ea', SEA_FILL = '#00b0ff';   // neon blue, to match the street map's water
-const WATER_W = { coastline: 5, river: 5.5, canal: 4.5, stream: 2.8, brook: 2.4, ditch: 1.8, drain: 1.8 };
+const WATER_W = { coastline: 3.6, river: 4, canal: 3.2, stream: 2.2, brook: 2, ditch: 1.5, drain: 1.5 };   // MJ (Dec 23): thinner water
+// MJ (Dec 23): while you zoom, the map stretches drawn lines until the zoom ends, so water and tracks swelled into thick
+// blobs; they now step out of sight for the zoom and fade back in, drawn at the right width
+map.on('zoomstart', () => ['water', 'rail'].forEach(n => { const p = map.getPane(n); if (p) { p.style.transition = 'none'; p.style.opacity = '0'; } }));
+map.on('zoomend', () => ['water', 'rail'].forEach(n => { const p = map.getPane(n); if (p) { p.style.transition = 'opacity .2s'; p.style.opacity = ''; } }));
 map.createPane('water').style.zIndex = 336; map.getPane('water').classList.add('leaflet-bounds-pane');
 const water = { key: 'myMapWater', btn: 'waterBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 10, detail: 13,
   query: (bb, z) => `[out:json][timeout:25];(way["natural"="coastline"](${bb});way["waterway"~"^(river|canal)$"](${bb});way["natural"="water"](${bb});relation["natural"="water"](${bb});`
@@ -2903,10 +2907,10 @@ const water = { key: 'myMapWater', btn: 'waterBtn', on: false, layer: L.layerGro
     // MJ (Dec 23): the big and important water stands out: the Great Lakes, the big lakes (Minnesota's among them), the coast with
     // its bays and sounds (the Chesapeake), and the major rivers and shipping routes (Mississippi, Ohio, Hudson, St. Lawrence...)
     (d.lakes || []).forEach(f => L.polygon(unflat(f), { ...o, color: SEA, weight: 1.2, fillColor: SEA_FILL, fillOpacity: .35 }).addTo(layer));
-    (d.lakesMajor || []).forEach(f => L.polygon(unflat(f), { ...o, color: SEA, weight: 3, fillColor: SEA, fillOpacity: .5 }).addTo(layer));
+    (d.lakesMajor || []).forEach(f => L.polygon(unflat(f), { ...o, color: SEA, weight: 2.2, fillColor: SEA, fillOpacity: .5 }).addTo(layer));
     (d.rivers || []).forEach(f => L.polyline(unflat(f), { ...o, color: SEA, weight: 1.3, opacity: .85, lineJoin: 'round' }).addTo(layer));
-    (d.riversMajor || []).forEach(f => L.polyline(unflat(f), { ...o, color: SEA, weight: 3.2, opacity: 1, lineJoin: 'round', lineCap: 'round' }).addTo(layer));
-    (d.coast || []).forEach(f => L.polyline(unflat(f), { ...o, color: SEA, weight: 2.8, opacity: 1, lineJoin: 'round' }).addTo(layer));
+    (d.riversMajor || []).forEach(f => L.polyline(unflat(f), { ...o, color: SEA, weight: 2.4, opacity: 1, lineJoin: 'round', lineCap: 'round' }).addTo(layer));
+    (d.coast || []).forEach(f => L.polyline(unflat(f), { ...o, color: SEA, weight: 2, opacity: 1, lineJoin: 'round' }).addTo(layer));
   } } };
 // power lines: the most vivid yellow, day and night, with a thin dark edge so they read on the light map (MJ, Dec 18); tower dots once zoomed in
 const POWER = '#ffea00', POWER_EDGE = '#1a1a1a';
