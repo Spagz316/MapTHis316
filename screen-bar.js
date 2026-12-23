@@ -16,7 +16,7 @@
   const map = app.map, body = document.body, toast = app.toast || (() => { });
   const $ = id => document.getElementById(id);
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
-  const SAB = 'env(safe-area-inset-bottom, 0px)';
+  const SAB = 'var(--mt-sab, env(safe-area-inset-bottom, 0px))', SAT = 'var(--mt-sat, env(safe-area-inset-top, 0px))';   // the app can pass the safe areas in (menu-fit.js)
   const ROW1 = `calc(12px + ${SAB})`, ROW2 = `calc(70px + ${SAB})`, ROW3 = `calc(128px + ${SAB})`;
 
   // ---------- the tribal-style mode icons (MJ's design: bold, own color, black trim, white circle, tribal ring) ----------
@@ -125,6 +125,8 @@
     const btns = [...tb.querySelectorAll('.dock > button, #trkTools > button')].filter(b => b.id !== 'csClose' && b.id !== 'csTools');
     const mid = btns.filter(b => b.id !== 'tDelete' && b.id !== 'moreBtn').sort((a, c) => az(a).localeCompare(az(c)));
     mid.forEach((b, i) => { const o = String(i + 1); if (b.style.order !== o) b.style.order = o; });
+    const tt = $('trkTools');
+    if (tt) { const kids = [...tt.querySelectorAll(':scope > button')], want = [...kids].sort((a, c) => az(a).localeCompare(az(c))); if (want.some((b, i) => b !== kids[i])) want.forEach(b => tt.appendChild(b)); }
     const d = $('tDelete'), m = $('moreBtn');
     if (d && d.style.order !== '9998') d.style.order = '9998';
     if (m && m.style.order !== '9999') m.style.order = '9999';
@@ -230,6 +232,7 @@
   function place() { if (!raf) raf = requestAnimationFrame(doPlace); }
   function doPlace() {
     raf = 0;
+    if (app.zoomButtons && app.zoomButtons.paint) app.zoomButtons.paint();   // the + and - pill sits above the speed box, which moved up
     if (!locate) return;
     // while a route is running it shows only once you've moved off the drive view (as the old round arrow did)
     const nv = app.nav, fm = app.followMe;
@@ -237,11 +240,13 @@
     if (locate.classList.contains('mt-rc-off') !== off) locate.classList.toggle('mt-rc-off', off);
     let want = '';
     if (!vis(row)) {
-      const nb = $('navBot');
+      // while navigating: above the driving bar; with directions open: above the directions sheet
       let low = innerHeight;
-      if (vis(nb)) low = nb.getBoundingClientRect().top;
+      ['navBot', 'dirbar'].forEach(id => { const e = $(id); if (vis(e)) { const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 40) low = Math.min(low, r.top); } });
       if (low < innerHeight) want = Math.round(innerHeight - low + 10) + 'px';
-    }
+      const roomy = low > 220;   // a sheet pulled right up leaves no room: Recenter waits
+      if (locate.classList.contains('mt-rc-full') === roomy) locate.classList.toggle('mt-rc-full', !roomy);
+    } else if (locate.classList.contains('mt-rc-full')) locate.classList.remove('mt-rc-full');
     if (locate.style.bottom !== want) locate.style.bottom = want;
     // keep clear of the speed box if it sits in the way (directions and driving move it)
     const sp = $('spWrap');
@@ -256,7 +261,7 @@
   addEventListener('resize', place);
   map.on('moveend zoomend dragend', () => { if (body.classList.contains('navigating')) place(); });
   document.addEventListener('mapthis316:follow', place);
-  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(place); ['spWrap', 'navBot'].forEach(id => { const e = $(id); if (e) ro.observe(e); }); }
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(place); ['spWrap', 'navBot', 'dirbar'].forEach(id => { const e = $(id); if (e) ro.observe(e); }); }
   place();
 
   // ---------- look ----------
@@ -274,7 +279,7 @@
   #mtBar #q { height:44px; min-width:0; }
   #mtBar #qHist { width:40px; height:40px; }
   #mtBar #qClose { width:36px; height:36px; }
-  #mtBar #results { margin:0 0 8px; max-height:min(55vh, 440px, calc(var(--vbot, 100vh) - 190px - env(safe-area-inset-top, 0px))); }
+  #mtBar #results { margin:0 0 8px; max-height:min(55vh, 440px, calc(var(--vbot, 100vh) - 190px - ${SAT})); }
   body.directions #mtBar, body.navigating #mtBar { display:none !important; }
   /* the three-line button and Recenter, above the bar */
   #csTools.mt-cs { position:absolute; z-index:1001; left:12px; bottom:${ROW2}; gap:0; color:#8b5cf6; }
@@ -285,7 +290,7 @@
   #locate.mt-rc { position:absolute; z-index:1001; right:12px; bottom:${ROW2}; color:#000; }
   #locate.mt-rc.fm-on, #locate.mt-rc.fm-follow { background:var(--bg, #fff); color:#000; }
   #locate.mt-rc.fm-follow .rc-dot { fill:#1a73e8; stroke:#1a73e8; }
-  body.directions:not(.navigating) #locate.mt-rc, body.navigating #locate.mt-rc.mt-rc-off { display:none; }
+  body.navigating #locate.mt-rc.mt-rc-off, #locate.mt-rc.mt-rc-full { display:none; }
   body.card-open #locate.mt-rc, body.card-open #csTools.mt-cs, body.card-open .mt-pill { visibility:hidden !important; }
   /* the speed box: 10% smaller twice, above Recenter */
   #spWrap { transform:scale(.81); transform-origin:100% 100%; }
@@ -302,7 +307,7 @@
   body.directions #liveLL, body.navigating #liveLL { display:none !important; }
   /* the A to Z tools list */
   #mtTools { position:absolute; z-index:1002; left:12px; bottom:${ROW3}; width:min(236px, calc(100% - 24px)); display:none; flex-direction:column;
-    max-height:calc(var(--vbot, 100vh) - 128px - 80px - env(safe-area-inset-top, 0px) - ${SAB}); overflow:hidden;
+    max-height:calc(var(--vbot, 100vh) - 128px - 80px - ${SAT} - ${SAB}); overflow:hidden;
     background:var(--bg, #fff); color:var(--ink, #202124); border-radius:18px; box-shadow:0 2px 10px rgba(0,0,0,.3); outline:2px solid #1a73e8 !important; outline-offset:-2px; }
   body.cs-open #mtTools { display:flex; }
   body.directions #mtTools, body.navigating #mtTools { display:none !important; }
@@ -324,7 +329,7 @@
   #mtTools .dock > button[aria-pressed="true"], #mtTools #trkTools > button[aria-pressed="true"] { background:rgba(26,115,232,.14); }
   #mtTools #colorBtn .chip { width:20px; height:20px; flex:none; }
   /* drawing tools' menus open where the list was */
-  #menu, #palette { left:12px !important; top:auto !important; bottom:${ROW3}; max-height:calc(var(--vbot, 100vh) - 128px - 80px - env(safe-area-inset-top, 0px)) !important; }
+  #menu, #palette { left:12px !important; top:auto !important; bottom:${ROW3}; max-height:calc(var(--vbot, 100vh) - 128px - 80px - ${SAT}) !important; }
   /* mode list: navy with faint contour lines */
   #mtModeList { position:absolute; z-index:1210; left:12px; bottom:${ROW2}; width:min(230px, calc(100% - 24px)); padding:8px; box-sizing:border-box; overflow:hidden;
     background:#14233f; color:#fff; border-radius:22px; outline:2px solid #1a73e8; outline-offset:-2px; box-shadow:0 4px 14px rgba(0,0,0,.4); display:flex; flex-direction:column; gap:2px; }
@@ -335,8 +340,9 @@
   #mtModeList button svg { width:54px; height:54px; display:block; }
   #mtModeList button[aria-checked="true"] { border-color:#8ab4f8; background:rgba(138,180,248,.16); }
   /* Layers, Compass and 3D: one tall pill */
-  .leaflet-top.leaflet-right { top:calc(12px + env(safe-area-inset-top, 0px)) !important; }
-  .mt-pill { clear:both; float:right; margin:0 0 0 0; display:flex; flex-direction:column; width:48px; background:var(--bg, #fff); border-radius:24px;
+  .leaflet-top.leaflet-right { top:calc(12px + ${SAT}) !important; }
+  .leaflet-top.leaflet-right .mt-pill.leaflet-control { margin:0 12px 0 0; }
+  .mt-pill { clear:both; float:right; display:flex; flex-direction:column; width:48px; background:var(--bg, #fff); border-radius:24px;
     box-shadow:0 1px 5px rgba(0,0,0,.28); outline:2px solid #1a73e8; outline-offset:-2px; }
   .mt-pill > .leaflet-bar.leaflet-bar { margin:0 !important; border:0 !important; box-shadow:none !important; background:transparent !important; outline:0 !important; border-radius:0 !important; float:none !important; clear:none !important; }
   .mt-pill > .leaflet-bar.mt-view { border-top:2px solid #1a73e8 !important; }
