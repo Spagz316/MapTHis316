@@ -397,3 +397,33 @@
   document.head.appendChild(css);
   app.mapCredits = { show: () => showFor(5000) };
 })();
+
+// ---------- stacked warning banners (MJ, top priority): banners that show at the same time stack, never on top of each other ----------
+// Heads-up, speed camera, steep grade, state line, exit, and the Walkie-Talkie banners all sit near the top center. When two or
+// more show at once (or one would sit under the turn banner or search bar), they line up one under the other, most urgent first.
+(() => {
+  const IDS = ['headsBanner', 'camWarn', 'gradeBanner', 'stateBanner', 'exitBanner', 'tkNotice', 'tkBanner', 'tkInvite'];
+  const seen = new Set(); let raf = 0;
+  const vis = e => e && !e.hidden && e.offsetParent !== null && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getBoundingClientRect().height > 0;
+  function place() {
+    raf = 0;
+    const els = IDS.map(id => document.getElementById(id)).filter(Boolean);
+    els.forEach(e => { if (e.dataset.stk) { e.style.top = ''; delete e.dataset.stk; } });   // back to their own spots, then measure
+    const on = els.filter(vis); if (!on.length) return;
+    let floor = 0;
+    for (const sel of ['#navTop', '.top', '#dirbar:not(.ds)']) { const e = document.querySelector(sel); if (vis(e)) { const r = e.getBoundingClientRect(); if (r.top < innerHeight * 0.4) floor = Math.max(floor, r.bottom + 6); } }
+    const rs = on.map(e => e.getBoundingClientRect());
+    const clash = rs.some((r, i) => r.top < floor || rs.some((q, j) => j !== i && r.top < q.bottom && q.top < r.bottom && r.left < q.right && q.left < r.right));
+    if (!clash) return;
+    let y = Math.max(floor, Math.min(...rs.map(r => r.top)));
+    on.forEach((e, i) => { const pr = (e.offsetParent || document.body).getBoundingClientRect(); e.style.top = Math.round(y - pr.top) + 'px'; e.dataset.stk = '1'; y += rs[i].height + 6; });
+  }
+  const soon = () => { if (!raf) raf = requestAnimationFrame(place); };
+  const mo = new MutationObserver(soon);
+  function watch() { IDS.forEach(id => { const e = document.getElementById(id); if (e && !seen.has(e)) { seen.add(e); mo.observe(e, { attributes: true, attributeFilter: ['hidden', 'class'], childList: true, subtree: true, characterData: true }); soon(); } }); }
+  new MutationObserver(watch).observe(document.body, { childList: true });
+  ['#tkUi'].forEach(s => { const e = document.querySelector(s); if (e) new MutationObserver(watch).observe(e, { childList: true }); });
+  new MutationObserver(soon).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // navigation, menus
+  addEventListener('resize', soon); watch(); setTimeout(watch, 3000);
+  (window.mapthis316 || {}).stackBanners = place;
+})();
