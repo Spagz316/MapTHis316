@@ -179,6 +179,9 @@
     g.globalCompositeOperation = 'source-over';
   }
   map.on('moveend zoomend resize viewreset', draw);
+  // MJ (Dec 21): the grey outline showed a shadow while pinch-zooming (the old picture stayed while the map scaled under it).
+  // It steps out while a zoom is going on and is drawn fresh, sharp, when the zoom ends.
+  map.on('zoomstart', () => { cv.style.visibility = 'hidden'; }); map.on('zoomend', () => { cv.style.visibility = ''; });
   new MutationObserver(draw).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   let drawT = null; const drawSoon = () => { if (!drawT) drawT = setTimeout(() => { drawT = null; draw(); }, 400); };
 

@@ -76,6 +76,9 @@
   const layer = L.layerGroup();
   const casing = L.polyline([], opts(true)).addTo(layer);
   const line = L.polyline([], opts(false)).addTo(layer);
+  // MJ (Dec 21): the trail showed a shadow while pinch-zooming (its dark edge blurred as the picture scaled). The edge steps
+  // out while a zoom is going on and comes back sharp when it ends.
+  map.on('zoomstart', () => casing.setStyle({ opacity: 0 })); map.on('zoomend', () => casing.setStyle({ opacity: 0.35 }));
   function redraw() {
     const segs = cr.segs.filter(s => s.length > 1);
     casing.setLatLngs(segs); line.setLatLngs(segs); line.setStyle({ color: lineColor() });
