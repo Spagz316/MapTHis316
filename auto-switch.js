@@ -102,6 +102,7 @@
   // ---------- Truck Yard (geofence) ----------
   const yard = (() => { try { return JSON.parse(store.get(YARD) || 'null'); } catch { return null; } })() || { inside: false, since: 0 };
   let watch = null;
+  const pend = { side: '', n: 0, t: 0 };   // a change waiting for more fixes to agree
   const metres = (a, b) => app.map.distance([a.lat, a.lng], [b.lat, b.lng]);
   function onYardFix(pos) {
     if (!cfg.yard.on || cfg.yard.lat == null) return;
@@ -109,8 +110,14 @@
     const acc = typeof c.accuracy === 'number' ? c.accuracy : 50;
     if (acc > 100) return;   // a rough fix can't tell inside from outside a yard
     const d = metres({ lat: c.latitude, lng: c.longitude }, cfg.yard), r = +cfg.yard.r || 200, t = pos.timestamp || Date.now();
-    if (!yard.inside && d <= r) { yard.inside = true; yard.since = t; store.set(YARD, JSON.stringify(yard)); return; }
-    if (yard.inside && d > r + Math.max(50, acc)) {   // a margin, so wandering along the fence doesn't count
+    // Friday build: one rough fix must not flip inside and outside. A change counts only after three fixes in a row agree.
+    const side = !yard.inside && d <= r ? 'in' : yard.inside && d > r + Math.max(50, acc) ? 'out' : '';
+    if (!side) { pend.side = ''; pend.n = 0; return; }
+    if (pend.side !== side) { pend.side = side; pend.n = 0; pend.t = t; }
+    if (++pend.n < 3) return;
+    pend.side = ''; pend.n = 0;
+    if (side === 'in') { yard.inside = true; yard.since = pend.t; store.set(YARD, JSON.stringify(yard)); return; }
+    {
       const stayed = t - yard.since;
       yard.inside = false; yard.since = 0; store.set(YARD, JSON.stringify(yard));
       if (stayed >= YARD_STAY) {
