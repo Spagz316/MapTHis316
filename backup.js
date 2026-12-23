@@ -25,6 +25,32 @@
   // addresses the map sends your location, voice or key requests to: a restore never changes these without asking
   const ADDR = { myMapPlanesRelay: 'Planes relay', myMapTalkRelay: 'Walkie-Talkie relay', myMapKeyServer: 'Key Server' };
   const isAddrKey = (k, v) => !!ADDR[k] || (typeof v === 'string' && v.length < 600 && /^\s*(https?|wss?):\/\//i.test(v));
+  // MJ (Friday build): a plain (unlocked) backup leaves out every key, token, PIN and relay or server address, so a file
+  // that's lost or shared can't be used to reach anyone's paid services or relays. A locked backup still carries them.
+  // A restore keeps the phone's own ones whenever the backup doesn't have them.
+  const SECRET_KEYS = new Set(['myMap511Keys', 'myMapEiaKey', 'myMapOwToken', 'myMapKeyServer', 'myMapPlanesRelay', 'myMapTalkRelay', 'myMapTalkKey', 'myMapLockPin']);
+  const SECRET_NAME = /(key|keys|token|tokens|relay|secret|password|passphrase|pass|pin|cred|creds|credentials|apikey)$/i;
+  const SECRET_FIELD = /^(key|keys|token|apikey|api_key|secret|password|pass|passphrase|relay|cred|creds|credentials|pin)$/i;
+  const isSecretKey = (k, v) => SECRET_KEYS.has(k) || SECRET_NAME.test(k.replace(/^myMap/, '')) || isAddrKey(k, v);
+  // JSON settings that hold a key inside them (the traffic provider and its key): the key field is dropped, the rest kept
+  function stripFields(v) {
+    if (!v || v[0] !== '{') return null;
+    let j; try { j = JSON.parse(v); } catch { return null; }
+    if (!j || typeof j !== 'object' || Array.isArray(j)) return null;
+    let hit = false;
+    for (const f of Object.keys(j)) if (SECRET_FIELD.test(f) && typeof j[f] === 'string' && j[f]) { delete j[f]; hit = true; }
+    return hit ? JSON.stringify(j) : null;
+  }
+  function plainSafe(items) {
+    const out = {}; let left = 0;
+    for (const [k, v] of Object.entries(items)) {
+      if (k.startsWith('myMap@') || k === 'myMap') { out[k] = v; continue; }   // pins and shapes
+      if (isSecretKey(k, v)) { left++; continue; }
+      const s = stripFields(v); if (s != null) { out[k] = s; left++; continue; }
+      out[k] = v;
+    }
+    return { items: out, left };
+  }
   const hostOf = v => { try { return new URL(String(v).trim()).host || String(v).slice(0, 60); } catch { return String(v).slice(0, 60); } };
   const ls = () => { try { return window.localStorage; } catch { return null; } };
   function ours() {
@@ -50,6 +76,7 @@
     let pass = '';
     if (canLock && app.openDialog) {
       const v = await app.openDialog(`<h2>Back Up</h2><p class="hint">Add a passphrase to lock the backup file, or leave it blank. You\u2019ll need the passphrase to restore it, and it can\u2019t be recovered if you forget it.</p>
+        <p class="hint">Locked: your keys, tokens and relay addresses are saved too. Blank: they\u2019re left out, so a lost file can\u2019t be used to reach your services. Restoring keeps the ones already on this phone.</p>
         <label>Passphrase <input type="password" id="bkPass1" autocomplete="new-password" maxlength="200"></label>
         <label>Passphrase Again <input type="password" id="bkPass2" autocomplete="new-password" maxlength="200"></label>
         <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save Backup</button></div>`);
@@ -61,11 +88,12 @@
     }
     const now = new Date(), day = now.toISOString().slice(0, 10);
     const head = { app: APP, version: VERSION, saved: now.toISOString() };
-    const file = pass ? JSON.stringify({ ...head, sealed: await pv.seal(JSON.stringify(items), pass) }, null, 1) : JSON.stringify({ ...head, items }, null, 1);
+    const plain = pass ? null : plainSafe(items);
+    const file = pass ? JSON.stringify({ ...head, sealed: await pv.seal(JSON.stringify(items), pass) }, null, 1) : JSON.stringify({ ...head, plain: true, items: plain.items }, null, 1);
     const blob = new Blob([file], { type: 'application/json' }), url = URL.createObjectURL(blob);
     const a = document.createElement('a'); a.href = url; a.download = `mapthis316-backup-${day}.json`;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000);
-    toast(pass ? 'Locked backup saved to your downloads. Keep the passphrase somewhere safe.' : 'Backup saved to your downloads. It holds your gate codes and keys, so keep it somewhere safe.', 6000);
+    toast(pass ? 'Locked backup saved to your downloads, keys included. Keep the passphrase somewhere safe.' : `Backup saved to your downloads. ${plain.left ? 'Your keys, tokens and relay addresses were left out, since it isn\u2019t locked. ' : ''}It holds your gate codes, so keep it somewhere safe.`, 6000);
   }
 
   function read(fileObj) {
@@ -121,6 +149,16 @@
         <div class="row"><button value="keep" class="go">Keep My Current Addresses</button><button value="use">Use the Backup\u2019s</button></div>`) : 'keep';
       if (pickA !== 'use') changes.forEach(([k]) => { delete b.items[k]; if (now[k] != null) keep[k] = now[k]; });
     }
+    // keys, tokens and addresses a plain backup left out: the ones on this phone stay (also a key inside a setting, like traffic)
+    Object.entries(now).forEach(([k, v]) => {
+      if (k in b.items) {
+        const s = stripFields(v);
+        if (s == null) return;
+        try { const mine = JSON.parse(v), theirs = JSON.parse(b.items[k]); if (theirs && typeof theirs === 'object' && !Array.isArray(theirs)) { let add = false; for (const f of Object.keys(mine)) if (SECRET_FIELD.test(f) && mine[f] && !theirs[f]) { theirs[f] = mine[f]; add = true; } if (add) b.items[k] = JSON.stringify(theirs); } } catch { }
+        return;
+      }
+      if (isSecretKey(k, v) && !(k in keep)) keep[k] = v;
+    });
     // this phone's own Walkie-Talkie tag and its secret always stay as they are, so the relay still knows the phone
     ['myMapTalkKey', 'myMapTalkTag'].forEach(k => { delete b.items[k]; if (now[k] != null) keep[k] = now[k]; });
     // the miles safety copy stays as it is too, so miles that a restore lowers can be brought back from the miles box (Dec 23)
@@ -149,7 +187,7 @@
   const closeMenu = () => { menu.hidden = true; const mb = document.getElementById('moreBtn'); if (mb) mb.setAttribute('aria-expanded', 'false'); };
   const bBtn = document.createElement('button');
   bBtn.type = 'button'; bBtn.id = 'backupBtn'; bBtn.hidden = true;   // reached from Export > Backup now (MJ, Dec 20: one Export button)
-  bBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 4v5h7V4M8 20v-6h8v6" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Back Up My Map Data<small class="mh">Saves a file with your pins, logs, stop cards and keys. Keep it somewhere safe.</small>';
+  bBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 4h11l3 3v13H5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M8 4v5h7V4M8 20v-6h8v6" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Back Up My Map Data<small class="mh">Saves a file with your pins, logs and stop cards. Your keys and relay addresses go in only when you lock it with a passphrase.</small>';
   bBtn.addEventListener('click', () => { closeMenu(); backup(); });
   const rBtn = document.createElement('button');
   rBtn.type = 'button'; rBtn.id = 'restoreBtn';
@@ -161,5 +199,5 @@
   css.textContent = '.bk-list { margin:4px 0 8px; padding-left:20px; } .bk-list li { margin:2px 0; }';
   document.head.appendChild(css);
 
-  app.backup = { backup, restore, parse, ours, summary };
+  app.backup = { backup, restore, parse, ours, summary, plainSafe };
 })();

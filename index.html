@@ -1844,7 +1844,7 @@ $('export').onclick = async () => {
   // MJ (Dec 20): one Export button, then pick the type. Backup sits first, then the map files A to Z, each with its explanation.
   const pick = await openDialog(`<h2>Export</h2><p>Pick what to make. Backup is for restoring on this app. The map files hold the pins, shapes, saved places and saved routes on ${esc(MAP_NAMES[curMap])}, and never your settings or keys.</p>
     ${nCrumbs ? box('xpCrumbs', 'Include Breadcrumb Trail', nCrumbs, nCrumbs === 1 ? 'point' : 'points') : ''}${nTrips ? box('xpTrips', 'Include Trip Log Tracks', nTrips, nTrips === 1 ? 'trip' : 'trips') : ''}
-    <div class="mapchoice"><button value="backup"><b>Backup</b><small>Everything for restoring on this app: pins, logs, stop cards and settings. You can lock it with a passphrase.</small></button>${Object.entries(FORMATS).sort((x, y) => x[1].label.localeCompare(y[1].label)).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
+    <div class="mapchoice"><button value="backup"><b>Backup</b><small>Everything for restoring on this app: pins, logs, stop cards and settings. Keys, tokens and relay addresses go in only if you lock it with a passphrase.</small></button>${Object.entries(FORMATS).sort((x, y) => x[1].label.localeCompare(y[1].label)).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
     <div class="row"><button value="cancel">Cancel</button></div>`, () => {
     [['xpCrumbs', 'crumbs'], ['xpTrips', 'trips']].forEach(([id, k]) => { const el = $(id); if (el) el.onchange = () => { opt[k] = el.checked; }; });
   });
