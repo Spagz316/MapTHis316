@@ -1117,7 +1117,7 @@ const LayerCtl = L.Control.extend({
         <button type="button" id="nightBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor"/></svg></span><span id="nightLbl">Night Mode: Auto</span></button>
         <button type="button" id="openBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#188038" stroke-width="2.2"/><path d="M12 7v5l3.5 2" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/></svg></span>Open Now</button>
         <button type="button" id="open24Btn" aria-pressed="false"><span class="aa" aria-hidden="true" style="font-size:12px;font-weight:700">24</span>24-hour only</button>
-        <button type="button" id="bndBtn" aria-pressed="false"><span class="aa" aria-hidden="true" style="letter-spacing:-1px">&middot;&middot;&middot;</span>Boundary Lines</button>
+        <button type="button" id="bndBtn" aria-pressed="false"><span class="aa" aria-hidden="true" style="letter-spacing:-1px">&middot;&middot;&middot;</span>Boundary Lines<small class="mh">State lines in purple, with each part of the country lightly tinted: West peach, Midwest yellow, South green, Northeast blue. County and town lines show as you zoom in.</small></button>
         <button type="button" id="hgvBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#212121" stroke-width="7" stroke-linecap="round"/><path d="M3 15h18" stroke="#ffea00" stroke-width="4" stroke-linecap="round"/></svg></span>Truck Routes</button>
         <button type="button" id="grnBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#43a047" fill-opacity=".3" stroke="#1b5e20" stroke-width="3"/></svg></span>Forests and Reserves</button>
         <button type="button" id="areaBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#64b5f6" fill-opacity=".3" stroke="#0d47a1" stroke-width="3"/></svg></span>Other Outlined Areas</button>
@@ -2787,7 +2787,13 @@ const BND = {
 const ATLAS = 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/', TOPO_JS = 'lib/topojson-client-3.1.0.min.js';   // the code is kept in the repo; only the border data (plain JSON) comes from the CDN, pinned (security review, Dec 20)
 const OVERPASS_GET = 'https://overpass-api.de/api/interpreter';
 const BND_KEY = 'myMapBounds', HGV_KEY = 'myMapTrucks', CTR_KEY = 'myMapCentre';
-const bnd = { on: false, state: L.layerGroup(), county: L.layerGroup(), local: L.layerGroup(), counties: null, atlasP: null, cache: new Map(), seq: 0, failed: false };
+// MJ (Dec 23, from the approved sketch): the four Census regions get a soft tint under the state lines
+const REGION = { NE: ['09', '23', '25', '33', '44', '50', '34', '36', '42'], MW: ['17', '18', '26', '39', '55', '19', '20', '27', '29', '31', '38', '46'],
+  S: ['10', '11', '12', '13', '24', '37', '45', '51', '54', '01', '21', '28', '47', '05', '22', '40', '48'] };
+const REGION_FILL = { W: '#f5c99b', MW: '#f2e08a', S: '#b9dfae', NE: '#a9cdf2' };
+const regionOf = id => { id = String(id).padStart(2, '0'); return Object.keys(REGION).find(k => REGION[k].includes(id)) || 'W'; };
+map.createPane('regions').style.zIndex = 250; map.getPane('regions').style.pointerEvents = 'none';
+const bnd = { on: false, regions: L.layerGroup(), state: L.layerGroup(), county: L.layerGroup(), local: L.layerGroup(), counties: null, atlasP: null, cache: new Map(), seq: 0, failed: false };
 const hgv = { on: false, layer: L.layerGroup(), cache: new Map(), seq: 0, failed: false };
 map.createPane('green').style.zIndex = 340; map.getPane('green').classList.add('leaflet-bounds-pane');
 map.createPane('rail').style.zIndex = 355; map.getPane('rail').classList.add('leaflet-bounds-pane');
@@ -2958,7 +2964,8 @@ const meshLL = mls => mls.coordinates.map(line => line.map(c => [c[1], c[0]]));
 function legendHtml() {
   const row = (color, dash, w, label, halo) => `<div><svg viewBox="0 0 34 10" aria-hidden="true">${halo ? `<path d="M2 5h30" stroke="${halo}" stroke-width="${w + 3}" stroke-linecap="round"/>` : ''}<path d="M2 5h30" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="${dash && dash.startsWith('1 ') ? 'round' : 'butt'}"/></svg>${label}</div>`;
   let h = '';
-  if (bnd.on) h += Object.values(BND).map(b => row(b.color, b.dash, b.w, b.label)).join('');
+  if (bnd.on) h += Object.values(BND).map(b => row(b.color, b.dash, b.w, b.label)).join('')
+    + [['W', 'West'], ['MW', 'Midwest'], ['S', 'South'], ['NE', 'Northeast']].map(([k, n]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${REGION_FILL[k]}" stroke="#6a1b9a" stroke-width="1.5"/></svg>${n}</div>`).join('');
   h += row(RADIUS_COLOR, '6 4', 2.5, 'Radius circles');
   if (hgv.on) h += row('#ffea00', '', 5, 'Designated truck routes', '#212121');
   const box = k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${k.fill}" fill-opacity=".35" stroke="${k.color}" stroke-width="2.5" ${k.dash ? `stroke-dasharray="${k.dash.split(' ').map(n => n / 2).join(' ')}"` : ''}/></svg>${k.label}</div>`;
@@ -3113,13 +3120,19 @@ map.on('moveend', () => { clearTimeout(ovT); if (bnd.on || hgv.on || extras.some
 function setBounds(on) {
   bnd.on = on; store.set(BND_KEY, on ? '1' : '0');
   if (on) {
-    bnd.state.addTo(map);
+    bnd.state.addTo(map); bnd.regions.addTo(map);
     if (!bnd.atlasP) bnd.atlasP = atlas('states-10m.json').then(t => {
       // MJ (Dec 23): every state's whole outline, the coast and the Mexico and Canada sides too (before, only the lines between two states)
       dashLine(meshLL(topojson.mesh(t, t.objects.states)), BND.state).addTo(bnd.state);
+      const rr = L.canvas({ pane: 'regions', padding: 0.3 });
+      new MutationObserver(() => { const op = document.body.classList.contains('dark') ? .16 : .24; bnd.regions.eachLayer(g => g.setStyle && g.setStyle({ fillOpacity: op })); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      topojson.feature(t, t.objects.states).features.forEach(f => {
+        if (+f.id > 56) return;   // the 50 states and DC
+        L.geoJSON(f, { renderer: rr, pane: 'regions', interactive: false, pmIgnore: true, style: { stroke: false, fillColor: REGION_FILL[regionOf(f.id)], fillOpacity: document.body.classList.contains('dark') ? .16 : .24, className: 'region-tint' } }).addTo(bnd.regions);
+      });
     }).catch(() => { bnd.failed = true; bnd.atlasP = null; updLegend(); });
     refreshOverlays();
-  } else { [bnd.state, bnd.county, bnd.local].forEach(l => map.removeLayer(l)); updLegend(); }
+  } else { [bnd.regions, bnd.state, bnd.county, bnd.local].forEach(l => map.removeLayer(l)); updLegend(); }
 }
 function setTrucks(on) {
   hgv.on = on; store.set(HGV_KEY, on ? '1' : '0');
