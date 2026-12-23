@@ -501,8 +501,9 @@
 
   function renderNavLim() {
     const show = !!gr.route && sp.watch != null;
-    // a new route (a reroute) clears the old one for a moment: wait 1.5 s before hiding, so the sign doesn't blink
-    if (!show && !navLim.hidden) { if (!renderNavLim.t) renderNavLim.t = setTimeout(() => { renderNavLim.t = 0; if (!(gr.route && sp.watch != null)) { setH(navLim, true); document.body.classList.remove('navlim'); } }, 1500); return; }
+    // a new route while navigating (a reroute) clears the old one for a moment: wait 1.5 s before hiding, so the sign doesn't blink;
+    // closing directions or ending navigation hides it at once
+    if (!show && !navLim.hidden && app.nav && app.nav.on) { if (!renderNavLim.t) renderNavLim.t = setTimeout(() => { renderNavLim.t = 0; if (!(gr.route && sp.watch != null)) { setH(navLim, true); document.body.classList.remove('navlim'); } }, 1500); return; }
     if (renderNavLim.t) { clearTimeout(renderNavLim.t); renderNavLim.t = 0; }
     setH(navLim, !show); document.body.classList.toggle('navlim', show);
     if (!show) return;
