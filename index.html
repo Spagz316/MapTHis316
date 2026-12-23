@@ -136,6 +136,12 @@
   body.recording #brandbar { top:calc(206px + env(safe-area-inset-top)); }
   .bpin { background:none; border:0; }
   .marker-cluster.bc div { color:#fff; font-weight:700; }
+  /* MJ (Dec 23): grouped brand pins (Dunkin' and the like) drew as solid colored blocks with a number. Now a small round
+     badge in the brand's color, with a white ring, like the big map apps */
+  .marker-cluster.bc { background:transparent !important; }
+  .marker-cluster.bc div { width:28px; height:28px; margin:6px; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.4);
+    display:flex; align-items:center; justify-content:center; box-sizing:border-box; font:700 12px/1 system-ui, sans-serif; }
+  .marker-cluster.bc span { line-height:1; }
   body.recording #nearbar { top:calc(206px + env(safe-area-inset-top)); }
   body.nearby #note { display:none; }
   #nearbar .dh { display:flex; align-items:center; gap:8px; }
