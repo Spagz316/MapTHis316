@@ -24,7 +24,11 @@
   const WARN_AHEAD = 2 * MI;
 
   const gr = { on: store.get(GRADE_KEY) !== '0', route: null, cum: null, hills: [], layer: L.layerGroup(), seq: 0, warned: new Set(), banner: null };
-  const sp = { on: store.get(SPEED_KEY) !== '0', limit: null, hgv: null, road: '', qAt: 0, qLL: null, busy: false, lastFix: null, fixAt: 0, watch: null, speed: null };
+  // MJ (Dec 23): the speed box hides while you're parked and comes back as soon as you roll. It waits 2 minutes without
+  // movement before hiding, so red lights and stop-and-go traffic don't make it blink. Miles keep counting while it's hidden,
+  // and Tools > More > Weekly, Monthly and Yearly Miles opens them any time.
+  const PARK_MS = 120000, PARK_V = 2.7;   // 2.7 m/s is about 6 mph
+  const sp = { movedAt: Date.now(), on: store.get(SPEED_KEY) !== '0', limit: null, hgv: null, road: '', qAt: 0, qLL: null, busy: false, lastFix: null, fixAt: 0, watch: null, speed: null };
 
   // ---------- shared GPS (only starts without a tap when the phone already allows location) ----------
   function onFix(pos) {
@@ -33,6 +37,8 @@
     const vDev = v;   // the phone's own speed; a speed worked out from two fixes is fine for the dial but drift fools it
     if (v == null && sp.lastFix && pos.timestamp && sp.fixAt) { const dt = (pos.timestamp - sp.fixAt) / 1000; if (dt > 0.5 && dt < 10) v = map.distance(sp.lastFix, ll) / dt; }
     sp.lastFix = ll; sp.fixAt = pos.timestamp || Date.now(); sp.speed = v;
+    // rolling: the phone's own speed over about 6 mph, or a worked-out speed over about 9 mph from a good fix (parked drift stays under)
+    if ((vDev != null && vDev > PARK_V) || (vDev == null && v != null && v > PARK_V * 1.6 && (c.accuracy == null || c.accuracy <= 20))) sp.movedAt = Date.now();
     odoAdd(ll, c.accuracy, sp.fixAt, vDev); renderSpeed(); limitFor(ll); checkAhead(ll);
   }
   function startGps() {
@@ -519,7 +525,8 @@
   }
   function renderSpeed() {
     renderNavLim();
-    setH(speedo, !sp.on); setH(odoEl, !sp.on); setH(spWrap, !sp.on);
+    const parked = sp.on && Date.now() - sp.movedAt > PARK_MS;
+    setH(speedo, !sp.on); setH(odoEl, !sp.on); setH(spWrap, !sp.on || parked); document.body.classList.toggle('sp-parked', parked);
     if (sp.on) renderOdo();
     if (!sp.on) return;
     const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000;
@@ -536,6 +543,12 @@
   }
   setInterval(() => { if (!document.hidden) renderSpeed(); }, 5000);
   U.on(() => { renderSpeed(); if (gr.on && gr.route) { drawHills(); renderList(); } });
+
+  // ---------- the miles from the More menu, any time (MJ, Dec 23: the speed box hides while parked) ----------
+  { const mb = document.createElement('button'); mb.type = 'button'; mb.id = 'milesBtn';
+    mb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><path d="M4 19h16M6 16V9M10 16V5M14 16v-6M18 16V7" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/></svg>Weekly, Monthly and Yearly Miles<small class="mh">Your truck, car and all-driving miles. The speed box hides while you\u2019re parked; the miles are always here.</small>';
+    mb.addEventListener('click', e => { e.stopPropagation(); odoDialog(); });
+    const menu = document.getElementById('menu'); if (menu) menu.appendChild(mb); }
 
   // ---------- switches in the layers menu ----------
   function sw(id, label, icon, onClick) {
