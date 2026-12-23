@@ -146,14 +146,15 @@
   function zoomTo(ll, z) {
     if (!ll) return;
     nv.selfZoom = true;
-    try { map.setView(ll, z, { animate: true }); } finally { setTimeout(() => { nv.selfZoom = false; }, 700); }
+    const go = () => map.setView(ll, z, { animate: true });
+    try { if (app.followMe) app.followMe.self(go); else go(); } finally { setTimeout(() => { nv.selfZoom = false; }, 700); }
   }
   // a pinch or zoom button by you stops the automatic zoom until Resume or the next Start
   let userAt = 0;   // only a zoom right after your own touch, wheel or zoom button counts as yours
   ['pointerdown', 'wheel', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.leaflet-container, .leaflet-control-zoom, #zoomBtns, .zoom-btns')) userAt = Date.now(); }, { capture: true, passive: true }));
   map.on('zoomstart', () => { if (nv.on && !nv.selfZoom && !nv.over && Date.now() - userAt < 1500) nv.autoZ = false; });
   function autoZoom(ll, speedMs) {
-    if (!nv.autoZ || nv.over) return;
+    if (nv.over || needSnap() || (app.followMe && app.followMe.touching)) return;   // you've moved the map: leave it until it goes back
     const want = zoomFor(speedMs);
     if (want === map.getZoom()) { nv.zWant = null; return; }
     if (want !== nv.zWant) { nv.zWant = want; nv.zSeen = 0; }
@@ -177,7 +178,7 @@
     nv.over = false; nv.autoZ = true;
     if (nv.overWas3d) { try { app.view.setMode('3d', true); } catch { } }
     nv.overWas3d = false;
-    if (app.followMe && !app.followMe.following) { const b = document.getElementById('locate'); if (b) { b.click(); if (app.followMe.on && !app.followMe.following) b.click(); } }
+    if (app.followMe && !app.followMe.following) app.followMe.follow();
     zoomTo(posNow(), zoomFor(nv.last && nv.last.speed));
     paintOver();
   }
@@ -192,23 +193,27 @@
   }
   // ---------- snap back while driving (MJ, Dec 19) ----------
   // Like other map apps: if you move or zoom the map during turn-by-turn, it goes back to following you,
-  // at the automatic zoom, after 15 seconds with no touch (MJ moved it up from 8). Closing a menu while driving snaps back at once.
+  // at the automatic zoom, after 10 seconds with no touch, counted from when
+  // the last finger lifts (MJ, Dec 25; was 15). Closing a menu while driving snaps back at once.
   // Route Overview stays put until you tap Resume. Timers only, no extra GPS.
-  const SNAP_MS = 15000; let snapT = null;
+  const SNAP_MS = 10000; let snapT = null;
   const menuOpen = () => !!document.querySelector('#routeMenu:not([hidden]), dialog[open]');
   const needSnap = () => nv.on && !nv.over && (!nv.autoZ || (app.followMe && app.followMe.on && !app.followMe.following));
-  function armSnap() {
+  function armSnap(ms) {
     clearTimeout(snapT);
     if (!nv.on) return;
     snapT = setTimeout(() => {
       snapT = null;
       if (!needSnap()) return;
-      if (Date.now() - userAt < SNAP_MS - 100 || menuOpen()) { armSnap(); return; }
+      if (menuOpen() || (app.followMe && app.followMe.touching)) { armSnap(); return; }
+      const left = SNAP_MS - (Date.now() - userAt); if (left > 100) { armSnap(left); return; }
       resume();
-    }, SNAP_MS);
+    }, ms || SNAP_MS);
   }
-  document.addEventListener('pointerdown', e => { if (nv.on && e.target.closest && e.target.closest('.leaflet-container, .leaflet-control-zoom, #zoomBtns, .zoom-btns')) armSnap(); }, { capture: true, passive: true });
-  map.on('moveend', () => { if (nv.on && !nv.selfZoom && Date.now() - userAt < 1500) armSnap(); });
+  document.addEventListener('pointerdown', e => { if (nv.on && e.target.closest && e.target.closest('.leaflet-container, .leaflet-control-zoom, #zoomBtns, .zoom-btns')) { armSnap(); lift = true; } }, { capture: true, passive: true });
+  let lift = false;   // the 10 seconds start again when the finger lifts
+  ['pointerup', 'pointercancel'].forEach(ev => addEventListener(ev, () => { if (!lift) return; lift = false; if (nv.on) { userAt = Date.now(); armSnap(); } }, { capture: true, passive: true }));
+  map.on('moveend', () => { if (nv.on && !nv.selfZoom && Date.now() - userAt < 1500) armSnap(SNAP_MS - (Date.now() - userAt)); });
   function menuClosed() { if (needSnap() && !menuOpen()) { clearTimeout(snapT); snapT = null; resume(); } }
   document.addEventListener('close', e => { if (e.target && e.target.localName === 'dialog') setTimeout(menuClosed, 50); }, true);
   const rmWatch = () => { const rm = document.getElementById('routeMenu'); if (!rm) return false;
@@ -266,7 +271,7 @@
     nv.on = true; nv.arrived = false; nv.seq++; nv.wpSaid = new Set(); nv.over = false; nv.overWas3d = false; nv.autoZ = true; nv.zWant = null;
     document.body.classList.add('navigating'); paintOver();
     if (!slow() && app.view && app.view.mode && app.view.mode() !== '3d') { try { app.view.setMode('3d', true); nv.used3d = true; } catch { } }
-    if (app.followMe && !app.followMe.following) { const b = document.getElementById('locate'); if (b) { b.click(); if (app.followMe.on && !app.followMe.following) b.click(); } }
+    if (app.followMe && !app.followMe.following) app.followMe.follow();
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { }
     try { nv.watch = navigator.geolocation.watchPosition(onPos, () => { }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }); } catch { }
     render(0, null);

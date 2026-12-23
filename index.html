@@ -1895,7 +1895,7 @@ $('shareMe').onclick = () => {
 };
 // MJ (Dec 20): tap any pin, on any map, and it slides to the middle, a little below centre, so its menu fits above it.
 // Only after a real tap on a pin or a list row (not when a menu opens by itself), and it keeps the zoom. It counts as
-// you moving the map, so following your dot pauses (turn-by-turn still snaps back after 15 seconds).
+// you moving the map, so following your dot pauses (turn-by-turn still goes back after 10 seconds).
 let pinTapAt = 0;
 document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.leaflet-marker-icon, .leaflet-interactive, .marker-cluster, #results')) pinTapAt = Date.now(); }, { capture: true, passive: true });
 map.on('popupopen', e => {
@@ -4817,6 +4817,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Dec 21 (MJ: GPS "all over the place" while parked): distance and points go through the same drift rule as the
 // odometer (makeDriftPath in drive-aids.js), one per recording, so a parked phone adds no points and no distance.
 // On foot, on a bike or on the Land Nav & Trails Map it counts from walking pace instead of about 7 mph.
+// while recording, the map keeps the line in view only if you haven't moved the map yourself (follow-me.js knows)
+const trkChase = () => { const f = window.mapthis316 && window.mapthis316.followMe; return !f || (!f.touching && (f.following || (!f.on && !f.held))); };
 const trkSlow = () => ['foot', 'bike'].includes(mode) || curMap === 'at';
 function onFix(pos) {
   const { latitude, longitude, accuracy, speed } = pos.coords, ll = L.latLng(latitude, longitude);
@@ -4835,7 +4837,7 @@ function onFix(pos) {
       r.pts.forEach(p => { const q = trk.pts[trk.pts.length - 1]; if (q && q[0] === p.ll.lat && q[1] === p.ll.lng) return; trk.pts.push([p.ll.lat, p.ll.lng]); trk.line.addLatLng(p.ll); });
     }
     const end = L.latLng(trk.pts[trk.pts.length - 1]);
-    if (!map.getBounds().pad(-0.15).contains(end)) map.panTo(end);
+    if (!map.getBounds().pad(-0.15).contains(end) && trkChase()) map.panTo(end);
     trkStore(); trkUi(); return;
   }
   const last = trk.pts.length ? L.latLng(trk.pts[trk.pts.length - 1]) : null;   // older page without the drift rule
@@ -4846,7 +4848,7 @@ function onFix(pos) {
   }
   trk.gap = false;
   trk.pts.push([latitude, longitude]); trk.line.addLatLng(ll);
-  if (!map.getBounds().pad(-0.15).contains(ll)) map.panTo(ll);
+  if (!map.getBounds().pad(-0.15).contains(ll) && trkChase()) map.panTo(ll);
   trkStore(); trkUi();
 }
 function onFixError(err) {

@@ -23,6 +23,7 @@
     face: null,          // which way the phone points, degrees from north, or null when unknown
     faceOn: false,       // compass sensor in use
     gpsHead: null,       // direction of travel from GPS, when moving
+    look: false,         // in 3D: you swiped the map to look around, so it stops following and turning until Recentre
     watch: null, lastFix: null, stage: null, tilt: null, ctlHost: null, saved: null, raf: 0
   };
   const norm = a => ((a % 360) + 360) % 360;
@@ -101,7 +102,7 @@
   function schedule() { if (!st.raf) st.raf = requestAnimationFrame(draw); }
   function draw() {
     st.raf = 0;
-    if (st.mode === '3d' && st.headUp) { const h = heading(); if (h != null) turnTo(h); }
+    if (st.mode === '3d' && st.headUp && !st.look) { const h = heading(); if (h != null) turnTo(h); }
     const b = st.mode === '3d' ? st.bearing : 0;
     const needle = document.getElementById('mtNeedle'), face = document.getElementById('mtFace'), cbtn = document.getElementById('mtCompass');
     if (needle) needle.setAttribute('transform', `rotate(${(-b).toFixed(1)} 20 20)`);
@@ -147,6 +148,7 @@
     map.options.touchZoom = 'center'; map.options.scrollWheelZoom = map.options.scrollWheelZoom ? 'center' : false; map.options.doubleClickZoom = map.options.doubleClickZoom ? 'center' : false;
     body.classList.add('mt3d');
     layout3d(g, true);
+    st.look = false; if (app.followMe && app.followMe.on && !app.followMe.following) app.followMe.follow();   // the drive view starts on you
     if (st.lastFix) map.setView(st.lastFix, Math.max(map.getZoom(), 16), { animate: false });
     startFollow();
   }
@@ -179,17 +181,60 @@
     Object.assign(st, { stage: null, tilt: null, ctlHost: null });
     map.options.touchZoom = s.tz; map.options.scrollWheelZoom = s.sw; map.options.doubleClickZoom = s.dc;
     if (s.drag) map.dragging.enable(); if (s.box) map.boxZoom.enable();
-    st.bearing = 0;
+    st.bearing = 0; st.look = false;
     map.invalidateSize({ pan: false, animate: false });
-    map.setView(c, map.getZoom(), { animate: false });
+    // not a trip somewhere else: following carries on in 2D if it was on
+    const go = () => map.setView(c, map.getZoom(), { animate: false });
+    if (app.followMe) app.followMe.self(go); else go();
   }
+  // ---------- swipe to look around in 3D (MJ, Dec 25) ----------
+  // One finger moves the map under the leaned-back view, whichever way it's turned. It stops following and turning until
+  // Recentre, or until turn-by-turn goes back by itself (nav.js). Listens for moves only while a finger is down.
+  const sw = { id: null, x: 0, y: 0, dx: 0, dy: 0, on: false, raf: 0 };
+  function swPan() {
+    sw.raf = 0; if (!sw.dx && !sw.dy) return;
+    const k = 1 / (st.big || 1), x = sw.dx * k, y = sw.dy * k / Math.cos(TILT * Math.PI / 180), r = st.bearing * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+    sw.dx = sw.dy = 0;
+    map._rawPanBy(L.point(-(x * c - y * s), -(x * s + y * c)).round()); map.fire('move');
+  }
+  function swMove(e) {
+    if (e.pointerId !== sw.id) return;
+    const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+    if (!sw.on) {
+      if (Math.hypot(dx, dy) < 8) return;
+      sw.on = true; st.look = true; map._stop(); map.fire('movestart'); if (app.followMe) app.followMe.look();
+    }
+    sw.dx += dx; sw.dy += dy; sw.x = e.clientX; sw.y = e.clientY;
+    if (!sw.raf) sw.raf = requestAnimationFrame(swPan);
+  }
+  function swEnd(e) {
+    if (e && e.pointerId !== sw.id) return;
+    removeEventListener('pointermove', swMove, true); removeEventListener('pointerup', swEnd, true); removeEventListener('pointercancel', swEnd, true);
+    if (sw.on) {
+      cancelAnimationFrame(sw.raf); swPan(); map.fire('moveend');
+      if (e && e.pointerType === 'mouse') { const eat = ev => ev.stopPropagation(); addEventListener('click', eat, { capture: true, once: true }); setTimeout(() => removeEventListener('click', eat, true), 50); }
+    }
+    sw.id = null; sw.on = false; sw.raf = 0;
+  }
+  map.getContainer().addEventListener('pointerdown', e => {
+    if (sw.id != null) { swEnd(); if (!e.isPrimary) return; }   // a second finger: that's a pinch
+    if (st.mode !== '3d' || !e.isPrimary || e.button || e.target.closest('.leaflet-popup, .leaflet-control')) return;
+    Object.assign(sw, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false });
+    addEventListener('pointermove', swMove, true); addEventListener('pointerup', swEnd, true); addEventListener('pointercancel', swEnd, true);
+  }, { capture: true, passive: true });
+  // Recentre, Locate or turn-by-turn following again
+  document.addEventListener('mapthis316:follow', () => {
+    if (!st.look || !app.followMe || !app.followMe.following) return;
+    st.look = false;
+    if (st.mode === '3d') { if (st.lastFix) map.setView(st.lastFix, map.getZoom(), { animate: true, duration: 0.8 }); schedule(); }
+  });
   function setMode(m, fromTap) {
     if (m === st.mode) return;
     const b = document.getElementById('mt3d');
     if (m === '3d') {
       st.mode = '3d'; st.headUp = true; enter3d();
       if (fromTap && !st.faceOn) startFacing(true);   // the tap lets iPhone ask for the compass
-      toast('3D drive view: the map follows you, turned the way you\u2019re heading. Tap 2D for the flat map.', 3800);
+      toast('3D drive view: the map follows you, turned the way you\u2019re heading. Swipe to look around. Tap 2D for the flat map.', 3800);
     } else {
       st.mode = '2d'; exit3d();
       toast('2D map: north up. Drag and tap the map as usual.', 2600);
@@ -207,7 +252,7 @@
     st.lastFix = ll;
     if (app.showMe) { try { app.showMe(ll, c.accuracy); } catch { } }
     st.gpsHead = (typeof c.speed === 'number' && c.speed > 2 && typeof c.heading === 'number' && !isNaN(c.heading)) ? c.heading : null;
-    if (st.mode === '3d') map.setView(ll, map.getZoom(), { animate: true, duration: 0.8 });
+    if (st.mode === '3d' && !st.look && !(app.followMe && app.followMe.touching)) map.setView(ll, map.getZoom(), { animate: true, duration: 0.8 });
     schedule();
   }
   function onFixErr(e) {
@@ -271,7 +316,7 @@
   #mtStage { position:absolute; inset:0; overflow:hidden; background:linear-gradient(#cfe3f5, #eef2f6 45%); }
   body.dark #mtStage { background:linear-gradient(#0b1220, #1b1c1e 45%); }
   #mtTilt { position:absolute; overflow:hidden; }
-  body.mt3d #map { transition:transform .6s linear; will-change:transform; }
+  body.mt3d #map { transition:transform .6s linear; will-change:transform; touch-action:none; }
   #mtCtl { position:absolute; inset:0; pointer-events:none; background:transparent !important; outline:0; overflow:visible; }
   body.bigmap #mtCtl { right:auto; bottom:auto; width:calc(100% / 1.2); height:calc(100% / 1.2); transform:scale(1.2); transform-origin:0 0; }
   body.mt3d #dirbar { display:none; }
