@@ -1227,11 +1227,12 @@ function isRed(hex) {
   return (hue <= 18 || hue >= 342) && sat > .45 && l > .2 && l < .72;
 }
 const deepRed = c => isRed(c) ? '#c40000' : okColor(c);
-const pinIcon0 = c => L.divIcon({ className: 'pin red-pin', iconSize: [34, 48], iconAnchor: [17, 47], popupAnchor: [0, -41],
-  html: `<svg width="34" height="48" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg"><path d="M14 1C6.8 1 1 6.7 1 13.8 1 23.5 14 39 14 39s13-15.5 13-25.2C27 6.7 21.2 1 14 1z" fill="#c40000" stroke="#3a0000" stroke-width="2.4"/><circle cx="14" cy="14" r="5.2" fill="#fff" stroke="#3a0000" stroke-width="1"/></svg>` });
+// MJ (Friday build): saved pins are small Apple-style pins (our own drawing and colors): a round head with a white dot,
+// a short point and a soft shadow. Red pins keep their dark trim so they still stand out.
+const pinSvg = (fill, edge, ew, w, h) => `<svg width="${w}" height="${h}" viewBox="0 0 26 32" xmlns="http://www.w3.org/2000/svg"><ellipse cx="13" cy="30.6" rx="4.2" ry="1.4" fill="rgba(0,0,0,.28)"/><path d="M9.2 20.5 13 30l3.8-9.5Z" fill="${fill}" stroke="${edge}" stroke-width="${ew * .6}" stroke-linejoin="round"/><circle cx="13" cy="12" r="10.6" fill="${fill}" stroke="${edge}" stroke-width="${ew}"/><circle cx="13" cy="12" r="3.7" fill="#fff"/></svg>`;
+const pinIcon0 = c => L.divIcon({ className: 'pin red-pin', iconSize: [30, 37], iconAnchor: [15, 35], popupAnchor: [0, -30], html: pinSvg('#c40000', '#3a0000', 2.2, 30, 37) });
 const pinIcon = c => isRed(c) ? pinIcon0(c) : pinIcon1(c);
-const pinIcon1 = c => L.divIcon({ className: 'pin', iconSize: [28, 40], iconAnchor: [14, 39], popupAnchor: [0, -34],
-  html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg"><path d="M14 1C6.8 1 1 6.7 1 13.8 1 23.5 14 39 14 39s13-15.5 13-25.2C27 6.7 21.2 1 14 1z" fill="${okColor(c)}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#fff"/></svg>` });
+const pinIcon1 = c => L.divIcon({ className: 'pin', iconSize: [26, 32], iconAnchor: [13, 30], popupAnchor: [0, -26], html: pinSvg(okColor(c), '#fff', 2, 26, 32) });
 const pathStyle = c => isRed(c) ? { color: '#c40000', fillColor: '#d50000', weight: 6.5, opacity: 1, fillOpacity: .3, className: 'red-bold' }
   : { color: okColor(c), fillColor: okColor(c), weight: 5, opacity: 1, fillOpacity: .22, lineJoin: 'round' };
 const markRed = (l, on) => { const el = l.getElement && l.getElement(); if (el && el.classList) el.classList.toggle('red-bold', !!on); };
