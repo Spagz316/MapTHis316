@@ -2527,7 +2527,12 @@ function dirRefit() {
   // driving zoom; Route Overview (and any route search when you're not navigating) still shows the whole trip.
   { const nv = window.mapthis316 && window.mapthis316.nav; if (nv && nv.on && !(nv.state && nv.state.over)) return; }
   const pad = (window.mapthis316 && window.mapthis316.dirFitPad && window.mapthis316.dirFitPad()) || { paddingTopLeft: [20, 240], paddingBottomRight: [20, 120] };
-  map.fitBounds(L.latLngBounds(dir.routes.flatMap(r => r.coords)), pad);
+  // MJ (Dec 23, iPhone): with the directions open, the map once zoomed out to the whole continent. When the panels leave
+  // almost no room, the padding asked for is bigger than the map, so it zoomed all the way out. The padding is now
+  // shrunk to always leave a clear window of at least 160 px for the route.
+  const sz = map.getSize(), tl = [...pad.paddingTopLeft], br = [...pad.paddingBottomRight];
+  for (const [i, room] of [[0, sz.x], [1, sz.y]]) { const over = tl[i] + br[i] - (room - 160); if (over > 0) { const k = Math.max(0, 1 - over / (tl[i] + br[i])); tl[i] = Math.round(tl[i] * k); br[i] = Math.round(br[i] * k); } }
+  map.fitBounds(L.latLngBounds(dir.routes.flatMap(r => r.coords)), { paddingTopLeft: tl, paddingBottomRight: br, maxZoom: 17 });
 }
 function drawRoutes(fit) {
   dir.layers.clearLayers();
@@ -2545,7 +2550,7 @@ function drawRoutes(fit) {
   $('routes').innerHTML = dir.routes.map((r, i) => `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
     <span class="sw2" style="background:${ROUTE_COLORS[i]}"></span><span class="tm">${fmtMin(r.time)}</span><span class="ds">${fmtMi(r.dist)}</span>
     ${r.transit ? `<span class="tag">Leave ${esc(tzClock(new Date(r.start), devZone()))}${r.transfers ? ` \u00b7 ${r.transfers} ${r.transfers === 1 ? 'change' : 'changes'}` : ''}</span>`
-      : i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(r.time - fastest.time)}</span>`}</button></li>`).join('');
+      : i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(60 * (Math.round(r.time / 60) - Math.round(fastest.time / 60)))}</span>`}</button></li>`).join('');
   renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset();
   $('wxBox').hidden = !sel;
   if (sel && wx.on) loadWeather();
