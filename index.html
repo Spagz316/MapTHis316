@@ -358,7 +358,7 @@
   /* night mode */
   body.dark { --ink:#e8eaed; --muted:#9aa0a6; --line:#3c4043; --bg:#202124; --shadow:0 2px 10px rgba(0,0,0,.65), 0 1px 3px rgba(0,0,0,.5); }
   html:has(body.dark) { color-scheme: dark; }
-  body.dark .leaflet-container { background:#1b1c1e; }
+  body.dark .leaflet-container, body.dark #map { background:#1b1c1e; }   /* MJ (Dec 23): no white edges while dragging or white patches after zooming out at night, in 2D and 3D */
   body.dark:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55); }
   body.dark.base-satellite .leaflet-tile-pane { filter:brightness(.7); }
   body.dark.base-hybrid .leaflet-labels-pane { filter:brightness(.95); }

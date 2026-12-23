@@ -339,6 +339,7 @@
   /* 3D drive view */
   #mtStage { position:absolute; inset:0; overflow:hidden; background:linear-gradient(#cfe3f5, #eef2f6 45%); }
   body.dark #mtStage { background:linear-gradient(#0b1220, #1b1c1e 45%); }
+  body.dark #mtTilt { background:#1b1c1e; }
   #mtTilt { position:absolute; overflow:hidden; }
   body.mt3d #map { transition:transform .6s linear; will-change:transform; touch-action:none; }
   #mtCtl { position:absolute; inset:0; pointer-events:none; background:transparent !important; outline:0; overflow:visible; }
