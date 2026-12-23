@@ -66,7 +66,7 @@
   function setOn(on, say) {
     st.on = on; store.set(KEY, on ? '1' : '0'); apply();
     const lc = document.getElementById('liveLL');
-    if (say) toast(on ? (lc && !lc.hidden ? 'Elevation on: contour lines, hill shading, and elevation in the coordinates box.' : `Elevation on. Turn on Live coordinates to see your elevation in ${U.metric() ? 'metres' : 'feet'}.`) : 'Elevation off', 3200);
+    if (say) toast(on ? (lc && !lc.hidden ? 'Elevation on: contour lines, hill shading, and elevation in the coordinates box.' : `Elevation on. Turn on Live coordinates to see your elevation in ${U.metric() ? 'meters' : 'feet'}.`) : 'Elevation off', 3200);
   }
   map.on('moveend', soon);
   map.on('locationfound', soon);

@@ -55,7 +55,7 @@
   }
   const ftIn = inches => { inches = Math.round(inches); return { f: Math.floor(inches / 12), i: inches % 12 }; };
   const ftInText = inches => { if (U.metric()) return `${(inches * 0.0254).toFixed(2)} m`; const x = ftIn(inches); return `${x.f}\u2032 ${x.i}\u2033`; };
-  const ftInSay = inches => { if (U.metric()) return `${(inches * 0.0254).toFixed(1)} metres`; const x = ftIn(inches); return x.i ? `${x.f} feet ${x.i}` : `${x.f} feet`; };
+  const ftInSay = inches => { if (U.metric()) return `${(inches * 0.0254).toFixed(1)} meters`; const x = ftIn(inches); return x.i ? `${x.f} feet ${x.i}` : `${x.f} feet`; };
   const aheadWord = () => U.metric() ? 'about 3 km ahead' : 'about 2 miles ahead';
 
   // ---------- low bridges ----------
@@ -228,7 +228,7 @@
   // ---------- wording ----------
   function farSay(d) {
     const m = d / MI;
-    if (U.metric()) { const k = d / 1000; return k >= 2.75 ? 'in 3 kilometres' : k >= 1.75 ? 'in 2 kilometres' : k >= 0.75 ? 'in 1 kilometre' : k >= 0.35 ? 'in 500 metres' : 'just ahead'; }
+    if (U.metric()) { const k = d / 1000; return k >= 2.75 ? 'in 3 kilometers' : k >= 1.75 ? 'in 2 kilometers' : k >= 0.75 ? 'in 1 kilometer' : k >= 0.35 ? 'in 500 meters' : 'just ahead'; }
     if (m >= 1.75) return 'in 2 miles';
     if (m >= 1.25) return 'in a mile and a half';
     if (m >= 0.75) return 'in 1 mile';

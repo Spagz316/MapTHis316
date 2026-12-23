@@ -36,7 +36,7 @@
   }
   function field(sel) {
     const known = !sel || cfg.groups.some(g => g.id === sel);
-    return `<select id="fGroup"><option value="">No Group</option>${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${known ? '' : `<option value="${esc(sel)}" selected>${esc(sel)}</option>`}<option value="__new">New group\u2026</option></select>
+    return `<select id="fGroup"><option value="">No Group</option>${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${known ? '' : `<option value="${esc(sel)}" selected>${esc(sel)}</option>`}<option value="__new">New Group\u2026</option></select>
       <input type="text" id="fGroupNew" placeholder="New group name" autocomplete="off" hidden>`;
   }
   function wire() {

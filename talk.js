@@ -792,7 +792,7 @@
       <p>Paste the address of your Walkie-Talkie relay on Cloudflare, for example https://walkie.yourname.workers.dev</p>
       <label for="tkRelay2">Relay Address</label><input id="tkRelay2" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://\u2026workers.dev" value="${esc(cur)}">
       <p class="n">Saved on this phone only. Everyone you want to talk to puts the same address in their map.</p>
-      <div class="row">${cur ? '<button value="clear">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
+      <div class="row">${cur ? '<button value="clear" class="bad">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('tkRelay2'); i && i.focus(); });
     if (r === 'clear') { $('#tkRelay').value = ''; saveRelay(); return; }
     if (r !== 'ok') return;

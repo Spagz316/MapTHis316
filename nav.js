@@ -17,9 +17,9 @@
   // ---------- how far, in words a driver hears ----------
   function fmtDist(m, spoken) {
     if (window.MT_UNITS && MT_UNITS.metric()) {   // Units in the three dots menu: metres and kilometres
-      if (m < 950) { const r = Math.max(50, Math.round(m / 50) * 50); return spoken ? `${r} metres` : `${r} m`; }
+      if (m < 950) { const r = Math.max(50, Math.round(m / 50) * 50); return spoken ? `${r} meters` : `${r} m`; }
       const k = m / 1000, r = k < 10 ? Math.round(k * 10) / 10 : Math.round(k);
-      return spoken ? `${r} ${r === 1 ? 'kilometre' : 'kilometres'}` : `${r} km`;
+      return spoken ? `${r} ${r === 1 ? 'kilometer' : 'kilometers'}` : `${r} km`;
     }
     if (m < 160) { const ft = Math.max(50, Math.round(m * FT / 50) * 50); return spoken ? `${ft} feet` : `${ft} ft`; }
     const mi = m / MI;

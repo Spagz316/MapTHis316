@@ -57,14 +57,14 @@
   async function fuelDialog() {
     const g0s = store.get(K.gal) || '', fe = app.fuelEco && app.fuelEco.avg(truckMode() ? 'truck' : 'car'), mpg0 = fe || +(store.get(K.mpg) || (truckMode() ? '6.5' : '25'));
     const met = U.metric(), g0 = g0s && +g0s > 0 ? String(+U.volN(+g0s).toFixed(1)) : '', m0 = mpg0 > 0 ? U.econN(mpg0).toFixed(1) : '';
-    const EW = met ? 'Litres per 100 km' : 'Miles per gallon';
+    const EW = met ? 'Liters per 100 km' : 'Miles per gallon';
     let r;
     if (typeof openDialog === 'function') {
       r = await openDialog(`<h2>Fuel Range</h2><p>Draws a circle of how far your fuel reaches from where you are. It\u2019s straight-line distance, not road ${U.duWord}, so plan to fuel well inside it.</p>
         <label for="frGal">Fuel left (${U.vuWord})</label><input type="number" id="frGal" inputmode="decimal" min="0" step="any" value="${esc(g0)}" placeholder="e.g. ${met ? 225 : 60}">
         <label for="frMpg">${EW}</label><input type="number" id="frMpg" inputmode="decimal" min="0" step="any" value="${esc(m0)}">
         <p class="hint">${fe ? `${EW} is your average from the fill-ups you logged.` : `${EW} is saved on this phone.`}</p>
-        <div class="row">${fr.center ? '<button value="clear">Remove Ring</button>' : '<button value="cancel">Cancel</button>'}<button value="ok" class="go">Show Range</button></div>`, () => { const i = document.getElementById('frGal'); i && i.focus(); });
+        <div class="row">${fr.center ? '<button value="clear" class="bad">Remove Ring</button>' : '<button value="cancel">Cancel</button>'}<button value="ok" class="go">Show Range</button></div>`, () => { const i = document.getElementById('frGal'); i && i.focus(); });
     } else r = 'ok';
     if (r === 'clear') { clearRing(); return; }
     if (r !== 'ok') return;
@@ -79,7 +79,7 @@
     fr.center = ll || map.getCenter(); fr.fromGps = !!ll; fr.miles = rangeMi;
     store.set(K.ring, JSON.stringify({ lat: fr.center.lat, lng: fr.center.lng, mi: rangeMi, gps: fr.fromGps, at: Date.now() }));
     renderRing(true);
-    toast(`${Math.round(U.fromMi(rangeMi))} ${U.du} of fuel, straight line${fr.fromGps ? ' from where you are' : ' from the map centre (no GPS fix)'}. Roads are longer than the ring shows.`, 5000);
+    toast(`${Math.round(U.fromMi(rangeMi))} ${U.du} of fuel, straight line${fr.fromGps ? ' from where you are' : ' from the map center (no GPS fix)'}. Roads are longer than the ring shows.`, 5000);
   }
   function renderRing(fit) {
     fr.layer.clearLayers();
@@ -87,7 +87,7 @@
     const r = fr.miles * MI;
     L.circle(fr.center, { radius: r, color: '#000', weight: 7, opacity: .45, fill: false, interactive: false, pmIgnore: true, className: 'fr-case' }).addTo(fr.layer);
     const ring = L.circle(fr.center, { radius: r, color: '#00c853', weight: 4, opacity: 1, fillColor: '#00c853', fillOpacity: .06, pmIgnore: true, className: 'fr-ring' }).addTo(fr.layer);
-    ring.bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b>Fuel range: about ${Math.round(U.fromMi(fr.miles))} ${U.du}</b><p>Straight-line distance from ${fr.fromGps ? 'where you were' : 'the map centre'} when you drew it. Road distances are longer, often by a fifth or more, so plan to fuel well inside the ring. It doesn\u2019t shrink as you drive: redraw it with what\u2019s left.</p><div class="row"><button type="button" data-fr="redo">Update</button><button type="button" data-fr="clear">Remove</button></div>`;
+    ring.bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b>Fuel range: about ${Math.round(U.fromMi(fr.miles))} ${U.du}</b><p>Straight-line distance from ${fr.fromGps ? 'where you were' : 'the map center'} when you drew it. Road distances are longer, often by a fifth or more, so plan to fuel well inside the ring. It doesn\u2019t shrink as you drive: redraw it with what\u2019s left.</p><div class="row"><button type="button" data-fr="redo">Update</button><button type="button" data-fr="clear" class="bad">Remove</button></div>`;
       d.addEventListener('click', e => { const b = e.target.closest('[data-fr]'); if (!b) return; map.closePopup(); b.dataset.fr === 'clear' ? clearRing() : fuelDialog(); }); return d; });
     const top = L.latLng(fr.center.lat + (r / 111320), fr.center.lng);
     L.marker(top, { icon: L.divIcon({ className: '', iconSize: [120, 22], iconAnchor: [60, 11], html: `<span class="frtag">\u26fd ${Math.round(U.fromMi(fr.miles))} ${U.du}, straight line</span>` }), interactive: false, keyboard: false, pmIgnore: true }).addTo(fr.layer);

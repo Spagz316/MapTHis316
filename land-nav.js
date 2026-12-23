@@ -35,7 +35,7 @@
   }
   function setOn(on, say) {
     st.on = on; store.set(KEY, on ? '1' : '0'); apply();
-    if (say) toast(on ? 'Hiking trails on. Marked routes show in colour; zoom in for more.' : 'Hiking trails off', 2800);
+    if (say) toast(on ? 'Hiking trails on. Marked routes show in color; zoom in for more.' : 'Hiking trails off', 2800);
   }
   let lastMap = null;
   // a map switch tells us right away (mapthis316:map); the slow check is only a safety net, skipped while the screen is off

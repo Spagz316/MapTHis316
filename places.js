@@ -201,7 +201,7 @@
       <p class="hint">Trucking: the New England Trucking Map. Personal: My Map. Both: both maps.</p>
       <div id="plDetBox" ${p.tag === 'personal' ? 'hidden' : ''}><label class="pgrow"><input type="checkbox" id="plDet" ${det ? 'checked' : ''}> <span>Detention Clock on the Trucking Map</span></label>
       <label for="plFree">Free Time Before Detention (Hours)</label><input type="number" id="plFree" min="0" max="24" step="0.25" value="${+(p.free / 60).toFixed(2)}"></div>
-      <div class="row">${isNew ? '<button value="cancel">Cancel</button>' : '<button value="del" class="bad">Delete</button><button value="here">Move to Map Centre</button>'}<button value="ok" class="go">Save</button></div>`, () => {
+      <div class="row">${isNew ? '<button value="cancel">Cancel</button>' : '<button value="del" class="bad">Delete</button><button value="here">Move to Map Center</button>'}<button value="ok" class="go">Save</button></div>`, () => {
       const rr = document.getElementById('plR'), rv = document.getElementById('plRv');
       rr.oninput = () => { rv.textContent = ringTxt(+rr.value); };
       // a new Trucking place gets the detention clock; Both and Personal start without it (tick it for a Both place if you want it)
@@ -351,14 +351,14 @@
       <label class="pgrow"><input type="checkbox" id="plOn" ${st.on ? 'checked' : ''}> <span>Show Rings on the Map</span> <small>${shown.length}</small></label>
       ${shown.length ? `<div class="tl-list">${shown.map(row).join('')}</div>` : '<p class="hint">No places on this map yet. Add one here, or tap any pin and pick Geofence.</p>'}
       ${other.length ? `<details><summary>On the ${m === 'trk' ? 'My Map' : 'trucking map'} only (${other.length})</summary><div class="tl-list">${other.map(row).join('')}</div></details>` : ''}
-      <div class="row"><button value="gps" class="go">Add at My Spot</button><button value="centre">Add at Map Centre</button></div>
+      <div class="row"><button value="gps" class="go">Add at My Spot</button><button value="centre">Add at Map Center</button></div>
       <div class="row"><button value="visits">Place visits (${visits.length})</button><button value="close">Done</button></div>`,
       () => { document.querySelectorAll('.tl-list button').forEach(b => b.onclick = () => { const d = document.getElementById('dlg'); d && d.close(b.value); }); });
     const onEl = document.getElementById('plOn'); if (onEl && onEl.checked !== st.on) setOn(onEl.checked);
     if (r && r[0] === 'p') { const p = byId(r.slice(1)); if (p) { if (onMapFor(p)) map.setView([p.lat, p.lng], Math.max(map.getZoom(), 15)); await editPlace(p); } }
     else if (r === 'gps' || r === 'centre') {
       let ll = r === 'gps' ? await here() : map.getCenter();
-      if (!ll) { toast('No GPS fix, so the place goes at the map centre', 3000); ll = map.getCenter(); }
+      if (!ll) { toast('No GPS fix, so the place goes at the map center', 3000); ll = map.getCenter(); }
       const p = await addPlace({ lat: ll.lat, lng: ll.lng });
       if (p) map.setView([p.lat, p.lng], Math.max(map.getZoom(), 15));
     } else if (r === 'visits') await visitsBox();

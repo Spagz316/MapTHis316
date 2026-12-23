@@ -303,14 +303,14 @@
   let hvOn = false;
   const hv = document.createElement('button');
   hv.type = 'button'; hv.id = 'hivisBtn'; hv.setAttribute('aria-pressed', 'false');
-  hv.title = 'Stronger colours and outlines, shown only at night when the map is dark';
-  hv.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M3 15h18" stroke="#00e5ff" stroke-width="4.5" stroke-linecap="round"/><path d="M12 3 19 10H5Z" fill="#ffea00" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>High-Visibility Colours at Night';
+  hv.title = 'Stronger colors and outlines, shown only at night when the map is dark';
+  hv.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#000" stroke-width="8" stroke-linecap="round"/><path d="M3 15h18" stroke="#00e5ff" stroke-width="4.5" stroke-linecap="round"/><path d="M12 3 19 10H5Z" fill="#ffea00" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg></span>High-Visibility Colors at Night';
   hv.addEventListener('click', e => { e.stopPropagation(); setHiVis(!hvOn, true); });
   function syncHiVis() { const want = hvOn && body.classList.contains('dark'); if (body.classList.contains('hivis') !== want) body.classList.toggle('hivis', want); }
   new MutationObserver(syncHiVis).observe(body, { attributes: true, attributeFilter: ['class'] });
   function setHiVis(on, say) {
     hvOn = on; store.set(HIVIS_KEY, on ? '1' : '0'); hv.setAttribute('aria-pressed', on); syncHiVis();
-    if (say) toast(on ? (body.classList.contains('dark') ? 'High-visibility colours on for night' : 'High-visibility colours on. They show at night, when the map goes dark.') : 'High-visibility colours off', 2800);
+    if (say) toast(on ? (body.classList.contains('dark') ? 'High-visibility colors on for night' : 'High-visibility colors on. They show at night, when the map goes dark.') : 'High-visibility colors off', 2800);
   }
   function placeHiVis() {
     const night = document.getElementById('nightBtn');

@@ -82,7 +82,7 @@
     row.classList.toggle('truck', v === 'truck');
     row.querySelector('small').textContent = EU();
     row.querySelector('b').textContent = fmt(s.last);
-    row.querySelector('.mp-u').textContent = NAME[v];
+    row.querySelector('.mp-u').textContent = NAME[v][0].toUpperCase() + NAME[v].slice(1);   // Title Case (MJ's rule)
     row.title = s.last == null ? `Fuel economy (${NAME[v]}): tap to log a fill-up. ${EU()} shows after two full fill-ups.` : `Fuel economy (${NAME[v]}): last tank ${fmt(s.last)} ${U.eu}, average ${fmt(s.avg)}. Tap to log a fill-up.`;
     btn.setAttribute('aria-pressed', String(st.on));
     const lbl = btn.lastChild, want = `Fuel economy (${U.metric() ? 'L/100 km' : 'MPG'})`;
@@ -102,10 +102,10 @@
     const sum = s.last == null
       ? `<p class="hint">${first ? 'Fill the tank to the top and log it here. That\u2019s the starting line; your ${EU()} shows from the next full fill-up.' : `Your ${EU()} shows after your next full fill-up.`}</p>`
       : `<p><b>Last tank: ${fmt(s.last)} ${U.eu}</b><br>Average: ${fmt(s.avg)} ${U.eu} over ${s.tanks} tank${s.tanks === 1 ? '' : 's'}${s.perMile != null ? `<br>Fuel cost: about $${U.perDist(s.perMile).toFixed(2)} a ${m ? 'km' : 'mile'}` : ''}</p>`;
-    const r = await app.openDialog(`<h2>Fill-up (${NAME[v]})</h2>${sum}
-      <label for="fuGal">${m ? 'Litres' : 'Gallons'}</label><input type="number" id="fuGal" inputmode="decimal" min="0" step="any" placeholder="${m ? (v === 'truck' ? 'e.g. 450' : 'e.g. 45') : v === 'truck' ? 'e.g. 120' : 'e.g. 12'}">
-      <label for="fuPrice">${m ? 'Price per litre' : 'Price per gallon'} (optional)</label><input type="number" id="fuPrice" inputmode="decimal" min="0" step="any" placeholder="${m ? 'e.g. 1.65' : 'e.g. 3.89'}">
-      ${first ? '' : `<label for="fuMi">${m ? 'Kilometres' : 'Miles'} since the last fill-up</label><input type="number" id="fuMi" inputmode="decimal" min="0" step="any" value="${sinceShown.toFixed(1)}">
+    const r = await app.openDialog(`<h2>Fill-Up (${NAME[v][0].toUpperCase() + NAME[v].slice(1)})</h2>${sum}
+      <label for="fuGal">${m ? 'Liters' : 'Gallons'}</label><input type="number" id="fuGal" inputmode="decimal" min="0" step="any" placeholder="${m ? (v === 'truck' ? 'e.g. 450' : 'e.g. 45') : v === 'truck' ? 'e.g. 120' : 'e.g. 12'}">
+      <label for="fuPrice">${m ? 'Price per liter' : 'Price per gallon'} (optional)</label><input type="number" id="fuPrice" inputmode="decimal" min="0" step="any" placeholder="${m ? 'e.g. 1.65' : 'e.g. 3.89'}">
+      ${first ? '' : `<label for="fuMi">${m ? 'Kilometers' : 'Miles'} since the last fill-up</label><input type="number" id="fuMi" inputmode="decimal" min="0" step="any" value="${sinceShown.toFixed(1)}">
       <p class="hint">Tracked by the map. If it missed some driving, put in the ${U.duWord} from your trip meter.</p>`}
       <label class="pgrow"><input type="checkbox" id="fuFull" checked> <span>Filled to the Top</span></label>
       ${recent ? `<details><summary>Recent Fill-Ups</summary><ul class="fu-list">${recent}</ul><div class="row"><button type="button" id="fuCsv">Save as CSV</button><button value="undo" class="bad">Remove the Last One</button></div></details>` : ''}

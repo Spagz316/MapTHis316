@@ -35,7 +35,7 @@
       ${cur ? `<p class="n">${on.length ? 'It passes on: ' + on.map(f => esc(NAMES[f])).join(', ') + '.' : 'It isn\u2019t passing on any feeds yet.'}</p>` : ''}
       ${cur && on.includes('here') ? `<p class="n">HERE traffic comes under the <a href="https://www.here.com/en-gb/terms/here-end-user-terms" target="_blank" rel="noopener">HERE End User Terms</a>. The diesel price is from the U.S. Energy Information Administration.</p>` : ''}
       <p class="n">Saved on this phone only. Your own keys, where you have them, are used first.</p>
-      <div class="row">${cur ? '<button value="clear">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
+      <div class="row">${cur ? '<button value="clear" class="bad">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('ksAddr'); i && i.focus(); });
     if (r === 'clear') { store.set('myMapKeyServer', ''); store.set('myMapKeyServerFeeds', ''); refreshFeeds(); toast('Key server address removed', 2200); return; }
     if (r !== 'ok') return;

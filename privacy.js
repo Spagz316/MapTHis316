@@ -75,6 +75,8 @@
   const lockSet = () => !!json(K.lock, null);
   const css = document.createElement('style');
   css.textContent = `
+  .mapchoice button.aw-red { border-color:#c5221f; color:#c5221f; } .mapchoice button.aw-red[aria-current=true] { background:#fce8e6; border-color:#c5221f; }
+  body.dark .mapchoice button.aw-red { border-color:#f28b82; color:#f28b82; } body.dark .mapchoice button.aw-red[aria-current=true] { background:#3c1f1d; }
   #mtLock { position:fixed; inset:0; z-index:100000; background:#0f1830; color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; }
   #mtLock[hidden] { display:none; }
   #mtLock h2 { margin:0; font-size:22px; } #mtLock p { margin:0; color:#c5cfe6; text-align:center; max-width:320px; }
@@ -168,22 +170,22 @@
       ${rows ? `<ul class="pv-zones">${rows}</ul>` : '<p>No Home Zones yet.</p>'}
       <label>Name <input type="text" id="pvZName" maxlength="30" placeholder="Home"></label>
       <label>Size <select id="pvZR"><option value="150">Small, About 500 ft</option><option value="300" selected>Medium, About 1,000 ft</option><option value="800">Large, About Half a Mile</option></select></label>
-      <div class="row"><button value="close">Close</button><button value="here">Add My Spot</button><button value="centre" class="go">Add Map Centre</button></div>`);
+      <div class="row"><button value="close">Close</button><button value="here">Add My Spot</button><button value="centre" class="go">Add Map Center</button></div>`);
     if (!v || v === 'close') return;
     if (/^del\d+$/.test(v)) { list.splice(+v.slice(3), 1); put(K.zones, JSON.stringify(list)); repaint(); return zonesBox(); }
     const name = (document.getElementById('pvZName') || {}).value || 'Home', r = +((document.getElementById('pvZR') || {}).value || 300);
     let ll = null;
     if (v === 'centre') ll = app.map.getCenter();
     else { const lc = app.liveCoords && app.liveCoords.state; ll = lc && lc.fix ? lc.fix : await new Promise(ok => { try { navigator.geolocation.getCurrentPosition(p => ok({ lat: p.coords.latitude, lng: p.coords.longitude }), () => ok(null), { timeout: 12000 }); } catch { ok(null); } }); }
-    if (!ll) { toast('No GPS fix yet. Try Add Map Centre instead.', 3500); return; }
+    if (!ll) { toast('No GPS fix yet. Try Add Map Center instead.', 3500); return; }
     list.push({ name: name.trim().slice(0, 30) || 'Home', lat: +ll.lat.toFixed(5), lng: +ll.lng.toFixed(5), r }); put(K.zones, JSON.stringify(list)); repaint();
     toast(`${name} added to your Home Zones`, 2500);
   }
   async function wipeBox() {
     const cur = +get(K.wipe) || 0;
-    const opt = (d, t) => `<button value="${d}"${cur === d ? ' aria-current="true"' : ''}><b>${t}</b></button>`;
+    const opt = (d, t) => `<button value="${d}"${d ? ' class="aw-red"' : ''}${cur === d ? ' aria-current="true"' : ''}><b>${t}</b></button>`;   // MJ (Dec 23): the day choices erase, so they're red
     const v = await app.openDialog(`<h2>Trip History Auto-Wipe</h2><p class="hint">Erases trips, recordings, place visits and the breadcrumb trail older than this, by itself. The breadcrumb trail starts fresh once it\u2019s older than that.</p>
-      <div class="mapchoice">${opt(0, 'Off')}${opt(7, 'After 7 Days')}${opt(30, 'After 30 Days')}${opt(90, 'After 90 Days')}</div><div class="row"><button value="close">Close</button></div>`);
+      <div class="mapchoice">${opt(0, 'Off')}${opt(7, 'After 7 Days')}${opt(30, 'After 30 Days')}${opt(90, 'After 90 Days')}</div><p class="wipe-note" role="note">\u26a0\ufe0f Picking a number of days erases everything older than that right away. It can\u2019t be undone.</p><div class="row"><button value="close">Close</button></div>`);
     if (v == null || v === 'close') return;
     put(K.wipe, String(+v)); repaint();
     const n = autoWipe(); toast(+v ? `Trip history older than ${v} days will be erased${n ? `. ${n} old item${n === 1 ? '' : 's'} erased now.` : '.'}` : 'Auto-wipe off', 3500);

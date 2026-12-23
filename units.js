@@ -54,12 +54,12 @@
     KEYS: K, get: val, set, on: fn => { listeners.push(fn); }, metric, celsius, h24, defaults: () => ({ temp: DEF.temp(), meas: DEF.meas(), clock: DEF.clock() }),
     // ---- distance (input in metres) ----
     get du() { return metric() ? 'km' : 'mi'; },                         // short unit for long distances
-    get duWord() { return metric() ? 'kilometres' : 'miles'; },
-    get duOne() { return metric() ? 'Kilometre' : 'Mile'; },             // "Mile 12" along a route / "Kilometre 19"
+    get duWord() { return metric() ? 'kilometers' : 'miles'; },
+    get duOne() { return metric() ? 'Kilometer' : 'Mile'; },             // "Mile 12" along a route / "Kilometre 19"
     get su() { return metric() ? 'km/h' : 'mph'; },                      // speed
     get lu() { return metric() ? 'm' : 'ft'; },                          // short lengths and heights
     get vu() { return metric() ? 'L' : 'gal'; },                         // fuel volume
-    get vuWord() { return metric() ? 'litres' : 'gallons'; },
+    get vuWord() { return metric() ? 'liters' : 'gallons'; },
     get eu() { return metric() ? 'L/100 km' : 'mpg'; },                  // fuel economy
     get tu() { return celsius() ? '\u00b0C' : '\u00b0F'; },
     // metres -> number in miles or km
@@ -156,7 +156,7 @@
       ${pair('Clock', 'clock', [['12', '12-Hour'], ['24', '24-Hour']])}
       ${pair('Measurements', 'meas', [['imperial', 'Imperial'], ['metric', 'Metric']])}
       ${pair('Temperature', 'temp', [['C', '\u00b0C'], ['F', '\u00b0F']])}
-      <p class="hint">Imperial: miles, feet, mph, gallons and pounds. Metric: kilometres, metres, km/h, litres and tonnes. Your logs keep their numbers; only how they show changes. Interstate mile markers stay in miles, like the signs.</p>
+      <p class="hint">Imperial: miles, feet, mph, gallons and pounds. Metric: kilometers, meters, km/h, liters and tonnes. Your logs keep their numbers; only how they show changes. Interstate mile markers stay in miles, like the signs.</p>
       <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`);
     if (r !== 'ok') return;
     const f = document.querySelector('dialog form') || document;

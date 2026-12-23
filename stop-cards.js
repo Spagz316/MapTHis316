@@ -83,7 +83,7 @@
   }
   async function newStop(where) {
     let ll = where === 'gps' ? await here() : map.getCenter();
-    if (!ll) { toast('No GPS fix, so the card goes at the map centre', 3000); ll = map.getCenter(); }
+    if (!ll) { toast('No GPS fix, so the card goes at the map center', 3000); ll = map.getCenter(); }
     const st = { id: Date.now(), lat: +ll.lat.toFixed(6), lng: +ll.lng.toFixed(6), visits: [] };
     const done = await editStop(st, true);
     if (done) { if (!s.on) setOn(true); map.setView(ll, Math.max(map.getZoom(), 15)); }
@@ -113,7 +113,7 @@
     const r = await openDialog(`<h2>Stop Cards</h2><p>Your private notes on shippers and receivers. They stay on this phone.</p>
       <label class="pgrow"><input type="checkbox" id="scOn" ${s.on ? 'checked' : ''}> <span>Show Stop Cards on the Map</span> <small>${s.list.length}</small></label>
       ${sorted.length ? `<div class="tl-list">${sorted.map(st => `<button type="button" value="s${s.list.indexOf(st)}"><b>${esc(st.name || 'Stop')}</b>${st.btype ? ' \u00b7 ' + esc(st.btype) : ''}${(st.visits || []).length ? ' \u00b7 ' + st.visits.length + ' visit' + (st.visits.length === 1 ? '' : 's') : ''}</button>`).join('')}</div>` : '<p class="hint">No stop cards yet.</p>'}
-      <div class="row"><button value="gps" class="go">Add at My Spot</button><button value="centre">Add at Map Centre</button></div>
+      <div class="row"><button value="gps" class="go">Add at My Spot</button><button value="centre">Add at Map Center</button></div>
       <label class="pgrow"><input type="checkbox" id="scGateBk"> <span>Include Gate Codes in the Backup File</span></label>
       <div class="row"><button value="backup">Save Backup File</button><button value="restore">Load Backup</button><button value="close">Done</button></div>`,
       () => { document.querySelectorAll('.tl-list button').forEach(b => b.onclick = () => { const d = document.getElementById('dlg'); d && d.close(b.value); }); });

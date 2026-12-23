@@ -153,7 +153,7 @@
   const table = (o, cap) => {
     const rows = Object.entries(o || {}).sort((a, b) => b[1] - a[1]);
     if (!rows.length) return `<p class="hint">No ${U.duWord} yet.</p>`;
-    return `<table class="ifta"><caption>${esc(cap)}</caption><tr><th>State</th><th>${U.metric() ? 'Kilometres' : 'Miles'}</th></tr>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${shown(v)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${shown(total(o))}</td></tr></table>`;
+    return `<table class="ifta"><caption>${esc(cap)}</caption><tr><th>State</th><th>${U.metric() ? 'Kilometers' : 'Miles'}</th></tr>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${shown(v)}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${shown(total(o))}</td></tr></table>`;
   };
   function csv() {
     const out = ['Period,State,Miles'];

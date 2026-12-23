@@ -237,7 +237,7 @@
   }
   function setOn(v, say) {
     on = v; store.set(ON_KEY, v ? '1' : '0'); updBtn(); draw();
-    if (v) { gpsIfAllowed(); if (!count && app.crumbs) addCrumbs(false); if (say) toast(count ? `Explored Map on: ${fmtArea(count)} sq mi uncovered so far` : 'Explored Map on. Everywhere you go now clears the grey.', 3200); }
+    if (v) { gpsIfAllowed(); if (!count && app.crumbs) addCrumbs(false); if (say) toast(count ? `Explored Map on: ${fmtArea(count)} sq mi uncovered so far` : 'Explored Map on. Everywhere you go now clears the gray.', 3200); }
     else { save(); gpsOff(); gps.last = null; if (say) toast('Explored Map off. What you uncovered is kept.', 2800); }
   }
 
@@ -316,7 +316,7 @@
         <button type="button" id="xpCrumbs">Add My Breadcrumb Trail</button>
         <button type="button" id="xpExport">Export as GPX</button>
         <button type="button" id="xpClear" class="danger">Clear Everything Uncovered</button>
-        <p class="wipe-note">Clear Everything Uncovered turns the whole Explored Map back to grey. It can\u2019t be undone.</p>
+        <p class="wipe-note">Clear Everything Uncovered turns the whole Explored Map back to gray. It can\u2019t be undone.</p>
       </div>
       <input type="file" id="xpFile" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
       <p class="attr">Kept only on this phone. GPX from other apps, like World Uncovered, adds to what you've uncovered here.</p>
@@ -328,7 +328,7 @@
       document.getElementById('xpExport').onclick = exportGpx;
       document.getElementById('xpClear').onclick = async e => {
         e.preventDefault();
-        const yes = app.confirmBox ? await app.confirmBox('Clear the Explored Map? Everything you\u2019ve uncovered goes back to grey. Export it as GPX first if you might want it back.', 'Clear') : confirm('Clear everything uncovered?');
+        const yes = app.confirmBox ? await app.confirmBox('Clear the Explored Map? Everything you\u2019ve uncovered goes back to gray. Export it as GPX first if you might want it back.', 'Clear') : confirm('Clear everything uncovered?');
         if (!yes) return; rows.clear(); big.clear(); count = 0; dirty = true; save(); draw(); updBtn(); toast('Explored Map cleared');
       };
     });

@@ -144,7 +144,7 @@
         ${db.trips.length ? '' : '<p>No trips saved yet. Tap Start Trip when you set off.</p>'}
         ${totTable(totals(false).slice(0, 12), 'By month', false)}${totTable(totals(true), 'By year', true)}
         ${recent.length ? `<p class="gh"><b>Recent Trips</b></p><div class="tl-list">${recent.map((tr, i) => `<button type="button" value="t${i}"><b>${esc(new Date(tr.start).toLocaleDateString([], { month: 'short', day: 'numeric' }))}</b> \u00b7 ${mi(tr.miles)} ${U.du} \u00b7 <span class="tl-${tr.tag}">${tr.tag === 'business' ? 'Business' : 'Personal'}</span>${tr.note ? ' \u00b7 ' + esc(tr.note) : ''}</button>`).join('')}</div>` : ''}
-        <p class="hint">${U.metric() ? 'Kilometres' : 'Miles'} are GPS estimates, so check them against your odometer. Trips stay on this phone and aren\u2019t sent anywhere.</p>
+        <p class="hint">${U.metric() ? 'Kilometers' : 'Miles'} are GPS estimates, so check them against your odometer. Trips stay on this phone and aren\u2019t sent anywhere.</p>
         <div class="row"><button value="csv">Export CSV</button><button value="close" class="go">Done</button></div>`,
         () => { document.querySelectorAll('.tl-list button').forEach(b => b.onclick = () => { const d = document.getElementById('dlg'); d && d.close(b.value); }); });
       if (r && r[0] === 't' && db.trips[+r.slice(1)]) { const again = await editTrip(db.trips[+r.slice(1)]); if (again) continue; break; }

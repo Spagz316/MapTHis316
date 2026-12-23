@@ -89,7 +89,7 @@
     let src;
     if (live) src = 'GPS' + (st.acc != null ? ` \u00b1 ${U.len(st.acc)}` : '') + (st.alt != null ? ` \u00b7 ${U.len(st.alt)} up` : '');
     else if (st.fix && ll === st.fix) src = `GPS, last fix ${Math.round((Date.now() - st.fixAt) / 1000)} s ago`;
-    else src = st.denied ? 'Map centre (GPS not allowed)' : st.watch != null ? 'Map centre (waiting for GPS)' : 'Map centre (no GPS fix)';
+    else src = st.denied ? 'Map center (GPS not allowed)' : st.watch != null ? 'Map center (waiting for GPS)' : 'Map center (no GPS fix)';
     $q('.ll-src').textContent = src;
     box.classList.toggle('live', !!live); box.classList.toggle('centre', ll !== st.fix);
     $q('.ll-gps').setAttribute('aria-pressed', st.watch != null);
@@ -104,7 +104,7 @@
   function onErr(e) {
     if (e && e.code === 1) {
       st.denied = true; stopGps();
-      toast(app.inClaude ? 'Location can\u2019t be used inside Claude. Live coordinates use GPS at your GitHub Pages address.' : 'Location permission is off, so the box shows the map centre.', 4200);
+      toast(app.inClaude ? 'Location can\u2019t be used inside Claude. Live coordinates use GPS at your GitHub Pages address.' : 'Location permission is off, so the box shows the map center.', 4200);
     }
     render();
   }
@@ -156,7 +156,7 @@
   map.on('click', () => { pick.hidden = true; });
   $q('#liveLLCopy').addEventListener('click', () => copy(copyLine(current(), st.fmt)));
   $q('#liveLLGps').addEventListener('click', () => {
-    if (st.watch != null) { stopGps(); toast('GPS off. The box shows the map centre.', 2400); render(); return; }
+    if (st.watch != null) { stopGps(); toast('GPS off. The box shows the map center.', 2400); render(); return; }
     if (!navigator.geolocation) { toast('Location isn\u2019t available in this browser'); return; }
     st.denied = false; startGps(); toast('Live coordinates from GPS', 1800);
   });

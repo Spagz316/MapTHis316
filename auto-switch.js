@@ -365,7 +365,7 @@
         ${row('bt', 'Bluetooth Device', btText, inApp ? `<button type="button" value="bt-pick">${cfg.bt.address ? 'Change Device' : 'Pick Device'}</button>` : '', !inApp)}
         ${row('nfc', 'NFC Tag', nfcText, inApp ? '<button type="button" value="nfc-truck">Set Up Truck Tag</button><button type="button" value="nfc-car">Set Up Car Tag</button>' : '', !inApp)}
         ${row('qr', 'QR Code', qrText, '<button type="button" value="qr-make">Make Codes</button><button type="button" value="qr-scan">Scan Now</button>')}
-        ${row('yard', 'Truck Yard', yardText, `<button type="button" value="yard-here">${cfg.yard.lat != null ? 'Move to My Spot' : 'Save My Spot'}</button><button type="button" value="yard-centre">Use Map Centre</button>`)}
+        ${row('yard', 'Truck Yard', yardText, `<button type="button" value="yard-here">${cfg.yard.lat != null ? 'Move to My Spot' : 'Save My Spot'}</button><button type="button" value="yard-centre">Use Map Center</button>`)}
       </ul>
       <div class="row"><button value="close" class="go">Done</button></div>`, () => {
       const f = document.querySelector('dialog form') || document;
@@ -411,7 +411,7 @@
       toast(`Hold your ${kind === 'truck' ? 'Truck' : 'Car'} tag to the back of the phone. Setting it up replaces anything already stored on the tag.`, 20000);
       const r = await natCall('nfcSetup', { uri: `mapthis316://switch/${kind}` });
       if (r && /no nfc/i.test(r.error || '')) { toast('This phone has no NFC.', 3000); return; }
-      if (r && r.error === 'cancelled') return;
+      if (r && r.error === 'canceled') return;
       if (!r || r.error || !r.uid) { toast(r && r.error === 'timeout' ? 'No tag found. Try again and hold it still for a second.' : 'Couldn\u2019t read that tag. Try again.', 3500); return; }
       cfg.nfc[kind] = String(r.uid); if (cfg.nfc[kind === 'truck' ? 'car' : 'truck'] === cfg.nfc[kind]) cfg.nfc[kind === 'truck' ? 'car' : 'truck'] = '';
       cfg.nfc.on = true; saveCfg(); natSync();
@@ -424,7 +424,7 @@
       let ll = null;
       if (v === 'yard-centre') ll = app.map.getCenter();
       else ll = await new Promise(ok => { try { navigator.geolocation.getCurrentPosition(p => ok(p.coords.accuracy <= 100 ? { lat: p.coords.latitude, lng: p.coords.longitude } : null), () => ok(null), { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }); } catch { ok(null); } });
-      if (!ll) { toast('No good GPS fix yet. Try again outside, or move the map onto the yard and use Map Centre.', 4500); return; }
+      if (!ll) { toast('No good GPS fix yet. Try again outside, or move the map onto the yard and use Map Center.', 4500); return; }
       const name = await app.openDialog(`<h2>Truck Yard</h2><label for="asYardName">Name</label><input type="text" id="asYardName" maxlength="30" placeholder="Truck Yard" value="${esc(cfg.yard.name || '')}">
         <label for="asYardR">Size</label><select id="asYardR"><option value="120">Small, About 400 ft</option><option value="200">Medium, About 650 ft</option><option value="400">Large, About a Quarter Mile</option></select>
         <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => { const s = document.getElementById('asYardR'); if (s) s.value = String(cfg.yard.r || 200); });

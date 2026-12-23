@@ -193,7 +193,7 @@
       <p>Ships come from <b>Open Waters AIS</b>, free for personal, non-commercial use. It works without a token. A free personal token gives a bigger area and more updates.</p>
       <label for="owTok">Personal Token (Optional)</label><input id="owTok" type="password" autocomplete="off" spellcheck="false" placeholder="${has ? 'Saved on this phone' : 'Paste your token'}">
       <p class="n">The token stays in this browser only and is sent only to Open Waters when ships are on. Coverage depends on who is listening near you, so some boats won\u2019t show. Not for navigation.</p>
-      <div class="row">${has ? '<button value="clear">Remove Token</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
+      <div class="row">${has ? '<button value="clear" class="bad">Remove Token</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('owTok'); i && i.focus(); });
     if (r === 'clear') { store.set(TOKEN_KEY, ''); try { localStorage.removeItem(TOKEN_KEY); } catch { } toast('Token removed', 2000); }
     else if (r === 'ok') {

@@ -123,7 +123,7 @@
       <p>The free plane feeds block maps on other websites. A small relay on your own free Cloudflare account fixes that. Paste its address here, for example https://planes.yourname.workers.dev</p>
       <label for="plRelay">Relay Address</label><input id="plRelay" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://\u2026workers.dev" value="${esc(cur)}">
       <p class="n">Saved on this phone only. The map sends it nothing but the area you\u2019re looking at.</p>
-      <div class="row">${cur ? '<button value="clear">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
+      <div class="row">${cur ? '<button value="clear" class="bad">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('plRelay'); i && i.focus(); });
     if (r === 'clear') { try { localStorage.removeItem(RELAY_KEY); } catch { } store.set(RELAY_KEY, ''); toast('Relay removed', 2000); }
     else if (r === 'ok') {
