@@ -2555,7 +2555,9 @@ async function loadWeather() {
     if (!h || !h.time || !h.time.length) return { p, when, where, none: true };
     let k = 0, best = Infinity; h.time.forEach((t, j) => { const dd = Math.abs(t * 1000 - p.eta); if (dd < best) { best = dd; k = j; } });
     if (best > 2 * 3600e3) return { p, when, where, none: true };
-    const code = h.weather_code[k], [icon, word] = WMO(code), snow = (h.snowfall && h.snowfall[k] > 0) || (code >= 71 && code <= 77) || code === 85 || code === 86;
+    const code = h.weather_code[k], [icon0, word] = WMO(code), snow = (h.snowfall && h.snowfall[k] > 0) || (code >= 71 && code <= 77) || code === 85 || code === 86;
+    // MJ (Dec 23): a moon instead of the sun at night, by sunrise and sunset where you'll be at that time
+    const icon = code <= 2 && isNight(new Date(p.eta), p.ll.lat, p.ll.lng) ? '\ud83c\udf19' : icon0;
     return { p, when, where, icon, word, t: Math.round(h.temperature_2m[k]), pp: h.precipitation_probability ? h.precipitation_probability[k] : null, wind: Math.round(h.wind_speed_10m[k]), snow };
   });
   // MJ (Dec 23): "declutter the screen and remove the weather points": no weather bubbles on the map any more; the forecast
