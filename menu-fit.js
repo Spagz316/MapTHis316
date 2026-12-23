@@ -43,6 +43,10 @@
   html.mf-fit body { position:relative; height:var(--vbot, 100%); }
   .pop-up { max-height:calc(100% - 162px - env(safe-area-inset-top)); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
   dialog { max-height:calc(var(--vbot, 100vh) - 24px); overflow-y:auto; overscroll-behavior:contain; }
+  /* MJ (Dec 23): menu and box titles sat under the phone's clock and camera (the app draws edge to edge). Every box stays
+     inside the safe area at the top and bottom; --mt-sat/--mt-sab let the app pass the sizes in if its web view gives none. */
+  dialog[open] { top:var(--mt-sat, env(safe-area-inset-top, 0px)); bottom:var(--mt-sab, env(safe-area-inset-bottom, 0px));
+    max-height:calc(var(--vbot, 100vh) - 24px - var(--mt-sat, env(safe-area-inset-top, 0px)) - var(--mt-sab, env(safe-area-inset-bottom, 0px))); }
   .dock { max-height:calc(100% - 210px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important; }
   .layers .lmenu { scroll-padding-bottom:12px; }
   .layers .lmenu .lg-h { white-space:normal; }
