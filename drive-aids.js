@@ -282,7 +282,41 @@
     if (o.yrStart !== ys) { if (o.yrStart < ys) o.lastYr = o.yr; o.yr = 0; o.yrStart = ys; ch = true; }
     return ch;
   }
-  function odoRoll(now = new Date()) { if (rollOne(odo, now)) odoDirty = true; if (rollOne(truck, now)) truckDirty = true; if (rollOne(car, now)) carDirty = true; }
+  // ---------- miles safety copy (MJ, Dec 23: truck miles went to zero and no one could say why) ----------
+  // myMapMilesKept holds the highest count seen this week, month and year for each of the three trackers. It follows the
+  // miles up as you drive and never down, so whatever lowers them (Take Off, a reset, a restored backup, anything else)
+  // can be undone from the miles box with Bring Back Miles. No timers: it's written along with the miles.
+  const KEPT_KEY = 'myMapMilesKept', PER = ['wk', 'mo', 'yr'], LAST = { wk: 'lastWk', mo: 'lastMo', yr: 'lastYr' };
+  const trk3 = () => ({ odo, truck, car });
+  const copy3 = () => JSON.parse(JSON.stringify({ odo, truck, car }));
+  let kept = (() => { try { const k = JSON.parse(store.get(KEPT_KEY) || 'null'); if (k && ['odo', 'truck', 'car'].every(n => k[n] && PER.every(f => typeof k[n][f] === 'number'))) return k; } catch { } return null; })();
+  let keptDirty = !kept; if (!kept) kept = copy3();
+  const DROP = 80;   // metres: less than this is rounding, not a drop
+  // what went down: [{ name, f, from, to }]
+  function drops() {
+    const out = []; const t = trk3();
+    for (const n of ['truck', 'car', 'odo']) for (const f of PER) { const a = kept[n][f], b = t[n][f]; if (a - b > DROP) out.push({ n, f, from: a, to: b }); }
+    return out;
+  }
+  // follow the miles up, never down (only when nothing has dropped, so a drop stays undoable until you choose)
+  function keptUp() {
+    const t = trk3(); let ch = false;
+    for (const n in t) for (const f of PER) if (t[n][f] > kept[n][f]) {
+      if (!drops().length) { kept[n][f] = t[n][f]; ch = true; }
+      else if (t[n][f] - kept[n][f] > 0) { kept[n][f] = Math.max(kept[n][f], t[n][f]); ch = true; }
+    }
+    if (ch) { kept.at = Date.now(); keptDirty = true; }
+  }
+  function bringBack() {
+    const t = trk3();
+    for (const n in t) { for (const f of PER) { t[n][f] = Math.max(t[n][f], kept[n][f]); const l = LAST[f]; if (kept[n][l] != null) t[n][l] = Math.max(t[n][l] || 0, kept[n][l]); } }
+    odoDirty = truckDirty = carDirty = true;
+  }
+  function keepAsIs() { kept = copy3(); kept.at = Date.now(); keptDirty = true; }
+  function odoRoll(now = new Date()) {
+    if (rollOne(odo, now)) odoDirty = true; if (rollOne(truck, now)) truckDirty = true; if (rollOne(car, now)) carDirty = true;
+    for (const n of ['odo', 'truck', 'car']) if (rollOne(kept[n], now)) keptDirty = true;
+  }
   function odoCount(d) {
     odo.wk += d; odo.mo += d; odo.yr += d;
     if (truckMode()) { truck.wk += d; truck.mo += d; truck.yr += d; truckDirty = true; }
@@ -295,6 +329,8 @@
     if (odoDirty) { odoDirty = false; store.set(ODO_KEY, JSON.stringify(odo)); }
     if (truckDirty) { truckDirty = false; store.set(TRUCK_KEY, JSON.stringify(truck)); }
     if (carDirty) { carDirty = false; store.set(CAR_KEY, JSON.stringify(car)); }
+    keptUp();
+    if (keptDirty) { keptDirty = false; store.set(KEPT_KEY, JSON.stringify(kept)); }
   }
   // MJ (Dec 20): the miles went up while the car sat parked. GPS wanders 5 to 50 m when you stand still (more indoors),
   // and every wobble was counted. Now, like the big GPS apps: only good fixes count (25 m or better), a move has to be
@@ -407,7 +443,7 @@
     const r = await openDialog(`<h2>Take Off ${DW}</h2>
       <p>Takes ${U.duWord} off this week, this month and this year together. Use it when ${U.duWord} were counted that you didn\u2019t drive.</p>
       <label for="odoFixN">${DW} to Take Off</label><input type="number" id="odoFixN" inputmode="decimal" min="0" step="any" placeholder="e.g. 2.5">
-      <p class="hint">Both takes them off ${truckMode() ? 'truck' : 'car'} ${U.duWord} (the box you see) and all driving. Never goes below zero.</p>
+      <p class="hint">Both takes them off ${truckMode() ? 'truck' : 'car'} ${U.duWord} (the box you see) and all driving. Never goes below zero. Cancel changes nothing. If you take off too many, Bring Back ${DW} in the miles box puts them back.</p>
       <div class="row"><button value="cancel">Cancel</button><button value="all">All Driving Only</button><button value="both" class="go">Both</button></div>`,
       () => { const i = document.getElementById('odoFixN'); i && i.focus(); });
     if (r !== 'all' && r !== 'both') return;
@@ -429,12 +465,18 @@
       <p><b>This month:</b> ${odoFmt(o.mo)} ${u}, since ${day(o.moStart)}${o.lastMo != null ? `<br>Last month: ${odoFmt(o.lastMo)} ${u}` : ''}</p>
       <p><b>This year:</b> ${odoFmt(o.yr)} ${u}, since ${day(o.yrStart)}${o.lastYr != null ? `<br>Last year: ${odoFmt(o.lastYr)} ${u}` : ''}</p>`;
     const tk = truckMode(), DW = U.duWord.charAt(0).toUpperCase() + U.duWord.slice(1);   // Title Case (MJ's rule)
-    const r = await openDialog(`<h2>Weekly, Monthly and Yearly ${DW}</h2>
+    const dr = drops(), NM = { truck: 'Truck', car: 'Car', odo: 'All driving' }, PW = { wk: 'this week', mo: 'this month', yr: 'this year' };
+    const back = dr.length ? `<div class="od-back"><p><b>${DW} went down.</b> ${dr.filter(d => d.f === 'yr' || !dr.some(x => x.n === d.n && x.f === 'yr')).slice(0, 3).map(d => `${NM[d.n]} ${PW[d.f]}: ${odoFmt(d.from)} \u2192 ${odoFmt(d.to)}`).join('; ')}.</p>
+      <div class="row"><button value="keep">Keep as Is</button><button value="back" class="go">Bring Back ${DW}</button></div>
+      <p class="hint">Bring Back ${DW} puts back the higher count saved before they went down, plus anything driven since. Use it if ${U.duWord} dropped that you didn\u2019t take off. Keep as Is clears this note.</p></div>` : '';
+    const r = await openDialog(`<h2>Weekly, Monthly and Yearly ${DW}</h2>${back}
       <h3>Car ${DW}${tk ? '' : ' (counting now)'}</h3>${rows(car)}
       <h3>Truck ${DW}${tk ? ' (counting now)' : ''}</h3>${rows(truck)}
       <h3>All Driving</h3>${rows(odo)}
       <p class="hint">Truck ${DW.toLowerCase()} count while the New England Trucking Map is open, and car ${DW.toLowerCase()} on every other map. The box shows the one that\u2019s counting. All driving counts every mile, truck or car. The week starts again each Monday, the month on the 1st and the year on January 1. Miles count from GPS while the map is open on screen, because phones don’t give web pages GPS when they’re locked or in the background.</p>
       <div class="row"><button value="cancel">Close</button><button value="fix">Take Off ${DW}</button><button value="all" class="bad">Reset All-Driving ${DW}</button><button value="car" class="bad">Reset Car ${DW}</button><button value="truck" class="bad">Reset Truck ${DW}</button></div>`);
+    if (r === 'back') { bringBack(); odoSave(); renderOdo(); toast(`${DW} brought back`, 2500); return; }
+    if (r === 'keep') { keepAsIs(); odoSave(); toast('Kept as is', 2000); return; }
     if (r === 'fix') { await odoFix(DW); return; }
     if (r !== 'truck' && r !== 'all' && r !== 'car') return;
     const o = r === 'truck' ? truck : r === 'car' ? car : odo, set = r === 'truck' ? `truck ${U.duWord}` : r === 'car' ? `car ${U.duWord}` : `all-driving ${U.duWord}`;
@@ -536,6 +578,7 @@
   #odo { display:flex; flex-direction:column; justify-content:center; gap:1px; padding:4px 9px 4px 8px; margin:5px 0; border:0; border-left:1px solid var(--line, #dadce0); border-radius:0;
     background:var(--bg, #fff); color:inherit; cursor:pointer; font-variant-numeric:tabular-nums; text-align:right; }
   #odo[hidden] { display:none; }
+  .od-back { border:2px solid #1a73e8; border-radius:12px; padding:6px 10px; margin:6px 0 10px; } .od-back p { margin:4px 0; } body.dark .od-back { border-color:#8ab4f8; }
   #odo .od-row { display:flex; align-items:baseline; justify-content:space-between; gap:6px; }
   #odo small { font:700 8.5px/1 system-ui, sans-serif; letter-spacing:.3px; color:var(--muted, #5f6368); }
   #odo b { font:800 13.5px/1.1 system-ui, sans-serif; }

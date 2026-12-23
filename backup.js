@@ -20,7 +20,7 @@
 
   const KEY_OK = /^myMap[^<>"'`\\\u0000-\u001f]{0,80}$/, MAX_ONE = 5 * 1048576, MAX_ALL = 20 * 1048576;
   // stored items that are always a JSON object or list: pins on every map, groups, logs, stop cards, places
-  const JSON_KEYS = new Set(['myMap', 'myMapPinGroups', 'myMapIfta', 'myMapStops', 'myMapTrips', 'myMapBrands', 'myMapHos', 'myMapOdometer', 'myMapTruckMiles', 'myMapFuelLog', 'myMapCrumbTrail', 'myMapExplored', 'myMapPlaces', 'myMapPlaceVisits', 'myMapRecent', 'myMapDiesel', 'myMapGas']);
+  const JSON_KEYS = new Set(['myMap', 'myMapPinGroups', 'myMapIfta', 'myMapStops', 'myMapTrips', 'myMapBrands', 'myMapHos', 'myMapOdometer', 'myMapTruckMiles', 'myMapCarMiles', 'myMapMilesKept', 'myMapFuelLog', 'myMapCrumbTrail', 'myMapExplored', 'myMapPlaces', 'myMapPlaceVisits', 'myMapRecent', 'myMapDiesel', 'myMapGas']);
   const mustJson = k => k.startsWith('myMap@') || JSON_KEYS.has(k);
   // addresses the map sends your location, voice or key requests to: a restore never changes these without asking
   const ADDR = { myMapPlanesRelay: 'Planes relay', myMapTalkRelay: 'Walkie-Talkie relay', myMapKeyServer: 'Key Server' };
@@ -123,6 +123,8 @@
     }
     // this phone's own Walkie-Talkie tag and its secret always stay as they are, so the relay still knows the phone
     ['myMapTalkKey', 'myMapTalkTag'].forEach(k => { delete b.items[k]; if (now[k] != null) keep[k] = now[k]; });
+    // the miles safety copy stays as it is too, so miles that a restore lowers can be brought back from the miles box (Dec 23)
+    ['myMapMilesKept'].forEach(k => { delete b.items[k]; if (now[k] != null) keep[k] = now[k]; });
     if (b.dropped) toast(`${b.dropped} item${b.dropped === 1 ? '' : 's'} in the backup didn\u2019t look right and were left out`, 4000);
     const s = ls(); if (!s) { toast('This browser won\u2019t let the map save anything', 3500); return; }
     try {
