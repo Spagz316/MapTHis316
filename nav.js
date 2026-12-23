@@ -162,12 +162,13 @@
   #navBot #navOver { display:none !important; }
   @media (max-width: 380px) { #navBot .nb-arr b { font-size:22px; } #navBot .ne { gap:10px; } #navBot .nb-ic { width:42px; height:42px; } }
   body.navigating #navTop, body.navigating #navBot { display:flex; }
-  body.navigating #dirbar, body.navigating .dock, body.navigating #searchForm, body.navigating #results, body.navigating #mapPill { display:none !important; }
+  body.navigating:not(.ds-navopen) #dirbar, body.navigating .dock, body.navigating #searchForm, body.navigating #results, body.navigating #mapPill { display:none !important; }
   #dirbar .ds-go { border:0; background:#0b6e3d; color:#fff; border-radius:16px; padding:5px 14px; font-weight:700; }
   #dirbar .ds-go[hidden] { display:none; }
   /* Friday build: GPS lost (tunnels): the line under the turn says so, in yellow, and the arrow dims until a fix comes back */
   #navTop.nav-lost .nthen { color:#ffe082; opacity:1; font-weight:700; } #navTop.nav-lost .na { opacity:.55; }
-  #navTop.nav-wrong .nthen { color:#ffe082; opacity:1; font-weight:700; }`;
+  #navTop.nav-wrong .nthen { color:#ffe082; opacity:1; font-weight:700; }
+  #navTop.nav-delay .nthen { display:inline-block; background:#d32f2f; color:#fff; opacity:1; font-weight:700; border-radius:8px; padding:1px 8px; margin-top:4px; }`;
   document.head.appendChild(css);
   const top = document.createElement('div'); top.id = 'navTop'; top.setAttribute('role', 'status'); top.setAttribute('aria-live', 'polite');
   top.innerHTML = '<div class="na" aria-hidden="true"></div><div><div class="nd"></div><div class="nt"></div><div class="nthen"></div></div>';
@@ -284,7 +285,7 @@
   // the last finger lifts (MJ, Dec 25; was 15). Closing a menu while driving snaps back at once.
   // Route Overview stays put until you tap Resume. Timers only, no extra GPS.
   const SNAP_MS = 10000; let snapT = null;
-  const menuOpen = () => !!document.querySelector('#routeMenu:not([hidden]), dialog[open]');
+  const menuOpen = () => document.body.classList.contains('ds-navopen') || !!document.querySelector('dialog[open]');
   const needSnap = () => nv.on && !nv.over && (!nv.autoZ || (app.followMe && app.followMe.on && !app.followMe.following));
   function armSnap(ms) {
     clearTimeout(snapT);
@@ -303,9 +304,8 @@
   map.on('moveend', () => { if (nv.on && !nv.selfZoom && Date.now() - userAt < 1500) armSnap(SNAP_MS - (Date.now() - userAt)); });
   function menuClosed() { if (needSnap() && !menuOpen()) { clearTimeout(snapT); snapT = null; resume(); } }
   document.addEventListener('close', e => { if (e.target && e.target.localName === 'dialog') setTimeout(menuClosed, 50); }, true);
-  const rmWatch = () => { const rm = document.getElementById('routeMenu'); if (!rm) return false;
-    new MutationObserver(() => { if (rm.hidden) setTimeout(menuClosed, 50); }).observe(rm, { attributes: true, attributeFilter: ['hidden'] }); return true; };
-  if (!rmWatch()) addEventListener('load', rmWatch, { once: true });
+  // the route sheet closing while driving (it is the directions panel, shown above the arrival panel)
+  { let was = false; new MutationObserver(() => { const o = document.body.classList.contains('ds-navopen'); if (was && !o) setTimeout(menuClosed, 50); was = o; }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   // pick which of the phone's own voices calls the turns
   bot.querySelector('#navVoice').onclick = async () => {
     // in the Android app the WebView lists no voices, so the app lists the phone's own (offline) ones and keeps the pick
@@ -426,7 +426,10 @@
     const setT = (el, v) => { if (el.textContent !== v) el.textContent = v; };
     setT(top.querySelector('.nd'), fmtDist(toNext));
     setT(top.querySelector('.nt'), text(st));
-    const nx = steps[k + 1]; setT(top.querySelector('.nthen'), nv.lost ? 'Searching for GPS\u2026' : nx ? 'Then ' + text(nx).replace(/^./, c => c.toLowerCase()) : '');
+    // a delay coming up (511 crash, closure, roadwork...) in red in place of the "Then" line (Friday build)
+    let dly = null; try { dly = window.MT_ROUTE_DELAYS ? (window.MT_ROUTE_DELAYS(r).events || []).find(e => e.d > cur && e.d - cur < 3000) : null; } catch { }
+    top.classList.toggle('nav-delay', !!dly && !nv.lost);
+    const nx = steps[k + 1]; setT(top.querySelector('.nthen'), nv.lost ? 'Searching for GPS\u2026' : dly ? `\u26a0 ${dly.kind} ahead, ${fmtDist(dly.d - cur)}` : nx ? 'Then ' + text(nx).replace(/^./, c => c.toLowerCase()) : '');
     const secLeft = r.time * (left / (total || 1));
     const tc = t => t.replace(/\b(min|h|mi|ft|km)\b/g, u => u === 'h' ? 'Hr' : u[0].toUpperCase() + u.slice(1));
     setT(bot.querySelector('.nb-arr b'), clock(Date.now() + secLeft * 1000));

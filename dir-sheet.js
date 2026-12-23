@@ -126,7 +126,8 @@
   function up(e) {
     if (y0 == null) return; y0 = null; if (!fromHead) return;
     const i = STATES.indexOf(state);
-    if (Math.abs(moved) < 8) { set(state === 'full' ? 'min' : STATES[i + 1], true); return; }
+    // Friday build (MJ's plan): the whole route in one tap: a tap opens the full sheet (dragging still stops halfway)
+    if (Math.abs(moved) < 8) { set(state === 'full' ? 'min' : 'full', true); return; }
     if (moved < 0) set(STATES[Math.min(2, i + (moved < -160 ? 2 : 1))], true);
     else set(STATES[Math.max(0, i - (moved > 160 ? 2 : 1))], true);
   }
@@ -137,7 +138,7 @@
     if (e.key === 'ArrowUp') { e.preventDefault(); set(STATES[Math.min(2, STATES.indexOf(state) + 1)], true); }
     if (e.key === 'ArrowDown') { e.preventDefault(); set(STATES[Math.max(0, STATES.indexOf(state) - 1)], true); }
   });
-  grab.addEventListener('click', e => { if (e.detail === 0) set(state === 'full' ? 'min' : STATES[STATES.indexOf(state) + 1], true); });
+  grab.addEventListener('click', e => { if (e.detail === 0) set(state === 'full' ? 'min' : 'full', true); });
   // Picking a route on the map while the list is open keeps the route in view.
   updSum();
 })();

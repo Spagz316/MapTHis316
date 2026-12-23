@@ -463,6 +463,7 @@
   body.dark #wxList .wxal { background:#4a3300; color:#ffe0b2; }
   #dirbar .mode { display:flex; align-items:center; justify-content:center; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }   /* MJ (Dec 19): centered under Start, Save, Share and Route */
   #routes .tag-slow { color:#d93025; font-weight:700; }   /* MJ (Dec 19): anything that adds time shows in red */
+  #steps .sdl { display:block; color:#d93025; font-weight:700; font-size:13px; } body.dark #steps .sdl { color:#f28b82; }
   body.dark #routes .tag-slow { color:#f28b82; }
   #dirbar .mode button { min-height:34px; padding:0 14px; border:1px solid var(--line); border-radius:17px; background:#fff; font-size:14px; }
   #dirbar .mode button[aria-checked="true"] { border-color:var(--blue); color:var(--blue); background:#e8f0fe; font-weight:600; }
@@ -2379,13 +2380,49 @@ function renderSteps() {
   // MJ (Dec 19): each step shows the clock time you'd get there, in that place's time zone, and a line where the route enters another zone
   const k = routeClock(r, new Date(departAt(r))), me = devZone(), meOff = w => tzOffset(me, w);
   const clock = (w, z) => z ? `${tzClock(w, z, tzDayKey(w, z) !== tzDayKey(nowTime(), z))}${tzOffset(z, w) !== meOff(w) ? ' ' + tzAbbr(z, w) : ''}` : tzClock(w, me);
+  // delays in red under the step they're on (Friday build): a ferry, or a 511 event along that stretch
+  const dl = routeDelays(r), total = r.steps.reduce((a, s) => a + (s.distance || 0), 0) || 1, scale = (dl.events.length && r.coords.length > 1 ? r.dist : total) / total;
+  let from = 0;
+  const starts = r.steps.map(s => { const a = from; from += (s.distance || 0) * scale; return a; });
   $('steps').innerHTML = r.steps.map((st, i) => {
-    const c = k.steps[i];
-    let h = `<li value="${i + 1}"><span class="sc">${esc(clock(c.when, c.z))}</span>${esc(stepText(st))}${st.distance > 30 && !(st.arrive || st.maneuver?.type === 'arrive') ? ` <span class="sd">then ${fmtMi(st.distance)}</span>` : ''}</li>`;
+    const c = k.steps[i], a = starts[i], b = i + 1 < starts.length ? starts[i + 1] : Infinity;
+    const notes = [/ferry/i.test(st.mode || '') || /\bferry\b/i.test(st.text || '') ? 'Ferry: allow time to wait and board' : '']
+      .concat(dl.events.filter(e => e.d >= a && e.d < b).map(e => `${e.kind}${e.title ? ' on ' + e.title : ''}`)).filter(Boolean);
+    let h = `<li value="${i + 1}"><span class="sc">${esc(clock(c.when, c.z))}</span>${esc(stepText(st))}${st.distance > 30 && !(st.arrive || st.maneuver?.type === 'arrive') ? ` <span class="sd">then ${fmtMi(st.distance)}</span>` : ''}${notes.map(t => `<span class="sdl">\u26a0 ${esc(t)}</span>`).join('')}</li>`;
     for (const x of k.cross) if (x.after === i) h += `<li class="tzx"><span class="sc">${esc(tzClock(x.when, x.z) + ' ' + tzAbbr(x.z, x.when))}</span>Entering ${esc(x.name)} (${esc(tzShift(x.shift))})</li>`;
     return h;
   }).join('');
 }
+// Friday build (MJ, Dec 19: anything that adds time shows in red): delays along a route, for the Route Description, the
+// turn list and the turn banner. Ferries, and, while the 511 layer is on, its crashes, closures, roadwork, winter
+// conditions and events within about 150 m of the route (travel info alone isn't a delay).
+const delayMemo = new WeakMap();
+function routeDelays(r) {
+  if (!r || !r.coords || r.transit) return { events: [], ferry: false };
+  const items = (typeof l511 !== 'undefined' && l511.on && l511.items) || [], stamp = (typeof l511 !== 'undefined' && l511.at) || 0;
+  const m = delayMemo.get(r); if (m && m.stamp === stamp && m.n === items.length) return m.out;
+  const out = { ferry: !!r.ferry, events: [] };
+  if (items.length) {
+    const c = r.coords, cum = [0]; for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + L.latLng(c[i - 1]).distanceTo(c[i]));
+    const lats = c.map(p => p[0]), lngs = c.map(p => p[1]), pad = 0.003;
+    const box = [Math.min(...lats) - pad, Math.max(...lats) + pad, Math.min(...lngs) - pad, Math.max(...lngs) + pad];
+    items.forEach(it => {
+      if (it.kind === 'generalInfo' || it.lat < box[0] || it.lat > box[1] || it.lng < box[2] || it.lng > box[3]) return;
+      const kx = 111320 * Math.cos(it.lat * Math.PI / 180), ky = 110540; let best = { off: Infinity, d: 0 };
+      for (let i = 1; i < c.length; i++) {
+        const ax = (c[i - 1][1] - it.lng) * kx, ay = (c[i - 1][0] - it.lat) * ky, bx = (c[i][1] - it.lng) * kx, by = (c[i][0] - it.lat) * ky, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+        const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, off = Math.hypot(ax + t * dx, ay + t * dy);
+        if (off < best.off) best = { off, d: cum[i - 1] + t * (cum[i] - cum[i - 1]) };
+      }
+      if (best.off <= 150) out.events.push({ d: best.d, kind: (E511[it.kind] || E511.generalInfo).l, title: it.title || '', text: it.text || '' });
+    });
+    out.events.sort((a, b) => a.d - b.d);
+  }
+  delayMemo.set(r, { stamp, n: items.length, out });
+  return out;
+}
+window.MT_ROUTE_DELAYS = routeDelays;
+document.addEventListener('mapthis316:511', () => { if (dir.routes && dir.routes[dir.pick]) { renderSteps(); drawRoutesList(); } });
 // the zone file arrives after the first look: redo the times that depend on it
 document.addEventListener('mapthis316:tz', () => {
   if (dir.routes && dir.routes[dir.pick]) { renderSteps(); arriveUpd(); if (wx.on && $('wxList').children.length) loadWeather(); }
@@ -2613,6 +2650,13 @@ function dirRefit() {
   for (const [i, room] of [[0, sz.x], [1, sz.y]]) { const over = tl[i] + br[i] - (room - 160); if (over > 0) { const k = Math.max(0, 1 - over / (tl[i] + br[i])); tl[i] = Math.round(tl[i] * k); br[i] = Math.round(br[i] * k); } }
   map.fitBounds(L.latLngBounds(dir.routes.flatMap(r => r.coords)), { paddingTopLeft: tl, paddingBottomRight: br, maxZoom: 17 });
 }
+function drawRoutesList() {
+  const fastest = dir.routes[0];
+  $('routes').innerHTML = dir.routes.map((r, i) => { const n = routeDelays(r).events.length; return `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
+    <span class="sw2" style="background:${ROUTE_COLORS[i]}"></span><span class="tm">${fmtMin(r.time)}</span><span class="ds">${fmtMi(r.dist)}</span>
+    ${r.transit ? `<span class="tag">Leave ${esc(tzClock(new Date(r.start), devZone()))}${r.transfers ? ` \u00b7 ${r.transfers} ${r.transfers === 1 ? 'change' : 'changes'}` : ''}</span>`
+      : i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(60 * (Math.round(r.time / 60) - Math.round(fastest.time / 60)))}</span>`}${n ? `<span class="tag tag-slow">\u26a0 ${n === 1 ? '1 Delay' : n + ' Delays'}</span>` : ''}</button></li>`; }).join('');
+}
 function drawRoutes(fit) {
   dir.layers.clearLayers();
   dir.routes.forEach((r, i) => {
@@ -2625,11 +2669,7 @@ function drawRoutes(fit) {
     L.polyline(sel.coords, { color: ROUTE_COLORS[dir.pick], weight: 6, opacity: 1, pmIgnore: true, interactive: false, className: `mt-rt-sel mt-rc${dir.pick}` }).addTo(dir.layers);
     if (fit) dirRefit();
   }
-  const fastest = dir.routes[0];
-  $('routes').innerHTML = dir.routes.map((r, i) => `<li><button type="button" data-r="${i}" aria-pressed="${i === dir.pick}">
-    <span class="sw2" style="background:${ROUTE_COLORS[i]}"></span><span class="tm">${fmtMin(r.time)}</span><span class="ds">${fmtMi(r.dist)}</span>
-    ${r.transit ? `<span class="tag">Leave ${esc(tzClock(new Date(r.start), devZone()))}${r.transfers ? ` \u00b7 ${r.transfers} ${r.transfers === 1 ? 'change' : 'changes'}` : ''}</span>`
-      : i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(60 * (Math.round(r.time / 60) - Math.round(fastest.time / 60)))}</span>`}</button></li>`).join('');
+  drawRoutesList();
   renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset();
   $('wxBox').hidden = !sel;
   if (sel && wx.on) loadWeather();
@@ -3961,6 +4001,7 @@ async function load511() {
         }).addTo(l511.layer);
     });
     l511.at = Date.now(); l511.msg = `${S.src}: ${l511.items.length} events, checked ${tzClock(new Date(), devZone())}.`;
+    document.dispatchEvent(new CustomEvent('mapthis316:511'));   // routes mark their delays in red (Friday build)
   } catch (e) {
     l511.msg = `${S.siteName} wouldn\u2019t load here. It may not allow web pages to read it, or the key may be wrong. Use the ${S.siteName} site instead.`;
   }
@@ -3969,7 +4010,7 @@ async function load511() {
 function set511(on) {
   l511.on = on; store.set(ON511, on ? '1' : '0'); clearInterval(l511.timer);
   if (on) { l511.layer.addTo(map); load511(); l511.timer = setInterval(() => l511.on && load511(), 5 * 60e3); }
-  else { map.removeLayer(l511.layer); l511.layer.clearLayers(); l511.items = []; }
+  else { map.removeLayer(l511.layer); l511.layer.clearLayers(); l511.items = []; document.dispatchEvent(new CustomEvent('mapthis316:511')); }
   $('b511Btn')?.setAttribute('aria-pressed', on); updLegend();
 }
 async function box511() {
