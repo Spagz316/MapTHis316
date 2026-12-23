@@ -317,6 +317,28 @@
     if (!night || document.getElementById('hivisBtn')) return;
     night.parentNode.insertBefore(hv, night.nextSibling);
   }
+  // High-Visibility Strength (MJ, Friday build): a slider right under the switch. 100% is the old strength; it starts at 88%
+  // (12% softer). It's a label, so the A to Z sort in Screen & Battery keeps it straight after the switch.
+  const STR_KEY = 'myMapHiVisStr', STR_DEF = 88;
+  let hvStr = (() => { const v = parseInt(store.get(STR_KEY), 10); return isFinite(v) ? Math.min(100, Math.max(0, v)) : STR_DEF; })();
+  const str = document.createElement('label');
+  str.id = 'hivisStr';
+  str.innerHTML = '<span class="hv-t">High-Visibility Strength</span><output aria-hidden="true"></output><input type="range" min="0" max="100" step="2" aria-label="High-visibility strength">'
+    + '<small class="mh">How strong the night high-visibility colors are. Slide left for softer colors that are easier on the eyes, right for colors that stand out more.</small>';
+  const strIn = str.querySelector('input'), strOut = str.querySelector('output');
+  ['click', 'pointerdown'].forEach(ev => str.addEventListener(ev, e => e.stopPropagation()));
+  function setStr(v, save) {
+    hvStr = Math.min(100, Math.max(0, Math.round(+v || 0)));
+    body.style.setProperty('--hv', (hvStr / 100).toFixed(2));
+    strIn.value = String(hvStr); strOut.textContent = hvStr + '%';
+    if (save) store.set(STR_KEY, String(hvStr));
+  }
+  strIn.addEventListener('input', () => setStr(strIn.value, false));
+  strIn.addEventListener('change', () => setStr(strIn.value, true));
+  setStr(hvStr, false);
+  function placeStr() { if (hv.parentNode && str.previousElementSibling !== hv) hv.after(str); str.hidden = hv.hidden; }
+  { const mo = new MutationObserver(() => placeStr()); ['menu'].forEach(id => { const e = document.getElementById(id); if (e) mo.observe(e, { childList: true, subtree: true }); });
+    const lm = document.querySelector('.layers .lmenu'); if (lm) mo.observe(lm, { childList: true, subtree: true }); }
 
   // ---------- styles ----------
   const css = document.createElement('style');
@@ -368,24 +390,33 @@
   body.hivis .me-dot { box-shadow:0 0 0 2px #000, 0 0 0 8px rgba(26,115,232,.3); }
   body.hivis .marker-cluster.lcb-cluster div { box-shadow:0 0 0 2px #000; }
 
-  /* ---- high-visibility colours: night ---- */
-  body.dark.hivis:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(1.05) contrast(1.3) saturate(1.6); }
-  body.dark.hivis.base-satellite .leaflet-tile-pane { filter:brightness(.8) contrast(1.15); }
-  body.dark.hivis path.mt-rc0 { stroke:#4dabff; } body.dark.hivis path.mt-rc1 { stroke:#3ddc84; } body.dark.hivis path.mt-rc2 { stroke:#ffab40; }
-  body.dark.hivis path.mt-rc3 { stroke:#d18cff; } body.dark.hivis path.mt-rc4 { stroke:#ff5cc8; }
-  body.dark.hivis path.mt-rt-case { stroke:#000; stroke-opacity:1; }
-  body.dark.hivis .lbb { background:#78909c; }
-  body.dark.hivis .lbb.low, body.dark.hivis .wtbadge, body.dark.hivis .rchk { background:#ff1744; }
-  body.dark.hivis .rchk.amber { background:#ffc400; color:#000; }
-  body.dark.hivis .lbb, body.dark.hivis .wtbadge, body.dark.hivis .rchk, body.dark.hivis .atpin { box-shadow:0 0 0 1.5px #000, 0 0 9px rgba(255,255,255,.55); }
-  body.dark.hivis .pin svg, body.dark.hivis .bpin svg { filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px rgba(255,255,255,.5)); }
-  body.dark.hivis .lcb-pin svg path:first-child { stroke:#fff; stroke-width:2.4px; }
-  body.dark.hivis .lcb-pin svg { filter:drop-shadow(0 0 3px rgba(255,255,255,.65)); }
-  body.dark.hivis .lcb-pin svg path[fill="#d50000"] { fill:#ff1744; } body.dark.hivis .lcb-pin svg path[fill="#ff6d00"] { fill:#ff9100; }
-  body.dark.hivis .lcb-pin svg path[fill="#ffc400"] { fill:#ffea00; } body.dark.hivis .lcb-pin svg path[fill="#757575"] { fill:#cfd8dc; }
-  body.dark.hivis .me-dot { background:#4dabff; box-shadow:0 0 0 2px #000, 0 0 0 8px rgba(77,171,255,.35), 0 0 14px rgba(77,171,255,.8); }
-  body.dark.hivis .start-dot { background:#3ddc84; }
+  /* ---- high-visibility colours: night ----
+     MJ (Friday build): toned down for phones. Fewer, softer colors that don't clash (routes in soft blue, green and amber,
+     warnings in one soft red and one amber), lighter glows, and a strength set by the High-Visibility Strength slider
+     (--hv, 0 to 1; 1 is the old strength, and it starts 12% softer). Text stays dark on light tags or white on dark. */
+  body.dark.hivis:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(calc(.92 + .1 * var(--hv, .88))) contrast(calc(.9 + .32 * var(--hv, .88))) saturate(calc(.55 + .75 * var(--hv, .88))); }
+  body.dark.hivis.base-satellite .leaflet-tile-pane { filter:brightness(calc(.7 + .12 * var(--hv, .88))) contrast(calc(1 + .15 * var(--hv, .88))); }
+  body.dark.hivis path.mt-rc0, body.dark.hivis path.mt-rc3 { stroke:#6fb3f2; } body.dark.hivis path.mt-rc1, body.dark.hivis path.mt-rc4 { stroke:#6cc79a; } body.dark.hivis path.mt-rc2 { stroke:#e5b567; }
+  body.dark.hivis path.mt-rt-case { stroke:#000; stroke-opacity:calc(.55 + .45 * var(--hv, .88)); }
+  body.dark.hivis .lbb { background:#6b7d87; }
+  body.dark.hivis .lbb.low, body.dark.hivis .wtbadge, body.dark.hivis .rchk { background:#e2504f; }
+  body.dark.hivis .rchk.amber { background:#e5b567; color:#000; }
+  body.dark.hivis .lbb, body.dark.hivis .wtbadge, body.dark.hivis .rchk, body.dark.hivis .atpin { box-shadow:0 0 0 1.5px #000, 0 0 calc(6px * var(--hv, .88)) rgba(255,255,255,calc(.4 * var(--hv, .88))); }
+  body.dark.hivis .pin svg, body.dark.hivis .bpin svg { filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 calc(3px * var(--hv, .88)) rgba(255,255,255,calc(.35 * var(--hv, .88)))); }
+  body.dark.hivis .lcb-pin svg path:first-child { stroke:#fff; stroke-width:2px; }
+  body.dark.hivis .lcb-pin svg { filter:drop-shadow(0 0 calc(2px * var(--hv, .88)) rgba(255,255,255,calc(.45 * var(--hv, .88)))); }
+  body.dark.hivis .lcb-pin svg path[fill="#d50000"] { fill:#e2504f; } body.dark.hivis .lcb-pin svg path[fill="#ff6d00"] { fill:#e5894a; }
+  body.dark.hivis .lcb-pin svg path[fill="#ffc400"] { fill:#e5b567; } body.dark.hivis .lcb-pin svg path[fill="#757575"] { fill:#b8c2c8; }
+  body.dark.hivis .me-dot { background:#5aa6ef; box-shadow:0 0 0 2px #000, 0 0 0 7px rgba(90,166,239,.3), 0 0 calc(10px * var(--hv, .88)) rgba(90,166,239,calc(.6 * var(--hv, .88))); }
+  body.dark.hivis .start-dot { background:#6cc79a; }
   body.dark.hivis .glbl { background:#262626; color:#fff; }
+  /* High-Visibility Strength slider, right under its switch */
+  #hivisStr { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:4px 10px 6px; font-size:14px; }
+  #hivisStr .hv-t { flex:1; min-width:120px; }
+  #hivisStr output { font:700 13px/1 system-ui, sans-serif; color:var(--blue, #1a73e8); min-width:38px; text-align:right; }
+  #hivisStr input[type=range] { flex:1 1 100%; width:100%; min-height:32px; margin:0; accent-color:var(--blue, #1a73e8); }
+  #hivisStr .mh { flex:1 1 100%; }
+  #hivisStr[hidden] { display:none; }
   `;
   document.head.appendChild(css);
 
@@ -441,7 +472,7 @@
   document.head.appendChild(wcss);
 
   // ---------- start ----------
-  placeHiVis(); placeDriveBtn();
+  placeHiVis(); placeStr(); placeDriveBtn();
   // Dec 21 check (plan, Friday): High Visibility starts off on a new phone; a phone that used the map before keeps it as it was
   setHiVis(store.get(HIVIS_KEY) === '1' || (store.get(HIVIS_KEY) == null && !window.MT_NEW_PHONE), false);
   // Android lets the compass run without a tap; iPhone needs a tap on the compass first
@@ -449,5 +480,5 @@
   map.on('locationfound', e => { st.lastFix = e.latlng; });
   draw();
 
-  app.view = { setMode, mode: () => st.mode, setHiVis, get hiVisOn() { return hvOn; }, compassTap, gotHeading, state: st };
+  app.view = { setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, state: st };
 })();
