@@ -2412,6 +2412,9 @@ async function findRoutes() {
 }
 function dirRefit() {
   if (!dir.routes.length) return;
+  // MJ (Dec 23): a reroute while driving jumped out to the whole trip. While navigating, the camera stays on you at the
+  // driving zoom; Route Overview (and any route search when you're not navigating) still shows the whole trip.
+  { const nv = window.mapthis316 && window.mapthis316.nav; if (nv && nv.on && !(nv.state && nv.state.over)) return; }
   const pad = (window.mapthis316 && window.mapthis316.dirFitPad && window.mapthis316.dirFitPad()) || { paddingTopLeft: [20, 240], paddingBottomRight: [20, 120] };
   map.fitBounds(L.latLngBounds(dir.routes.flatMap(r => r.coords)), pad);
 }
