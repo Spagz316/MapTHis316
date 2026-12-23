@@ -1371,7 +1371,7 @@ const matches = text => {
 };
 // any address or business, from Photon (OpenStreetMap data); asked at most once per pause in typing
 const GEO_URL = 'https://photon.komoot.io/api/';
-let geoHits = [], geoFor = '', geoErr = false, geoT = null, geoCtl = null;
+let geoHits = [], geoFor = '', geoErr = false, geoT = null, geoCtl = null, geoBy = 'photon';
 function geoLabel(p) {
   const road = [p.housenumber, p.street].filter(Boolean).join(' ');
   const title = p.name || road || p.city || p.state || p.country || 'Place';
@@ -1404,7 +1404,7 @@ function queueGeo(text) {
           area: p.osm_type === 'W' || p.osm_type === 'R', ext: Array.isArray(p.extent) && p.extent.length === 4 ? p.extent : null, street: p.housenumber && p.street ? p.street : '' }; });
       geoHits.forEach(h => { h.m = map.distance(c, h.ll); });
       geoHits.sort((a, b) => a.m - b.m);
-      geoErr = false;
+      geoErr = false; geoBy = 'photon';
     } catch (e) { if (e.name === 'AbortError') return; geoHits = []; geoErr = true; }
     geoFor = text;
     if (!list.hidden && q.value.trim() === text) showResults();
@@ -1414,6 +1414,33 @@ function queueGeo(text) {
 // its middle, which can be nearer the street behind it. Like the big GPS apps, the pin goes to the front: the edge of the
 // building facing the street in its address. Looks the street up once (OpenStreetMap, the same servers as the map
 // layers), waits at most 2.5 seconds, and keeps the service's own point if that doesn't work out.
+// Dec 23 (plan, Friday): a second free source for address search, no Google. When Photon can't be reached, one tap asks
+// OpenStreetMap's own search (Nominatim) once for what's typed. It's asked only on that tap, never while typing, as its
+// rules ask, and Ghost Mode still sends only the map center.
+async function backupGeo(text) {
+  if (!text) return;
+  const c = geoFrom(), pv = window.mapthis316 && window.mapthis316.privacy;
+  const ask = pv && typeof pv.ghost === 'function' && pv.ghost() ? map.getCenter() : c;
+  list.querySelectorAll('button[data-geobk] small').forEach(s => { s.textContent = 'Searching\u2026'; });
+  const d = 1.5, vb = [ask.lng - d, ask.lat + d, ask.lng + d, ask.lat - d].map(v => v.toFixed(3)).join(',');
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&accept-language=en&viewbox=${vb}&q=${encodeURIComponent(text)}`, { signal: ctl.signal });
+    clearTimeout(t); if (!r.ok) throw new Error('http');
+    const j = await r.json();
+    geoHits = (Array.isArray(j) ? j : []).map(x => {
+      const a = x.address || {}, parts = String(x.display_name || '').split(', ');
+      const title = x.name || (a.house_number && a.road ? `${a.house_number} ${a.road}` : parts[0] || text);
+      const sub = parts.filter(p => p !== title).slice(0, 3).join(', ');
+      const bb = Array.isArray(x.boundingbox) && x.boundingbox.length === 4 ? x.boundingbox.map(Number) : null;   // [south, north, west, east]
+      return { ll: [+x.lat, +x.lon], title, sub, area: x.osm_type === 'way' || x.osm_type === 'relation', ext: bb ? [bb[2], bb[1], bb[3], bb[0]] : null, street: a.house_number && a.road ? a.road : '' };
+    }).filter(h => isFinite(h.ll[0]) && isFinite(h.ll[1]));
+    geoHits.forEach(h => { h.m = map.distance(c, h.ll); }); geoHits.sort((a, b) => a.m - b.m);
+    geoErr = false; geoBy = 'nominatim';
+  } catch { geoHits = []; geoErr = true; }
+  geoFor = text;
+  if (!list.hidden && q.value.trim() === text) showResults();
+}
 async function frontDoor(h) {
   if (!h.area || !h.ext || !h.street) return h.ll;
   try {
@@ -1471,10 +1498,11 @@ function showResults() {
   if (text.length >= 3 && !cc) {
     html += '<li class="hd">Addresses and Places</li>';
     if (geoFor !== text) { html += '<li class="empty">Searching\u2026</li>'; queueGeo(text); }
-    else if (geoErr) html += `<li class="empty">${inClaude ? 'Address search works at your GitHub Pages address.' : 'Address search isn\u2019t reachable right now.'}</li>`;
+    else if (geoErr) html += inClaude ? '<li class="empty">Address search works at your GitHub Pages address.</li>'
+      : `<li class="empty">Address search isn\u2019t reachable right now.</li><li><button type="button" data-geobk="1"><span class="dot geo"></span><span class="nm">Try the Backup Search<small>Asks OpenStreetMap\u2019s own search once</small></span></button></li>`;
     else if (!geoHits.length) html += '<li class="empty">No addresses found.</li>';
     else html += geoHits.map((h, i) => `<li><button type="button" data-geo="${i}"><span class="dot geo"></span><span class="nm">${esc(h.title)}<small>${h.m != null ? esc(MT_UNITS.dist(h.m)) + (h.sub ? ' \u00b7 ' : '') : ''}${esc(h.sub || '')}</small></span></button></li>`).join('');
-    html += '<li class="attr">Address search by Photon &middot; &copy; OpenStreetMap contributors</li>';
+    html += geoBy === 'nominatim' && !geoErr ? '<li class="attr">Backup search by Nominatim &middot; &copy; OpenStreetMap contributors</li>' : '<li class="attr">Address search by Photon &middot; &copy; OpenStreetMap contributors</li>';
   }
   list.innerHTML = html; list.hidden = false;
 }
@@ -1500,6 +1528,7 @@ list.addEventListener('click', e => {
   if (c) { const [a, b] = c.dataset.ll.split(',').map(Number); hideResults(); q.blur(); tempPin([a, b], 'Coordinates', '', 16, fmtLL(L.latLng(a, b))); return; }
   const g = e.target.closest('button[data-geo]');
   if (g) { const h = geoHits[+g.dataset.geo]; if (h) pickGeo(h); return; }
+  if (e.target.closest('button[data-geobk]')) { backupGeo(q.value.trim()); return; }
   const rb = e.target.closest('button[data-rec]');
   if (rb) { const r = recentList()[+rb.dataset.rec]; if (r) { hideResults(); q.blur(); tempPin(r.ll, r.name, r.sub, 16, r.sub); } return; }
   const b = e.target.closest('button[data-id]'); if (!b) return;
