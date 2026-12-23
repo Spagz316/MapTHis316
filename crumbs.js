@@ -9,13 +9,16 @@
 // Dec 21 (MJ: the trail is "all over the place"): points go through the same drift rule as the odometer
 // (app.makeDriftPath), so a parked phone adds nothing and a drive draws a clean line. The time of the last point is
 // kept with the trail, so fixes the Android app replays after a reload aren't drawn a second time.
+// Friday build (MJ): two switches in Layers > My Travels. Record Breadcrumb Trail is on at first, so the trail records on
+// every map; Show Breadcrumb Trail (off at first) only shows or hides the line. Recording uses the GPS the map already has
+// running for your location dot (follow-me.js), so it adds no GPS of its own, and it pauses while Ghost Mode is on.
 (() => {
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
   const { map } = app;
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
-  const ON_KEY = 'myMapCrumbs', TRAIL_KEY = 'myMapCrumbTrail';
+  const ON_KEY = 'myMapCrumbs', TRAIL_KEY = 'myMapCrumbTrail', REC_KEY = 'myMapCrumbRec', SHOW_KEY = 'myMapCrumbShow';
   const MI = 1609.344;
   const U = window.MT_UNITS;   // Units in the three dots menu: miles or km
   const MIN_STEP = 25;        // metres: ignore smaller moves (GPS jitter)
@@ -48,7 +51,8 @@
     return { segs: [], since: null, keptAt: 0 };
   }
 
-  const cr = { on: store.get(ON_KEY) === '1', watch: null, dirty: false, last: null, lastAt: 0, anchor: null, float: null, resume: false, saveT: null, path: null, ...loadTrail() };
+  // record: on unless turned off; show: off at first (a phone that had the old one switch on keeps seeing its trail)
+  const cr = { on: store.get(REC_KEY) !== '0', show: store.get(SHOW_KEY) != null ? store.get(SHOW_KEY) === '1' : store.get(ON_KEY) === '1', watch: null, dirty: false, last: null, lastAt: 0, anchor: null, float: null, resume: false, saveT: null, path: null, ...loadTrail() };
   if (cr.keptAt) cr.lastAt = cr.keptAt;
   const count = () => cr.segs.reduce((n, s) => n + s.length, 0);
   function trim() {
@@ -81,10 +85,11 @@
   // out while a zoom is going on and comes back sharp when it ends.
   map.on('zoomstart', () => casing.setStyle({ opacity: 0 })); map.on('zoomend', () => casing.setStyle({ opacity: 0.35 }));
   function redraw() {
+    if (!cr.show) return;   // hidden: nothing to draw (the trail still grows)
     const segs = cr.segs.filter(s => s.length > 1);
     casing.setLatLngs(segs); line.setLatLngs(segs); line.setStyle({ color: lineColor() });
   }
-  new MutationObserver(() => { if (cr.on) line.setStyle({ color: lineColor() }); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { if (cr.show) line.setStyle({ color: lineColor() }); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   // ---------- adding points ----------
   const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return (Math.atan2(y, x) / r + 360) % 360; };
@@ -104,6 +109,7 @@
     }
     return worst;
   }
+  const ghost = () => { try { const pv = app.privacy; return !!(pv && pv.ghost && pv.ghost()); } catch { return false; } };
   function addFix(lat, lng, acc, at) {
     if (!cr.on || !isFinite(lat) || !isFinite(lng)) return false;
     if (acc != null && acc > MAX_ACC) return false;
@@ -132,6 +138,7 @@
   const slow = () => ['foot', 'bike'].includes(app.mode) || app.curMap === 'at';
   function gated(lat, lng, acc, at, v) {
     if (!cr.on || !isFinite(lat) || !isFinite(lng)) return false;
+    if (ghost()) { cr.path = null; cr.last = null; cr.anchor = null; cr.float = null; return false; }   // Ghost Mode: nothing recorded; a new piece starts after it
     at = at || Date.now();
     if (cr.lastAt && at <= cr.lastAt) return false;                         // already drawn up to here (a replay after a reload)
     if (!app.makeDriftPath) return addFix(lat, lng, acc, at);               // older page without the drift rule
@@ -144,40 +151,29 @@
     r.pts.forEach(p => { if (addFix(p.ll.lat, p.ll.lng, null, p.at)) any = true; });
     return any;
   }
-  function onPos(pos) { const c = pos.coords; if (gated(c.latitude, c.longitude, c.accuracy, pos.timestamp || Date.now(), c.speed)) redraw(); }
+  function onPos(pos) { const c = pos && pos.coords; if (!c) return; if (gated(c.latitude, c.longitude, c.accuracy, pos.timestamp || Date.now(), c.speed)) { redraw(); saveSoon(); } }
+  // saved about 20 seconds after it grows (no timer runs while nothing new comes in)
+  function saveSoon() { if (cr.saveT || !cr.dirty) return; cr.saveT = setTimeout(() => { cr.saveT = null; save(); }, SAVE_EVERY); }
 
-  // ---------- GPS ----------
-  function gpsOn() {
-    if (!navigator.geolocation || cr.watch != null) return;
-    try {
-      cr.watch = navigator.geolocation.watchPosition(onPos, e => {
-        if (e && e.code === 1) { gpsOff(); toast('Location isn\u2019t allowed, so the breadcrumb trail can\u2019t grow', 4000); updBtn(); }
-      }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
-    } catch { cr.watch = null; }
-  }
-  function gpsOff() { if (cr.watch != null) { try { navigator.geolocation.clearWatch(cr.watch); } catch { } } cr.watch = null; }
-  // when the trail was left on, start again on open only if the phone already allows location (no surprise prompt)
-  async function gpsIfAllowed() {
-    try { if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') gpsOn(); else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (cr.on) gpsIfAllowed(); }); } catch { }
-  }
-  map.on('locationfound', e => { if (cr.on && gated(e.latlng.lat, e.latlng.lng, e.accuracy, Date.now(), null)) redraw(); });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { save(); cr.resume = cr.watch != null; gpsOff(); }
-    else if (cr.resume && cr.on) { cr.resume = false; gpsOn(); }
-  });
+  // ---------- GPS: the fixes the map already gets for your location dot (follow-me.js), and Locate ----------
+  document.addEventListener('mapthis316:fix', e => { if (cr.on) onPos(e.detail); });
+  map.on('locationfound', e => { if (cr.on && gated(e.latlng.lat, e.latlng.lng, e.accuracy, Date.now(), null)) { redraw(); saveSoon(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
   window.addEventListener('pagehide', save);
+  const gpsLive = () => !!(app.followMe && app.followMe.on);
 
-  function setOn(on, fromTap) {
-    cr.on = on; store.set(ON_KEY, on ? '1' : '0');
-    clearInterval(cr.saveT); cr.saveT = null;
-    if (on) {
-      redraw(); if (!map.hasLayer(layer)) layer.addTo(map);
-      cr.last = null; cr.anchor = null; cr.float = null; cr.path = null;   // a new piece starts from wherever you are now
-      if (fromTap) gpsOn(); else gpsIfAllowed();
-      cr.saveT = setInterval(save, SAVE_EVERY);
-    } else { save(); gpsOff(); map.removeLayer(layer); }
+  function setOn(on, fromTap) {   // Record Breadcrumb Trail
+    cr.on = on; store.set(REC_KEY, on ? '1' : '0');
+    if (on) { cr.last = null; cr.anchor = null; cr.float = null; cr.path = null; }   // a new piece starts from wherever you are now
+    else { clearTimeout(cr.saveT); cr.saveT = null; save(); }
     updBtn();
-    if (fromTap) toast(on ? 'Breadcrumb trail on. It grows while the map is open.' : 'Breadcrumb trail off. Your trail is kept.', 3000);
+    if (fromTap) toast(on ? (ghost() ? 'Breadcrumb trail recording on. It waits while Ghost Mode is on.' : 'Breadcrumb trail recording on. It grows while the map is open.') : 'Breadcrumb trail recording off. Your trail is kept.', 3000);
+  }
+  function setShow(on, fromTap) {   // Show Breadcrumb Trail
+    cr.show = on; store.set(SHOW_KEY, on ? '1' : '0');
+    if (on) { redraw(); if (!map.hasLayer(layer)) layer.addTo(map); } else map.removeLayer(layer);
+    updBtn();
+    if (fromTap) toast(on ? 'Breadcrumb trail showing' : 'Breadcrumb trail hidden. It still records.', 2600);
   }
 
   // ---------- trail options ----------
@@ -200,30 +196,51 @@
     toast('Breadcrumb trail cleared', 2500);
   }
 
-  // ---------- layers menu: the switch and its options ----------
-  const btn = document.createElement('button');
+  // ---------- layers menu: two switches and the options ----------
+  const ICO = (dash) => `<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 19c3-.5 4-3 6-5s4-1.5 6-4 2-4 4-5" fill="none" stroke="#aa00ff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${dash}"/><circle cx="4" cy="19" r="2.2" fill="${dash === '0' ? '#d93025' : '#aa00ff'}"/></svg></span>`;
+  const btn = document.createElement('button');   // Show Breadcrumb Trail (kept the old id, so its place and help still find it)
   btn.type = 'button'; btn.id = 'crumbsBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 19c3-.5 4-3 6-5s4-1.5 6-4 2-4 4-5" fill="none" stroke="#aa00ff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="0.1 4.2"/><circle cx="4" cy="19" r="2.2" fill="#aa00ff"/></svg></span><span class="crl">Breadcrumb Trail</span>';
-  btn.addEventListener('click', e => { e.stopPropagation(); setOn(!cr.on, true); });
+  btn.innerHTML = ICO('0.1 4.2') + '<span class="crl">Show Breadcrumb Trail</span><small class="mh">Shows or hides the purple line of where you\u2019ve been. Hiding it doesn\u2019t stop the recording.</small>';
+  btn.addEventListener('click', e => { e.stopPropagation(); setShow(!cr.show, true); });
+  const rec = document.createElement('button');   // Record Breadcrumb Trail
+  rec.type = 'button'; rec.id = 'crumbsRecBtn'; rec.setAttribute('aria-pressed', 'false');
+  rec.innerHTML = ICO('0') + '<span class="crl">Record Breadcrumb Trail</span><small class="mh"></small>';
+  rec.addEventListener('click', e => { e.stopPropagation(); setOn(!cr.on, true); });
   const set = document.createElement('button');
   set.type = 'button'; set.id = 'crumbsSetBtn'; set.className = 'shset';
   set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Breadcrumb Trail Options</span>';
   set.addEventListener('click', e => { e.stopPropagation(); options(); });
   function updBtn() {
-    btn.setAttribute('aria-pressed', cr.on);
-    btn.querySelector('.crl').textContent = cr.on ? (cr.watch != null || !navigator.geolocation ? 'Breadcrumb Trail: On' : 'Breadcrumb Trail: Tap Locate to Start') : 'Breadcrumb Trail';
-    set.hidden = !cr.on && count() < 2;
+    btn.setAttribute('aria-pressed', cr.show);
+    rec.setAttribute('aria-pressed', cr.on);
+    const mh = rec.querySelector('.mh'), t = !cr.on ? 'Off: nothing new is added. Your trail so far is kept.'
+      : ghost() ? 'On, but waiting: Ghost Mode is on, so nothing is recorded until you turn it off.'
+      : gpsLive() ? 'On: adds where you go on every map while the map is open, using the location the map already has. It stays on this phone.'
+      : 'On: starts once your location is on (tap Recenter). It stays on this phone.';
+    if (mh.textContent !== t) mh.textContent = t;
+    set.hidden = !cr.on && !cr.show && count() < 2;
   }
   const menu = document.querySelector('.layers .lmenu');
   if (menu) {
     const a = menu.querySelector('#pinGroupsBtn') || menu.querySelector('#ctrBtn');
     a ? a.after(btn) : menu.appendChild(btn); btn.after(set);
+    // Record sits in My Travels with Show. Layers sorts its switches into sections (menu-groups.js); once Show is in its
+    // section, Record goes into the same one in A to Z order (put in straight away there, so it isn't swept elsewhere).
+    const lab = el => (el.dataset.lgr != null ? el.dataset.lgr : (el.textContent || '')).trim().toLowerCase();
+    const placeRec = () => {
+      const host = btn.parentNode;
+      if (!host || host === menu || rec.parentNode === host) return;
+      rec.dataset.lgr = 'record breadcrumb trail';
+      const after = [...host.children].find(c => c !== rec && c.tagName === 'BUTTON' && lab(c) > rec.dataset.lgr);
+      host.insertBefore(rec, after || null);
+    };
+    new MutationObserver(placeRec).observe(menu, { childList: true, subtree: true });
+    placeRec();
   }
-  // the Locate button is a tap, so it can start GPS for the trail when the phone hasn't allowed it yet
-  const loc = document.getElementById('locate');
-  if (loc) loc.addEventListener('click', () => { if (cr.on && cr.watch == null) { gpsOn(); setTimeout(updBtn, 50); } });
+  document.addEventListener('mapthis316:follow', updBtn);   // location turned on or off
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#ghostBtn')) setTimeout(updBtn, 0); });
 
-  if (cr.on) setOn(true, false); else updBtn();
+  if (cr.show) setShow(true, false); else updBtn();
   setTimeout(updBtn, 1500);
-  app.crumbs = { cr, setOn, addFix, gated, onPos, save, load: loadTrail, encode, decode, count, trailMiles, fitTrail, options, MAX_POINTS };
+  app.crumbs = { cr, setOn, setShow, addFix, gated, onPos, save, load: loadTrail, encode, decode, count, trailMiles, fitTrail, options, MAX_POINTS };
 })();

@@ -82,6 +82,7 @@
     if (l._pgEnd) { const e = l._pgEnd.getElement && l._pgEnd.getElement(); if (e) e.classList.toggle('pg-hidden', off); }
     const el = l.getElement ? l.getElement() : l._icon || l._path;
     if (el) el.classList.toggle('pg-hidden', off);
+    if (el && l instanceof window.L.Marker && !el.classList.contains('sp-pin')) el.classList.add('sp-pin');   // a saved pin (Saved Pins switch, count bubbles)
     if (l._shadow) l._shadow.classList.toggle('pg-hidden', off);
     l._pgHidden = off;
   }
@@ -90,6 +91,7 @@
     if (app.map && !app.map.hasLayer(ends)) ends.addTo(app.map);
     app.drawn.eachLayer(l => { apply(l, hs); if (l._pgEnd) live.add(l._pgEnd); });
     ends.eachLayer(m => { if (!live.has(m)) ends.removeLayer(m); });
+    sp.dirty = true; spPaint();
   }
   function counts() {
     const c = {}; if (app.drawn) app.drawn.eachLayer(l => { const g = (l.feature && l.feature.properties && l.feature.properties.group) || NONE; c[g] = (c[g] || 0) + 1; }); return c;
@@ -129,9 +131,75 @@
   const menu = document.querySelector('.layers .lmenu');
   if (menu) { const a = menu.querySelector('#stateAlertBtn') || menu.querySelector('#ctrBtn'); a ? a.after(btn) : menu.appendChild(btn); }
 
+  // ---------- Saved Pins (MJ, Friday build): a Layers switch, and count bubbles when zoomed out ----------
+  // Zoomed out (below street level, zoom 15) the saved pins group into round count bubbles, like the store pins: the pins
+  // themselves step out of sight and a light copy of each goes into the bubbles (Leaflet.markercluster, kept in the repo).
+  // Tap a bubble to zoom in to it, or a lone pin to open its card. Zoomed in, or while drawing, moving or deleting, the
+  // real pins show as before. The switch hides them all (they're kept). Nothing here runs between map moves (battery).
+  const SP_KEY = 'myMapSavedPins', SP_Z = 15;
+  const sp = { on: store.get(SP_KEY) !== '0', group: null, loading: null, dirty: true, mode: '' };
+  const map = app.map, body = document.body;
+  const editing = () => { const pm = map.pm; if (!pm) return false; try { return !!(pm.globalEditModeEnabled() || pm.globalRemovalModeEnabled() || (pm.globalDragModeEnabled && pm.globalDragModeEnabled()) || (pm.globalDrawModeEnabled && pm.globalDrawModeEnabled())); } catch { return false; } };
+  const savedPins = () => { const out = []; if (app.drawn) app.drawn.eachLayer(l => { if (l instanceof window.L.Marker && !l._pgHidden) out.push(l); }); return out; };
+  function spGroup() {
+    if (sp.group || sp.loading) return sp.loading;
+    sp.loading = (app.ensureCluster ? app.ensureCluster() : Promise.reject()).then(() => {
+      sp.group = window.L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 48, chunkedLoading: true, spiderfyOnMaxZoom: false,
+        iconCreateFunction: c => window.L.divIcon({ html: `<div style="background:#1a73e8"><span>${c.getChildCount()}</span></div>`, className: 'marker-cluster bc sp-bub', iconSize: [40, 40] }) });
+      sp.dirty = true; spPaint();
+    }).catch(() => { sp.loading = null; });
+    return sp.loading;
+  }
+  function spFill() {
+    if (!sp.group) return;
+    sp.group.clearLayers();
+    sp.group.addLayers(savedPins().map(l => window.L.marker(l.getLatLng(), { icon: l.options.icon, keyboard: false, pmIgnore: true, title: (l.feature && l.feature.properties && l.feature.properties.name) || 'Saved place' })
+      .on('click', () => { if (l.openPopup) l.openPopup(); })));
+    sp.dirty = false;
+  }
+  function spPaint() {
+    const want = editing() ? 'real' : !sp.on ? 'off' : map.getZoom() < SP_Z && savedPins().length > 1 ? 'bubbles' : 'real';
+    body.classList.toggle('sp-off', want === 'off');
+    if (want === 'bubbles' && !sp.group) { spGroup(); body.classList.remove('sp-bubbles'); return; }   // the bubbles load once
+    body.classList.toggle('sp-bubbles', want === 'bubbles');
+    if (sp.group) {
+      if (want === 'bubbles') { if (sp.dirty || sp.mode !== 'bubbles') spFill(); if (!map.hasLayer(sp.group)) sp.group.addTo(map); }
+      else if (map.hasLayer(sp.group)) map.removeLayer(sp.group);
+    }
+    sp.mode = want;
+  }
+  map.on('zoomend', spPaint);
+  ['pm:globaleditmodetoggled', 'pm:globalremovalmodetoggled', 'pm:globaldragmodetoggled', 'pm:globaldrawmodetoggled'].forEach(ev => map.on(ev, () => { sp.dirty = true; spPaint(); }));
+  if (app.drawn) app.drawn.on('layeradd layerremove', () => { sp.dirty = true; if (sp.mode === 'bubbles') spPaint(); });
+  map.on('pm:edit pm:dragend', () => { sp.dirty = true; });
+  const spBtn = document.createElement('button');
+  spBtn.type = 'button'; spBtn.id = 'savedPinsBtn'; spBtn.setAttribute('aria-pressed', String(sp.on));
+  spBtn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 26 32" width="20" height="24"><path d="M9.2 20.5 13 30l3.8-9.5Z" fill="#1a73e8"/><circle cx="13" cy="12" r="10.6" fill="#1a73e8" stroke="#fff" stroke-width="2"/><circle cx="13" cy="12" r="3.7" fill="#fff"/></svg></span><span>Saved Pins</span>'
+    + '<small class="mh">Shows or hides the places you saved on this map. Zoomed out, nearby pins group into a bubble with a count; tap it to zoom in.</small>';
+  spBtn.addEventListener('click', e => { e.stopPropagation(); sp.on = !sp.on; store.set(SP_KEY, sp.on ? '1' : '0'); spBtn.setAttribute('aria-pressed', String(sp.on)); sp.dirty = true; spPaint();
+    toast(sp.on ? 'Saved pins showing' : 'Saved pins hidden. They\u2019re kept.', 2200); });
+  // it goes with POI Groups in Layers > Places, A to Z (Layers sorts its switches into sections, menu-groups.js; it's put
+  // straight into that section once POI Groups is there, and at the end of Layers if there are no sections)
+  if (menu) {
+    const lab = el => (el.dataset.lgr != null ? el.dataset.lgr : (el.textContent || '')).trim().toLowerCase();
+    const placeSp = () => {
+      const host = btn.parentNode;
+      if (!host || host === menu || spBtn.parentNode === host) return;
+      spBtn.dataset.lgr = 'saved pins';
+      const after = [...host.children].find(c => c !== spBtn && c.tagName === 'BUTTON' && lab(c) > spBtn.dataset.lgr);
+      host.insertBefore(spBtn, after || null);
+    };
+    new MutationObserver(placeSp).observe(menu, { childList: true, subtree: true });
+    setTimeout(() => { placeSp(); if (!spBtn.parentNode) menu.appendChild(spBtn); }, 3000);
+  }
+  setTimeout(() => { sp.dirty = true; spPaint(); }, 0);
+
   const css = document.createElement('style');
   css.textContent = `
   .pg-hidden { display:none !important; }
+  body.sp-off .leaflet-marker-icon.sp-pin, body.sp-bubbles .leaflet-marker-icon.sp-pin { display:none !important; }
+  .marker-cluster.sp-bub div { width:30px; height:30px; margin:5px; font-size:13px; }
+  body.dark .marker-cluster.sp-bub div { border-color:#e8eaed; }
   .pgchip { display:inline-block; margin:2px 0 0 6px; padding:1px 7px; border-radius:10px; background:#e8f0fe; color:#174ea6; font:700 11.5px/1.5 system-ui, sans-serif; vertical-align:middle; }
   .pop p.pnotes { white-space:pre-line; border-left:3px solid #1a73e8; padding-left:7px; }
   .pgrow { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--line, #dadce0); font-weight:600; }
@@ -151,5 +219,5 @@
   // saved maps reload their places when you switch maps; keep hidden groups hidden
   document.addEventListener('mapthis316:map', () => setTimeout(() => { if (app.drawn) applyAll(); }, 0));
   setInterval(() => { if (app.drawn && !document.hidden) applyAll(); }, 10000);
-  app.pinGroups = { field, wire, read, chip, apply, applyAll, add, cfg, groupsBox, NONE, nameOf, iconOf, setIconOf };
+  app.pinGroups = { field, wire, read, chip, apply, applyAll, add, cfg, groupsBox, NONE, nameOf, iconOf, setIconOf, savedPins: sp, paintSavedPins: () => { sp.dirty = true; spPaint(); } };
 })();

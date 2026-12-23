@@ -358,7 +358,7 @@
   /* night mode */
   body.dark { --ink:#e8eaed; --muted:#9aa0a6; --line:#3c4043; --bg:#202124; --shadow:0 2px 10px rgba(0,0,0,.65), 0 1px 3px rgba(0,0,0,.5); }
   html:has(body.dark) { color-scheme: dark; }
-  body.dark .leaflet-container { background:#1b1c1e; }
+  body.dark .leaflet-container, body.dark #map { background:#1b1c1e; }   /* MJ (Dec 23): no white edges while dragging or white patches after zooming out at night, in 2D and 3D */
   body.dark:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55); }
   body.dark.base-satellite .leaflet-tile-pane { filter:brightness(.7); }
   body.dark.base-hybrid .leaflet-labels-pane { filter:brightness(.95); }
@@ -1228,11 +1228,12 @@ function isRed(hex) {
   return (hue <= 18 || hue >= 342) && sat > .45 && l > .2 && l < .72;
 }
 const deepRed = c => isRed(c) ? '#c40000' : okColor(c);
-const pinIcon0 = c => L.divIcon({ className: 'pin red-pin', iconSize: [34, 48], iconAnchor: [17, 47], popupAnchor: [0, -41],
-  html: `<svg width="34" height="48" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg"><path d="M14 1C6.8 1 1 6.7 1 13.8 1 23.5 14 39 14 39s13-15.5 13-25.2C27 6.7 21.2 1 14 1z" fill="#c40000" stroke="#3a0000" stroke-width="2.4"/><circle cx="14" cy="14" r="5.2" fill="#fff" stroke="#3a0000" stroke-width="1"/></svg>` });
+// MJ (Friday build): saved pins are small Apple-style pins (our own drawing and colors): a round head with a white dot,
+// a short point and a soft shadow. Red pins keep their dark trim so they still stand out.
+const pinSvg = (fill, edge, ew, w, h) => `<svg width="${w}" height="${h}" viewBox="0 0 26 32" xmlns="http://www.w3.org/2000/svg"><ellipse cx="13" cy="30.6" rx="4.2" ry="1.4" fill="rgba(0,0,0,.28)"/><path d="M9.2 20.5 13 30l3.8-9.5Z" fill="${fill}" stroke="${edge}" stroke-width="${ew * .6}" stroke-linejoin="round"/><circle cx="13" cy="12" r="10.6" fill="${fill}" stroke="${edge}" stroke-width="${ew}"/><circle cx="13" cy="12" r="3.7" fill="#fff"/></svg>`;
+const pinIcon0 = c => L.divIcon({ className: 'pin red-pin', iconSize: [30, 37], iconAnchor: [15, 35], popupAnchor: [0, -30], html: pinSvg('#c40000', '#3a0000', 2.2, 30, 37) });
 const pinIcon = c => isRed(c) ? pinIcon0(c) : pinIcon1(c);
-const pinIcon1 = c => L.divIcon({ className: 'pin', iconSize: [28, 40], iconAnchor: [14, 39], popupAnchor: [0, -34],
-  html: `<svg width="28" height="40" viewBox="0 0 28 40" xmlns="http://www.w3.org/2000/svg"><path d="M14 1C6.8 1 1 6.7 1 13.8 1 23.5 14 39 14 39s13-15.5 13-25.2C27 6.7 21.2 1 14 1z" fill="${okColor(c)}" stroke="#fff" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#fff"/></svg>` });
+const pinIcon1 = c => L.divIcon({ className: 'pin', iconSize: [26, 32], iconAnchor: [13, 30], popupAnchor: [0, -26], html: pinSvg(okColor(c), '#fff', 2, 26, 32) });
 const pathStyle = c => isRed(c) ? { color: '#c40000', fillColor: '#d50000', weight: 6.5, opacity: 1, fillOpacity: .3, className: 'red-bold' }
   : { color: okColor(c), fillColor: okColor(c), weight: 5, opacity: 1, fillOpacity: .22, lineJoin: 'round' };
 const markRed = (l, on) => { const el = l.getElement && l.getElement(); if (el && el.classList) el.classList.toggle('red-bold', !!on); };
@@ -1483,7 +1484,7 @@ function showResults() {
   if (cc) html += `<li class="hd">Coordinates</li><li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}</small></span></button></li>`;
   if (!text) html += spHead('places', 'My Places');
   if (!text && !spOpen('places')) { /* folded: heading only */ }
-  else if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places on this map yet. Use Point, Line or Area to add one, or search for an address.</li>'; }
+  else if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places on this map yet. Pick a search result and tap Save, or use Point in Tools (the three lines).</li>'; }
   else if (found.length) {
     // MJ (Dec 18): saved places sorted into their groups (Home, Work, Camping, Truck Stops and your own), groups A to Z
     const pg = window.mapthis316 && window.mapthis316.pinGroups, gname = l => { const p = l.feature.properties, g = p.group; return g && pg ? (pg.nameOf(g) || g) : p.route ? 'Saved Routes' : ''; };
@@ -1846,7 +1847,7 @@ $('export').onclick = async () => {
   // MJ (Dec 20): one Export button, then pick the type. Backup sits first, then the map files A to Z, each with its explanation.
   const pick = await openDialog(`<h2>Export</h2><p>Pick what to make. Backup is for restoring on this app. The map files hold the pins, shapes, saved places and saved routes on ${esc(MAP_NAMES[curMap])}, and never your settings or keys.</p>
     ${nCrumbs ? box('xpCrumbs', 'Include Breadcrumb Trail', nCrumbs, nCrumbs === 1 ? 'point' : 'points') : ''}${nTrips ? box('xpTrips', 'Include Trip Log Tracks', nTrips, nTrips === 1 ? 'trip' : 'trips') : ''}
-    <div class="mapchoice"><button value="backup"><b>Backup</b><small>Everything for restoring on this app: pins, logs, stop cards and settings. You can lock it with a passphrase.</small></button>${Object.entries(FORMATS).sort((x, y) => x[1].label.localeCompare(y[1].label)).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
+    <div class="mapchoice"><button value="backup"><b>Backup</b><small>Everything for restoring on this app: pins, logs, stop cards and settings. Keys, tokens and relay addresses go in only if you lock it with a passphrase.</small></button>${Object.entries(FORMATS).sort((x, y) => x[1].label.localeCompare(y[1].label)).map(([k, f]) => `<button value="${k}"><b>${f.label}</b><small>${f.note}</small></button>`).join('')}</div>
     <div class="row"><button value="cancel">Cancel</button></div>`, () => {
     [['xpCrumbs', 'crumbs'], ['xpTrips', 'trips']].forEach(([id, k]) => { const el = $(id); if (el) el.onchange = () => { opt[k] = el.checked; }; });
   });
@@ -4692,12 +4693,22 @@ function openHos() {
 function closeHos() { $('hosbar').hidden = true; document.body.classList.remove('hos'); hosUi(); }
 // MJ (Dec 22): the Driving Hours bar covered the walkie-talkie's Hold to Talk button on the trucking map. While that round
 // button shows bottom left, the bar sits just above it, so both can be tapped
+// Friday build: the bottom buttons moved (speed box higher, Hold to Talk above the three-line button), so the bar sits above
+// whichever of them is under it, measured a frame later, once the talk button has moved
 function placeHos() {
-  const bar = $('hosbar'), p = document.getElementById('tkPtt'), tu = document.getElementById('tkUi');
+  const tu = document.getElementById('tkUi');
   if (tu && !placeHos.watch) { placeHos.watch = new MutationObserver(() => placeHos()); placeHos.watch.observe(tu, { attributes: true, attributeFilter: ['hidden', 'class', 'style'] }); }
-  if (!bar || bar.hidden) return;
-  const r = p && p.offsetParent && getComputedStyle(p).visibility !== 'hidden' ? p.getBoundingClientRect() : null;
-  const v = r && r.height ? `${Math.round(innerHeight - r.top + 10)}px` : '';
+  if (placeHos.raf) return;
+  placeHos.raf = requestAnimationFrame(() => requestAnimationFrame(() => { placeHos.raf = 0; placeHosNow(); }));
+}
+function placeHosNow() {
+  const bar = $('hosbar'); if (!bar || bar.hidden) return;
+  if (bar.style.bottom) bar.style.bottom = '';
+  const br = bar.getBoundingClientRect();
+  let low = innerHeight;
+  ['tkPtt', 'spWrap', 'zoomPill'].forEach(id => { const e = document.getElementById(id); if (!e || !e.offsetParent || getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none') return;
+    const r = e.getBoundingClientRect(); if (r.height && r.left < br.right && r.right > br.left && r.bottom > br.bottom - 4 && r.top < br.bottom) low = Math.min(low, r.top); });
+  const v = low < innerHeight ? `${Math.round(innerHeight - low + 10)}px` : '';
   if (bar.style.bottom !== v) bar.style.bottom = v;
 }
 addEventListener('resize', () => placeHos());
@@ -5342,5 +5353,6 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="menu-fit.js"></script>
 <script src="per-map.js"></script>
 <script src="one-menu.js"></script>
+<script src="screen-bar.js"></script>
 </body>
 </html>

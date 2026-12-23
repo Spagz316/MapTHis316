@@ -74,11 +74,13 @@
     options: { position: 'topright' },
     onAdd() {
       const box = L.DomUtil.create('div', 'leaflet-bar mt-view'); viewBox = box;
+      // MJ (Dec 23): a classic compass: a needle in a circle with ticks and N E S W, red north and white south
       box.innerHTML = `<button type="button" id="mtCompass" title="Compass" aria-label="Compass. North is up.">
-          <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><circle cx="20" cy="20" r="18" class="mt-ring"/>
-          <g id="mtFace" style="display:none"><path d="M20 20 12.5 4.5A17 17 0 0 1 27.5 4.5Z" class="mt-cone"/></g>
-          <g id="mtNeedle"><path d="M20 4.5 25 20H15Z" class="mt-n"/><path d="M20 35.5 15 20h10Z" class="mt-s"/><circle cx="20" cy="20" r="2.3" class="mt-hub"/>
-          <text x="20" y="13.2" text-anchor="middle" class="mt-nl">N</text></g></svg></button>
+          <svg viewBox="0 0 48 48" width="32" height="32" aria-hidden="true"><circle cx="24" cy="24" r="22.5" class="mt-ring"/>
+          <g id="mtFace" style="display:none"><path d="M24 24 15 5.5A20.5 20.5 0 0 1 33 5.5Z" class="mt-cone"/></g>
+          <g id="mtNeedle"><path d="M39.9 8.1 36.4 11.6M39.9 39.9 36.4 36.4M8.1 39.9 11.6 36.4M8.1 8.1 11.6 11.6M33.3 3.3 32 6.4M44.7 14.7 41.6 16M44.7 33.3 41.6 32M33.3 44.7 32 41.6M14.7 44.7 16 41.6M3.3 33.3 6.4 32M3.3 14.7 6.4 16M14.7 3.3 16 6.4" class="mt-tick"/>
+          <g class="mt-dirs" text-anchor="middle"><text x="24" y="10" class="mt-nl">N</text><text x="41" y="27">E</text><text x="24" y="44">S</text><text x="7" y="27">W</text></g>
+          <path d="M24 12 28 24H20Z" class="mt-n"/><path d="M24 36 28 24H20Z" class="mt-s"/><circle cx="24" cy="24" r="1.8" class="mt-hub"/></g></svg></button>
         <button type="button" id="mt3d" title="Switch between a flat 2D map and a 3D drive view" aria-pressed="false">3D</button>`;
       L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
       box.querySelector('#mtCompass').addEventListener('click', compassTap);
@@ -92,6 +94,9 @@
   // move down to just below it, at whatever height it has (one to three lines), in 2D and in the 3D view.
   function clearBanner() {
     if (!viewBox) return;
+    return clearBannerOf(viewBox.closest('.mt-pill') || viewBox);   // Layers, Compass and 3D are one pill now (screen-bar.js): it moves as one
+  }
+  function clearBannerOf(viewBox) {
     const nt = document.getElementById('navTop'), cur = parseFloat(viewBox.style.marginTop) || 0;
     const show = nt && getComputedStyle(nt).display !== 'none' && nt.offsetHeight > 0;
     if (!show) { if (cur) viewBox.style.marginTop = ''; return; }
@@ -144,8 +149,8 @@
     if (st.mode === '3d' && st.headUp && !st.look) { const h = heading(); if (h != null) turnTo(h); }
     const b = st.mode === '3d' ? st.bearing : 0;
     const needle = document.getElementById('mtNeedle'), face = document.getElementById('mtFace'), cbtn = document.getElementById('mtCompass');
-    if (needle) needle.setAttribute('transform', `rotate(${(-b).toFixed(1)} 20 20)`);
-    if (face) { face.style.display = st.face != null ? '' : 'none'; if (st.face != null) face.setAttribute('transform', `rotate(${(st.face - b).toFixed(1)} 20 20)`); }
+    if (needle) needle.setAttribute('transform', `rotate(${(-b).toFixed(1)} 24 24)`);
+    if (face) { face.style.display = st.face != null ? '' : 'none'; if (st.face != null) face.setAttribute('transform', `rotate(${(st.face - b).toFixed(1)} 24 24)`); }
     if (cbtn) cbtn.setAttribute('aria-label', st.mode === '3d' && norm(b) > 1 && norm(b) < 359 ? `Compass. North is ${Math.round(norm(-b))} degrees from up. Tap for north up.` : 'Compass. North is up.');
     body.classList.toggle('mt-face', st.face != null);
     body.style.setProperty('--mt-face', (st.face || 0).toFixed(1) + 'deg');
@@ -333,6 +338,28 @@
     if (!night || document.getElementById('hivisBtn')) return;
     night.parentNode.insertBefore(hv, night.nextSibling);
   }
+  // High-Visibility Strength (MJ, Friday build): a slider right under the switch. 100% is the old strength; it starts at 88%
+  // (12% softer). It's a label, so the A to Z sort in Screen & Battery keeps it straight after the switch.
+  const STR_KEY = 'myMapHiVisStr', STR_DEF = 88;
+  let hvStr = (() => { const v = parseInt(store.get(STR_KEY), 10); return isFinite(v) ? Math.min(100, Math.max(0, v)) : STR_DEF; })();
+  const str = document.createElement('label');
+  str.id = 'hivisStr';
+  str.innerHTML = '<span class="hv-t">High-Visibility Strength</span><output aria-hidden="true"></output><input type="range" min="0" max="100" step="2" aria-label="High-visibility strength">'
+    + '<small class="mh">How strong the night high-visibility colors are. Slide left for softer colors that are easier on the eyes, right for colors that stand out more.</small>';
+  const strIn = str.querySelector('input'), strOut = str.querySelector('output');
+  ['click', 'pointerdown'].forEach(ev => str.addEventListener(ev, e => e.stopPropagation()));
+  function setStr(v, save) {
+    hvStr = Math.min(100, Math.max(0, Math.round(+v || 0)));
+    body.style.setProperty('--hv', (hvStr / 100).toFixed(2));
+    strIn.value = String(hvStr); strOut.textContent = hvStr + '%';
+    if (save) store.set(STR_KEY, String(hvStr));
+  }
+  strIn.addEventListener('input', () => setStr(strIn.value, false));
+  strIn.addEventListener('change', () => setStr(strIn.value, true));
+  setStr(hvStr, false);
+  function placeStr() { if (hv.parentNode && str.previousElementSibling !== hv) hv.after(str); str.hidden = hv.hidden; }
+  { const mo = new MutationObserver(() => placeStr()); ['menu'].forEach(id => { const e = document.getElementById(id); if (e) mo.observe(e, { childList: true, subtree: true }); });
+    const lm = document.querySelector('.layers .lmenu'); if (lm) mo.observe(lm, { childList: true, subtree: true }); }
 
   // ---------- styles ----------
   const css = document.createElement('style');
@@ -341,9 +368,11 @@
   .mt-view button { width:44px; height:44px; border:0; padding:0; background:var(--bg, #fff); color:var(--ink, #202124); display:grid; place-items:center; cursor:pointer; }
   .mt-view button + button { border-top:1px solid var(--line, #dadce0); font:800 14px/1 system-ui, sans-serif; letter-spacing:.3px; }
   .mt-view #mt3d[aria-pressed="true"] { color:var(--blue, #1a73e8); }
-  .mt-view .mt-ring { fill:#fff; stroke:#5f6368; stroke-width:1.5; }
-  .mt-view .mt-n { fill:#d93025; } .mt-view .mt-s { fill:#9aa0a6; } .mt-view .mt-hub { fill:#fff; stroke:#5f6368; stroke-width:1; }
-  .mt-view .mt-nl { fill:#fff; font:800 7px/1 system-ui, sans-serif; }
+  .mt-view .mt-ring { fill:#fff; stroke:#6b7280; stroke-width:1.5; }
+  .mt-view .mt-tick { stroke:#6b7280; stroke-width:1.5; fill:none; }
+  .mt-view .mt-dirs { font:700 8px/1 system-ui, sans-serif; fill:#111; } .mt-view .mt-dirs .mt-nl { fill:#e0362c; }
+  .mt-view .mt-n { fill:#e0362c; } .mt-view .mt-s { fill:#fff; stroke:#6b7280; stroke-width:1; } .mt-view .mt-hub { fill:#fff; stroke:#6b7280; stroke-width:1; }
+  body.dark .mt-view .mt-dirs { fill:#e8eaed; } body.dark .mt-view .mt-dirs .mt-nl { fill:#ff6b5e; } body.dark .mt-view .mt-tick { stroke:#9aa0a6; }
   .mt-view .mt-cone { fill:rgba(26,115,232,.35); }
   #mtNeedle, #mtFace { transition:transform .3s; }
   body.dark .mt-view .mt-ring { fill:#303134; stroke:#9aa0a6; } body.dark .mt-view .mt-hub { fill:#303134; } body.dark .mt-view .mt-cone { fill:rgba(138,180,248,.4); }
@@ -355,6 +384,7 @@
   /* 3D drive view */
   #mtStage { position:absolute; inset:0; overflow:hidden; background:linear-gradient(#cfe3f5, #eef2f6 45%); }
   body.dark #mtStage { background:linear-gradient(#0b1220, #1b1c1e 45%); }
+  body.dark #mtTilt { background:#1b1c1e; }
   #mtTilt { position:absolute; overflow:hidden; }
   body.mt3d #map { transition:transform .6s linear; will-change:transform; touch-action:none; }
   #mtCtl { position:absolute; inset:0; pointer-events:none; background:transparent !important; outline:0; overflow:visible; }
@@ -383,24 +413,33 @@
   body.hivis .me-dot { box-shadow:0 0 0 2px #000, 0 0 0 8px rgba(26,115,232,.3); }
   body.hivis .marker-cluster.lcb-cluster div { box-shadow:0 0 0 2px #000; }
 
-  /* ---- high-visibility colours: night ---- */
-  body.dark.hivis:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(1.05) contrast(1.3) saturate(1.6); }
-  body.dark.hivis.base-satellite .leaflet-tile-pane { filter:brightness(.8) contrast(1.15); }
-  body.dark.hivis path.mt-rc0 { stroke:#4dabff; } body.dark.hivis path.mt-rc1 { stroke:#3ddc84; } body.dark.hivis path.mt-rc2 { stroke:#ffab40; }
-  body.dark.hivis path.mt-rc3 { stroke:#d18cff; } body.dark.hivis path.mt-rc4 { stroke:#ff5cc8; }
-  body.dark.hivis path.mt-rt-case { stroke:#000; stroke-opacity:1; }
-  body.dark.hivis .lbb { background:#78909c; }
-  body.dark.hivis .lbb.low, body.dark.hivis .wtbadge, body.dark.hivis .rchk { background:#ff1744; }
-  body.dark.hivis .rchk.amber { background:#ffc400; color:#000; }
-  body.dark.hivis .lbb, body.dark.hivis .wtbadge, body.dark.hivis .rchk, body.dark.hivis .atpin { box-shadow:0 0 0 1.5px #000, 0 0 9px rgba(255,255,255,.55); }
-  body.dark.hivis .pin svg, body.dark.hivis .bpin svg { filter:drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px rgba(255,255,255,.5)); }
-  body.dark.hivis .lcb-pin svg path:first-child { stroke:#fff; stroke-width:2.4px; }
-  body.dark.hivis .lcb-pin svg { filter:drop-shadow(0 0 3px rgba(255,255,255,.65)); }
-  body.dark.hivis .lcb-pin svg path[fill="#d50000"] { fill:#ff1744; } body.dark.hivis .lcb-pin svg path[fill="#ff6d00"] { fill:#ff9100; }
-  body.dark.hivis .lcb-pin svg path[fill="#ffc400"] { fill:#ffea00; } body.dark.hivis .lcb-pin svg path[fill="#757575"] { fill:#cfd8dc; }
-  body.dark.hivis .me-dot { background:#4dabff; box-shadow:0 0 0 2px #000, 0 0 0 8px rgba(77,171,255,.35), 0 0 14px rgba(77,171,255,.8); }
-  body.dark.hivis .start-dot { background:#3ddc84; }
+  /* ---- high-visibility colours: night ----
+     MJ (Friday build): toned down for phones. Fewer, softer colors that don't clash (routes in soft blue, green and amber,
+     warnings in one soft red and one amber), lighter glows, and a strength set by the High-Visibility Strength slider
+     (--hv, 0 to 1; 1 is the old strength, and it starts 12% softer). Text stays dark on light tags or white on dark. */
+  body.dark.hivis:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(calc(.92 + .1 * var(--hv, .88))) contrast(calc(.9 + .32 * var(--hv, .88))) saturate(calc(.55 + .75 * var(--hv, .88))); }
+  body.dark.hivis.base-satellite .leaflet-tile-pane { filter:brightness(calc(.7 + .12 * var(--hv, .88))) contrast(calc(1 + .15 * var(--hv, .88))); }
+  body.dark.hivis path.mt-rc0, body.dark.hivis path.mt-rc3 { stroke:#6fb3f2; } body.dark.hivis path.mt-rc1, body.dark.hivis path.mt-rc4 { stroke:#6cc79a; } body.dark.hivis path.mt-rc2 { stroke:#e5b567; }
+  body.dark.hivis path.mt-rt-case { stroke:#000; stroke-opacity:calc(.55 + .45 * var(--hv, .88)); }
+  body.dark.hivis .lbb { background:#6b7d87; }
+  body.dark.hivis .lbb.low, body.dark.hivis .wtbadge, body.dark.hivis .rchk { background:#e2504f; }
+  body.dark.hivis .rchk.amber { background:#e5b567; color:#000; }
+  body.dark.hivis .lbb, body.dark.hivis .wtbadge, body.dark.hivis .rchk, body.dark.hivis .atpin { box-shadow:0 0 0 1.5px #000, 0 0 calc(6px * var(--hv, .88)) rgba(255,255,255,calc(.4 * var(--hv, .88))); }
+  body.dark.hivis .pin svg, body.dark.hivis .bpin svg { filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 calc(3px * var(--hv, .88)) rgba(255,255,255,calc(.35 * var(--hv, .88)))); }
+  body.dark.hivis .lcb-pin svg path:first-child { stroke:#fff; stroke-width:2px; }
+  body.dark.hivis .lcb-pin svg { filter:drop-shadow(0 0 calc(2px * var(--hv, .88)) rgba(255,255,255,calc(.45 * var(--hv, .88)))); }
+  body.dark.hivis .lcb-pin svg path[fill="#d50000"] { fill:#e2504f; } body.dark.hivis .lcb-pin svg path[fill="#ff6d00"] { fill:#e5894a; }
+  body.dark.hivis .lcb-pin svg path[fill="#ffc400"] { fill:#e5b567; } body.dark.hivis .lcb-pin svg path[fill="#757575"] { fill:#b8c2c8; }
+  body.dark.hivis .me-dot { background:#5aa6ef; box-shadow:0 0 0 2px #000, 0 0 0 7px rgba(90,166,239,.3), 0 0 calc(10px * var(--hv, .88)) rgba(90,166,239,calc(.6 * var(--hv, .88))); }
+  body.dark.hivis .start-dot { background:#6cc79a; }
   body.dark.hivis .glbl { background:#262626; color:#fff; }
+  /* High-Visibility Strength slider, right under its switch */
+  #hivisStr { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; padding:4px 10px 6px; font-size:14px; }
+  #hivisStr .hv-t { flex:1; min-width:120px; }
+  #hivisStr output { font:700 13px/1 system-ui, sans-serif; color:var(--blue, #1a73e8); min-width:38px; text-align:right; }
+  #hivisStr input[type=range] { flex:1 1 100%; width:100%; min-height:32px; margin:0; accent-color:var(--blue, #1a73e8); }
+  #hivisStr .mh { flex:1 1 100%; }
+  #hivisStr[hidden] { display:none; }
   `;
   document.head.appendChild(css);
 
@@ -456,7 +495,7 @@
   document.head.appendChild(wcss);
 
   // ---------- start ----------
-  placeHiVis(); placeDriveBtn();
+  placeHiVis(); placeStr(); placeDriveBtn();
   // Dec 21 check (plan, Friday): High Visibility starts off on a new phone; a phone that used the map before keeps it as it was
   setHiVis(store.get(HIVIS_KEY) === '1' || (store.get(HIVIS_KEY) == null && !window.MT_NEW_PHONE), false);
   // Android lets the compass run without a tap; iPhone needs a tap on the compass first
@@ -464,5 +503,5 @@
   map.on('locationfound', e => { st.lastFix = e.latlng; });
   draw();
 
-  app.view = { setMode, mode: () => st.mode, setHiVis, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, state: st };
+  app.view = { setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, state: st };
 })();

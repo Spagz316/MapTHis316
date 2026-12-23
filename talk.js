@@ -1052,14 +1052,25 @@
       const e = document.querySelector(sel); if (!vis(e)) continue;
       const r = e.getBoundingClientRect(); if (r.width && r.height) cols.push(r);
     }
-    for (const sel of ['#spWrap', '#zpIn', '#zpOut', '#zpRe', '#liveLL', '#csPeek']) {
+    for (const sel of ['#spWrap', '#zpIn', '#zpOut', '#zpRe', '#liveLL', '#csPeek', '#mtBar .mt-row', '#csTools', '#locate', '#mtTools']) {
       const e = document.querySelector(sel); if (!vis(e)) continue;
       const r = e.getBoundingClientRect(); if (r.width && r.height) obs.push(r);
     }
     let floorTop = innerHeight;   // the bar never sits lower than the talk button's top
     for (const el of [ptt, box]) {
       const open = el === box && box.classList.contains('open');
-      if (open) { for (const k of ['left', 'maxWidth', 'bottom']) if (el.style[k]) el.style[k] = ''; continue; }   // the open panel sits above the tools anyway
+      if (open) {
+        // the open panel sits above the talk button and anything else along the bottom it would cover (Friday build:
+        // the talk button moved up above the new bottom buttons, and the speed box sits higher)
+        for (const k of ['left', 'maxWidth', 'bottom', 'maxHeight']) if (el.style[k]) el.style[k] = '';
+        const r0 = el.getBoundingClientRect(), pr = vis(ptt) ? ptt.getBoundingClientRect() : null;
+        const under = obs.concat(pr ? [pr] : []).filter(c => c.left < r0.right && c.right > r0.left && c.bottom > r0.bottom - 4);
+        if (under.length) {
+          const b = Math.round(innerHeight - Math.min(...under.map(c => c.top)) + 8);
+          if (b > innerHeight - r0.bottom) { el.style.bottom = b + 'px'; el.style.maxHeight = `calc(100% - ${b + 140}px - env(safe-area-inset-top))`; }
+        }
+        continue;
+      }
       if (el.hidden || !vis(el)) continue;
       el.style.bottom = ''; if (el === box) el.style.maxWidth = '';
       let bottomPx = innerHeight - el.getBoundingClientRect().bottom;
@@ -1093,7 +1104,7 @@
   new MutationObserver(soonClear).observe(box, { attributes: true, attributeFilter: ['class'] });   // panel opened or folded
   addEventListener('resize', soonClear);
   document.addEventListener('mapthis316:map', soonClear);
-  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(soonClear); ['.dock', '#trkTools', '#spWrap', '#liveLL', '#zpRe'].forEach(sel => { const e = document.querySelector(sel); if (e) ro.observe(e); }); }
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(soonClear); ['.dock', '#trkTools', '#spWrap', '#liveLL', '#zpRe', '#mtTools', '#locate'].forEach(sel => { const e = document.querySelector(sel); if (e) ro.observe(e); }); }
   { const tt = document.getElementById('trkTools'); if (tt) new MutationObserver(soonClear).observe(tt, { attributes: true, attributeFilter: ['hidden'] }); }
   natListen();
   render();

@@ -45,11 +45,6 @@
 
   const coarse = matchMedia('(pointer: coarse)');
   const bodyHas = c => document.body.classList.contains(c);
-  function needRe() {
-    const nav = app.nav;
-    if (nav && nav.on) return !!(nav.state.over || !nav.state.autoZ || (app.followMe && app.followMe.on && !app.followMe.following));
-    return !!app.followMe;
-  }
   // sit just above whatever is along the bottom right (speedometer, the driving bar)
   function place() {
     let low = innerHeight;
@@ -60,7 +55,7 @@
   function paint() {
     const driveTidy = bodyHas('cs-drive') && !bodyHas('cs-peek');
     const showZ = !driveTidy && (on || !coarse.matches);
-    const showR = needRe();
+    const showR = false;   // Friday build: Recenter is its own round button beside the speed box (screen-bar.js)
     const inDir = bodyHas('directions') && !bodyHas('navigating');
     if (zz.hidden !== !showZ) zz.hidden = !showZ;
     if (re.hidden !== !showR) re.hidden = !showR;

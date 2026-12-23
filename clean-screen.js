@@ -24,8 +24,7 @@
   css.textContent = `
   /* everyday: the dock shows only the Tools button until it's opened */
   body.cs-tidy:not(.cs-open):not(.cs-busy) .dock > :not(#csTools) { display:none !important; }
-  body.cs-tidy:not(.cs-open):not(.cs-busy) #liveLL,
-  body.cs-tidy:not(.cs-open):not(.cs-busy) #trkTools { display:none !important; }
+  body.cs-tidy:not(.cs-open):not(.cs-busy) #trkTools { display:none !important; }   /* live coordinates show whenever their switch is on (Friday build) */
   body.cs-open #csTools, body.cs-busy #csTools { display:none !important; }
   body.cs-tidy:not(.cs-open):not(.cs-busy) #csClose { display:none !important; }
   #csTools svg { width:22px; height:22px; }

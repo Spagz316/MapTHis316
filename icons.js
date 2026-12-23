@@ -78,8 +78,9 @@
   const SEC_DARK = { Camp: '#ffb74d', Driving: '#8ab4f8', Everyday: '#b39ddb', Navigation: '#4db6ac', Safety: '#f28b82', Trail: '#81c784', Water: '#4fc3f7', Wildlife: '#bcaaa4' };
   const color = id => { const i = LIB[id] || LIB.pin; const dark = document.body.classList.contains('dark'); return ((dark ? SEC_DARK : SEC_COLOR)[i && i.sec]) || (dark ? '#8ab4f8' : '#1a73e8'); };
   const csvg = (id, size) => `<span class="ic-c" style="color:${color(id)}">${svg(id, size)}</span>`;
-  const pinHtml = (id, color) => `<svg width="32" height="44" viewBox="0 0 32 44" xmlns="http://www.w3.org/2000/svg"><path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 43 16 43s15-16 15-27.2C31 7.6 24.3 1 16 1z" fill="${color}" stroke="#fff" stroke-width="2"/><g transform="translate(6.5 6) scale(.79)" style="color:#fff">${svg(id).replace('<svg ', '<svg x="0" y="0" ')}</g></svg>`;
-  const pinIcon = (id, color) => window.L.divIcon({ className: 'pin pgi-pin', iconSize: [32, 44], iconAnchor: [16, 43], popupAnchor: [0, -38], html: pinHtml(id, color) });
+  // MJ (Friday build): small Apple-style pins (our own drawing): a round head with the group's picture in white, a short point
+  const pinHtml = (id, color) => `<svg width="28" height="34" viewBox="0 0 26 32" xmlns="http://www.w3.org/2000/svg"><ellipse cx="13" cy="30.6" rx="4.2" ry="1.4" fill="rgba(0,0,0,.28)"/><path d="M9.2 20.5 13 30l3.8-9.5Z" fill="${color}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><circle cx="13" cy="12" r="10.6" fill="${color}" stroke="#fff" stroke-width="2"/><g transform="translate(5.8 4.8) scale(.6)" style="color:#fff">${svg(id).replace('<svg ', '<svg x="0" y="0" stroke-width="2.6" ').replace('stroke-width="1.9" ', '')}</g></svg>`;
+  const pinIcon = (id, color) => window.L.divIcon({ className: 'pin pgi-pin', iconSize: [28, 34], iconAnchor: [14, 32], popupAnchor: [0, -28], html: pinHtml(id, color) });
   // a picker: sections with headings, icons A to Z; resolves with an icon id or null
   async function pick(current, title) {
     if (!app.openDialog) return null;
