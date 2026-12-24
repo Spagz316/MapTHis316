@@ -5,7 +5,7 @@
 // - Drag it anywhere (hold and move it): where you drop it, it lies down flat (horizontal), and that spot is kept on this
 //   phone (myMapSpPos). Drag it back to its corner above Recenter and it stands up again.
 // - MPG shows once a fill-up is logged (fuel.js); Fuel Range shows once the fuel left is entered (Fuel Range window).
-// - A small GPS Strong, Weak or Lost label sits under your speed (from the accuracy of the map's own GPS; no extra GPS).
+// - The GPS Strong, Weak or Lost label moved to the GPS Readout Panel, bottom left (MJ, Dec 24).
 // Battery: nothing runs on a timer here; it follows the speed box's own updates.
 (() => {
   const app = window.mapthis316, U = window.MT_UNITS;
@@ -13,19 +13,7 @@
   if (!app || !wrap || !speedo || !U) return;
   const store = app.store, body = document.body, POS = 'myMapSpPos';
 
-  // ---------- the GPS label ----------
-  const gpsEl = document.createElement('span'); gpsEl.className = 'sp-gps'; gpsEl.hidden = true;
-  speedo.querySelector('.sp-now').appendChild(gpsEl);
-  function gpsLabel() {
-    const sp = app.driveAids && app.driveAids.speed; if (!sp) return;
-    let t = '';
-    if (sp.watch != null || sp.fixAt) {
-      const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000, a = sp.acc;
-      t = !fresh ? 'Lost' : a == null || a <= 20 ? 'Strong' : a <= 65 ? 'Weak' : 'Lost';
-    }
-    if (gpsEl.textContent !== (t ? 'GPS ' + t : '')) { gpsEl.textContent = t ? 'GPS ' + t : ''; gpsEl.dataset.q = t.toLowerCase(); }
-    if (gpsEl.hidden !== !t) gpsEl.hidden = !t;
-  }
+  // MJ (Dec 24): the GPS Strong, Weak or Lost label moved off the speed box into the GPS Readout Panel (gps-panel.js)
 
   // ---------- the fuel range row ----------
   const rng = document.createElement('button'); rng.type = 'button'; rng.id = 'spRange'; rng.hidden = true;
@@ -97,7 +85,7 @@
   addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
   wrap.addEventListener('click', e => { if (eatClick) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 
-  function paint() { gpsLabel(); paintRange(); order(); place(); }
+  function paint() { paintRange(); order(); place(); }
   new MutationObserver(() => paint()).observe(speedo, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
   new MutationObserver(() => { order(); paintRange(); place(); }).observe(wrap, { childList: true });
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (pos && !drag) place(); }).observe(wrap);
@@ -109,15 +97,9 @@
   { const tt = document.getElementById('ttFuel'); if (tt) new MutationObserver(paintRange).observe(tt, { subtree: true, childList: true, characterData: true, attributes: true }); }
   { const tp = document.getElementById('tpFuelBtn'); if (tp) new MutationObserver(paintRange).observe(tp, { attributes: true, attributeFilter: ['aria-pressed'] }); }
   paint();
-  // the label also goes Weak or Lost while the speed itself stays the same (only while the box shows)
-  setInterval(() => { if (!document.hidden && !wrap.hidden && wrap.offsetParent) gpsLabel(); }, 5000);
 
   const css = document.createElement('style');
   css.textContent = `
-  #speedo .sp-gps { font:700 8.5px/1 system-ui, sans-serif; letter-spacing:.2px; margin-top:2px; white-space:nowrap; }
-  #speedo .sp-gps[hidden] { display:none; }
-  #speedo .sp-gps[data-q="strong"] { color:#188038; } #speedo .sp-gps[data-q="weak"] { color:#b06000; } #speedo .sp-gps[data-q="lost"] { color:#d93025; }
-  body.dark #speedo .sp-gps[data-q="strong"] { color:#81c995; } body.dark #speedo .sp-gps[data-q="weak"] { color:#fdd663; } body.dark #speedo .sp-gps[data-q="lost"] { color:#f28b82; }
   #spRange { display:flex; flex-direction:column; justify-content:center; align-items:center; gap:1px; padding:4px 8px; margin:5px 0; border:0; border-left:1px solid var(--line, #dadce0); border-radius:0;
     background:transparent; color:inherit; font:inherit; cursor:pointer; min-width:44px; }
   #spRange[hidden] { display:none !important; }

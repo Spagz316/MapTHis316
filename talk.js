@@ -1053,7 +1053,7 @@
       const e = document.querySelector(sel); if (!vis(e)) continue;
       const r = e.getBoundingClientRect(); if (r.width && r.height) cols.push(r);
     }
-    for (const sel of ['#spWrap', '#zpIn', '#zpOut', '#zpRe', '#liveLL', '#csPeek', '#mtBar .mt-row', '#csTools', '#locate', '#mtTools']) {
+    for (const sel of ['#spWrap', '#zpIn', '#zpOut', '#zpRe', '#liveLL', '#csPeek', '#mtBar .mt-row', '#csTools', '#locate', '#mtTools', '#gpsPanel']) {   // #gpsPanel: the GPS Readout Panel (MJ, Dec 24)
       const e = document.querySelector(sel); if (!vis(e)) continue;
       const r = e.getBoundingClientRect(); if (r.width && r.height) obs.push(r);
     }
