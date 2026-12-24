@@ -11,7 +11,7 @@
   if (!app || !menu || typeof window.switchMap !== 'function') return;
   const KEEP = new Set(['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn',
     'speedoBtn', 'gradeBtn', 'stateAlertBtn', 'camerasBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'crumbsBtn', 'crumbsRecBtn', 'exploredBtn',
-    'geofBtn', 'talkBtn', 'liveTimerBtn', 'zoomBtnsBtn', 'savedPinsBtn']);
+    'geofBtn', 'talkBtn', 'liveTimerBtn', 'zoomBtnsBtn', 'savedPinsBtn', 'redStreetBtn']);   // Build 130: Red Street Names at Night is a look, not a feed
   const kept = {};   // map id -> ids of the layer switches that were on when you left it
   // only switches that belong to the map you're on: a section this map doesn't show (like Land Nav & Trails away from
   // its map) keeps its own state for its own map

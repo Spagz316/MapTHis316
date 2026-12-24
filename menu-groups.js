@@ -13,7 +13,7 @@
   const KEY = 'myMapMenuGroup';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const GROUPS = [
-    { id: 'style', name: 'Map Style', ids: ['hillBtn'] },
+    { id: 'style', name: 'Map Style', ids: ['hillBtn', 'redStreetBtn'] },   // Build 130: Red Street Names at Night sits with the Truck style (trucking map only)
     { id: 'trip', name: 'Trip Planning', ids: ['tpTripBtn', 'geofBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn', 'hosBtn', 'tpAheadBtn'] },
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'camerasBtn'] },
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
@@ -30,7 +30,7 @@
     // Build I-1 (MJ, Dec 24): Public Safety: Fire Departments, Hospitals and Police Stations
     { id: 'safety', name: 'Public Safety', ids: ['fireBtn', 'hospBtn', 'policeBtn'] },
     // Build I-1 (MJ, Dec 24): Land Areas and Waterways replace Other Outlined Areas
-    { id: 'land', name: 'Land Areas', ids: ['cemBtn', 'golfBtn', 'indBtn', 'milBtn'] },
+    { id: 'land', name: 'Land Areas', ids: ['cemBtn', 'golfBtn', 'indoorBtn', 'indBtn', 'milBtn'] },   // Build 130: Indoor Maps with the other place layers
     { id: 'waterways', name: 'Waterways', ids: ['lakeBtn', 'pondBtn', 'resBtn', 'waterBtn'] },
     { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'latBtn', 'railBtn', 'powerBtn'] },
     { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },

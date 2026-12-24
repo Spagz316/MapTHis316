@@ -443,7 +443,7 @@
      MJ (Friday build): toned down for phones. Fewer, softer colors that don't clash (routes in soft blue, green and amber,
      warnings in one soft red and one amber), lighter glows, and a strength set by the High-Visibility Strength slider
      (--hv, 0 to 1; 1 is the old strength, and it starts 12% softer). Text stays dark on light tags or white on dark. */
-  body.dark.hivis:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(calc(.92 + .1 * var(--hv, .88))) contrast(calc(.9 + .32 * var(--hv, .88))) saturate(calc(.55 + .75 * var(--hv, .88))); }
+  body.dark.hivis:not(.base-satellite):not(.base-truck) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(calc(.92 + .1 * var(--hv, .88))) contrast(calc(.9 + .32 * var(--hv, .88))) saturate(calc(.55 + .75 * var(--hv, .88))); }
   body.dark.hivis.base-satellite .leaflet-tile-pane { filter:brightness(calc(.7 + .12 * var(--hv, .88))) contrast(calc(1 + .15 * var(--hv, .88))); }
   body.dark.hivis path.mt-rc0, body.dark.hivis path.mt-rc3 { stroke:#6fb3f2; } body.dark.hivis path.mt-rc1, body.dark.hivis path.mt-rc4 { stroke:#6cc79a; } body.dark.hivis path.mt-rc2 { stroke:#e5b567; }
   body.dark.hivis path.mt-rt-case { stroke:#000; stroke-opacity:calc(.55 + .45 * var(--hv, .88)); }

@@ -379,7 +379,7 @@
   body.dark { --ink:#e8eaed; --muted:#9aa0a6; --line:#3c4043; --bg:#202124; --shadow:0 2px 10px rgba(0,0,0,.65), 0 1px 3px rgba(0,0,0,.5); }
   html:has(body.dark) { color-scheme: dark; }
   body.dark .leaflet-container, body.dark #map { background:#1b1c1e; }   /* MJ (Dec 23): no white edges while dragging or white patches after zooming out at night, in 2D and 3D */
-  body.dark:not(.base-satellite) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55); }
+  body.dark:not(.base-satellite):not(.base-truck) .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.55); }
   body.dark.base-satellite .leaflet-tile-pane { filter:brightness(.7); }
   body.dark.base-hybrid .leaflet-labels-pane { filter:brightness(.95); }
   body.dark .leaflet-shade-pane { opacity:.35; }
@@ -1240,7 +1240,9 @@ function setBase(name) {
   if (name === 'hybrid') hybridLabels.addTo(map); else map.removeLayer(hybridLabels);
   baseName = name; store.set(BASE_KEY, name); document.body.classList.toggle('base-satellite', name === 'satellite' || name === 'hybrid');
   document.body.classList.toggle('base-hybrid', name === 'hybrid');
+  document.body.classList.toggle('base-truck', name === 'truck');   // Build 130: the trucking map's Truck style (truck-style.js) keeps its own day and night look
   document.querySelectorAll('.lmenu [data-base]').forEach(b => b.setAttribute('aria-checked', b.dataset.base === name));
+  document.dispatchEvent(new CustomEvent('mapthis316:base', { detail: name }));
 }
 const BIG_KEY = 'myMapBigText';
 function setBig(on) {
@@ -3311,7 +3313,7 @@ function legendHtml() {
   const row = (color, dash, w, label, halo) => `<div><svg viewBox="0 0 34 10" aria-hidden="true">${halo ? `<path d="M2 5h30" stroke="${halo}" stroke-width="${w + 3}" stroke-linecap="round"/>` : ''}<path d="M2 5h30" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="${dash && dash.startsWith('1 ') ? 'round' : 'butt'}"/></svg>${label}</div>`;
   let h = '';
   h += row(RADIUS_COLOR, '6 4', 2.5, 'Radius circles');
-  if (hgv.on) h += row('#ffea00', '', 5, 'Designated truck routes', '#212121');
+  if (hgv.on) h += document.body.classList.contains('base-truck') ? row('#e87722', '', 5, 'Designated truck routes', '#fff') : row('#ffea00', '', 5, 'Designated truck routes', '#212121');
   const box = k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${k.fill}" fill-opacity=".35" stroke="${k.color}" stroke-width="2.5" ${k.dash ? `stroke-dasharray="${k.dash.split(' ').map(n => n / 2).join(' ')}"` : ''}/></svg>${k.label}</div>`;
   if (grn.on) h += [AREA.forest, AREA.conservation, AREA.reservation].map(box).join('');
   [[cem, 'cemetery'], [golf, 'golf'], [ind, 'industrial'], [mil, 'military'], [lake, 'lake'], [pond, 'pond'], [res, 'reservoir']].forEach(([o, k]) => { if (o.on) h += box(AREA[k]); });
@@ -5527,7 +5529,8 @@ document.addEventListener('mapthis316:units', () => {
   try { lowbRedraw(); } catch { }
 });
 window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
-  openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; } };
+  openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; },
+  bases, setBase, get baseName() { return baseName; }, setTrucks, get trucksOn() { return hgv.on; }, setExtra, lowb, notr, updLegend };   // Build 130: map styles and the trucking overlays for map-bases.js and truck-style.js
 }
 </script>
 <script src="saver.js"></script>
@@ -5591,5 +5594,9 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="mode-settings.js"></script>
 <script src="speed-box.js"></script>
 <script src="pill-top.js"></script>
+<script src="truck-style.js"></script>
+<script src="map-bases.js"></script>
+<script src="indoor.js"></script>
+<script src="trk-defaults.js"></script>
 </body>
 </html>

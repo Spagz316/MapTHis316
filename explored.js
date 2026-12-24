@@ -13,6 +13,12 @@
 // squares over it.
 // Zoomed far out (where a small square is under a pixel and 100 m is a couple of pixels) the cover is drawn from the
 // old 100 m squares, worked out as you go, so drawing stays as quick as before.
+// Build 130 (MJ, Dec 24): the squares looked blotchy. Every square already saved is kept and drawn as before, but from
+// now on the path you travel is kept too (thinned to a point every few metres where the road bends, key
+// myMapExploredPath, size-capped) and the gray is cleared along it as one smooth band about 60 m (200 ft) wide with
+// round ends and corners, no blotches. The squares are still counted for the area uncovered; the squares that only the
+// traced path cleared aren't drawn, so the band's edge stays smooth. GPX import and export and Back up / Restore carry
+// the path too.
 (() => {
   const app = window.mapthis316;
   const menu = document.querySelector('.layers .lmenu');
@@ -27,11 +33,19 @@
   const JOIN = 3000;                   // metres: a gap this long isn't filled in (tunnel, bad fix, new trip)
   const MAX_ACC = 60, MAX_SPEED = 75;  // skip rough fixes and impossible jumps
   const M_LAT = 111320, SQMI_PER_KM2 = 0.386102;
+  const PATH_KEY = 'myMapExploredPath';
+  const BAND = 60;                     // metres: the width of the smooth cleared band (the same as the squares' band)
+  const DP_TOL = 5;                    // metres: the path is thinned so it stays within this of where you went
+  const MIN_STEP = 3;                  // metres: closer fixes than this (standing still) aren't kept
+  const PATH_CAP = 1000000;            // characters kept for the path; past it the oldest pieces go (their squares come back)
 
   // ---------- the squares ----------
   const rows = new Map();   // row -> Set of columns
-  const big = new Map();    // the same, as 100 m squares, for drawing zoomed far out
-  let count = 0, dirty = false;
+  const big = new Map();    // the drawn squares, as 100 m squares, for drawing zoomed far out
+  const pathCells = new Map();   // the squares only the traced path cleared (counted, not drawn: the band covers them)
+  const segs = [];          // the traced path: pieces of [lat, lng] points, each with its box
+  let live = null;          // the piece being recorded now
+  let count = 0, dirty = false, pathDirty = false, tracing = false;
   const rowLatS = (r, st) => (r + 0.5) * st;
   const lngStepS = (r, st) => st / Math.max(0.05, Math.cos(rowLatS(r, st) * Math.PI / 180));
   const rowLat = r => rowLatS(r, STEP), lngStep = r => lngStepS(r, STEP);
@@ -40,7 +54,13 @@
     const lat = rowLat(r), lng = (c + 0.5) * lngStep(r), br = Math.floor(lat / OLD_STEP), bc = Math.floor(lng / lngStepS(br, OLD_STEP));
     let s = big.get(br); if (!s) big.set(br, s = new Set()); s.add(bc);
   }
-  function addCell(r, c) { let s = rows.get(r); if (!s) rows.set(r, s = new Set()); if (!s.has(c)) { s.add(c); count++; dirty = true; addBig(r, c); return true; } return false; }
+  const inMap = (m, r, c) => { const s = m.get(r); return !!(s && s.has(c)); };
+  const toMap = (m, r, c) => { let s = m.get(r); if (!s) m.set(r, s = new Set()); s.add(c); };
+  function addCell(r, c) {
+    let s = rows.get(r); if (!s) rows.set(r, s = new Set());
+    if (!s.has(c)) { s.add(c); count++; dirty = true; if (tracing) { toMap(pathCells, r, c); pathDirty = true; } else addBig(r, c); return true; }
+    return false;
+  }
   // an old 100 m square becomes every small square that overlaps it, so nothing that was clear goes grey again
   function addOld(br, bc) {
     const bl = lngStepS(br, OLD_STEP), w = bc * bl, e = w + bl, k = Math.round(OLD_STEP / STEP);
@@ -83,10 +103,10 @@
   // "rowStep:run,run;rowStep:run..." where a run is "start" or "start.extra" (extra = how many more squares follow).
   // The first run starts from the row before's first run, the others from the end of the run before, so a road
   // costs a few characters a row.
-  function encode() {
+  function encode(m = rows) {
     const out = []; let pr = null, pf = 0;
-    [...rows.keys()].sort((a, b) => a - b).forEach(r => {
-      const cs = [...rows.get(r)].sort((a, b) => a - b); if (!cs.length) return;
+    [...m.keys()].sort((a, b) => a - b).forEach(r => {
+      const cs = [...m.get(r)].sort((a, b) => a - b); if (!cs.length) return;
       const runs = []; let end = null;
       for (let i = 0; i < cs.length; i++) {
         let j = i; while (j + 1 < cs.length && cs[j + 1] === cs[j] + 1) j++;
@@ -99,7 +119,7 @@
     });
     return out.join(';');
   }
-  function decode(str) {
+  function decode(str, add = addCell) {
     let pr = null, pf = 0;
     for (const row of String(str || '').split(';')) {
       const k = row.indexOf(':'); if (k < 1) continue;
@@ -108,19 +128,99 @@
       for (const t of row.slice(k + 1).split(',')) {
         const [a, b] = t.split('.'), st = parseInt(a, 36), n = b ? parseInt(b, 36) : 0; if (!isFinite(st) || !isFinite(n) || n > 100000) continue;
         const c0 = end == null ? pf + st : end + st; if (end == null) pf = c0;
-        for (let c = c0; c <= c0 + n; c++) addCell(r, c);
+        for (let c = c0; c <= c0 + n; c++) add(r, c);
         end = c0 + n + 1;
       }
     }
   }
+  // ---------- the traced path (Build 130) ----------
+  const box = pts => { let s = 90, n = -90, w = 180, e = -180; for (const p of pts) { if (p[0] < s) s = p[0]; if (p[0] > n) n = p[0]; if (p[1] < w) w = p[1]; if (p[1] > e) e = p[1]; } return { s, w, n, e }; };
+  const grow = (b, p) => { if (p[0] < b.s) b.s = p[0]; if (p[0] > b.n) b.n = p[0]; if (p[1] < b.w) b.w = p[1]; if (p[1] > b.e) b.e = p[1]; };
+  // Douglas-Peucker in metres: keeps the bends, drops the points in between that add nothing
+  function simplify(pts, tol = DP_TOL) {
+    if (pts.length < 3) return pts.slice();
+    const lat0 = pts[0][0] * Math.PI / 180, kx = M_LAT * Math.cos(lat0), xy = pts.map(p => [p[1] * kx, p[0] * M_LAT]);
+    const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+    const stack = [[0, pts.length - 1]];
+    while (stack.length) {
+      const [a, b] = stack.pop(); let far = -1, fd = tol;
+      const [ax, ay] = xy[a], [bx, by] = xy[b], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+      for (let i = a + 1; i < b; i++) {
+        const [px, py] = xy[i]; let t = L2 ? ((px - ax) * dx + (py - ay) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+        const d = Math.hypot(px - ax - t * dx, py - ay - t * dy); if (d > fd) { fd = d; far = i; }
+      }
+      if (far > 0) { keep[far] = 1; stack.push([a, far], [far, b]); }
+    }
+    return pts.filter((_, i) => keep[i]);
+  }
+  const rnd = v => Math.round(v * 1e5);
+  const b36 = n => (n < 0 ? '-' : '') + Math.abs(n).toString(36);
+  // pieces "|"-separated; in a piece the first point whole and the rest as steps from the one before, all in base 36
+  function encodePath() {
+    return segs.map(sg => { let la = 0, lo = 0; return sg.pts.map((p, i) => { const a = rnd(p[0]), o = rnd(p[1]), t = i ? b36(a - la) + ':' + b36(o - lo) : b36(a) + ':' + b36(o); la = a; lo = o; return t; }).join(','); }).join('|');
+  }
+  function decodePath(str) {
+    const out = [];
+    for (const piece of String(str || '').split('|')) {
+      let la = 0, lo = 0; const pts = [];
+      piece.split(',').forEach((t, i) => { const [a, o] = t.split(':').map(v => parseInt(v, 36)); if (!isFinite(a) || !isFinite(o)) return; la = i ? la + a : a; lo = i ? lo + o : o; const p = [la / 1e5, lo / 1e5]; if (Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180) pts.push(p); });
+      if (pts.length) out.push({ pts, b: box(pts) });
+    }
+    return out;
+  }
+  // every square a line passes within R of (the same reach as uncovering)
+  function cellsNear(lat, lng, fn) {
+    const r0 = rowOf(lat), cosL = Math.cos(lat * Math.PI / 180);
+    for (let r = r0 - 1; r <= r0 + 1; r++) {
+      const ls = lngStep(r), c0 = Math.floor(lng / ls), south = r * STEP, north = south + STEP;
+      const dy = lat < south ? (south - lat) * M_LAT : lat > north ? (lat - north) * M_LAT : 0; if (dy > R) continue;
+      for (let c = c0 - 1; c <= c0 + 1; c++) { const west = c * ls, east = west + ls, dx = lng < west ? (west - lng) * M_LAT * cosL : lng > east ? (lng - east) * M_LAT * cosL : 0; if (dx * dx + dy * dy <= R * R) fn(r, c); }
+    }
+  }
+  function cellsOfLine(pts, fn) {
+    if (!pts.length) return; cellsNear(pts[0][0], pts[0][1], fn);
+    for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], d = dist(a, b); if (d > JOIN) { cellsNear(b[0], b[1], fn); continue; } const k = Math.max(1, Math.ceil(d / SAMPLE)); for (let j = 1; j <= k; j++) cellsNear(a[0] + (b[0] - a[0]) * j / k, a[1] + (b[1] - a[1]) * j / k, fn); }
+  }
+  // a GPX track, the breadcrumb trail or a drive: kept as smooth pieces (split at big gaps) and uncovered
+  function addTrace(pts) {
+    pts = (pts || []).filter(p => p && isFinite(p[0]) && isFinite(p[1])); if (!pts.length) return 0;
+    let piece = [pts[0]];
+    const flush = () => { if (piece.length) { const sp = simplify(piece); segs.push({ pts: sp, b: box(sp) }); } };
+    for (let i = 1; i < pts.length; i++) { if (dist(pts[i - 1], pts[i]) > JOIN) { flush(); piece = []; } piece.push(pts[i]); }
+    flush(); pathDirty = true;
+    tracing = true; let n = 0; try { n = addLine(pts); } finally { tracing = false; }
+    return n;
+  }
+  // past the size cap the oldest pieces go; the squares only they cleared are drawn again, so nothing goes gray
+  function capPath(str) {
+    while (str.length > PATH_CAP && segs.length > 1) {
+      const old = segs.shift(); if (old === live) live = null;
+      cellsOfLine(old.pts, (r, c) => { const s = pathCells.get(r); if (s && s.has(c)) { s.delete(c); if (!s.size) pathCells.delete(r); if (inMap(rows, r, c)) addBig(r, c); } });
+      str = encodePath();
+    }
+    return str;
+  }
+  function savePath() {
+    if (!pathDirty) return; pathDirty = false;
+    if (live && live.pts.length > 2) { live.pts = simplify(live.pts); live.b = box(live.pts); }
+    let str = capPath(encodePath());
+    try { localStorage.setItem(PATH_KEY, JSON.stringify({ v: 1, s: str, c: encode(pathCells) })); }
+    catch { pathDirty = true; toast('The phone is out of room for the Explored Map', 4000); }
+  }
   function save() {
+    savePath();
     if (!dirty) return; dirty = false;
     try { localStorage.setItem(DATA_KEY, JSON.stringify({ v: 2, step: STEP, d: encode() })); }
     catch { dirty = true; toast('The phone is out of room for the Explored Map', 4000); }
   }
   function load() {
-    rows.clear(); big.clear(); count = 0;
+    rows.clear(); big.clear(); pathCells.clear(); segs.length = 0; live = null; count = 0;
     let moved = false;
+    // the traced path and the squares only it cleared (read first, so those squares aren't drawn)
+    try {
+      const p = JSON.parse(store.get(PATH_KEY) || 'null');
+      if (p && p.v === 1) { decodePath(p.s).forEach(sg => segs.push(sg)); decode(p.c, (r, c) => toMap(pathCells, r, c)); }
+    } catch { }
     try {
       const o = JSON.parse(store.get(DATA_KEY) || 'null');
       if (o && o.v === 2 && o.step === STEP) decode(o.d);
@@ -132,7 +232,9 @@
         moved = count > 0;
       }
     } catch { }
-    dirty = moved;
+    // the far-out drawing leaves out the squares the band covers
+    if (pathCells.size) { big.clear(); rows.forEach((s, r) => s.forEach(c => { if (!inMap(pathCells, r, c)) addBig(r, c); })); }
+    dirty = moved; pathDirty = false;
     if (moved) save();   // kept the new way from now on
   }
   load();
@@ -172,11 +274,29 @@
       const ls = lngStepS(r, st), cMin = Math.floor(b.getWest() / ls) - 1, cMax = Math.floor(b.getEast() / ls) + 1;
       const top = map.latLngToContainerPoint([(r + 1) * st, b.getWest()]).y, bot = map.latLngToContainerPoint([r * st, b.getWest()]).y;
       const h = Math.max(1.2, bot - top);
+      const ps = st === STEP ? pathCells.get(r) : null;
       for (const c of s) {
-        if (c < cMin || c > cMax) continue;
+        if (c < cMin || c > cMax || (ps && ps.has(c))) continue;
         const x0 = map.latLngToContainerPoint([r * st, c * ls]).x, x1 = map.latLngToContainerPoint([r * st, (c + 1) * ls]).x;
         g.fillRect(x0 - pad, top - pad, Math.max(1.2, x1 - x0) + 2 * pad, h + 2 * pad);
       }
+    }
+    // the traced path: one smooth band, round ends and corners (Build 130)
+    if (segs.length) {
+      const mpp = 40075016.686 * Math.cos(c0.lat * Math.PI / 180) / (256 * Math.pow(2, map.getZoom()));
+      const w = Math.max(1.5, BAND / mpp), vb = b.pad(0.1), S = vb.getSouth(), N = vb.getNorth(), W = vb.getWest(), E = vb.getEast();
+      g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000';
+      g.beginPath();
+      for (const sg of segs) {
+        if (sg.b.n < S || sg.b.s > N || sg.b.e < W || sg.b.w > E) continue;
+        let last = null;
+        for (const p of sg.pts) {
+          const q = map.latLngToContainerPoint(p);
+          if (!last) { g.moveTo(q.x, q.y); g.lineTo(q.x + 0.01, q.y); last = q; }
+          else if (Math.abs(q.x - last.x) + Math.abs(q.y - last.y) >= 0.75) { g.lineTo(q.x, q.y); last = q; }
+        }
+      }
+      g.stroke();
     }
     g.globalCompositeOperation = 'source-over';
   }
@@ -197,15 +317,26 @@
     if (!c || (c.accuracy && c.accuracy > MAX_ACC)) return;
     const p = [c.latitude, c.longitude];
     if (!isFinite(p[0]) || !isFinite(p[1])) return;
-    if (hushed(p[0], p[1])) { gps.last = null; return; }   // a new piece starts after it, so nothing is filled in across it
-    let n;
-    if (gps.last) {
-      const d = dist(gps.last, p), dt = Math.max(1, (at - gps.lastAt) / 1000);
-      if (d / dt > MAX_SPEED && d > 200) return;
-      n = path(gps.last, p);
-    } else n = mark(p[0], p[1]);
+    if (hushed(p[0], p[1])) { gps.last = null; live = null; return; }   // a new piece starts after it, so nothing is filled in across it
+    let n, moved = false;
+    tracing = true;
+    try {
+      if (gps.last) {
+        const d = dist(gps.last, p), dt = Math.max(1, (at - gps.lastAt) / 1000);
+        if (d / dt > MAX_SPEED && d > 200) return;
+        if (d > JOIN) live = null;   // a long gap (tunnel, bad fix, new trip): a new piece
+        n = path(gps.last, p);
+      } else { live = null; n = mark(p[0], p[1]); }
+    } finally { tracing = false; }
+    // the path itself, thinned as it grows
+    if (!live) { live = { pts: [p], b: box([p]) }; segs.push(live); moved = true; }
+    else if (dist(live.pts[live.pts.length - 1], p) >= MIN_STEP) {
+      live.pts.push(p); grow(live.b, p); moved = true;
+      if (live.pts.length > 400) live.pts = simplify(live.pts);
+    }
+    if (moved) pathDirty = true;
     gps.last = p; gps.lastAt = at;
-    if (n) { saveSoon(); if (on) drawSoon(); updBtn(); }
+    if (n || moved) { saveSoon(); if (on) drawSoon(); if (n) updBtn(); }
   }
   document.addEventListener('mapthis316:fix', e => onPos(e.detail));
   map.on('locationfound', e => onPos({ coords: { latitude: e.latlng.lat, longitude: e.latlng.lng, accuracy: e.accuracy }, timestamp: Date.now() }));
@@ -237,10 +368,10 @@
 
   // ---------- bring in tracks: GPX files and the breadcrumb trail ----------
   function addCrumbs(say) {
-    const segs = (app.crumbs && app.crumbs.cr && app.crumbs.cr.segs) || []; const before = count;
-    segs.forEach(seg => addLine(seg));
+    const crumbSegs = (app.crumbs && app.crumbs.cr && app.crumbs.cr.segs) || []; const before = count;
+    crumbSegs.forEach(seg => addTrace(seg));
     save(); draw(); updBtn();
-    if (say) toast(segs.length ? `Breadcrumb trail added: ${fmtArea(count - before)} sq mi more` : 'The breadcrumb trail is empty', 3200);
+    if (say) toast(crumbSegs.length ? `Breadcrumb trail added: ${fmtArea(count - before)} sq mi more` : 'The breadcrumb trail is empty', 3200);
     return count - before;
   }
   function parseGpx(text) {
@@ -248,19 +379,25 @@
     const doc = new DOMParser().parseFromString(text, 'application/xml');
     if (doc.getElementsByTagName('parsererror').length) throw new Error('bad');
     const pt = el => { const la = parseFloat(el.getAttribute('lat')), lo = parseFloat(el.getAttribute('lon')); return isFinite(la) && isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180 ? [la, lo] : null; };
-    const lines = [];
-    for (const seg of doc.getElementsByTagName('trkseg')) lines.push([...seg.getElementsByTagName('trkpt')].map(pt).filter(Boolean));
+    const lines = [], squares = [];
+    // Build 130: this map's own export keeps its squares in a track named "Explored Map" (they go back in as squares);
+    // every other track, like the traced path or another app's drive, comes in as a smooth traced line
+    for (const trk of doc.getElementsByTagName('trk')) {
+      const nm = [...trk.children].find(c => c.localName === 'name'), sq = !!nm && nm.textContent.trim() === 'Explored Map';
+      for (const seg of trk.getElementsByTagName('trkseg')) (sq ? squares : lines).push([...seg.getElementsByTagName('trkpt')].map(pt).filter(Boolean));
+    }
     for (const rte of doc.getElementsByTagName('rte')) lines.push([...rte.getElementsByTagName('rtept')].map(pt).filter(Boolean));
     const singles = [...doc.getElementsByTagName('wpt')].map(pt).filter(Boolean);
-    return { lines: lines.filter(l => l.length), singles };
+    const traced = lines.filter(l => l.length), sqs = squares.filter(l => l.length);
+    return { lines: [...sqs, ...traced], traced, squares: sqs, singles };   // lines: every line, as before
   }
   async function importFiles(files) {
     const before = count; let ok = 0, bad = 0, pts = 0;
     for (const f of files) {
       try {
-        const { lines, singles } = parseGpx(await f.text());
-        lines.forEach(l => { addLine(l); pts += l.length; }); singles.forEach(p => mark(p[0], p[1])); pts += singles.length;
-        if (lines.length || singles.length) ok++; else bad++;
+        const { traced, squares, singles } = parseGpx(await f.text());
+        traced.forEach(l => { addTrace(l); pts += l.length; }); squares.forEach(l => { addLine(l); pts += l.length; }); singles.forEach(p => mark(p[0], p[1])); pts += singles.length;
+        if (traced.length || squares.length || singles.length) ok++; else bad++;
       } catch { bad++; }
     }
     save(); draw(); updBtn();
@@ -270,16 +407,18 @@
   }
   // everything uncovered, as GPX: each run of squares along a row is a short track piece, so it imports back as it was
   function toGpx() {
-    const f = v => v.toFixed(6); let segs = '';
+    const f = v => v.toFixed(6); let sq = '';
     [...rows.keys()].sort((a, b) => a - b).forEach(r => {
       const cs = [...rows.get(r)].sort((a, b) => a - b), ls = lngStep(r), lat = f(rowLat(r));
       for (let i = 0; i < cs.length; i++) {
         let j = i; while (j + 1 < cs.length && cs[j + 1] === cs[j] + 1) j++;
-        segs += `<trkseg><trkpt lat="${lat}" lon="${f((cs[i] + 0.5) * ls)}"/><trkpt lat="${lat}" lon="${f((cs[j] + 0.5) * ls)}"/></trkseg>\n`;
+        sq += `<trkseg><trkpt lat="${lat}" lon="${f((cs[i] + 0.5) * ls)}"/><trkpt lat="${lat}" lon="${f((cs[j] + 0.5) * ls)}"/></trkseg>\n`;
         i = j;
       }
     });
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MapTHis316" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>MapTHis316 Explored Map</name><desc>${esc(fmtArea(count))} sq mi uncovered</desc></metadata>\n<trk><name>Explored Map</name>\n${segs}</trk>\n</gpx>\n`;
+    // Build 130: the traced path as its own track, so it imports back as the smooth band
+    const path = segs.length ? `<trk><name>Explored Map Path</name>\n${segs.map(sg => `<trkseg>${sg.pts.map(p => `<trkpt lat="${f(p[0])}" lon="${f(p[1])}"/>`).join('')}</trkseg>\n`).join('')}</trk>\n` : '';
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MapTHis316" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>MapTHis316 Explored Map</name><desc>${esc(fmtArea(count))} sq mi uncovered</desc></metadata>\n<trk><name>Explored Map</name>\n${sq}</trk>\n${path}</gpx>\n`;
   }
   function exportGpx() {
     if (!count) { toast('Nothing uncovered yet'); return; }
@@ -323,13 +462,13 @@
       document.getElementById('xpClear').onclick = async e => {
         e.preventDefault();
         const yes = app.confirmBox ? await app.confirmBox('Clear the Explored Map? Everything you\u2019ve uncovered goes back to gray. Export it as GPX first if you might want it back.', 'Clear') : confirm('Clear everything uncovered?');
-        if (!yes) return; rows.clear(); big.clear(); count = 0; dirty = true; save(); draw(); updBtn(); toast('Explored Map cleared');
+        if (!yes) return; rows.clear(); big.clear(); pathCells.clear(); segs.length = 0; live = null; count = 0; dirty = true; pathDirty = true; save(); draw(); updBtn(); toast('Explored Map cleared');
       };
     });
     return r;
   }
 
   updBtn(); draw();
-  app.explored = { setOn, mark, addLine, importFiles, parseGpx, toGpx, exportGpx, addCrumbs, save, load, draw, optionsBox, onPos,
-    get count() { return count; }, get on() { return on; }, sqmi: () => sqmi(count), rows, big, STEP, R, encode };
+  app.explored = { setOn, mark, addLine, addTrace, importFiles, parseGpx, toGpx, exportGpx, addCrumbs, save, load, draw, optionsBox, onPos,
+    get count() { return count; }, get on() { return on; }, sqmi: () => sqmi(count), rows, big, STEP, R, encode, segs, pathCells, simplify, BAND, PATH_KEY };
 })();
