@@ -319,15 +319,15 @@
     const use = async name => { if (nat) await app.setVoice(name); store.set('myMapNavVoice', name); };
     const ko = keepOn(), web = !nat;
     const r = await app.openDialog(`<h2>Voice</h2><p>The phone's own voices. The one you pick calls the turns.</p>
-      <select id="fVoice"${vs.length ? '' : ' hidden'}><option value="">Phone's Default</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)}${v.lang ? ` (${esc(v.lang)})` : ''}</option>`).join('')}</select>
+      ${vs.length ? `<select id="fVoice"><option value="">Phone's Default</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)}${v.lang ? ` (${esc(v.lang)})` : ''}</option>`).join('')}</select>` : ''}
       <label class="pgrow nv-keep"><input type="checkbox" id="fKeepOn"${ko ? ' checked' : ''}> <span>Keep Screen On</span></label>
       <p class="hint nv-keep-x">The screen stays on while a route runs, so the turn calls keep coming.${web ? ' On the website, turn calls stop while the screen is off or another app is open: the browser pauses the map. They start again when you come back.' : ''}</p>
       <div class="row"><button type="button" id="fVoiceTry">Try It</button><button value="cancel">Cancel</button><button value="ok" class="go">Use This Voice</button></div>`, () => {
       const kb = document.getElementById('fKeepOn'); if (kb) kb.onchange = () => { store.set('myMapNavWake', kb.checked ? '1' : '0'); if (!kb.checked) { try { nv.wake && nv.wake.release(); } catch { } nv.wake = null; } else if (nv.on && navigator.wakeLock && !nv.wake) { try { navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { } } };
-      document.getElementById('fVoiceTry').onclick = async () => { const sel = document.getElementById('fVoice').value; await use(sel); const m = muted; muted = false; speak('In half a mile, turn left'); muted = m; };
+      document.getElementById('fVoiceTry').onclick = async () => { const sel = (document.getElementById('fVoice') || {}).value || ''; await use(sel); const m = muted; muted = false; speak('In half a mile, turn left'); muted = m; };
     });
-    if (r === 'ok') { const sel = (document.getElementById('fVoice') || {}).value || ''; await use(sel); toast(sel ? 'Voice set' : 'Using the phone\u2019s default voice', 2000); }
-    else await use(cur);   // Try It may have switched it; put back the one you had
+    if (r === 'ok' && vs.length) { const sel = (document.getElementById('fVoice') || {}).value || ''; await use(sel); toast(sel ? 'Voice set' : 'Using the phone\u2019s default voice', 2000); }
+    else if (vs.length) await use(cur);   // Try It may have switched it; put back the one you had
   };
   paintMute();
 
