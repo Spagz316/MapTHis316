@@ -45,6 +45,10 @@
   .leaflet-top.leaflet-right .mt-pill.mt-top.leaflet-control { position:fixed; left:50%; top:calc(12px + ${SAT}); margin:0 !important; margin-top:0 !important; float:none; transform:translateX(-50%); z-index:1000; }
   .mt-pill.mt-top .layers .lmenu { right:auto !important; left:50%; top:152px !important; transform:translateX(-50%); }
   body.pill-fold:not(.pill-open) .mt-pill.mt-top { display:none !important; }
+  /* fix round 2: the tools list and More reach up to the top middle, so the pill steps out of the way while they're open,
+     and comes back a moment after they close so the closing tap can't land on 3D or the compass under it */
+  .leaflet-top.leaflet-right .mt-pill.mt-top.leaflet-control { transition:visibility 0s linear .4s; }
+  body.cs-open .mt-pill.mt-top.leaflet-control, body.cs-busy .mt-pill.mt-top.leaflet-control { visibility:hidden; pointer-events:none; transition:none; }
   body.pill-open.cs-drive .mt-pill.mt-top > .leaflet-bar.layers { display:block !important; }   /* opened from the banner: the whole pill, Layers too */
   #pillTab { position:absolute; right:8px; bottom:-20px; width:40px; height:40px; border-radius:20px; border:0; padding:0; display:grid; place-items:center;
     background:#fff; color:#1a73e8; box-shadow:0 1px 5px rgba(0,0,0,.35); outline:2px solid #1a73e8; outline-offset:-2px; z-index:2; }

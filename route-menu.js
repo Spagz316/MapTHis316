@@ -528,7 +528,7 @@
   body:not(.ds-full) #dirbar #dsFoot { position:static; padding-top:6px; }   /* slim or half open: the big Start still shows */
   body:not(.ds-full) #dirbar #dsShareRow { display:none; }
   #dirbar #dsFoot #navStart { flex:1; min-height:56px; padding:0; border:0; border-radius:28px; background:#0b6e3d; color:#fff; font-size:19px; font-weight:700; display:block; }
-  #dirbar #dsFoot #navStart::before { display:none; } #dirbar #dsFoot #navStart[hidden] { display:none; }
+  #dirbar #dsFoot #navStart::before { display:none; } #dirbar #dsFoot #navStart[hidden] { display:none; } body.navigating #dirbar #dsFoot #navStart { display:none; }   /* fix round 2: no Start while you're already driving */
   #dirbar .dh { justify-content:flex-end; }
   #dirbar .dh #dirTo { position:absolute !important; width:1px !important; height:1px !important; overflow:hidden !important; clip:rect(0 0 0 0); white-space:nowrap; }   /* the destination shows in the stop list below */
   #dirbar .dh #dsShare, #dirbar .da #dirSave { display:none !important; }   /* duplicates of the buttons by Start */
