@@ -421,6 +421,12 @@
 
   .pop b { display:block; font-size:16px; }
   .pop p { margin:4px 0 8px; white-space:pre-wrap; color:var(--muted); font-size:14px; }
+  /* Build I-1 (MJ, Dec 24): a card with a paragraph was measured at its longest word (its text keeps line breaks), so long
+     ones came out tall and thin and ran off the top; such cards are now a readable width */
+  .leaflet-popup-content .pop:has(p) { min-width:min(250px, calc(100vw - 110px)); }
+  /* and no card is wider than the screen (Bigger Map draws the map 1.2 times bigger) */
+  .leaflet-popup-content { max-width:calc(100vw - 70px); } body.bigmap .leaflet-popup-content { max-width:calc(100vw / 1.2 - 64px); }
+  body.bigmap .leaflet-popup-content .pop:has(p) { min-width:min(250px, calc(100vw / 1.2 - 64px)); }
   .pop .acts { display:flex; gap:6px; }
   .pop .acts button { padding:6px 13px; border-radius:15px; border:1px solid var(--line); background:#fff; font-size:14px; }
   /* MJ (Dec 19): every pop-up option gets an icon, and Delete is bright red */
