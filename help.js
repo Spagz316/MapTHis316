@@ -186,6 +186,7 @@
       if (lay && lay.getAttribute('aria-expanded') !== 'true') lay.click();
       const grp = el.closest('.lgrp'), head = grp && grp.querySelector('.lg-h');
       if (head && head.getAttribute('aria-expanded') !== 'true') head.click();
+      if (el.dataset.lsub) { const fh = grp && grp.querySelector(`.lg-fold[data-lsub-h="${el.dataset.lsub}"]`); if (fh && fh.getAttribute('aria-expanded') !== 'true') fh.click(); }   // a drop-down inside the section
     } else if (el.closest('#menu')) {
       const mb = document.getElementById('moreBtn'); if (mb && menu.hidden) mb.click();
       const sec = el.closest('.mf-g'), sh = sec && sec.querySelector('.mf-h');   // the More menu's folded sections (menu-fit.js)
