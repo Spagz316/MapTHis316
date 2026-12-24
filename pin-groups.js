@@ -126,7 +126,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'pinGroupsBtn';
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 21s5-5.2 5-9a5 5 0 0 0-10 0c0 3.8 5 9 5 9Z" fill="#1a73e8"/><path d="M17 17s4-4.1 4-7.1a4 4 0 0 0-8 0c0 3 4 7.1 4 7.1Z" fill="#e65100"/></svg></span><span class="pgl">POI Groups</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 21s5-5.2 5-9a5 5 0 0 0-10 0c0 3.8 5 9 5 9Z" fill="#1a73e8"/><path d="M17 17s4-4.1 4-7.1a4 4 0 0 0-8 0c0 3 4 7.1 4 7.1Z" fill="#e65100"/></svg></span><span class="pgl">POI Groups</span><small class="mh">Pick which groups of your saved places show on the map.</small>';
   btn.addEventListener('click', e => { e.stopPropagation(); groupsBox(); });
   function updBtn() { btn.querySelector('.pgl').textContent = cfg.hidden.length ? `POI Groups: ${cfg.hidden.length} hidden` : 'POI Groups'; btn.setAttribute('aria-pressed', cfg.hidden.length > 0); }
   const menu = document.querySelector('.layers .lmenu');
@@ -179,20 +179,9 @@
     + '<small class="mh">Shows or hides the places you saved on this map. Zoomed out, nearby pins group into a bubble with a count; tap it to zoom in.</small>';
   spBtn.addEventListener('click', e => { e.stopPropagation(); sp.on = !sp.on; store.set(SP_KEY, sp.on ? '1' : '0'); spBtn.setAttribute('aria-pressed', String(sp.on)); sp.dirty = true; spPaint();
     toast(sp.on ? 'Saved pins showing' : 'Saved pins hidden. They\u2019re kept.', 2200); });
-  // it goes with POI Groups in Layers > Places, A to Z (Layers sorts its switches into sections, menu-groups.js; it's put
-  // straight into that section once POI Groups is there, and at the end of Layers if there are no sections)
-  if (menu) {
-    const lab = el => (el.dataset.lgr != null ? el.dataset.lgr : (el.textContent || '')).trim().toLowerCase();
-    const placeSp = () => {
-      const host = btn.parentNode;
-      if (!host || host === menu || spBtn.parentNode === host) return;
-      spBtn.dataset.lgr = 'saved pins';
-      const after = [...host.children].find(c => c !== spBtn && c.tagName === 'BUTTON' && lab(c) > spBtn.dataset.lgr);
-      host.insertBefore(spBtn, after || null);
-    };
-    new MutationObserver(placeSp).observe(menu, { childList: true, subtree: true });
-    setTimeout(() => { placeSp(); if (!spBtn.parentNode) menu.appendChild(spBtn); }, 3000);
-  }
+  // Build I-1 (MJ, Dec 24): a plain switch at the top of My Places in the search pull-up; Layers' sorter (menu-groups.js)
+  // takes it there from the layers menu
+  if (menu) menu.appendChild(spBtn);
   setTimeout(() => { sp.dirty = true; spPaint(); }, 0);
 
   const css = document.createElement('style');

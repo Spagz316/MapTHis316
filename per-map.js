@@ -15,7 +15,8 @@
   const kept = {};   // map id -> ids of the layer switches that were on when you left it
   // only switches that belong to the map you're on: a section this map doesn't show (like Land Nav & Trails away from
   // its map) keeps its own state for its own map
-  const onNow = () => [...menu.querySelectorAll('button[aria-pressed="true"]')].filter(b => b.id && !KEEP.has(b.id) && !/^tp/.test(b.id) && !b.dataset.base && !b.hidden && !(b.closest('.lgrp') || {}).hidden);
+  // (Build I-1: the switches that moved to the search pull-up, like Discover's, pause the same way)
+  const onNow = () => [...menu.querySelectorAll('button[aria-pressed="true"]'), ...document.querySelectorAll('.mg-hb button[aria-pressed="true"]')].filter(b => b.id && !KEEP.has(b.id) && !/^tp/.test(b.id) && !b.dataset.base && !b.hidden && !(b.closest('.lgrp') || {}).hidden);
   const orig = window.switchMap;
   window.switchMap = function (id) {
     const from = curMapNow();

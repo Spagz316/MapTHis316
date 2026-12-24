@@ -25,7 +25,7 @@
   const row = document.createElement('button');
   row.type = 'button'; row.id = 'keySrvBtn'; row.className = 'shset';
   // sorted A to Z by its own label like every other row (MJ: everything is alphabetized)
-  row.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Key Server Address</span>';
+  row.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Key Server Address</span><small class="mh">Lets live traffic, 511 and the diesel price work without keys of your own. Typed on this phone only.</small>';
   row.addEventListener('click', async e => {
     e.stopPropagation(); if (!app.openDialog) return;
     const cur = KS.url(), on = KS.feeds();

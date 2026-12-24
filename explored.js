@@ -1,7 +1,9 @@
 // MapTHis316 add-on: Explored Map (MJ, Dec 18). The map is greyed over, and everywhere you've been, walking, biking
-// or driving, clears for good, a bit like a game. It works on every saved map. While the switch is on, the phone's
-// GPS adds where you go (in the Android app this carries on with the screen off, through the app's own GPS, no
-// Google). Everything is kept only on this phone (localStorage, key myMapExplored, so Back up / Restore includes it).
+// or driving, clears for good, a bit like a game. It works on every saved map.
+// Build I-1 (MJ, Dec 22 and 24): it always records where you go, on every map, whether its switch is on or off; the switch
+// only shows or hides the gray. It uses the location the map already gets (follow-me.js, Locate; and the Android app can
+// pass its own fixes in through onPos), so it adds no GPS of its own. Nothing is recorded while Ghost Mode is on or
+// while you're inside one of your Home Zones (More > Privacy). Everything is kept only on this phone (localStorage, key myMapExplored, so Back up / Restore includes it).
 // The options box shows how much you've uncovered, imports GPX files (for example from World Uncovered) and your
 // breadcrumb trail, and exports everything you've uncovered as GPX, so it's never locked in.
 // How it's kept: the world is cut into squares about 33 m (110 ft) on a side; a square is uncovered when you pass
@@ -185,12 +187,17 @@
   new MutationObserver(draw).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   let drawT = null; const drawSoon = () => { if (!drawT) drawT = setTimeout(() => { drawT = null; draw(); }, 400); };
 
-  // ---------- GPS while the switch is on ----------
-  const gps = { watch: null, last: null, lastAt: 0, resume: false };
+  // ---------- where you go, always (Build I-1): the fixes the map already has ----------
+  const gps = { last: null, lastAt: 0 };
+  // Ghost Mode and Home Zones (privacy.js) still apply: nothing is recorded while either holds
+  const hushed = (lat, lng) => { try { const pv = app.privacy; if (!pv) return false; if (pv.ghost && pv.ghost()) return true;
+    const zs = pv.zones ? pv.zones() : []; return zs.some(z => map.distance([lat, lng], [z.lat, z.lng]) <= (z.r || 300)); } catch { return false; } };
   function onPos(pos) {
-    const c = pos.coords, at = pos.timestamp || Date.now();
+    const c = pos && pos.coords, at = pos.timestamp || Date.now();
     if (!c || (c.accuracy && c.accuracy > MAX_ACC)) return;
     const p = [c.latitude, c.longitude];
+    if (!isFinite(p[0]) || !isFinite(p[1])) return;
+    if (hushed(p[0], p[1])) { gps.last = null; return; }   // a new piece starts after it, so nothing is filled in across it
     let n;
     if (gps.last) {
       const d = dist(gps.last, p), dt = Math.max(1, (at - gps.lastAt) / 1000);
@@ -198,34 +205,18 @@
       n = path(gps.last, p);
     } else n = mark(p[0], p[1]);
     gps.last = p; gps.lastAt = at;
-    if (n) { saveSoon(); drawSoon(); updBtn(); }
+    if (n) { saveSoon(); if (on) drawSoon(); updBtn(); }
   }
-  function gpsOn() {
-    if (!navigator.geolocation || gps.watch != null) return;
-    try {
-      gps.watch = navigator.geolocation.watchPosition(onPos, e => {
-        if (e && e.code === 1) { gpsOff(); toast('Location isn\u2019t allowed, so the Explored Map can\u2019t grow', 4000); }
-      }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 });
-    } catch { gps.watch = null; }
-  }
-  function gpsOff() { if (gps.watch != null) { try { navigator.geolocation.clearWatch(gps.watch); } catch { } } gps.watch = null; }
-  async function gpsIfAllowed() {
-    try {
-      if (navigator.permissions && navigator.permissions.query && (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted') gpsOn();
-      else if (app.whenLocationAllowed) app.whenLocationAllowed(() => { if (on) gpsOn(); });
-    } catch { }
-  }
-  map.on('locationfound', e => { if (on) onPos({ coords: { latitude: e.latlng.lat, longitude: e.latlng.lng, accuracy: e.accuracy }, timestamp: Date.now() }); });
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') { save(); gps.resume = gps.watch != null; gpsOff(); }
-    else if (gps.resume && on) { gps.resume = false; gpsOn(); }
-  });
+  document.addEventListener('mapthis316:fix', e => onPos(e.detail));
+  map.on('locationfound', e => onPos({ coords: { latitude: e.latlng.lat, longitude: e.latlng.lng, accuracy: e.accuracy }, timestamp: Date.now() }));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+  window.addEventListener('pagehide', () => save());
 
   // ---------- switches in the layers menu ----------
   const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="3" fill="#5f6368"/><path d="M6 17c2-4 4-2 6-6s4-4 6-5v14H6Z" fill="#fff"/><circle cx="8" cy="8" r="1.6" fill="#fff"/></svg>';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'exploredBtn';
-  btn.innerHTML = `<span class="aa" aria-hidden="true">${ICON}</span><span class="xp-l">Explored Map</span>`;
+  btn.innerHTML = `<span class="aa" aria-hidden="true">${ICON}</span><span class="xp-l crl">Explored Map</span><small class="mh">Grays the map; where you go clears for good. It always records on every map; this switch only shows or hides the gray. Not with Ghost Mode on or in a Home Zone.</small>`;
   btn.title = 'Greys over the map, and everywhere you go clears for good';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!on, true); });
   const setBtn = document.createElement('button');
@@ -240,8 +231,8 @@
   }
   function setOn(v, say) {
     on = v; store.set(ON_KEY, v ? '1' : '0'); updBtn(); draw();
-    if (v) { gpsIfAllowed(); if (!count && app.crumbs) addCrumbs(false); if (say) toast(count ? `Explored Map on: ${fmtArea(count)} sq mi uncovered so far` : 'Explored Map on. Everywhere you go now clears the gray.', 3200); }
-    else { save(); gpsOff(); gps.last = null; if (say) toast('Explored Map off. What you uncovered is kept.', 2800); }
+    if (v) { if (!count && app.crumbs) addCrumbs(false); if (say) toast(count ? `Explored Map on: ${fmtArea(count)} sq mi uncovered so far` : 'Explored Map on. Everywhere you go clears the gray.', 3200); }
+    else { save(); if (say) toast('Explored Map hidden. It still records where you go.', 2800); }
   }
 
   // ---------- bring in tracks: GPX files and the breadcrumb trail ----------
@@ -339,7 +330,6 @@
   }
 
   updBtn(); draw();
-  if (on) gpsIfAllowed();
   app.explored = { setOn, mark, addLine, importFiles, parseGpx, toGpx, exportGpx, addCrumbs, save, load, draw, optionsBox, onPos,
     get count() { return count; }, get on() { return on; }, sqmi: () => sqmi(count), rows, big, STEP, R, encode };
 })();

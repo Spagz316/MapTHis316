@@ -82,9 +82,9 @@
   #menu .mf-sb .sw-pill { position:relative; padding-right:52px !important; }
   #menu .mf-sb .sw-pill::after { content:'Off'; position:absolute; right:6px; top:50%; transform:translateY(-50%); min-width:34px; padding:2px 7px; border-radius:10px;
     font-size:12px; font-weight:700; text-align:center; background:#eceff1; color:#546e7a; border:1px solid #cfd8dc; }
-  #menu .mf-sb .sw-pill[aria-pressed="true"]::after { content:'On'; background:#e6f4ea; color:#137333; border-color:#81c995; }
+  #menu .mf-sb .sw-pill[aria-pressed="true"]::after, #menu .mf-sb .sw-pill[aria-checked="true"]::after { content:'On'; background:#e6f4ea; color:#137333; border-color:#81c995; }
   body.dark #menu .mf-sb .sw-pill::after { background:#37474f; color:#cfd8dc; border-color:#546e7a; }
-  body.dark #menu .mf-sb .sw-pill[aria-pressed="true"]::after { background:#1e4620; color:#a8dab5; border-color:#34a853; }
+  body.dark #menu .mf-sb .sw-pill[aria-pressed="true"]::after, body.dark #menu .mf-sb .sw-pill[aria-checked="true"]::after { background:#1e4620; color:#a8dab5; border-color:#34a853; }
   #menu .mf-b[hidden] { display:none; }
   #menu .mf-g + .mf-g { border-top:1px solid var(--line, #dadce0); }
   #menu .mh { max-width:46%; }`;
@@ -251,7 +251,7 @@
     { id: 'files', name: 'Files & Backup', ids: ['import', 'export', 'backupBtn', 'restoreBtn', 'clear', 'exportBtn', 'importBtn'] },
     { id: 'maps', name: 'Maps', ids: ['mapsBtn', 'offlineBtn'] },
     { id: 'privacy', name: 'Privacy', ids: ['appLockBtn', 'autoWipeBtn', 'ghostBtn', 'homeZonesBtn', 'panicBtn'] },
-    { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn', 'activitiesBtn'] },
+    { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn'] },   // Build I-1: Nearby Places and Radius Circle are hidden (the search pull-up's Nearby and a place's Radius button do the same); Activities moved to Layers > My Travels
     { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn', 'zoomBtnsBtn', 'autoSwBtn'] },
     { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
     { id: 'truck', name: 'Trucking', ids: [] },
@@ -271,7 +271,8 @@
   const isItem = el => (el.tagName === 'BUTTON' || el.tagName === 'LABEL') && !el.classList.contains('mf-h') && !el.classList.contains('mf-sh');
   // MJ (Dec 20): Screen & Battery (Bigger Map Text, Night Mode, High Visibility, Battery Saver, Clean Screen While Driving,
   // and in the app Keep Screen On and Background Tracking) moved out of Layers into More \u203a Settings, as one folded block.
-  const SCREEN = ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn'];
+  // Build I-1 (MJ, Dec 22-23): Zoom Buttons and Remember Live Feeds join them, A to Z
+  const SCREEN = ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn', 'zoomBtnsBtn', 'feedsBtn'];
   const scr = document.createElement('div'); scr.className = 'mf-sub'; scr.id = 'screenSub';
   scr.innerHTML = `<button type="button" class="mf-sh" aria-expanded="false"><svg class="mf-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2" fill="#2e7d32"/><rect x="9" y="6" width="6" height="11" fill="#fff"/></svg><span class="mf-st">Screen &amp; Battery</span>${chev}</button><div class="mf-sb mt-trim" hidden></div>`;
   const scrBody = scr.querySelector('.mf-sb'), scrHead = scr.querySelector('.mf-sh');
@@ -281,7 +282,7 @@
     let moved = false;
     SCREEN.forEach(id => { const el = document.getElementById(id); if (el && el.parentNode !== scrBody) { titleItem(el); scrBody.appendChild(el); moved = true; } });
     // a plain on/off switch gets an On or Off pill (the ones whose name already says their setting, like Night Mode, don't)
-    SCREEN.forEach(id => { const el = document.getElementById(id); if (el && el.hasAttribute('aria-pressed') && !/:/.test(el.textContent)) el.classList.add('sw-pill'); });
+    SCREEN.forEach(id => { const el = document.getElementById(id); if (el && (el.hasAttribute('aria-pressed') || el.getAttribute('role') === 'switch') && !/:/.test(el.textContent)) el.classList.add('sw-pill'); });
     const lab = el => [...el.childNodes].filter(n => !(n.classList && (n.classList.contains('aa') || n.tagName === 'svg'))).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim();   // labels can sit in a span
     [...scrBody.children].filter(isItem).sort((x, y) => lab(x).localeCompare(lab(y))).forEach(el => scrBody.appendChild(el));
     scr.hidden = ![...scrBody.children].some(el => isItem(el) && !el.hidden);

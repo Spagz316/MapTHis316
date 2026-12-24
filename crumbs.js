@@ -200,11 +200,11 @@
   const ICO = (dash) => `<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 19c3-.5 4-3 6-5s4-1.5 6-4 2-4 4-5" fill="none" stroke="#aa00ff" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${dash}"/><circle cx="4" cy="19" r="2.2" fill="${dash === '0' ? '#d93025' : '#aa00ff'}"/></svg></span>`;
   const btn = document.createElement('button');   // Show Breadcrumb Trail (kept the old id, so its place and help still find it)
   btn.type = 'button'; btn.id = 'crumbsBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = ICO('0.1 4.2') + '<span class="crl">Show Breadcrumb Trail</span><small class="mh">Shows or hides the purple line of where you\u2019ve been. Hiding it doesn\u2019t stop the recording.</small>';
+  btn.innerHTML = ICO('0.1 4.2') + '<span class="crl">Breadcrumb Trail Show</span><small class="mh">Shows or hides the purple line of where you\u2019ve been. Hiding it doesn\u2019t stop the recording.</small>';
   btn.addEventListener('click', e => { e.stopPropagation(); setShow(!cr.show, true); });
   const rec = document.createElement('button');   // Record Breadcrumb Trail
   rec.type = 'button'; rec.id = 'crumbsRecBtn'; rec.setAttribute('aria-pressed', 'false');
-  rec.innerHTML = ICO('0') + '<span class="crl">Record Breadcrumb Trail</span><small class="mh"></small>';
+  rec.innerHTML = ICO('0') + '<span class="crl">Breadcrumb Trail Record</span><small class="mh"></small>';
   rec.addEventListener('click', e => { e.stopPropagation(); setOn(!cr.on, true); });
   const set = document.createElement('button');
   set.type = 'button'; set.id = 'crumbsSetBtn'; set.className = 'shset';
@@ -223,19 +223,9 @@
   const menu = document.querySelector('.layers .lmenu');
   if (menu) {
     const a = menu.querySelector('#pinGroupsBtn') || menu.querySelector('#ctrBtn');
-    a ? a.after(btn) : menu.appendChild(btn); btn.after(set);
-    // Record sits in My Travels with Show. Layers sorts its switches into sections (menu-groups.js); once Show is in its
-    // section, Record goes into the same one in A to Z order (put in straight away there, so it isn't swept elsewhere).
-    const lab = el => (el.dataset.lgr != null ? el.dataset.lgr : (el.textContent || '')).trim().toLowerCase();
-    const placeRec = () => {
-      const host = btn.parentNode;
-      if (!host || host === menu || rec.parentNode === host) return;
-      rec.dataset.lgr = 'record breadcrumb trail';
-      const after = [...host.children].find(c => c !== rec && c.tagName === 'BUTTON' && lab(c) > rec.dataset.lgr);
-      host.insertBefore(rec, after || null);
-    };
-    new MutationObserver(placeRec).observe(menu, { childList: true, subtree: true });
-    placeRec();
+    // Build I-1 (MJ, Dec 24): Record, Show and the options sit in one Breadcrumb Trail Options drop-down in My Travels;
+    // Layers' sorter (menu-groups.js) puts them there, A to Z
+    a ? a.after(btn) : menu.appendChild(btn); btn.after(rec); rec.after(set);
   }
   document.addEventListener('mapthis316:follow', updBtn);   // location turned on or off
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#ghostBtn')) setTimeout(updBtn, 0); });
