@@ -2559,6 +2559,36 @@ async function streetEnd() {
   } catch { }
   return dir.endLL || to;
 }
+// Build I-1 (MJ, Dec 24): the short way in at places with several entrances. Moving the end onto the street in the typed
+// address can force a loop round the block to one entrance, so the route is also asked to the place's own spot and to
+// any entrance OpenStreetMap maps within about 80 m, and the shortest wins. (Arrival counts once you're beside the place:
+// nav.js.) Entrances are looked up once per destination, with a short wait so routes never hang on them.
+async function placeEntrances() {
+  const to = L.latLng(dir.to), key = `${to.lat.toFixed(5)},${to.lng.toFixed(5)}`;
+  if (dir.entFor === key) return dir.ents || [];
+  dir.entFor = key; dir.ents = [];
+  if (typeof overpassJSON !== 'function' || navigator.onLine === false) return [];
+  try {
+    const j = await Promise.race([overpassJSON(`[out:json][timeout:8];node(around:80,${to.lat.toFixed(6)},${to.lng.toFixed(6)})[entrance][entrance!=emergency][access!=private];out 6;`), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 2500))]);
+    if (dir.entFor === key) dir.ents = ((j && j.elements) || []).filter(e => isFinite(e.lat) && isFinite(e.lon)).map(e => L.latLng(e.lat, e.lon))
+      .filter((e, i, a) => a.findIndex(x => x.distanceTo(e) < 15) === i).sort((a, b) => a.distanceTo(to) - b.distanceTo(to)).slice(0, 2);
+  } catch { }
+  return dir.ents;
+}
+async function toPlace(from, to, ro, one) {
+  const truck = mode === 'truck', raw = L.latLng(dir.to), o = one ? { ...ro, one: true } : ro;
+  const asks = [truck ? () => truckRoutes(from, to, null, o) : () => osrm([from, to], o)];
+  const moved = truck ? !!(ro.street || dir.street) : to.distanceTo(raw) > 12;
+  if (moved) asks.push(truck ? () => truckRoutes(from, raw, null, { ...o, street: '', one: true }) : () => osrm([from, raw], { ...o, one: true }));
+  const ents = (await placeEntrances()).filter(e => e.distanceTo(to) > 12 && e.distanceTo(raw) > 12);
+  ents.forEach(e => asks.push(truck ? () => truckRoutes(from, e, null, { ...o, street: '', one: true }) : () => osrm([from, e], { ...o, one: true })));
+  if (asks.length === 1) return asks[0]();
+  const sets = await Promise.all(asks.map((f, i) => f().catch(e => { if (i === 0) throw e; return []; }).catch(e => ({ err: e }))));
+  if (sets[0] && sets[0].err && sets.slice(1).every(x => !x.length)) throw sets[0].err;
+  let rs = sets.filter(Array.isArray).flat().sort((a, b) => a.time - b.time);
+  rs = rs.filter((r, i) => !rs.slice(0, i).some(x => Math.abs(x.time - r.time) < 45 && sameAs(r, x) && sameAs(x, r)));   // the same way in, asked twice
+  return rs;
+}
 function routeOpt() {
   const nv = window.mapthis316 && window.mapthis316.nav;
   const head = dir.fromLabel === 'your location' && nv && nv.headingNow ? nv.headingNow(dir.from) : null;
@@ -2615,7 +2645,7 @@ async function findRoutes() {
   dirMsg('Finding routes\u2026'); $('routes').innerHTML = ''; dir.layers.clearLayers(); dir.routes = []; renderSteps();
   let routes = []; avoidFailed = false; dirtFailed = false; clearWx();
   const truck = mode === 'truck';
-  try { routes = truck ? await truckRoutes(from, to, null, ro) : await osrm([from, to], ro); }
+  try { routes = await toPlace(from, to, ro, false); }
   catch (e) {
     if (seq !== dir.seq) return;
     if (truck && e.code === 442) dirMsg('No truck route was found for this vehicle. A height, weight or hazmat limit may block every way there, or the points may be off the road network.');
@@ -2639,7 +2669,8 @@ async function findRoutes() {
     const len = Math.hypot(dLat, dLng) || 1e-9;
     const off = k => L.latLng(mid.lat + (-dLng / len) * k * len, mid.lng + ((dLat / len) * k * len) / Math.cos(mid.lat * Math.PI / 180));
     const vias = [0.25, -0.25, 0.45, -0.45].map(off);
-    const extra = await Promise.all(vias.map(v => osrm([from, v, to], { head: ro.head }).then(r => r[0]).catch(() => null)));
+    const best = routes.reduce((a, b) => b.time < a.time ? b : a), bEnd = best.coords.length ? L.latLng(best.coords[best.coords.length - 1]) : to;   // aim the extra choices at the best way in
+    const extra = await Promise.all(vias.map(v => osrm([from, v, bEnd.distanceTo(to) < 150 ? bEnd : to], { head: ro.head }).then(r => r[0]).catch(() => null)));
     if (seq !== dir.seq) return;
     const fastest = Math.min(...routes.map(r => r.time));
     for (const r of extra) {
@@ -2663,7 +2694,7 @@ async function quickRoute(ll, head) {
   if (!dir.to || mode === 'transit') throw new Error('no trip');
   const seq = ++dir.seq, from = L.latLng(ll), to = await streetEnd(), o = { one: true, head, street: dir.street || '' };
   const r = dir.vias.length ? await viaRoute([from, ...dir.vias.map(w => L.latLng(w.ll)), to], o)
-    : (mode === 'truck' ? await truckRoutes(from, to, null, o) : await osrm([from, to], o))[0];
+    : (await toPlace(from, to, o, true))[0];   // the shortest way in (Build I-1)
   if (seq !== dir.seq) { const e = new Error('stale'); e.stale = true; throw e; }
   if (!r) throw new Error('no route');
   dir.from = from; dir.fromLabel = 'your location'; $('dirFromLabel').textContent = 'your location';

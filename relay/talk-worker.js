@@ -31,6 +31,13 @@ const KEY_GAP_MS = 2000;        // at most one key-up every 2 seconds per phone
 const MAX_TEXT = 512;           // bytes in a control message
 const MAX_AUDIO = 4096;         // bytes in one voice frame (100 ms of 8 kHz u-law is 800)
 const MAX_FRAMES_PER_SEC = 30;  // voice frames per second from one phone
+// Build I-1 (relay limits, from the 1.0.19 security check): nobody who finds the relay address can fill channels or run
+// up the free Cloudflare plan
+const MAX_SOCKETS = 60;         // connections on one channel, named or not (people + a few still saying hello)
+const HELLO_MS = 10000;         // a connection that doesn't say who it is within 10 seconds is closed
+const FULL_TURN_GAP_MS = 10000; // after talking the whole 30 seconds, a 10 second wait before keying up again
+const MAX_CLAIMS = 200;         // tag claims kept per channel; the oldest go first
+const IP_PER_MIN = 30;          // new connections a minute from one phone (or one IPv6 /64 block)
 
 const CHANNEL_RE = /^(ch(?:[1-9]|[1-3][0-9]|40)|p-[0-9a-f]{64}|d-[0-9a-f]{32}|e-[0-9a-z]{6,16})$/;   // e-: Parrot Test
 const TAG_RE = /^[0-9A-Z]{4}$/;
@@ -48,6 +55,22 @@ export function cleanCall(s) {
 export function cleanTag(s) { const t = String(s == null ? '' : s).toUpperCase(); return TAG_RE.test(t) ? t : ''; }
 const cleanNonce = s => (typeof s === 'string' && /^[0-9a-z]{6,16}$/.test(s)) ? s : '';
 
+// IPv6 phones get a whole block of addresses (/64), so the limit counts the block, not each address (as the key server)
+const ipKey = ip => {
+  if (!ip.includes(':')) return ip;
+  const [h, t] = ip.split('::'), a = h ? h.split(':') : [], b = t === undefined ? [] : t ? t.split(':') : [];
+  const g = t === undefined ? a : [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b];
+  return g.slice(0, 4).map(x => (parseInt(x, 16) || 0).toString(16)).join(':') + '::/64';
+};
+const memHits = new Map();
+export async function limited(req, env) {
+  const ip = ipKey(req.headers.get('CF-Connecting-IP') || 'x');
+  if (env && env.LIMITER && typeof env.LIMITER.limit === 'function') { try { const { success } = await env.LIMITER.limit({ key: ip }); return !success; } catch { } }
+  const now = Date.now(), h = memHits.get(ip) || { t: now, n: 0 };
+  if (now - h.t > 60000) { h.t = now; h.n = 0; }
+  h.n++; memHits.set(ip, h); if (memHits.size > 5000) memHits.clear();
+  return h.n > IP_PER_MIN;
+}
 const text = (status, body) => new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 
 export default {
@@ -58,6 +81,7 @@ export default {
     const m = url.pathname.match(/^\/ch\/([a-z0-9-]{3,80})$/);
     if (!m || !CHANNEL_RE.test(m[1])) return text(200, 'MapTHis316 Walkie-Talkie relay is running. Put this address in the map: Walkie-Talkie > Settings > Relay Address.');
     if ((request.headers.get('Upgrade') || '').toLowerCase() !== 'websocket') return text(426, 'The Walkie-Talkie talks over a WebSocket. Open the map to use it.');
+    if (await limited(request, env)) return text(429, 'Too many connections from this phone. Try again in a minute.');
     return env.TALK.get(env.TALK.idFromName(m[1])).fetch(request);
   }
 };
@@ -84,10 +108,16 @@ export class TalkChannel {
     const direct = String(name || '').startsWith('d-');
     // Parrot Test (MJ, Dec 19): an e- room holds one phone, and plays its own transmission back to it after it lets go
     const echo = String(name || '').startsWith('e-');
-    const full = this.people().length >= (echo ? 1 : direct ? MAX_PEOPLE_DIRECT : MAX_PEOPLE);
+    const full = this.people().length >= (echo ? 1 : direct ? MAX_PEOPLE_DIRECT : MAX_PEOPLE) || this.sockets().length >= (echo ? 2 : direct ? 4 : MAX_SOCKETS);
     this.state.acceptWebSocket(ws);
-    ws.serializeAttachment({ call: '', tag: '', lastKey: 0, sec: 0, frames: 0, direct, echo });
-    if (full) { this.send(ws, { t: 'full' }); try { ws.close(4001, 'full'); } catch { } }
+    ws.serializeAttachment({ call: '', tag: '', lastKey: 0, sec: 0, frames: 0, direct, echo, at: this.now() });
+    if (full) { this.send(ws, { t: 'full' }); try { ws.close(4001, 'full'); } catch { } return; }
+    setTimeout(() => this.dropQuiet(), HELLO_MS + 100);
+  }
+  // connections that never said who they are, after 10 seconds
+  dropQuiet() {
+    const now = this.now();
+    this.sockets().forEach(w => { const i = this.info(w); if (!i.tag && !i.gone && now - (i.at || 0) >= HELLO_MS) { try { w.serializeAttachment({ ...i, gone: true }); w.close(4003, 'hello'); } catch { } } });
   }
 
   sockets() { return this.state.getWebSockets(); }
@@ -100,7 +130,10 @@ export class TalkChannel {
 
   // the floor goes back after 30 seconds, even if the phone never says it's done
   releaseIfExpired() {
-    if (this.floor && this.now() - this.floor.since >= MAX_TALK_MS) this.release();
+    if (this.floor && this.now() - this.floor.since >= MAX_TALK_MS) {
+      const w = this.floor.ws; try { w.serializeAttachment({ ...this.info(w), fullAt: this.now() }); } catch { }   // talked the whole turn: a short wait
+      this.release();
+    }
   }
   release() {
     if (!this.floor) return;
@@ -145,6 +178,8 @@ export class TalkChannel {
   async hello(ws, me, m) {
     const call = cleanCall(m.call), tag = cleanTag(m.tag);
     if (!call || !tag) { this.send(ws, { t: 'error', why: 'call' }); return; }
+    // the people cap again, here: many connections could open at once and then all say hello
+    if (!me.tag) { const others = this.people().filter(w => w !== ws && this.info(w).tag !== tag).length; if (others >= (me.echo ? 1 : me.direct ? MAX_PEOPLE_DIRECT : MAX_PEOPLE)) { this.send(ws, { t: 'full' }); try { ws.close(4001, 'full'); } catch { } return; } }
     const key = typeof m.key === 'string' && /^[0-9a-f]{32,64}$/.test(m.key) ? m.key : '';
     const kh = key ? await keyHash(key) : '';
     const old = this.byTag(tag), oldKh = old && old !== ws ? this.info(old).kh || '' : '';
@@ -156,7 +191,7 @@ export class TalkChannel {
       let claim = null; try { claim = await st.get('tag:' + tag); } catch { }
       const live = claim && claim.kh && now - (claim.at || 0) < CLAIM_MS;
       if (live && claim.kh !== kh) { this.send(ws, { t: 'error', why: 'tag' }); return; }
-      if (kh && (!live || now - claim.at > 86400000)) { try { await st.put('tag:' + tag, { kh, at: now }); } catch { } }
+      if (kh && (!live || now - claim.at > 86400000)) { try { if (!live) await this.roomForClaim(st, now); await st.put('tag:' + tag, { kh, at: now }); } catch { } }
     }
     {
       // the same phone coming back (a quick reconnect): drop the old connection
@@ -168,13 +203,23 @@ export class TalkChannel {
     }
   }
 
+  // at most MAX_CLAIMS tag claims on a channel: old ones (past 30 days) go first, then the least recently used
+  async roomForClaim(st, now) {
+    if (!st.list) return;
+    const all = await st.list({ prefix: 'tag:' }); if (!all || all.size < MAX_CLAIMS) return;
+    const rows = [...all].map(([k, v]) => ({ k, at: (v && v.at) || 0 })).sort((a, b) => a.at - b.at);
+    const drop = rows.filter(r => now - r.at >= CLAIM_MS).map(r => r.k);
+    for (const r of rows) { if (all.size - drop.length < MAX_CLAIMS) break; if (!drop.includes(r.k)) drop.push(r.k); }
+    if (drop.length) await st.delete(drop.slice(0, 128));
+  }
+
   control(ws, me, m) {
 
     if (m.t === 'key') {
       if (this.floor && this.floor.ws === ws) { this.send(ws, this.floorMsg()); return; }
       if (this.floor) { this.send(ws, { t: 'busy', tag: this.floor.tag, call: this.floor.call }); return; }
       const now = this.now();
-      if (now - (me.lastKey || 0) < KEY_GAP_MS) { this.send(ws, { t: 'busy', slow: true }); return; }
+      if (now - (me.lastKey || 0) < KEY_GAP_MS || now - (me.fullAt || 0) < FULL_TURN_GAP_MS) { this.send(ws, { t: 'busy', slow: true }); return; }
       me.lastKey = now; ws.serializeAttachment(me);
       this.floor = { ws, tag: me.tag, call: me.call, since: now };
       if (this.floorTimer) clearTimeout(this.floorTimer);

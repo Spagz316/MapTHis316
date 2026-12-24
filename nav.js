@@ -468,6 +468,9 @@
     if (!nv.prevFix || nv.prevFix.p.distanceTo(p) >= 12) nv.prevFix = { p, at };
     nv.last = { p, at, speed: speedMs, head: head != null ? head : nv.last && nv.last.head, acc };
     const hit = along(nv.c, nv.cum, p, Math.max(0, nv.seg - 3));
+    // Build I-1 (MJ, Dec 24): at a place with several entrances you've arrived once you're beside the place itself, by
+    // whichever way in, not only at the end of the line (no stops left, and near the end of the trip)
+    { const dd = app.dir; if (dd && dd.to && !(dd.vias || []).length && map.distance(p, dd.to) <= (slow() ? 25 : 45) + Math.min(20, acc) && nv.cum[nv.cum.length - 1] - hit.d < 600) { render(hit.d); arrive(); return; } }
     const tol = slow() ? 30 : 45;
     if (hit.dist > tol + Math.min(40, acc)) {
       if (acc > 80) return;   // one rough fix can't say you've left the route

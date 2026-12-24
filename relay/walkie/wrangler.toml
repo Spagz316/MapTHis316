@@ -13,3 +13,9 @@ class_name = "TalkChannel"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TalkChannel"]
+
+# Build I-1 (relay limits): new connections a minute from one phone, on Cloudflare's own rate limiter (free plan)
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "3162"
+simple = { limit = 30, period = 60 }
