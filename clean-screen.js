@@ -83,7 +83,7 @@
     closeBtn.addEventListener('pointerup', e => { if (!downOnX) return; downOnX = false; e.stopPropagation(); closeNow(); });
     closeBtn.addEventListener('pointercancel', () => { if (!downOnX) return; downOnX = false; closeNow(); });
     closeBtn.addEventListener('click', e => { e.stopPropagation(); if (Date.now() < guardUntil) return; closeNow(); });   // keyboard and mouse
-    document.addEventListener('click', e => { if (Date.now() < guardUntil && e.target.closest && e.target.closest('#csTools, #csClose')) { e.stopPropagation(); e.preventDefault(); } }, true);
+    document.addEventListener('click', e => { if (Date.now() < guardUntil && e.target.closest && e.target.closest('#csTools, #csClose, .mt-pill')) { e.stopPropagation(); e.preventDefault(); } }, true);   // Build I-1 fix: the top pill can sit under the X on Land Nav & Trails, so the trailing click can't press 3D either
   }
   body.classList.add('cs-tidy');
   function setOpen(on) {
