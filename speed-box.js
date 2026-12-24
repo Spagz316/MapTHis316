@@ -99,7 +99,8 @@
 
   function paint() { gpsLabel(); paintRange(); order(); place(); }
   new MutationObserver(() => paint()).observe(speedo, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden'] });
-  new MutationObserver(() => { order(); paintRange(); }).observe(wrap, { childList: true });
+  new MutationObserver(() => { order(); paintRange(); place(); }).observe(wrap, { childList: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (pos && !drag) place(); }).observe(wrap);
   new MutationObserver(() => place()).observe(body, { attributes: true, attributeFilter: ['class'] });
   addEventListener('resize', place);
   document.addEventListener('mapthis316:map', paint);
