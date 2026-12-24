@@ -309,8 +309,8 @@
     const seen = new Map();
     try {
       for (let k = 0; k < n; k++) {
-        const p = at0(total * k / (n - 1));
-        const res = await fetch(`${WIKI}?action=query&list=geosearch&gscoord=${p.lat.toFixed(5)}|${p.lng.toFixed(5)}&gsradius=${rad}&gslimit=12&format=json&origin=*`, { headers: WIKI_HDR });
+        const p = at0(Math.min(total, Math.max(Math.min(1000, total / 4), total * k / (n - 1))));   // review fix: never the exact start (often home)
+        const res = await fetch(`${WIKI}?action=query&list=geosearch&gscoord=${p.lat.toFixed(3)}|${p.lng.toFixed(3)}&gsradius=${rad}&gslimit=12&format=json&origin=*`, { headers: WIKI_HDR });
         if (!res.ok) throw new Error('wiki');
         const j = await res.json();
         ((j.query && j.query.geosearch) || []).forEach(g => { if (!seen.has(g.pageid)) seen.set(g.pageid, g); });

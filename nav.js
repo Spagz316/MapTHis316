@@ -81,7 +81,7 @@
   function flush() {
     clearTimeout(vq.t); vq.t = null;
     if (!vq.next) return;
-    if (speechSynthesis.speaking || speechSynthesis.pending) { vq.t = setTimeout(flush, 400); return; }   // some phones never say when a line ends
+    if (speechSynthesis.speaking || speechSynthesis.pending) { if (!fresh(vq.next)) { vq.next = null; return; } vq.t = setTimeout(flush, 400); return; }   // some phones never say when a line ends
     const it = vq.next; vq.next = null;
     if (!muted && fresh(it)) sayNow(it);
   }
@@ -474,7 +474,10 @@
       nv.off++;
       setHead(null);          // off the line: the view turns with your own movement until the new route comes
       // like the big GPS apps: a new route as soon as you leave this one (two fixes, or one clearly away on a good fix)
-      if ((nv.off >= 2 || (hit.dist > 120 && acc <= 25)) && !nv.rerouting) reroute(p);
+      // review fix: a new route starts on the nearest road, so parked off it you'd stay 'off route'; after one new route,
+      // ask again only once you've moved 50 m from where it was asked, or 30 s later
+      const settled = !nv.rrFrom || map.distance(p, nv.rrFrom) > 50 || Date.now() - nv.rrAt > 30000;
+      if ((nv.off >= 2 || (hit.dist > 120 && acc <= 25)) && !nv.rerouting && settled) reroute(p);
       if (!nv.over && !needSnap()) autoZoom(p, speedMs, null);
       return;
     }
@@ -495,7 +498,7 @@
       top.classList.add('nav-wrong');
       setHead(head);
       // still going the wrong way: a new route from here, starting the way you're heading
-      if ((nv.wrong >= 4 || nv.grow >= 5) && !nv.rerouting) reroute(p);
+      if ((nv.wrong >= 4 || nv.grow >= 5) && !nv.rerouting && (!nv.rrFrom || map.distance(p, nv.rrFrom) > 50 || Date.now() - nv.rrAt > 30000)) reroute(p);
       if (!nv.over && !needSnap()) autoZoom(p, speedMs, null);
       return;
     }
@@ -536,17 +539,18 @@
   // stays on the map until it comes; if it fails, it tries again every 4 seconds for as long as you're off the route.
   function reroute(p) {
     if (nv.rerouting) return;
-    nv.rerouting = true; const s = nv.seq;
+    nv.rerouting = true; const s = nv.seq, tok = nv.rrTok = (nv.rrTok || 0) + 1; let tries = 0;
     if (Date.now() - nv.rrSaid > 20000) { speak('Finding a new route'); nv.rrSaid = Date.now(); }
     top.querySelector('.nd').textContent = 'New Route'; top.querySelector('.nt').textContent = 'Finding a way from here\u2026'; top.querySelector('.nthen').textContent = nv.lost ? 'Searching for GPS\u2026' : '';
     const R = window.MT_ROUTING;
     const go = () => {
       nv.rrT = null;
-      if (nv.seq !== s || !nv.on || !nv.rerouting) return;
+      if (nv.seq !== s || !nv.on || !nv.rerouting || tok !== nv.rrTok) return;
       const from = (nv.last && nv.last.p) || p, head = nv.last && nv.last.head != null ? nv.last.head : null;
       const ask = R && R.quickRoute ? R.quickRoute(from, head) : legacy(from);
       Promise.resolve(ask).then(() => {
-        if (nv.seq !== s || !nv.on) return;
+        nv.rrFrom = from; nv.rrAt = Date.now();
+        if (nv.seq !== s || !nv.on || tok !== nv.rrTok || !nv.rerouting) return;   // back on the route, or a newer ask: keep what's showing
         const done = nv.wpDone || 0;
         nv.rerouting = false; load(); nv.wpBase = done;
         const hit = along(nv.c, nv.cum, (nv.last && nv.last.p) || from, 0);
@@ -559,10 +563,13 @@
           nv.said.add(k + ':0'); if (toNext <= 800) nv.said.add(k + ':1');
         }
       }).catch(e => {
-        if (nv.seq !== s || !nv.on) return;
+        if (nv.seq !== s || !nv.on || tok !== nv.rrTok || !nv.rerouting) return;
         if (e && e.stale) { nv.rerouting = false; return; }
+        // review fix: wait longer after each miss (4, 8, 16 ... 60 s) and give up after 10 until you've moved on
+        tries++;
+        if (tries >= 10) { nv.rerouting = false; nv.rrFrom = from; nv.rrAt = Date.now(); top.querySelector('.nt').textContent = 'No new route right now. It tries again as you drive on.'; return; }
         top.querySelector('.nt').textContent = 'No new route yet. Trying again\u2026';
-        nv.rrT = setTimeout(go, 4000);
+        nv.rrT = setTimeout(go, Math.min(60000, 4000 * 2 ** (tries - 1)));
       });
     };
     go();

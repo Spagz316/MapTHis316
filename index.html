@@ -2322,7 +2322,7 @@ async function osrmAt(base, coords, avoid, opt) {
     + (avoid.length ? '&exclude=' + avoid.join(',') : '') + (head != null ? '&bearings=' + head + ',60' + ';'.repeat(coords.length - 1) : '');
   const r = await fetch(url); let j = null; try { j = await r.json(); } catch { }
   // the heading can't always be met (a one-way, a dead end): ask again without it
-  if (head != null && (!r.ok || !j || j.code !== 'Ok') && !(j && /Invalid/i.test(j.code || ''))) return osrmAt(base, coords, avoid, { ...opt, head: null });
+  if (head != null && j && /NoRoute|NoSegment/i.test(j.code || '')) return osrmAt(base, coords, avoid, { ...opt, head: null });   // review fix: not on busy or down answers
   if (!r.ok || !j || j.code !== 'Ok') { const e = new Error((j && j.code) || 'http'); e.bad = !!(j && /Invalid/i.test(j.code || '')); throw e; }
   return j.routes.map(rt => {
     const legs = rt.legs || [], steps = [];
@@ -2536,7 +2536,11 @@ function routeOpt() {
   const head = dir.fromLabel === 'your location' && nv && nv.headingNow ? nv.headingNow(dir.from) : null;
   return { head, street: dir.street || '' };
 }
+const dbMemo = new WeakMap();   // review fix: worked out once per route, not again on every redraw
 function doublesBack(r) {
+  if (dbMemo.has(r)) return dbMemo.get(r); const v = doublesBack0(r); dbMemo.set(r, v); return v;
+}
+function doublesBack0(r) {
   if ((r.steps || []).some(st => (st.maneuver && st.maneuver.modifier === 'uturn') || /\bU-turn\b/i.test(st.text || ''))) return true;
   const c = r.coords, s = []; let acc = 0, last = null;
   for (let i = 0; i < c.length; i++) { const p = L.latLng(c[i]); if (last) acc += last.distanceTo(p); if (!s.length || acc - s[s.length - 1].d >= 25) s.push({ p, d: acc, i }); last = p; }

@@ -77,6 +77,7 @@
     if (canLock && app.openDialog) {
       const v = await app.openDialog(`<h2>Back Up</h2><p class="hint">Add a passphrase to lock the backup file, or leave it blank. You\u2019ll need the passphrase to restore it, and it can\u2019t be recovered if you forget it.</p>
         <p class="hint">Locked: your keys, tokens and relay addresses are saved too. Blank: they\u2019re left out, so a lost file can\u2019t be used to reach your services. Restoring keeps the ones already on this phone.</p>
+        <p class="hint">Either way the file holds your saved places and your Breadcrumb Trail (where you\u2019ve driven), so a locked file is the safer choice.</p>
         <label>Passphrase <input type="password" id="bkPass1" autocomplete="new-password" maxlength="200"></label>
         <label>Passphrase Again <input type="password" id="bkPass2" autocomplete="new-password" maxlength="200"></label>
         <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save Backup</button></div>`);

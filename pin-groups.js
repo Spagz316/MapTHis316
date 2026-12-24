@@ -91,7 +91,8 @@
     if (app.map && !app.map.hasLayer(ends)) ends.addTo(app.map);
     app.drawn.eachLayer(l => { apply(l, hs); if (l._pgEnd) live.add(l._pgEnd); });
     ends.eachLayer(m => { if (!live.has(m)) ends.removeLayer(m); });
-    sp.dirty = true; spPaint();
+    const sig = hs.size + ':' + [...hs].sort().join(',');
+    if (sig !== sp.hsSig) { sp.hsSig = sig; sp.dirty = true; } spPaint();   // review fix: rebuild the bubbles only when something changed
   }
   function counts() {
     const c = {}; if (app.drawn) app.drawn.eachLayer(l => { const g = (l.feature && l.feature.properties && l.feature.properties.group) || NONE; c[g] = (c[g] || 0) + 1; }); return c;
