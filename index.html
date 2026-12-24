@@ -2583,7 +2583,9 @@ async function findRoutes() {
   const seq = ++dir.seq, from = L.latLng(dir.from), ro = routeOpt();
   let to = L.latLng(dir.to);
   dirtFailed = false;
-  if (dir.street && mode !== 'transit' && mode !== 'truck') { dirMsg('Finding routes\u2026'); to = await streetEnd(); if (seq !== dir.seq) return; }
+  // Build I-1 (MJ, Dec 24): the last trip's time and distance flashed before "Finding routes": the old routes go first
+  dir.routes = []; $('routes').innerHTML = ''; dir.layers.clearLayers(); renderSteps(); $('arrive').hidden = true; dirMsg(mode === 'transit' ? 'Finding transit\u2026' : 'Finding routes\u2026');
+  if (dir.street && mode !== 'transit' && mode !== 'truck') { to = await streetEnd(); if (seq !== dir.seq) return; }
   if (mode === 'transit') {
     dirMsg('Finding transit\u2026'); $('routes').innerHTML = ''; dir.layers.clearLayers(); dir.routes = []; renderSteps(); clearWx();
     let rs = [];
@@ -2731,6 +2733,7 @@ function openDirections(to, name, street) {
   const ua = navigator.userAgent || '', andr = /Android/i.test(ua), ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   $('dirM').href = `magicearth://?${andr ? 'get_directions&' : ''}drive_to&lat=${dir.to.lat.toFixed(6)}&lon=${dir.to.lng.toFixed(6)}`;
   $('dirMWrap').hidden = !(andr || ios);
+  dir.seq++; dir.routes = []; $('routes').innerHTML = ''; dir.layers.clearLayers(); renderSteps(); $('arrive').hidden = true;   // nothing from the last trip shows while this one loads
   $('dirbar').hidden = false; document.body.classList.add('directions');
   requestAnimationFrame(() => centerPin(dir.to, 0));   // MJ (Dec 23): the place stays in view, clear of the directions panel, while routes load
   if (dir.from) { findRoutes(); return; }

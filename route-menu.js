@@ -237,15 +237,20 @@
   const pane = mk('div', 'dsPane', 'rs-body');
   const head = mk('div', 'dsHead');
   const rowsEl = mk('div', 'dsRows');
-  const shareEl = mk('div', 'dsShareRow', 'rs-share', `<button type="button" data-i="share">${IC.share} Share Route</button><button type="button" data-i="gpx">${IC.share} Share As GPX</button>`);
-  const foot = mk('div', 'dsFoot', 'rs-foot', `<button type="button" class="rs-plus" data-i="addwp" aria-label="Add Waypoint" title="Add Waypoint">+</button><button type="button" class="rs-go" data-i="go">Start</button>`);
+  // Build I-1 (MJ, Dec 24): Route Overview, Save, Share As GPX and Share Route sit together near the big Start, two rows of
+  // two, all the same size. Route Overview takes the place of the round overview button; the header's Start and Share
+  // (duplicates) are gone, and the big Start is the one Start button.
+  IC.save = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4Z"/></svg>';
+  const shareEl = mk('div', 'dsShareRow', 'rs-share', `<button type="button" data-i="over">${IC.over.replace(/width="22" height="22"/, 'width="18" height="18"')} <span>Route Overview</span></button><button type="button" data-i="save">${IC.save} Save</button><button type="button" data-i="gpx">${IC.share} Share As GPX</button><button type="button" data-i="share">${IC.share} Share Route</button>`);
+  const foot = mk('div', 'dsFoot', 'rs-foot', `<button type="button" class="rs-plus" data-i="addwp" aria-label="Add Waypoint" title="Add Waypoint">+</button>`);
   const after = $('dsApp') || $('dsRoutes') || $('dsSum') || bar.querySelector('.dh');
   after.after(tabsEl); tabsEl.after(pane);
   // the stat cards and your stops come after the route choices and the Leaving time, so those stay in view half open
   const arrive = $('arrive'); if (arrive) arrive.after(head); else pane.after(head);
   const da = bar.querySelector('.da');
-  if (da) { da.before(rowsEl); da.before(shareEl); } else { bar.appendChild(rowsEl); bar.appendChild(shareEl); }
-  bar.appendChild(foot);
+  if (da) da.before(rowsEl); else bar.appendChild(rowsEl);
+  bar.appendChild(shareEl); bar.appendChild(foot);
+  { const ns = $('navStart'); if (ns) { ns.classList.add('rs-go'); foot.appendChild(ns); } }   // the one Start button: big, beside Add Waypoint
 
   // ----- rows, A to Z: a tap opens each one in place -----
   const row = (id, label, icon, sub) => {
@@ -345,9 +350,8 @@
         <div class="rs-card"><small>Arrive At</small><b>${esc(clockOf(arr))}</b>${arrWx[2] ? `<span>${esc(arrWx[1])} ${esc(arrWx[2])}</span>` : ''}</div>
       </div>
       <div class="rs-stop">${IC.start}<span>${esc(app.dir.fromLabel === 'your location' ? 'My Position' : (app.dir.fromLabel || 'Start').replace(/^./, c => c.toUpperCase()))}</span></div>
-      <ol class="wp-l rs-wps"${vias.length ? '' : ' hidden'}></ol>
-      <div class="rs-stop">${IC.pin}<span>${esc(app.dir.name || 'Destination')}</span></div>`;
-    const sig = h + vias.map(v => v.name).join('|');
+      <ol class="wp-l rs-wps"></ol>`;   /* Build I-1: the stops and the destination, in one list you can drag (waypoints.js) */
+    const sig = h + vias.map(v => v.name).join('|') + '|' + (app.dir.name || '');
     if (head.dataset.sig !== sig) { head.dataset.sig = sig; head.innerHTML = h; const wl = head.querySelector('.rs-wps'); if (wl && app.waypoints) app.waypoints.mount(wl); }
     // row notes
     const offOn = app.store && app.store.get('myMapOffline') === '1';
@@ -357,7 +361,7 @@
     R.rr.querySelector('.ds-sub').textContent = n == null ? 'Tap to check this route for your truck.' : n ? `${n} found for your truck` : 'Nothing found for your truck.';
     R.rr.classList.toggle('ds-warn', !!n);
     if (R.desc.open) paintDesc();
-    const go = foot.querySelector('.rs-go'); if (go) go.hidden = nav() || app.mode === 'transit';
+    { const ov = shareEl.querySelector('[data-i="over"] span'), over = app.nav && app.nav.state && app.nav.state.over; if (ov) ov.textContent = over ? 'Resume Driving View' : 'Route Overview'; }
   }
   let hT = null; const soon = () => { clearTimeout(hT); hT = setTimeout(paintHead, 60); };
   ['routes', 'wxList', 'rchkList', 'steps'].forEach(id => { const e = $(id); if (e) new MutationObserver(soon).observe(e, { childList: true, subtree: true }); });
@@ -367,8 +371,8 @@
   function paintTabs() {
     const over = app.nav && app.nav.state && app.nav.state.over;
     const tabs = [['info', 'Info', IC.info], ['climb', 'Climb Details', IC.climb], ['terr', 'Terrain Details', IC.terr]];
-    tabsEl.innerHTML = `<div class="rs-tabs" role="tablist">${tabs.map(([k, l, ic]) => `<button type="button" role="tab" class="rs-tab" data-tab="${k}" aria-selected="${tab === k}" aria-label="${l}" title="${l}">${ic}</button>`).join('')}</div>
-      <button type="button" class="rs-round" data-i="over" aria-label="${over ? 'Resume Driving View' : 'Route Overview'}" title="${over ? 'Resume Driving View' : 'Route Overview'}" aria-pressed="${!!over}">${IC.over}</button>`;
+    tabsEl.innerHTML = `<div class="rs-tabs" role="tablist">${tabs.map(([k, l, ic]) => `<button type="button" role="tab" class="rs-tab" data-tab="${k}" aria-selected="${tab === k}" aria-label="${l}" title="${l}">${ic}</button>`).join('')}</div>`;
+    const ov = shareEl.querySelector('[data-i="over"]'); if (ov) { ov.setAttribute('aria-pressed', String(!!over)); const sp = ov.querySelector('span'); if (sp) sp.textContent = over ? 'Resume Driving View' : 'Route Overview'; }
   }
   function paintPane() {
     if (tab === 'info') { pane.innerHTML = ''; return; }
@@ -445,6 +449,7 @@
   }
   bar.addEventListener('click', e => {
     if (!e.target.closest('#dsTabs, #dsPane, #dsHead, #dsRows, #dsShareRow, #dsFoot')) return;
+    if (e.target.closest('#navStart')) { hide(); return; }   // nav.js starts the drive; the sheet steps aside
     const tb = e.target.closest('[data-tab]'); if (tb) { setTab(tb.dataset.tab); return; }
     const sg = e.target.closest('[data-seg]'); if (sg) { stackPick.set(sg.dataset.stack, sg.dataset.seg); paintPane(); return; }
     const sm = e.target.closest('#dsPane summary'); if (sm) { const d2 = sm.parentElement, k = d2.dataset.k; setTimeout(() => { d2.open ? open.delete(k + ':shut') : open.add(k + ':shut'); }, 0); return; }
@@ -454,8 +459,8 @@
     if (id === 'over') { overview(); return; }
     if (id === 'gpx') { shareGpx(); return; }
     if (id === 'share') { if (app.shareRoute) app.shareRoute(); return; }
+    if (id === 'save') { const sv = $('dirSave'); if (sv) sv.click(); return; }
     if (id === 'addwp') { if (app.waypoints) app.waypoints.openAdd(); return; }
-    if (id === 'go') { hide(); const g = $('navStart'); if (g) g.click(); return; }
   });
   // while driving, the sheet's X closes the sheet, not the trip (End Navigation ends the trip)
   const dc = $('dirClose');
@@ -515,10 +520,17 @@
   #dirbar .ds-row #gradeBox .gh { display:none; }
   #dirbar .ds-row .rs-b { padding:0 2px; font-size:14px; }
   #dirbar .ds-wl { margin:4px 0; padding-left:20px; } #dirbar .ds-wl li { margin:6px 0; } #dirbar .ds-wl small { display:block; color:var(--muted, #5f6368); font-size:12.5px; }
-  #dirbar .rs-share { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:4px 0 8px; }
-  #dirbar .rs-share button { display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; border:0; outline:2px solid #1a73e8; outline-offset:-2px; border-radius:24px; background:var(--chip, rgba(127,127,127,.12)); color:inherit; font:inherit; font-weight:600; }
+  #dirbar .rs-share { display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:1fr; gap:8px; margin:8px 0 4px; }
+  #dirbar .rs-share button { display:flex; align-items:center; justify-content:center; gap:6px; min-height:48px; padding:4px 8px; text-align:center; line-height:1.2; border:0; outline:2px solid #1a73e8; outline-offset:-2px; border-radius:24px; background:var(--chip, rgba(127,127,127,.12)); color:inherit; font:inherit; font-weight:600; }
   #dirbar #dsFoot { display:flex; gap:10px; padding:8px 0 4px; position:sticky; bottom:calc(-10px - env(safe-area-inset-bottom)); background:var(--bg); z-index:1; }
-  body:not(.ds-full) #dirbar #dsFoot, body.ds-tabx #dirbar #dsFoot { display:none; }
+  body.ds-tabx #dirbar #dsFoot { display:none; }
+  body:not(.ds-full) #dirbar #dsFoot { position:static; padding-top:6px; }   /* slim or half open: the big Start still shows */
+  body:not(.ds-full) #dirbar #dsShareRow { display:none; }
+  #dirbar #dsFoot #navStart { flex:1; min-height:56px; padding:0; border:0; border-radius:28px; background:#0b6e3d; color:#fff; font-size:19px; font-weight:700; display:block; }
+  #dirbar #dsFoot #navStart::before { display:none; } #dirbar #dsFoot #navStart[hidden] { display:none; }
+  #dirbar .dh { justify-content:flex-end; }
+  #dirbar .dh #dirTo { position:absolute !important; width:1px !important; height:1px !important; overflow:hidden !important; clip:rect(0 0 0 0); white-space:nowrap; }   /* the destination shows in the stop list below */
+  #dirbar .dh #dsShare, #dirbar .da #dirSave { display:none !important; }   /* duplicates of the buttons by Start */
   #dirbar .rs-plus { width:56px; height:56px; border-radius:28px; border:0; background:#1a73e8; color:#fff; font-size:30px; line-height:1; flex:none; }
   #dirbar .rs-go { flex:1; min-height:56px; border:0; border-radius:28px; background:#0b6e3d; color:#fff; font-size:19px; font-weight:700; } #dirbar .rs-go[hidden] { display:none; }
   /* the stops sit in the cards area now, so the separate waypoint box hides while the whole route is open */
@@ -546,7 +558,8 @@
   body.navigating.ds-navopen #dirbar.ds { display:block !important; visibility:visible !important; bottom:var(--nb-h, 150px); left:8px; right:8px; border-radius:16px; max-height:calc(100% - var(--nb-h, 150px) - var(--nt-h, 100px)); padding-bottom:10px; z-index:1004; }
   body.navigating #dirbar .mode, body.navigating #dirbar .from, body.navigating #dirbar .avoid, body.navigating #dirbar #routes, body.navigating #dirbar #dsRoutes, body.navigating #dirbar #dsSum,
   body.navigating #dirbar #dsApp, body.navigating #dirbar #arrive, body.navigating #dirbar #truckNote, body.navigating #dirbar #dirMsg, body.navigating #dirbar .dh > button:not(#dirClose), body.navigating #dirbar #wpBox { display:none !important; }
-  body.navigating.ds-navopen #dirbar #dsFoot { display:flex; } body.navigating #dirbar #dsFoot .rs-go { display:none; }`;
+  body.navigating.ds-navopen #dirbar #dsFoot { display:flex; } body.navigating #dirbar #dsFoot .rs-go { display:none; }
+  body.navigating:not(.ds-navopen) #dirbar #dsFoot { display:none; }`;
   document.head.appendChild(css);
   app.routeMenu = { show, hide, toggle: toggleMenu, openTurns, describe, gpx, profile, waysOf, setTab, get open() { return isOpen(); } };
 })();
