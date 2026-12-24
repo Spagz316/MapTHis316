@@ -106,9 +106,11 @@
     if (!ll) { toast('No GPS fix, so there\u2019s nothing to share yet. Check that location is allowed for this page.', 4500); return; }
     const pv = window.mapthis316 && window.mapthis316.privacy; if (pv && pv.blocked(ll)) return;   // Ghost Mode and Home Zones
     const lat = ll.lat.toFixed(5), lng = ll.lng.toFixed(5);
-    const url = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+    // MJ (Dec 24): plain coordinates and an OpenStreetMap link, with the Plus Code as an extra line; no Google link
+    const url = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
     const acc = gps.acc ? ` (\u00b1 ${U.len(gps.acc)})` : '';
-    const text = `My location: ${lat}, ${lng}${acc}`;
+    const lc = app.liveCoords, pc = lc && lc.plus ? lc.plus(ll.lat, ll.lng) : '';
+    const text = `My location: ${lat}, ${lng}${acc}${pc ? `\nPlus Code: ${pc}` : ''}`;
     if (navigator.share) {
       try { await navigator.share({ title: 'My location', text, url }); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
