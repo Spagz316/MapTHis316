@@ -90,18 +90,19 @@
   /* MJ (Dec 24): blue trim around each section of the More menu, the way Screen & Battery has it */
   #menu .mf-g:not([hidden]) { outline:2px solid #1a73e8; outline-offset:-2px; border-radius:12px; margin:4px 0; border-top:0 !important; }
   body.dark #menu .mf-g:not([hidden]) { outline-color:#8ab4f8; }
-  /* MJ (Dec 24): the More menu follows the background set up for each map: on the Land Nav & Trails Map that's the
-     contour lines over the whole menu, Screen & Battery included (MJ, Dec 23: every menu and submenu there) */
-  body.mt-on-at #menu, body.mt-on-at #menu .mf-sb { background-image:var(--mt-topo) !important; background-repeat:repeat !important; background-size:160px 60px !important; }
-  body.dark.mt-on-at #menu, body.dark.mt-on-at #menu .mf-sb { background-image:var(--mt-topo-n) !important; }   /* High Visibility keeps them too: MJ asked for them in every menu there */
-  body.mt-on-at #rpHist { background-image:var(--mt-topo) !important; background-repeat:repeat !important; background-size:160px 60px !important; }
-  body.dark.mt-on-at #rpHist { background-image:var(--mt-topo-n) !important; }
-  body.mt-on-at #rpHist .rp-h { background-image:none !important; }
-  body.mt-on-at #menu .mf-h { background-image:none !important; }
-  /* MJ (Dec 24): the Tools menu follows the same background settings: contour lines on the Land Nav & Trails Map */
-  body.mt-on-at #mtTools { background-image:var(--mt-topo) !important; background-repeat:repeat !important; background-size:160px 60px !important; }
-  body.dark.mt-on-at #mtTools { background-image:var(--mt-topo-n) !important; }
-  body.mt-on-at #mtTools .mt-th { background-image:none !important; background-color:transparent !important; }
+  /* MJ (Dec 24): every menu and submenu follows its map's background. My Map: contour lines everywhere, the Tools box
+     included. Land Nav & Trails: dotted trails with MJ's backpacker (316 on the pack lid, compass on the hip belt), in
+     place of the contour lines. New England Trucking and Materials Suppliers stay plain until MJ decides. High Visibility
+     keeps them too (MJ: every menu). The themed Layers groups (Traffic & Weather, My Travels, Live Planes & Ships) keep
+     their own pictures. The header strip drops its own pattern where the whole menu has one. */
+  body.mt-on-main { --mt-mbg:var(--mt-topo); --mt-mbs:160px 60px; }
+  body.dark.mt-on-main { --mt-mbg:var(--mt-topo-n); }
+  body.mt-on-at { --mt-mbg:var(--mt-trail); --mt-mbs:260px 300px; }
+  body.dark.mt-on-at { --mt-mbg:var(--mt-trail-n); }
+  body:is(.mt-on-main, .mt-on-at) :is(#menu, #menu .mf-sb, #rpHist, #mtTools, #results, #helpBox, #routeMenu, dialog, .layers .lmenu) { background-image:var(--mt-mbg) !important; background-repeat:repeat !important; background-size:var(--mt-mbs) !important; }
+  body:is(.mt-on-main, .mt-on-at) :is(#rpHist .rp-h, #menu .mf-h, dialog h2, #helpBox h2, #routeMenu .rs-top, .layers .lmenu .lg-h) { background-image:none !important; }
+  body.mt-on-at .layers .lmenu .lgrp[data-g="landnav"] :is(.lg-b, .lg-fold) { background-image:none !important; }   /* the menu behind it already shows the trails */
+  body:is(.mt-on-main, .mt-on-at) #mtTools .mt-th { background-image:none !important; background-color:transparent !important; }
   #menu .mh { max-width:46%; }`;
   document.head.appendChild(css);
 
@@ -116,18 +117,28 @@
   .leaflet-bar.mt-view, .leaflet-bar.layers, #mapPill, #hosPill, #dieselChip, #gasChip, #radarChip, #openChip, #plPill {
     outline:2px solid #1a73e8 !important; outline-offset:-2px; }`;
   document.head.appendChild(trim);
+  // which map is showing, for the per-map menu backgrounds above (menu-groups.js sets mt-on-at the same way)
+  { const sync = () => document.body.classList.toggle('mt-on-main', ((window.mapthis316 && window.mapthis316.curMap) || 'main') === 'main');
+    sync(); document.addEventListener('mapthis316:map', () => setTimeout(sync, 0)); setInterval(() => { if (!document.hidden) sync(); }, 15000); }
   // MJ (Dec 19): a solid, slightly tinted panel behind every menu and submenu, so the map doesn't bleed through. Soft navy
   // at night, a pale navy tint by day, and a very faint topo-line pattern on the menu headers only (plain colour
   // everywhere else, which is kinder on the battery). High Visibility (night only) uses a deeper navy and drops the pattern, for the most contrast.
   // New menus get it from the same list as the blue trim above.
   const TOPO = (c) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60' viewBox='0 0 160 60' fill='none' stroke='${c}' stroke-opacity='.16' stroke-width='1'%3E%3Cpath d='M-10 48c20-14 38-14 58-4s40 10 60-6 38-14 62-2'/%3E%3Cpath d='M-10 36c22-12 40-12 60-2s38 8 58-8 40-12 62 0'/%3E%3Cpath d='M-10 24c24-10 42-10 62 0s36 6 56-10 42-10 62 2'/%3E%3Cpath d='M-10 12c24-8 44-8 64 2s34 4 54-12 44-8 62 4'/%3E%3C/svg%3E")`;
+  // MJ (Dec 24): the Land Nav & Trails menu background: dotted trails and MJ's backpacker from My Travels (316 on the
+  // pack lid, compass on the hip belt), drawn faint so the words stay easy to read
+  const TRAIL = (c, egg, face) => 'url("data:image/svg+xml,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 260 300' fill='none'>`
+    + `<g stroke='${c}' stroke-opacity='.3' stroke-width='1.6' stroke-dasharray='5 5' stroke-linecap='round'><path d='M-10 70C40 50 80 96 130 74S220 40 270 64'/><path d='M-10 160C50 186 96 134 150 158S230 190 270 156'/><path d='M-10 250C56 222 104 272 166 246S236 222 270 244'/></g>`
+    + `<g transform='translate(176 92) scale(.46)' opacity='.34'><g fill='${c}'><path d='M38 12c10-8 26-8 36 0h-36Z'/><circle cx='56' cy='22' r='10'/><rect x='14' y='34' width='26' height='38' rx='9'/><rect x='16' y='24' width='26' height='12' rx='6'/><path d='M40 34l22-1 2 40-22 1Z'/><path d='M62 40l12 13 8 5-3 4-9-5-10-11Z'/><path d='M46 74l-8 26-10 18 7 3 11-19 7-24Z'/><path d='M56 74l10 18 4 26h8l-4-28-10-18Z'/></g>`
+    + `<path d='M80 50l5 66' stroke='${c}' stroke-width='3' stroke-linecap='round'/><rect x='42' y='68' width='22' height='4' rx='2' fill='${c}'/><circle cx='46' cy='82' r='5' fill='${face}' stroke='${egg}' stroke-width='1.8'/><path d='M46 78.5l1.4 3.5h-2.8Z' fill='#d32f2f'/><path d='M46 85.5l1.4-3.5h-2.8Z' fill='${c}'/>`
+    + `<text x='29' y='33.5' font-family='Arial,sans-serif' font-size='9' font-weight='800' text-anchor='middle' fill='${egg}'>316</text></g></svg>`) + '")';
   const PANEL_SEL = `.layers .lmenu, .pop-up, dialog, #results, .dock, #dirbar, #nearbar, #brandbar, #corrbar, #trackbar, #hosbar, #goldbar, #tkPanel, #trkTools, #tripTools, #navTop, #navBot, #helpBox, .mt-trim, .leaflet-popup-content-wrapper, #tkBox, #tkInvite, #rpHist`;   /* #rpHist: History (MJ, Dec 24: the same background as the other menus) */
   const HEAD_SEL = `dialog h2, #helpBox h2, #menu .mf-h, .layers .lg-h, #dirbar .dh, #routeMenu .rs-top, #rpHist .rp-h`;
   const panel = document.createElement('style');
   panel.textContent = `
   :is(${PANEL_SEL}) { --bg:#eef3fb; background-color:var(--bg) !important; }
   .leaflet-popup-content-wrapper + .leaflet-popup-tip-container .leaflet-popup-tip { background:#eef3fb; }
-  :root { --mt-topo:${TOPO('%231a73e8')}; --mt-topo-n:${TOPO('%238ab4f8')}; }
+  :root { --mt-topo:${TOPO('%231a73e8')}; --mt-topo-n:${TOPO('%238ab4f8')}; --mt-trail:${TRAIL('#2e7d32', '#c45100', '#ffffff')}; --mt-trail-n:${TRAIL('#81c784', '#ffab70', '#1b2a1c')}; }
   :is(${HEAD_SEL}) { background-image:${TOPO('%231a73e8')}; background-repeat:repeat-x; background-position:right center; background-size:auto 100%; }
   body.dark :is(${PANEL_SEL}) { --bg:#172238; --line:#2e3b55; }
   body.dark .leaflet-popup-content-wrapper + .leaflet-popup-tip-container .leaflet-popup-tip { background:#172238; }

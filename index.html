@@ -1345,7 +1345,8 @@ function popupFor(l) {
   el.querySelector('[data-a=edit]').onclick = () => { l.closePopup(); editLayer(l); };
   el.querySelector('[data-a=dir]').onclick = () => { l.closePopup(); openDirections(l.getLatLng ? l.getLatLng() : l.getCenter(), p.name); };
   el.querySelector('[data-a=share]').onclick = () => { l.closePopup(); sharePoint(l.getBounds ? l.getBounds().getCenter() : l.getLatLng(), p.name); };
-  el.querySelector('[data-a=del]').onclick = async () => { l.closePopup(); if (await confirmBox(`Delete \u201c${p.name}\u201d?`, 'Delete')) { drawn.removeLayer(l); save(); } };
+  // MJ (Dec 24): deleting one pin is one press, no "Are you sure" box (Delete All, Clear Map and Clear All keep theirs)
+  el.querySelector('[data-a=del]').onclick = () => { l.closePopup(); drawn.removeLayer(l); save(); toast('Pin deleted', 1800); };
   return el;
 }
 function setup(l) {
@@ -2254,7 +2255,7 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
   el.querySelector('[data-a=share]').onclick = () => sharePoint(ll, name);
   el.querySelector('[data-a=dir]').onclick = () => { tempMarker.closePopup(); openDirections(ll, name); };
   // MJ (Dec 20): a dropped pin gets the same red Delete as a saved one, so it can be cleared without saving it first
-  el.querySelector('[data-a=del]').onclick = async () => { const m = tempMarker; if (!m) return; m.closePopup(); if (await confirmBox(`Delete \u201c${name}\u201d?`, 'Delete') && tempMarker === m) { map.removeLayer(m); tempMarker = null; toast('Pin deleted', 1800); } };
+  el.querySelector('[data-a=del]').onclick = () => { const m = tempMarker; if (!m) return; m.closePopup(); map.removeLayer(m); tempMarker = null; toast('Pin deleted', 1800); };   // one press (MJ, Dec 24)
   tempMarker.bindPopup(el);
   tempMarker.options.hasAddr = !!sub && sub !== 'Shared with you';   // a search result already shows its address
   if (!tempMarker.options.hasAddr) pinTapAt = Date.now();             // a dropped or shared pin gets its address looked up
