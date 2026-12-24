@@ -2059,7 +2059,8 @@ function fitCard(pop) {
   const el = pop.getElement(), ll = pop.getLatLng(); if (!el || !ll) return;
   const box = el.querySelector('.leaflet-popup-content');
   const mr = map.getContainer().getBoundingClientRect(), k = mr.height / map.getSize().y || 1;   // Bigger Map draws the map scaled
-  const fb = freeBox(), M = 10, top = Math.max(fb.top, mr.top) + M, room = Math.min(fb.bot, mr.bottom) - M - top;
+  const fb = freeBox(), M = 14, pill = document.getElementById('mapPill'), pr = pill && !pill.hidden && pill.offsetParent ? pill.getBoundingClientRect() : null;   // and below the map's name at the top
+  const top = Math.max(fb.top, mr.top, pr && pr.height && pr.top < innerHeight * 0.3 ? pr.bottom - 6 : 0) + M, room = Math.min(fb.bot, mr.bottom) - M - top;
   if (box) { box.style.maxHeight = ''; box.style.overflowY = ''; }
   const pinAt = () => map.latLngToContainerPoint(ll).multiplyBy(k).add([mr.left, mr.top]);
   let r = el.getBoundingClientRect(), pin = pinAt(), total = r.height + Math.max(0, pin.y - r.bottom);

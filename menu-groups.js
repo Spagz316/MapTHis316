@@ -111,7 +111,7 @@
     w.querySelector('.lg-i').innerHTML = SICON[g.id] || SICON.more;
     w.querySelector('.lg-h').addEventListener('click', e => { e.stopPropagation(); setOpen(open === g.id ? '' : g.id); });
     box[g.id] = { w, body: w.querySelector('.lg-b'), head: w.querySelector('.lg-h'), g };
-    if (g.host) { w.hidden = true; box[g.id].body.classList.add('mg-hb'); box[g.id].body.dataset.host = g.id; hold.appendChild(w); return; }   // shown in the search pull-up
+    if (g.host) { box[g.id].body.classList.add('mg-hb'); box[g.id].body.dataset.host = g.id; hold.appendChild(w); return; }   // shown in the search pull-up
     if (legend) menu.insertBefore(w, legend); else menu.appendChild(w);
   });
   LSUB.forEach(t => { const h = document.createElement('button'); h.type = 'button'; h.className = 'lg-fold'; h.dataset.lgr = t.n; h.dataset.lsubH = t.n;
