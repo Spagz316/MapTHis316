@@ -67,7 +67,8 @@
 
   // ---------- GPS (one watch for both features; starts without a tap only if location is already allowed) ----------
   const g = { watch: null, cur: null, pending: null, pendingN: 0, banner: null, hideT: null };
-  const al = { on: store.get(ALERT_KEY) !== '0' };
+  const al = { on: store.get(ALERT_KEY) ? store.get(ALERT_KEY) !== '0' : !window.MT_NEW_PHONE };   // Build I-1 (MJ, Dec 24): off to start on a new phone
+  if (!store.get(ALERT_KEY)) store.set(ALERT_KEY, al.on ? '1' : '0');   // the first choice sticks
   const needWatch = () => (al.on && ['main', 'trk'].includes(curMapNow())) || log.running;
   function watchOn() {
     if (g.watch != null || !navigator.geolocation) return;

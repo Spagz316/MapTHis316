@@ -23,7 +23,9 @@
   const RULES = [{ grade: 0.04, len: 1 * MI }, { grade: 0.06, len: 0.4 * MI }];
   const WARN_AHEAD = 2 * MI;
 
-  const gr = { on: store.get(GRADE_KEY) !== '0', route: null, cum: null, hills: [], layer: L.layerGroup(), seq: 0, warned: new Set(), banner: null };
+  const gr = { on: store.get(GRADE_KEY) ? store.get(GRADE_KEY) !== '0' : !window.MT_NEW_PHONE,   // Build I-1 (MJ, Dec 24): off to start on a new phone
+    route: null, cum: null, hills: [], layer: L.layerGroup(), seq: 0, warned: new Set(), banner: null };
+  if (!store.get(GRADE_KEY)) store.set(GRADE_KEY, gr.on ? '1' : '0');   // the first choice sticks, so a second visit doesn't flip it
   // MJ (Dec 23): the speed box hides while you're parked and comes back as soon as you roll. It waits 2 minutes without
   // movement before hiding, so red lights and stop-and-go traffic don't make it blink. Miles keep counting while it's hidden,
   // and Tools > More > Weekly, Monthly and Yearly Miles opens them any time.

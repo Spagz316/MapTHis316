@@ -25,7 +25,8 @@
   const trim = s => '<g stroke="#000" stroke-width="3.5" stroke-linejoin="round" style="paint-order:stroke">' + s + '</g>';
   const MODE_ICON = {
     bike: ['#16a34a', '<g fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="#000" stroke-width="9">' + BIKE + '</g><g stroke="#16a34a" stroke-width="5">' + BIKE + '</g></g>'],
-    car: ['#1a73e8', trim('<path fill-rule="evenodd" d="M16 61Q20 49 34 48L44 36Q58 30 71 39L78 48Q88 51 86 61H77A9 9 0 0 0 59 61H43A9 9 0 0 0 25 61ZM47 40 41 48H55V36Q51 37 47 40ZM60 36V48H71L67 41Q64 37 60 36Z"/><circle cx="34" cy="62" r="6.5"/><circle cx="68" cy="62" r="6.5"/>')],
+    // Build I-1 (MJ, Dec 24): the car is mirrored so it faces right like the other modes; nothing else about it changed
+    car: ['#1a73e8', '<g transform="matrix(-1 0 0 1 102 0)">' + trim('<path fill-rule="evenodd" d="M16 61Q20 49 34 48L44 36Q58 30 71 39L78 48Q88 51 86 61H77A9 9 0 0 0 59 61H43A9 9 0 0 0 25 61ZM47 40 41 48H55V36Q51 37 47 40ZM60 36V48H71L67 41Q64 37 60 36Z"/><circle cx="34" cy="62" r="6.5"/><circle cx="68" cy="62" r="6.5"/>') + '</g>'],
     transit: ['#0d9488', trim('<path fill-rule="evenodd" d="M16 34Q20 28 30 28H74Q84 30 86 42L88 61H79A8 8 0 0 0 63 61H43A8 8 0 0 0 27 61H14ZM25 36 23 46H36V36ZM41 36V46H53V36ZM58 36V46H70V36ZM75 36V46H81Q81 40 78 36Z"/><circle cx="35" cy="62" r="6"/><circle cx="71" cy="62" r="6"/>')],
     foot: ['#8b5cf6', trim('<circle cx="54" cy="20" r="7.5"/><path d="M46 31Q56 28 61 36L65 45 76 50 74 56 60 52 56 47 54 57 65 67 70 86H62L56 71 45 61Q42 57 44 50L45 43 39 47 36 59 29 58 32 43ZM43 64 50 70 44 79 32 87 27 81 37 75Z"/>')],
     truck: ['#ea7a00', trim('<path fill-rule="evenodd" d="M10 32H55V58H10ZM10 60H60V64H10ZM58 38H71Q76 40 80 49L90 53V64H58ZM63 43V51H75L71 43Z"/><circle cx="21" cy="67" r="6"/><circle cx="35" cy="67" r="6"/><circle cx="66" cy="67" r="6"/><circle cx="81" cy="67" r="6"/>')]
