@@ -172,7 +172,9 @@
   }
   function fillModes() {
     const m = curMode();
-    modeList.innerHTML = CONTOUR + offered().map(x => `<button type="button" role="radio" data-m="${x}" aria-checked="${x === m}">${modeIcon(x, 54)}<span>${MODE_NAME[x]}</span></button>`).join('');
+    // Build I-1 (MJ, Dec 24): a settings button beside each mode opens that mode's own settings page (mode-settings.js)
+    const gear = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>';
+    modeList.innerHTML = CONTOUR + offered().map(x => `<div class="mt-mrow"><button type="button" role="radio" data-m="${x}" aria-checked="${x === m}">${modeIcon(x, 54)}<span>${MODE_NAME[x]}</span></button>${window.MT_MODESET ? `<button type="button" class="mt-mset" data-set="${x}" aria-label="${MODE_NAME[x]} Settings" title="${MODE_NAME[x]} Settings">${gear}</button>` : ''}</div>`).join('');
   }
   function showModes(on) {
     if (on) { fillModes(); modeList.hidden = false; modeBtn.setAttribute('aria-expanded', 'true'); const s = modeList.querySelector('[aria-checked="true"]') || modeList.querySelector('button'); if (s) s.focus({ preventScroll: true }); }
@@ -180,6 +182,7 @@
   }
   modeBtn.addEventListener('click', e => { e.stopPropagation(); showModes(modeList.hidden); });
   modeList.addEventListener('click', e => {
+    const g = e.target.closest('button[data-set]'); if (g) { showModes(false); if (window.MT_MODESET) window.MT_MODESET.open(g.dataset.set); return; }
     const b = e.target.closest('button[data-m]'); if (!b) return;
     const m = b.dataset.m, src = modeBtns().find(x => x.dataset.mode === m);
     if (src) src.click();
@@ -332,7 +335,7 @@
   /* drawing tools' menus open where the list was */
   #menu, #palette { left:12px !important; top:auto !important; bottom:${ROW3}; max-height:calc(var(--vbot, 100vh) - 128px - 80px - ${SAT}) !important; }
   /* mode list: navy with faint contour lines */
-  #mtModeList { position:absolute; z-index:1210; left:12px; bottom:${ROW2}; width:min(230px, calc(100% - 24px)); padding:8px; box-sizing:border-box; overflow:hidden;
+  #mtModeList { position:absolute; z-index:1210; left:12px; bottom:${ROW2}; width:min(280px, calc(100% - 24px)); padding:8px; box-sizing:border-box; overflow:hidden;
     background:#14233f; color:#fff; border-radius:22px; outline:2px solid #1a73e8; outline-offset:-2px; box-shadow:0 4px 14px rgba(0,0,0,.4); display:flex; flex-direction:column; gap:2px; }
   #mtModeList[hidden] { display:none; }
   #mtModeList .mt-contour { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
@@ -340,6 +343,8 @@
     border:2px solid transparent; border-radius:18px; background:none; color:#fff; font:600 17px/1 system-ui, sans-serif; text-align:left; }
   #mtModeList button svg { width:54px; height:54px; display:block; }
   #mtModeList button[aria-checked="true"] { border-color:#8ab4f8; background:rgba(138,180,248,.16); }
+  #mtModeList .mt-mrow { position:relative; display:flex; align-items:center; gap:4px; } #mtModeList .mt-mrow > [data-m] { flex:1; min-width:0; }
+  #mtModeList .mt-mset { flex:none; width:44px; height:44px; padding:0; display:grid; place-items:center; border:2px solid rgba(138,180,248,.55); border-radius:22px; background:rgba(255,255,255,.06); color:#fff; }
   /* Layers, Compass and 3D: one tall pill */
   .leaflet-top.leaflet-right { top:calc(12px + ${SAT}) !important; }
   .leaflet-top.leaflet-right .mt-pill.leaflet-control { margin:0 12px 0 0; }

@@ -2486,6 +2486,7 @@ const TRANSIT_WORD = { BUS: 'Bus', COACH: 'Coach', TRAM: 'Tram', SUBWAY: 'Subway
 async function transitRoutes(from, to) {
   const q = new URLSearchParams({ fromPlace: `${from.lat.toFixed(5)},${from.lng.toFixed(5)}`, toPlace: `${to.lat.toFixed(5)},${to.lng.toFixed(5)}`, numItineraries: '5', detailedTransfers: 'false', joinInterlinedLegs: 'true' });
   if (dep.mode !== 'now') { q.set('time', new Date(dep.t).toISOString()); if (dep.mode === 'arrive') q.set('arriveBy', 'true'); }
+  { const ts = window.MT_MODESET && window.MT_MODESET.transit(); if (ts) { if (ts.stepFree) q.set('pedestrianProfile', 'WHEELCHAIR'); if (ts.changes < 5) q.set('maxTransfers', String(ts.changes)); } }   // Transit Settings (Build I-1)
   const r = await fetch(TRANSIT_URL + '?' + q.toString());
   let j = null; try { j = await r.json(); } catch { }
   if (!r.ok || !j) { const e = new Error('transit'); e.down = true; throw e; }
@@ -2751,7 +2752,7 @@ function closeDirections() {
   $('dirbar').hidden = true; document.body.classList.remove('directions');
 }
 $('dirClose').onclick = closeDirections;
-['avTolls', 'avHwy', 'avFerry', 'avDirt'].forEach(id => $(id).onchange = () => { store.set(AVOID_KEY, [...avoidList(), $('avDirt').checked && 'dirt'].filter(Boolean).join(',')); if (dir.from && dir.to) findRoutes(); });
+['avTolls', 'avHwy', 'avFerry', 'avDirt'].forEach(id => $(id).onchange = () => { store.set(AVOID_KEY, [$('avTolls').checked && 'toll', $('avHwy').checked && 'motorway', $('avFerry').checked && 'ferry', $('avDirt').checked && 'dirt'].filter(Boolean).join(',')); if (dir.from && dir.to) findRoutes(); });
 $('dirPick').onclick = pickStart;
 document.querySelectorAll('#dirbar [data-mode]').forEach(b => b.onclick = () => {
   if (mode === b.dataset.mode) return;
@@ -5395,5 +5396,6 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="one-menu.js"></script>
 <script src="screen-bar.js"></script>
 <script src="route-places.js"></script>
+<script src="mode-settings.js"></script>
 </body>
 </html>
