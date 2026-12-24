@@ -48,7 +48,8 @@
   // sit just above whatever is along the bottom right (speedometer, the driving bar)
   function place() {
     let low = innerHeight;
-    ['spWrap', 'navBot', 'dieselChip'].forEach(id => { const el = document.getElementById(id); if (el && el.offsetParent) { const r = el.getBoundingClientRect(); if (r.height && r.right > innerWidth - 80) low = Math.min(low, r.top); } });
+    ['spWrap', 'navBot', 'dieselChip', 'locate'].forEach(id =>   // Recenter too, for a speed box dragged away (Build I-1)
+      { const el = document.getElementById(id); if (el && el.offsetParent && !(id === 'spWrap' && el.classList.contains('sp-h'))) { const r = el.getBoundingClientRect(); if (r.height && r.right > innerWidth - 80) low = Math.min(low, r.top); } });
     const v = low < innerHeight ? `${Math.round(innerHeight - low + 10)}px` : '';
     if (pill.style.getPropertyValue('--zp-b') !== v) pill.style.setProperty('--zp-b', v);
   }

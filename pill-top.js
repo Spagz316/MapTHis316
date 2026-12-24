@@ -25,13 +25,19 @@
     tab.setAttribute('aria-expanded', String(fold && body.classList.contains('pill-open')));
     const p = pill(); if (p && !p.classList.contains('mt-top')) p.classList.add('mt-top');
     // under the turn banner while it shows (the pill sets its own spot; view-tools.js's nudge is turned off for it)
-    if (p) { const vis = nt && getComputedStyle(nt).display !== 'none' && nt.offsetHeight > 0, t = vis ? Math.round(nt.getBoundingClientRect().bottom + 8) + 'px' : '';
-      if (p.style.top !== t) p.style.top = t; }
+    // or just under the map's name, which sits in the middle at the top on the other maps
+    if (p) {
+      const vis = nt && getComputedStyle(nt).display !== 'none' && nt.offsetHeight > 0, mp = $('mapPill');
+      let t = vis ? Math.round(nt.getBoundingClientRect().bottom + 8) + 'px' : '';
+      if (!t && mp && mp.offsetParent && getComputedStyle(mp).display !== 'none' && getComputedStyle(mp).visibility !== 'hidden') { const r = mp.getBoundingClientRect(); if (r.height && r.left < innerWidth / 2 + 30 && r.right > innerWidth / 2 - 30 && r.top < 120) t = Math.round(r.bottom + 8) + 'px'; }
+      if (p.style.top !== t) p.style.top = t;
+    }
   }
   { let seen = null; const watch = () => { const nt = $('navTop'); if (nt && nt !== seen && typeof ResizeObserver === 'function') { seen = nt; new ResizeObserver(() => requestAnimationFrame(paint)).observe(nt); } }; watch(); setTimeout(watch, 1500); }
   addEventListener('resize', () => requestAnimationFrame(paint));
   new MutationObserver(paint).observe(body, { attributes: true, attributeFilter: ['class'] });
-  document.addEventListener('mapthis316:map', () => setTimeout(paint, 0));
+  document.addEventListener('mapthis316:map', () => { setTimeout(paint, 0); setTimeout(paint, 600); });
+  { const mp = $('mapPill'); if (mp) new MutationObserver(() => paint()).observe(mp, { attributes: true, childList: true, subtree: true, characterData: true }); }
   paint(); setTimeout(paint, 1500);
 
   const css = document.createElement('style');
@@ -47,7 +53,6 @@
   body.dark #pillTab { background:#202124; color:#8ab4f8; outline-color:#8ab4f8; } body.dark #pillTab[aria-expanded="true"] { background:#8ab4f8; color:#202124; }
   /* the top: map name and chips stay clear of the pill in the middle */
   .top:not(.mt-sbar) { width:min(400px, calc(50% - 42px)) !important; }
-  #mapPill { max-width:calc(50vw - 42px) !important; }
   #note { max-width:min(400px, calc(50% - 42px)) !important; }`;
   document.head.appendChild(css);
   app.pillTop = { paint };

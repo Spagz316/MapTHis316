@@ -155,7 +155,8 @@
   const bar = document.getElementById('dirbar'), avoid = bar && bar.querySelector('.avoid');
   const row = document.createElement('div'); row.id = 'lrRow';
   row.innerHTML = '<button type="button" id="lrBtn"><b>Live-Traffic Routes</b><small></small></button>';
-  if (avoid) avoid.after(row);
+  // near the credit line at the bottom, so the route choices and Leaving Now stay high in the panel
+  const attrEl = document.getElementById('dirAttr'); if (attrEl) attrEl.before(row); else if (avoid) avoid.after(row);
   const btn = row.querySelector('#lrBtn');
   btn.addEventListener('click', setup);
   function paintRow() {

@@ -89,8 +89,9 @@
     // dropped back in its corner above Recenter: it stands up there again
     const home = innerWidth - x < 150 && innerHeight - y < 330 && innerHeight - y > 120;
     if (home) { pos = null; store.set(POS, ''); }
-    else { pos = { x: +(x / innerWidth).toFixed(4), y: +(y / innerHeight).toFixed(4) }; store.set(POS, JSON.stringify(pos)); }
+    else { pos = { x: +(x / innerWidth).toFixed(4), y: +(y / innerHeight).toFixed(4) }; }
     place();
+    if (pos) { pos = { x: +(parseFloat(wrap.style.left) / innerWidth).toFixed(4), y: +(parseFloat(wrap.style.top) / innerHeight).toFixed(4) }; store.set(POS, JSON.stringify(pos)); }   // keep the spot it actually took
     (app.toast || (() => { }))(home ? 'Speed box back in its corner' : 'Speed box moved. Drag it back above Recenter to stand it up again.', 2600);
   };
   addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
@@ -107,6 +108,8 @@
   { const tt = document.getElementById('ttFuel'); if (tt) new MutationObserver(paintRange).observe(tt, { subtree: true, childList: true, characterData: true, attributes: true }); }
   { const tp = document.getElementById('tpFuelBtn'); if (tp) new MutationObserver(paintRange).observe(tp, { attributes: true, attributeFilter: ['aria-pressed'] }); }
   paint();
+  // the label also goes Weak or Lost while the speed itself stays the same (only while the box shows)
+  setInterval(() => { if (!document.hidden && !wrap.hidden && wrap.offsetParent) gpsLabel(); }, 5000);
 
   const css = document.createElement('style');
   css.textContent = `
@@ -137,7 +140,7 @@
   body.sp-folded #spWrap.sp-v { width:72px; }
   body.sp-folded #spWrap.sp-v #speedo { border-radius:0 0 14px 14px; }
   /* lying flat where you dropped it */
-  #spWrap.sp-h { transform-origin:0 0; }
+  #spWrap.sp-h { transform-origin:0 0; width:max-content; max-width:none; }
   #spWrap.sp-drag { opacity:.85; transition:none; cursor:grabbing; box-shadow:0 6px 18px rgba(0,0,0,.4); }
   #spWrap { touch-action:none; }`;
   document.head.appendChild(css);
