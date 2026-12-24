@@ -58,13 +58,14 @@
     if (m[1] === 'del' && app.confirmBox && await app.confirmBox(`Delete ${a.name}? This can't be undone.`, 'Delete')) { drawn.removeLayer(a.l); if (app.save) app.save(); toast('Recording deleted', 2000); open(); }
   }
 
-  // Activities in the three dots menu (Places section)
-  const menu = document.getElementById('menu');
-  if (menu && !document.getElementById('activitiesBtn')) {
+  // Activities: Build I-1 (MJ, Dec 24) moved it from More > Places to Layers > My Travels, above the Breadcrumb Trail
+  // Options drop-down (menu-groups.js sorts it there). It opens a window, so it's a plain row, not an on/off switch.
+  const menu = document.getElementById('menu'), lm = document.querySelector('.layers .lmenu');
+  if (lm && !document.getElementById('activitiesBtn')) {
     const b = document.createElement('button'); b.type = 'button'; b.id = 'activitiesBtn';
-    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="#d93025"/></svg>Activities<small class="mh">Your recorded trips: show, share as GPX or delete</small>';
-    b.addEventListener('click', () => { menu.hidden = true; const mb = document.getElementById('moreBtn'); if (mb) mb.setAttribute('aria-expanded', 'false'); open(); });
-    const clear = document.getElementById('clear'); menu.insertBefore(b, clear || null);
+    b.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#c2185b" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="#d93025"/></svg></span>Activities<small class="mh">Your recorded trips (Tools \u203a Record): show one on the map, share it as a GPX file or delete it.</small>';
+    b.addEventListener('click', e => { e.stopPropagation(); lm.hidden = true; const lb = document.querySelector('.layers > button'); if (lb) lb.setAttribute('aria-expanded', 'false'); if (menu) menu.hidden = true; open(); });
+    lm.appendChild(b);
   }
   const css = document.createElement('style');
   css.textContent = `.act-list { list-style:none; margin:8px 0; padding:0; max-height:55vh; overflow:auto; }

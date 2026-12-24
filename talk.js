@@ -1,4 +1,4 @@
-// MapTHis316 add-on: Walkie-Talkie (MJ, Dec 19), on the New England Trucking Map only.
+// MapTHis316 add-on: Walkie-Talkie (MJ, Dec 19), on every map since Build I-1 (Dec 24; it was trucking only).
 // Push-to-talk voice with other people on the same channel, like a CB: public Channels 1 to 40 (19 to start), a
 // Private Channel anyone with the same join code can use, and a one-to-one Private Call with anyone on your channel.
 // - No accounts, no sign-up, no email or phone number. You pick a call sign; a short tag made once on this phone
@@ -38,7 +38,8 @@
     agc: 'myMapTalkAgc', gainDb: 'myMapTalkGainDb', ns: 'myMapTalkNs', btMode: 'myMapTalkBtMode' };
   const cfg = { maxMs: 30000, jitter: 0.2, hiddenMs: 120000, frameMs: 100, alertGapMs: 10000, noticeMs: 4000 };
   const RATE = 8000, FRAME = RATE * cfg.frameMs / 1000;
-  const isTrk = () => app.curMap === 'trk';
+  // Build I-1 (MJ, Dec 24): the Walkie-Talkie works on every map now, in Layers > Radios and Repeaters (it was trucking only)
+  const isTrk = () => true;
   let api = null;   // window.mapthis316.talk, set at the end
 
   // ---------- who you are: a call sign and this phone's tag ----------
@@ -623,12 +624,12 @@
   }
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (on) listMics(); });
 
-  // ---------- the switch in the layers menu (Trucking) ----------
+  // ---------- the switch in the layers menu (Radios and Repeaters) ----------
   const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 1.5v5" stroke="#263238" stroke-width="2" stroke-linecap="round"/><rect x="5.5" y="6" width="13" height="16.5" rx="3" fill="#e65100"/><rect x="8" y="8.5" width="8" height="4.5" rx="1" fill="#fff3e0"/><circle cx="12" cy="17.5" r="2.6" fill="#fff3e0"/></svg>';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'talkBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = `<span class="aa" aria-hidden="true">${ICON}</span><span class="tk-l">Walkie-Talkie</span>`;
-  btn.title = 'Push-to-talk with other drivers on a channel, using call signs';
+  btn.innerHTML = `<span class="aa" aria-hidden="true">${ICON}</span><span class="tk-l">Walkie-Talkie</span><small class="mh">Push to talk with other people on a channel, like a CB, using call signs. Needs your relay address (below).</small>`;
+  btn.title = 'Push-to-talk with other people on a channel, using call signs';
   btn.hidden = !isTrk();
   btn.addEventListener('click', async e => { e.stopPropagation(); audio(); if (!on) { if (!call && !(await askCall())) return; setOn(true, true); } else setOn(false, true); });
   const lg = menu.querySelector('#legend'); lg ? menu.insertBefore(btn, lg) : menu.appendChild(btn);
@@ -767,7 +768,7 @@
   });
   $('#tkAir').addEventListener('click', () => {
     ls.set(K.air, airWanted() ? '0' : '1'); render();
-    if (airWanted()) toast(on && isTrk() ? 'Stay On Air: listening with the screen off' : 'Stay On Air comes on with the Walkie-Talkie on the trucking map', 3000);
+    if (airWanted()) toast(on && isTrk() ? 'Stay On Air: listening with the screen off' : 'Stay On Air comes on with the Walkie-Talkie', 3000);
   });
   $('#tkVol').addEventListener('input', e => { ls.set(K.vol, e.target.value); setVol(); });
   $('#tkMic').addEventListener('change', e => { if (e.target.value) ls.set(K.mic, e.target.value); else ls.del(K.mic); if (mic.stream && !tx.want) micStopNow(); });
@@ -784,7 +785,7 @@
   const relayRow = document.createElement('button');
   relayRow.type = 'button'; relayRow.id = 'talkRelayBtn'; relayRow.className = 'shset';
   // sorted A to Z by its own label like every other row (MJ: everything is alphabetized)
-  relayRow.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Walkie-Talkie Relay Address</span>';
+  relayRow.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Walkie-Talkie Relay Address</span><small class="mh">Where the Walkie-Talkie connects. Typed on this phone only.</small>';
   relayRow.addEventListener('click', async e => {
     e.stopPropagation(); if (!app.openDialog) return;
     const cur = ls.get(K.relay) || '';

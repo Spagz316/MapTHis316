@@ -72,6 +72,19 @@
   #results .hd .hdi { display:inline-block; vertical-align:-3px; margin-right:6px; color:var(--blue, #1a73e8); }
   #results .attr { padding:6px 16px 2px; font-size:11px; color:var(--muted); }
   #results .nm small { display:block; font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
+  /* Build I-1: the switches in the search pull-up (Saved Pins, Discover, Store Pins by State) look like the Layers switches */
+  #results .sp-host > .lg-b { padding:0 0 2px; }
+  #results .sp-host button { flex-wrap:wrap; column-gap:12px; row-gap:0; white-space:normal; padding:6px 16px; min-height:46px; }
+  #results .sp-host button .aa { width:26px; text-align:center; font-weight:700; flex:none; display:inline-grid; place-items:center; }
+  #results .sp-host button .mh { flex:1 1 100%; padding-left:38px; margin:1px 0 7px; font-size:12px; line-height:1.3; color:var(--muted); }
+  #results .sp-host button[aria-pressed="true"] { color:var(--blue, #1a73e8); font-weight:600; }
+  #results .sp-host button[aria-pressed="true"] .mh { font-weight:400; }
+  #results .sp-host button[hidden] { display:none; }
+  body.dark #results .sp-host button[aria-pressed="true"] { color:#8ab4f8; }
+  #results .sp-n { font:700 11px/1 system-ui, sans-serif; color:var(--blue, #1a73e8); background:rgba(26,115,232,.12); border-radius:9px; padding:3px 7px; margin-left:auto; margin-right:6px; text-transform:none; letter-spacing:0; }
+  #results .sp-n[hidden] { display:none; } body.dark #results .sp-n { color:#8ab4f8; background:rgba(138,180,248,.16); }
+  #results .hd.sh .sh-b > span:first-child { flex:1; }
+  #results .sp-off .aa { width:26px; flex:none; display:inline-grid; place-items:center; }
   #results .dot.geo { background:#e52592; border-radius:50% 50% 50% 0; transform:rotate(-45deg); }
 
   #dirbar { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:min(400px, calc(100% - 72px));
@@ -562,11 +575,11 @@
   <button type="button" id="export"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 16v4h14v-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Export<small class="mh">Backup, CSV, GeoJSON, GPX, KML or KMZ</small></button>
   <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import a File<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small><input type="file" id="import" accept=".csv,.kml,.kmz,.gpx,.geojson,.json,.xml,text/csv,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml,application/geo+json,application/json,text/xml,application/xml" hidden></label>
   <button type="button" id="mapsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5m6-11V20" stroke="currentColor" stroke-width="2"/></svg>Saved Maps</button>
-  <button type="button" id="radiusBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius Circle</button>
+  <button type="button" id="radiusBtn" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius Circle</button>
   <button type="button" id="brandBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16l-1.5-5h-13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 10v9h13v-9M10 19v-5h4v5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Store Pins by State</button>
-  <button type="button" id="nearbyBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg>Nearby Places</button>
+  <button type="button" id="nearbyBtn" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg>Nearby Places</button>
   <button type="button" id="hosBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2.5M9 2.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Truck Driving Hours<small class="mh">Countdown for drivers</small></button>
-  <button type="button" id="offlineBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Offline Maps</button>
+  <button type="button" id="offlineBtn" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Offline Maps</button>
   <button type="button" id="shareMe"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="2"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="currentColor" stroke-width="2"/></svg>Share My Location</button>
   <button type="button" id="shareView"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Share Link to This Spot</button>
   <button type="button" id="clear" class="danger"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Clear Map<small class="mh wipe-note">Removes every place and pin on this map. It can&rsquo;t be undone.</small></button>
@@ -1119,10 +1132,16 @@ const LayerCtl = L.Control.extend({
         <button type="button" id="nightBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor"/></svg></span><span id="nightLbl">Night Mode: Auto</span></button>
         <button type="button" id="openBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#188038" stroke-width="2.2"/><path d="M12 7v5l3.5 2" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/></svg></span>Open Now</button>
         <button type="button" id="open24Btn" aria-pressed="false"><span class="aa" aria-hidden="true" style="font-size:12px;font-weight:700">24</span>24-hour only</button>
-        <button type="button" id="bndBtn" aria-pressed="false"><span class="aa" aria-hidden="true" style="letter-spacing:-1px">&middot;&middot;&middot;</span>Boundary Lines<small class="mh">State lines in purple, with each part of the country lightly tinted: West peach, Midwest yellow, South green, Northeast blue. County and town lines show as you zoom in.</small></button>
+        <button type="button" id="bndBtn" aria-pressed="false"><span class="aa" aria-hidden="true" style="letter-spacing:-1px">&middot;&middot;&middot;</span>Boundary Lines<small class="mh">State lines in purple, with each part of the country lightly tinted: West peach, Midwest yellow, South green, Northeast blue. County and town lines show as you zoom in.</small></button><div class="legend bnd-key" data-lg-after="bndBtn" hidden></div>
         <button type="button" id="hgvBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 15h18" stroke="#212121" stroke-width="7" stroke-linecap="round"/><path d="M3 15h18" stroke="#ffea00" stroke-width="4" stroke-linecap="round"/></svg></span>Truck Routes</button>
         <button type="button" id="grnBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#43a047" fill-opacity=".3" stroke="#1b5e20" stroke-width="3"/></svg></span>Forests and Reserves</button>
-        <button type="button" id="areaBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="3" y="6" width="18" height="12" rx="2" fill="#64b5f6" fill-opacity=".3" stroke="#0d47a1" stroke-width="3"/></svg></span>Other Outlined Areas</button>
+        <button type="button" id="cemBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 21V9a5 5 0 0 1 10 0v12Z" fill="#b0bec5" stroke="#455a64" stroke-width="1.8"/><path d="M12 9.5v6M9.5 12h5" stroke="#455a64" stroke-width="1.8" stroke-linecap="round"/><path d="M3 21h18" stroke="#558b2f" stroke-width="2" stroke-linecap="round"/></svg></span>Cemeteries<small class="mh">Outlines cemeteries and graveyards in gray. Zoom in close to see them; tap one for its name.</small></button>
+        <button type="button" id="golfBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><ellipse cx="12" cy="19" rx="9" ry="3" fill="#c5e1a5" stroke="#558b2f" stroke-width="1.5"/><path d="M11 19V3.5" stroke="#37474f" stroke-width="1.8" stroke-linecap="round"/><path d="M11 4h7l-2.5 2.5L18 9h-7Z" fill="#e53935"/><circle cx="15.5" cy="18.6" r="1.4" fill="#fff" stroke="#9e9e9e" stroke-width=".6"/></svg></span>Golf Courses<small class="mh">Outlines golf courses in green. Zoom in a little to see them; tap one for its name.</small></button>
+        <button type="button" id="indBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2.5 21V11l5 3V11l5 3V11l5 3V5h4v16Z" fill="#ce93d8" stroke="#6a1b9a" stroke-width="1.6" stroke-linejoin="round"/><path d="M6 18h2M11 18h2M16 18h2" stroke="#6a1b9a" stroke-width="1.6" stroke-linecap="round"/></svg></span>Industrial Land and Landfills<small class="mh">Outlines factories, industrial parks and landfills in purple. Zoom in close to see them.</small></button>
+        <button type="button" id="milBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 1.5 3.5 5v7c0 5.6 3.7 9.8 8.5 11.5 4.8-1.7 8.5-5.9 8.5-11.5V5Z" fill="#b71c1c"/><path d="m12 6.8 1.6 3.4 3.7.4-2.8 2.5.8 3.7L12 15l-3.3 1.8.8-3.7-2.8-2.5 3.7-.4Z" fill="#fff"/></svg></span>Military Land<small class="mh">Military bases and ranges, at any zoom: red shields that group into count bubbles when zoomed out, red dashed outlines up close. Most of it is closed to the public.</small></button>
+        <button type="button" id="lakeBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 13c0-4 4-7 9-7s9 3 9 7-4 6-9 6-9-2-9-6Z" fill="#29b6f6" stroke="#0277bd" stroke-width="1.8"/><path d="M7 12.5c1.5-1 3-1 4.5 0s3 1 4.5 0" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg></span>Lakes<small class="mh">Shades lakes in blue. Zoom in a little to see them; tap the shore for its name.</small></button>
+        <button type="button" id="pondBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><ellipse cx="12" cy="15" rx="7.5" ry="4.5" fill="#4dd0e1" stroke="#00838f" stroke-width="1.8"/><path d="M6 10V5M8.5 10.5V7" stroke="#558b2f" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="6" cy="4.5" rx="1" ry="2" fill="#6d4c41"/><circle cx="15" cy="14" r="1.8" fill="#7cb342"/></svg></span>Ponds<small class="mh">Shades ponds in teal. Zoom in close to see them; tap the shore for its name.</small></button>
+        <button type="button" id="resBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2.5 9h11v12h-11Z" fill="#64b5f6" stroke="#1565c0" stroke-width="1.6"/><path d="M13.5 6h4l2 15h-6Z" fill="#90a4ae" stroke="#455a64" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.5 13c1.5-1 3-1 4.5 0" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg></span>Reservoirs<small class="mh">Shades reservoirs, the lakes held back by a dam, in blue with a dashed edge. Zoom in a little to see them.</small></button>
         <button type="button" id="railBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#000" stroke-width="8" stroke-dasharray="1.5 3.5"/><path d="M2 12h20" stroke="#000" stroke-width="3"/></svg></span>Railroad Tracks</button>
         <button type="button" id="waterBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 14c3-4 6 4 10 0s7 4 10 0" fill="none" stroke="#005f8f" stroke-width="3.5" stroke-linecap="round"/></svg></span>Water in Sea Blue</button>
         <button type="button" id="powerBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M2 12h20" stroke="#1a1a1a" stroke-width="6"/><path d="M2 12h20" stroke="#ffea00" stroke-width="3.5"/><circle cx="6" cy="12" r="3" fill="#ffea00" stroke="#1a1a1a"/><circle cx="18" cy="12" r="3" fill="#ffea00" stroke="#1a1a1a"/></svg></span>Power Lines</button>
@@ -1163,7 +1182,7 @@ const LayerCtl = L.Control.extend({
       if (e.target.closest('#hgvBtn')) { setTrucks(!hgv.on); return; }
       if (e.target.closest('#grnBtn')) { setExtra(grn, !grn.on); return; }
       if (e.target.closest('#railBtn')) { setExtra(rail, !rail.on); return; }
-      if (e.target.closest('#areaBtn')) { setExtra(areas, !areas.on); return; }
+      { const ak = [...landKinds, ...waterKinds].find(o => e.target.closest('#' + o.btn)); if (ak) { setExtra(ak, !ak.on); return; } }   // Land Areas and Waterways (Build I-1)
       if (e.target.closest('#waterBtn')) { setExtra(water, !water.on); return; }
       if (e.target.closest('#powerBtn')) { setExtra(power, !power.on); return; }
       if (e.target.closest('#wtBtn')) { setExtra(wt, !wt.on); return; }
@@ -1472,17 +1491,25 @@ let geoStreet = null;   // the street in the address you just picked, so directi
 const SP_FOLD = 'myMapSearchFold';
 const spFolded = () => { try { const v = JSON.parse(store.get(SP_FOLD) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 const spOpen = k => !spFolded().includes(k);
-const spHead = (k, label) => `<li class="hd sh"><button type="button" class="sh-b" data-fold="${k}" aria-expanded="${spOpen(k)}"><span>${label}</span><svg class="sh-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>`;
+const spHead = (k, label, cnt) => `<li class="hd sh"><button type="button" class="sh-b" data-fold="${k}" aria-expanded="${spOpen(k)}"><span>${label}</span>${cnt ? `<span class="sp-n" data-mg-cnt="${cnt}" hidden></span>` : ''}<svg class="sh-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>`;
 const SP_MAPS = [['main', '#1a73e8'], ['at', '#1b5e20'], ['sup', '#4e342e'], ['trk', '#e65100']];
 const spMapChips = () => SP_MAPS.slice().sort((a, b) => MAP_NAMES[a[0]].localeCompare(MAP_NAMES[b[0]])).map(([id, c]) => `<button type="button" data-map="${id}" aria-current="${curMap === id}" style="--mc:${c}"><span class="mdot" aria-hidden="true"></span>${esc(MAP_NAMES[id])}</button>`).join('');
+// Build I-1 (MJ, Dec 24): switch groups that live in the search pull-up (menu-groups.js keeps them): Saved Pins at the top
+// of My Places, Discover (the old Layers > Places) and Store Pins by State. A row here is filled with the real switches
+const spMg = () => window.mapthis316 && window.mapthis316.menuGroups;
+const spHostRow = k => `<li class="sp-host" data-sp-host="${k}"></li>`;
+const spHostSec = (k, label) => { const mg = spMg(), h = mg && mg.hosts && mg.hosts[k]; return h && h.has ? spHead(k, label, k) + (spOpen(k) ? spHostRow(k) : '') : ''; };
+const SP_OFFLINE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="#00838f" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="#00838f" stroke-width="2" stroke-linecap="round"/></svg>';
 function showResults() {
   const text = q.value.trim(), found = matches(q.value);
   const cc = parseCoords(text);
   // MJ (Dec 20): the search panel holds Saved Maps, Nearby, My Places and Recent Searches, each one folding on its heading
-  let html = text ? '' : spHead('maps', 'Saved Maps') + (spOpen('maps') ? `<li><div class="chips spmaps">${spMapChips()}</div></li>` : '')
+  // Build I-1 (MJ, Dec 24): Offline Maps sits at the bottom of Saved Maps (moved from More > Maps); Discover and Store Pins
+  // by State follow My Places
+  let html = text ? '' : spHead('maps', 'Saved Maps') + (spOpen('maps') ? `<li><div class="chips spmaps">${spMapChips()}</div></li><li><button type="button" class="sp-off" data-offline="1"><span class="aa">${SP_OFFLINE}</span><span class="nm">Offline Maps<small>Keeps the map you look at on this phone, so it shows with no signal</small></span></button></li>` : '')
     + spHead('near', 'Nearby') + (spOpen('near') ? `<li><div class="chips">${chipsHtml()}</div></li>` : '');
   if (cc) html += `<li class="hd">Coordinates</li><li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}</small></span></button></li>`;
-  if (!text) html += spHead('places', 'My Places');
+  if (!text) { const mg = spMg(), sp = mg && mg.hosts && mg.hosts.myplaces; html += spHead('places', 'My Places', sp && sp.has ? 'myplaces' : ''); if (spOpen('places') && sp && sp.has) html += spHostRow('myplaces'); }
   if (!text && !spOpen('places')) { /* folded: heading only */ }
   else if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places on this map yet. Pick a search result and tap Save, or use Point in Tools (the three lines).</li>'; }
   else if (found.length) {
@@ -1498,6 +1525,7 @@ function showResults() {
       return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${isCircle(l) ? 'Circle' : KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`;
     }).join('')).join('');
   } else html += '<li class="empty">No saved places match.</li>';
+  if (!text) html += spHostSec('discover', 'Discover') + spHostSec('stores', 'Store Pins by State');
   if (!text) { const rec = recentList(); if (rec.length) html += spHead('recent', 'Recent Searches') + (!spOpen('recent') ? '' : rec.map((r, i) => `<li><button type="button" data-rec="${i}"><span class="dot geo"></span><span class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></button></li>`).join('')); }
   if (text.length >= 3 && !cc) {
     html += '<li class="hd">Addresses and Places</li>';
@@ -1508,7 +1536,8 @@ function showResults() {
     else html += geoHits.map((h, i) => `<li><button type="button" data-geo="${i}"><span class="dot geo"></span><span class="nm">${esc(h.title)}<small>${h.m != null ? esc(MT_UNITS.dist(h.m)) + (h.sub ? ' \u00b7 ' : '') : ''}${esc(h.sub || '')}</small></span></button></li>`).join('');
     html += geoBy === 'nominatim' && !geoErr ? '<li class="attr">Backup search by Nominatim &middot; &copy; OpenStreetMap contributors</li>' : '<li class="attr">Address search by Photon &middot; &copy; OpenStreetMap contributors</li>';
   }
-  list.innerHTML = html; list.hidden = false;
+  { const mg = spMg(); if (mg && mg.park) mg.park(); list.innerHTML = html; if (mg && mg.mount) mg.mount(list); }
+  list.hidden = false;
 }
 // recent places picked from the search bar, kept on this phone only (last 8)
 const RECENT_KEY = 'myMapRecent';
@@ -1526,6 +1555,7 @@ q.addEventListener('input', showResults);
 list.addEventListener('click', e => {
   const fb = e.target.closest('button[data-fold]');
   if (fb) { const k = fb.dataset.fold, f = spFolded().filter(x => x !== k); if (spOpen(k)) f.push(k); store.set(SP_FOLD, JSON.stringify(f)); showResults(); const nb = list.querySelector(`button[data-fold="${k}"]`); nb && nb.focus({ preventScroll: true }); return; }
+  if (e.target.closest('button[data-offline]')) { hideResults(); q.blur(); const ob = $('offlineBtn'); if (ob) ob.click(); return; }
   const mb = e.target.closest('button[data-map]');
   if (mb) { hideResults(); q.blur(); if (mb.dataset.map !== curMap) switchMap(mb.dataset.map); return; }
   const c = e.target.closest('button[data-ll]');
@@ -1540,7 +1570,7 @@ list.addEventListener('click', e => {
   if (l) { hideResults(); q.blur(); focusLayer(l); }
 });
 $('searchForm').addEventListener('submit', e => {
-  e.preventDefault();
+  e.preventDefault(); cardFitAt = Date.now();
   if (!q.value.trim()) { hideResults(); fitAll(); return; }
   const cc = parseCoords(q.value);
   if (cc) { hideResults(); q.blur(); tempPin(cc, 'Coordinates', '', 16, fmtLL(cc)); return; }
@@ -2007,25 +2037,52 @@ $('shareMe').onclick = () => {
 // MJ (Dec 20): tap any pin, on any map, and it slides to the middle, a little below center, so its menu fits above it.
 // Only after a real tap on a pin or a list row (not when a menu opens by itself), and it keeps the zoom. It counts as
 // you moving the map, so following your dot pauses (turn-by-turn still goes back after 10 seconds).
-let pinTapAt = 0;
-document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.leaflet-marker-icon, .leaflet-interactive, .marker-cluster, #results')) pinTapAt = Date.now(); }, { capture: true, passive: true });
+let pinTapAt = 0, cardFitAt = 0;
+document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.leaflet-marker-icon, .leaflet-interactive, .marker-cluster, #results')) pinTapAt = cardFitAt = Date.now(); }, { capture: true, passive: true });
+// Build I-1 (MJ, Dec 24): every item you can tap (Fun Spots, Wikipedia dots, store pins, layer pins, search results and
+// address picks) centers the map on it, on every map, with its whole card on screen and its X reachable, every time.
+// One routine does it (it was two, which could pan against each other and against Leaflet's own nudge). It waits for a
+// zoom to finish, measures the card on screen, puts the pin and card in the middle of the part of the map you can see,
+// and if the card is taller than that space its text scrolls inside it instead of running off the top. A card that grows
+// after it opens (a Wikipedia summary, the address line) or a screen that changes size (the keyboard closing after a
+// search) gets fitted again for a few seconds, unless you've moved the map yourself.
+function fitCard(pop) {
+  if (!pop || !map.hasLayer(pop)) return;
+  const nv = window.mapthis316 && window.mapthis316.nav; if (nv && nv.on) return;   // never move the camera while navigating
+  if (map._animatingZoom) { map.once('zoomend', () => requestAnimationFrame(() => fitCard(pop))); return; }
+  const el = pop.getElement(), ll = pop.getLatLng(); if (!el || !ll) return;
+  const box = el.querySelector('.leaflet-popup-content');
+  const mr = map.getContainer().getBoundingClientRect(), k = mr.height / map.getSize().y || 1;   // Bigger Map draws the map scaled
+  const fb = freeBox(), M = 10, top = Math.max(fb.top, mr.top) + M, room = Math.min(fb.bot, mr.bottom) - M - top;
+  if (box) { box.style.maxHeight = ''; box.style.overflowY = ''; }
+  const pinAt = () => map.latLngToContainerPoint(ll).multiplyBy(k).add([mr.left, mr.top]);
+  let r = el.getBoundingClientRect(), pin = pinAt(), total = r.height + Math.max(0, pin.y - r.bottom);
+  if (box && total > room) {   // too tall for the space: the card's text scrolls inside it
+    const ch = box.getBoundingClientRect().height;
+    box.style.maxHeight = Math.max(60, (ch - (total - room)) / k) + 'px'; box.style.overflowY = 'auto';
+    r = el.getBoundingClientRect(); total = r.height + Math.max(0, pin.y - r.bottom);
+  }
+  const want = L.point(mr.left + mr.width / 2, top + Math.max(0, (room - total) / 2) + total);
+  const d = pin.subtract(want).divideBy(k);
+  if (Math.abs(d.x) < 2 && Math.abs(d.y) < 2) return;
+  const fm = window.mapthis316 && window.mapthis316.followMe; if (fm && fm.pause) fm.pause();   // counts as you moving the map
+  map.stop(); map.panBy(d, { animate: false });
+}
+function watchCard(pop) {
+  const el = pop.getElement(); if (!el) return;
+  let user = false, lastH = el.offsetHeight; const until = Date.now() + 3000;
+  const live = () => !user && Date.now() < until && map.hasLayer(pop);
+  const mine = () => { user = true; };
+  const again = () => { if (live()) fitCard(pop); };
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!live()) return; const h = el.offsetHeight; if (Math.abs(h - lastH) > 3) { lastH = h; fitCard(pop); } }) : null;
+  if (ro) ro.observe(el);
+  map.on('dragstart', mine); map.on('resize', again); if (window.visualViewport) visualViewport.addEventListener('resize', again);
+  setTimeout(() => { if (ro) ro.disconnect(); map.off('dragstart', mine); map.off('resize', again); if (window.visualViewport) visualViewport.removeEventListener('resize', again); }, 3200);
+}
 map.on('popupopen', e => {
-  if (Date.now() - pinTapAt > 1500) return;
-  const pop = e.popup, ll = pop.getLatLng(); if (!ll) return;
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const el = pop.getElement(); if (!el || !map.hasLayer(pop)) return;
-    const size = map.getSize(), mr = map.getContainer().getBoundingClientRect();
-    const t = document.querySelector('.top'), tr = t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect() : null;
-    const k = mr.height / size.y || 1;   // the map can be drawn larger (Bigger Map), so screen pixels are scaled
-    const top = tr && tr.height ? Math.max(8, (tr.bottom - mr.top) / k + 8) : 8;
-    let y = Math.round(size.y * 0.62);
-    y = Math.max(y, top + el.offsetHeight + 50);   // the whole menu shows above the pin, under the search bar
-    y = Math.min(y, size.y - 70);                  // and the pin stays above the bottom bar
-    const p = map.latLngToContainerPoint(ll), dx = Math.round(p.x - size.x / 2), dy = Math.round(p.y - y);
-    if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
-    const fm = window.mapthis316 && window.mapthis316.followMe; if (fm && fm.pause) fm.pause();
-    map.panBy([dx, dy], { animate: true, duration: 0.35 });
-  }));
+  if (Date.now() - cardFitAt > 1500) return;   // only after a tap or a pick, not when a card opens by itself
+  const pop = e.popup;
+  requestAnimationFrame(() => requestAnimationFrame(() => { fitCard(pop); watchCard(pop); }));
 });
 // MJ (Dec 20), a rule for every pin on every map: its menu shows a street address at the top, or the coordinates
 // where there's no address (woods, desert, open water). Looked up from OpenStreetMap (Photon, the same free service as
@@ -2140,9 +2197,7 @@ map.on('popupclose', () => setTimeout(() => { const o = map._popup; if (!(o && m
 map.on('popupopen', e => {
   const src = e.popup && e.popup._source; if (!(src instanceof L.Marker)) return;
   const pe = e.popup.getElement && e.popup.getElement(); if (pe && pe.querySelector('.pop')) document.body.classList.add('card-open');
-  setTimeout(() => { const el = e.popup.getElement && e.popup.getElement(); if (!el || !map.hasLayer(e.popup)) return;
-    centerPin(src.getLatLng(), el.getBoundingClientRect().height + 14); }, 0);
-});
+});   // (the centering itself is fitCard, above)
 function tempPin(ll, name, sub, zoom, saveDesc = '') {
   if (tempMarker) map.removeLayer(tempMarker);
   ll = L.latLng(ll);
@@ -2174,6 +2229,7 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
   tempMarker.bindPopup(el);
   tempMarker.options.hasAddr = !!sub && sub !== 'Shared with you';   // a search result already shows its address
   if (!tempMarker.options.hasAddr) pinTapAt = Date.now();             // a dropped or shared pin gets its address looked up
+  cardFitAt = Date.now();   // a picked, shared or dropped pin is centered with its card (an address pick can take a moment to get here)
   map.setView(ll, zoom || Math.max(map.getZoom(), 16)); tempMarker.openPopup();
   return tempMarker;
 }
@@ -2947,6 +3003,9 @@ const AREA = {
   golf: { label: 'Golf Courses', color: '#558b2f', fill: '#c5e1a5' },
   cemetery: { label: 'Cemeteries', color: '#455a64', fill: '#b0bec5' },
   water: { label: 'Lakes, Ponds and Reservoirs', color: '#0091ea', fill: '#00b0ff' },
+  lake: { label: 'Lakes', color: '#0277bd', fill: '#29b6f6' },
+  pond: { label: 'Ponds', color: '#00838f', fill: '#4dd0e1' },
+  reservoir: { label: 'Reservoirs', color: '#1565c0', fill: '#64b5f6', dash: '8 4' },
   industrial: { label: 'Industrial Land and Landfills', color: '#6a1b9a', fill: '#ce93d8' }
 };
 function drawArea(el, layer, kind, pane) {
@@ -2964,16 +3023,55 @@ function drawArea(el, layer, kind, pane) {
   }
 }
 map.createPane('areas').style.zIndex = 338; map.getPane('areas').classList.add('leaflet-bounds-pane');
-const areas = { key: 'myMapAreas', btn: 'areaBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 12,
-  query: (bb, z) => `[out:json][timeout:25];(nwr["landuse"="military"](${bb});nwr["leisure"="golf_course"](${bb});nwr["landuse"="cemetery"](${bb});nwr["amenity"="grave_yard"](${bb});`
-    + `nwr["landuse"~"^(industrial|landfill)$"](${bb});` + (z >= 13 ? `nwr["natural"="water"]["water"!~"^(river|stream|canal|ditch)$"](${bb});` : '') + `);out geom(${bb});`,
-  draw(el, layer) {
-    const t = el.tags || {};
-    const kind = t.landuse === 'military' ? AREA.military : t.leisure === 'golf_course' ? AREA.golf : (t.landuse === 'cemetery' || t.amenity === 'grave_yard') ? AREA.cemetery
-      : t.natural === 'water' ? AREA.water : AREA.industrial;
-    if (el.type === 'node') return;
-    drawArea(el, layer, kind, 'areas');
-  } };
+// Build I-1 (MJ, Dec 24): Land Areas and Waterways replace Other Outlined Areas. Each kind is its own switch with its own
+// picture, in two drop-downs in Layers: Land Areas (Cemeteries, Golf Courses, Industrial Land and Landfills, Military Land)
+// and Waterways (Lakes, Ponds, Reservoirs, and Water in Sea Blue). From OpenStreetMap, off until switched on.
+const areaKind = (k, minZoom, sel) => ({ key: 'myMapArea' + k[0].toUpperCase() + k.slice(1), btn: k + 'Btn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom, detail: 13, kind: k,
+  query: bb => `[out:json][timeout:25];(${sel(bb)});out geom(${bb});`,
+  draw(el, layer) { if (el.type !== 'node') drawArea(el, layer, AREA[this.akind || k], 'areas'); } });
+const cem = areaKind('cem', 12, bb => `nwr["landuse"="cemetery"](${bb});nwr["amenity"="grave_yard"](${bb});`); cem.akind = 'cemetery';
+const golf = areaKind('golf', 11, bb => `nwr["leisure"="golf_course"](${bb});`);
+const ind = areaKind('ind', 12, bb => `nwr["landuse"~"^(industrial|landfill)$"](${bb});`); ind.akind = 'industrial';
+const mil = areaKind('mil', 10, bb => `nwr["landuse"="military"](${bb});`); mil.akind = 'military';
+const lake = areaKind('lake', 11, bb => `nwr["natural"="water"]["water"="lake"](${bb});nwr["natural"="water"][!"water"](${bb});`);
+const pond = areaKind('pond', 13, bb => `nwr["natural"="water"]["water"="pond"](${bb});`);
+const res = areaKind('res', 11, bb => `nwr["natural"="water"]["water"="reservoir"](${bb});nwr["landuse"="reservoir"](${bb});`); res.akind = 'reservoir';
+const landKinds = [cem, golf, ind, mil], waterKinds = [lake, pond, res];
+// a phone that had Other Outlined Areas on gets all seven new switches on, once
+if (store.get('myMapAreas') === '1') { [...landKinds, ...waterKinds].forEach(o => { if (store.get(o.key) == null) store.set(o.key, '1'); }); store.set('myMapAreas', '0'); }
+// Military Land shows at any zoom while on (MJ): zoomed out, each base is a pin (red shield, white star) that groups into
+// count bubbles; zoomed in to 10 and closer, its outline. Asked for the view in big fixed squares, each square once.
+mil.pts = { group: null, seen: new Set(), done: new Set(), busy: false };
+const MIL_ICON = L.divIcon({ className: 'mil-ic', iconSize: [24, 26], iconAnchor: [12, 13], popupAnchor: [0, -12],
+  html: '<svg viewBox="0 0 24 26" width="24" height="26" aria-hidden="true"><path d="M12 1.5 3 5v7c0 6 4 10.5 9 12.5 5-2 9-6.5 9-12.5V5Z" fill="#b71c1c" stroke="#fff" stroke-width="1.6"/><path d="m12 7 1.6 3.4 3.7.4-2.8 2.5.8 3.7L12 15.1 8.7 17l.8-3.7-2.8-2.5 3.7-.4Z" fill="#fff"/></svg>' });
+const sqXY = (z, b) => { const n = 2 ** z, tx = lng => Math.floor((lng + 180) / 360 * n), ty = lat => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
+  const out = [], c = map.getCenter(), cx = tx(c.lng), cy = ty(c.lat);
+  for (let x = tx(b.getWest()); x <= tx(b.getEast()); x++) for (let y = ty(b.getNorth()); y <= ty(b.getSouth()); y++) out.push([x, y]);
+  return out.sort((p, q) => Math.hypot(p[0] - cx, p[1] - cy) - Math.hypot(q[0] - cx, q[1] - cy)).slice(0, 12); };
+const sqBox = (z, [x, y]) => { const n = 2 ** z, lng = v => v / n * 360 - 180, lat = v => { const m = Math.PI - 2 * Math.PI * v / n; return 180 / Math.PI * Math.atan(Math.sinh(m)); }; return [lat(y + 1), lng(x), lat(y), lng(x + 1)].map(v => v.toFixed(4)).join(','); };
+mil.low = async function (show) {
+  const P = mil.pts;
+  if (!show || !mil.on) { if (P.group) map.removeLayer(P.group); return; }
+  await new Promise(r => setTimeout(r, 0));
+  if (!P.group) { try { await ensureCluster(); P.group = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50, chunkedLoading: true,
+    iconCreateFunction: c => L.divIcon({ html: `<div style="background:#b71c1c"><span>${c.getChildCount()}</span></div>`, className: 'marker-cluster bc', iconSize: [40, 40] }) }); } catch { P.group = L.layerGroup(); } }
+  if (!mil.on || map.getZoom() >= mil.minZoom) return;
+  P.group.addTo(map);
+  if (P.busy || map.getZoom() < 5) return;
+  P.busy = true;
+  try {
+    for (const sq of sqXY(7, map.getBounds())) {
+      const k = sq.join('/'); if (P.done.has(k)) continue;
+      const bb = sqBox(7, sq), els = await overpass(`[out:json][timeout:25];(way["landuse"="military"](${bb});relation["landuse"="military"](${bb}););out center tags;`);
+      els.forEach(el => { const id = el.type + el.id, c = el.center; if (!c || P.seen.has(id)) return; P.seen.add(id); const t = el.tags || {}, nm = t.name || t.official_name || 'Military Land';
+        P.group.addLayer(L.marker([c.lat, c.lon], { icon: MIL_ICON, title: nm, keyboard: false, pmIgnore: true }).bindPopup(`<div class="pop"><b>${esc(nm)}</b><p>Military Land. Zoom in to see its outline. Most of it is closed to the public.</p></div>`)); });
+      P.done.add(k);
+      if (!mil.on || map.getZoom() >= mil.minZoom) break;
+    }
+    mil.failed = false;
+  } catch { mil.failed = true; }
+  P.busy = false;
+};
 // railroad tracks: dark black line with cross ties
 const rail = { key: 'myMapRail', btn: 'railBtn', on: false, layer: L.layerGroup(), cache: new Map(), failed: false, minZoom: 11,
   query: bb => `[out:json][timeout:25];way["railway"~"^(rail|light_rail|subway|narrow_gauge|tram)$"]["service"!~"^(yard|spur|siding)$"](${bb});out geom(${bb});`,
@@ -3052,13 +3150,13 @@ const power = { key: 'myMapPower', btn: 'powerBtn', on: false, layer: L.layerGro
   } };
 const showTowers = () => { if (power.on && map.getZoom() >= 14) power.towers.addTo(map); else map.removeLayer(power.towers); };
 map.on('zoomend', showTowers);
-grn.detail = 13; areas.detail = 13;
-const extras = [grn, rail, areas, water, power];
+grn.detail = 13;
+const extras = [grn, rail, ...landKinds, ...waterKinds, water, power];
 async function refreshExtra(o) {
   if (!o.on) return;
   const z = map.getZoom();
-  if (z < o.minZoom) { map.removeLayer(o.layer); showWide(o, true); return; }
-  showWide(o, false);
+  if (z < o.minZoom) { map.removeLayer(o.layer); showWide(o, true); if (o.low) o.low(true); return; }
+  showWide(o, false); if (o.low) o.low(false);
   o.layer.addTo(map);
   const v = viewKey(), key = [v.s, v.w, v.n, v.e].map(x => x.toFixed(2)).join(',') + (o.detail && z >= o.detail ? 'f' : '');
   if (o.cache.has(key)) return;
@@ -3088,7 +3186,7 @@ function showWide(o, on) {
 }
 function setExtra(o, on) {
   o.on = on; store.set(o.key, on ? '1' : '0');
-  if (on) { refreshExtra(o); if (map.getZoom() < o.minZoom && !o.wide) toast('Zoom in a bit to see them', 2600); } else { map.removeLayer(o.layer); if (o.towers) map.removeLayer(o.towers); showWide(o, false); }
+  if (on) { refreshExtra(o); if (map.getZoom() < o.minZoom && !o.wide && !o.low) toast('Zoom in a bit to see them', 2600); } else { map.removeLayer(o.layer); if (o.towers) map.removeLayer(o.towers); showWide(o, false); if (o.low) o.low(false); }
   if (o === water) document.body.classList.toggle('water-boost', on);
   updLegend();
 }
@@ -3104,13 +3202,11 @@ const meshLL = mls => mls.coordinates.map(line => line.map(c => [c[1], c[0]]));
 function legendHtml() {
   const row = (color, dash, w, label, halo) => `<div><svg viewBox="0 0 34 10" aria-hidden="true">${halo ? `<path d="M2 5h30" stroke="${halo}" stroke-width="${w + 3}" stroke-linecap="round"/>` : ''}<path d="M2 5h30" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="${dash && dash.startsWith('1 ') ? 'round' : 'butt'}"/></svg>${label}</div>`;
   let h = '';
-  if (bnd.on) h += '<div class="lg-hd">Boundary Lines, Biggest to Smallest</div>' + Object.values(BND).map(b => row(b.color, b.dash, b.w, b.label)).join('') + '<div class="lg-hd">Regions</div>'
-    + [['W', 'West'], ['MW', 'Midwest'], ['S', 'South'], ['NE', 'Northeast']].map(([k, n]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${REGION_FILL[k]}" stroke="#6a1b9a" stroke-width="1.5"/></svg>${n}</div>`).join('');
   h += row(RADIUS_COLOR, '6 4', 2.5, 'Radius circles');
   if (hgv.on) h += row('#ffea00', '', 5, 'Designated truck routes', '#212121');
   const box = k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${k.fill}" fill-opacity=".35" stroke="${k.color}" stroke-width="2.5" ${k.dash ? `stroke-dasharray="${k.dash.split(' ').map(n => n / 2).join(' ')}"` : ''}/></svg>${k.label}</div>`;
   if (grn.on) h += [AREA.forest, AREA.conservation, AREA.reservation].map(box).join('');
-  if (areas.on) h += [AREA.military, AREA.golf, AREA.cemetery, AREA.water, AREA.industrial].map(box).join('');
+  [[cem, 'cemetery'], [golf, 'golf'], [ind, 'industrial'], [mil, 'military'], [lake, 'lake'], [pond, 'pond'], [res, 'reservoir']].forEach(([o, k]) => { if (o.on) h += box(AREA[k]); });
   if (rail.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#000" stroke-width="6" stroke-dasharray="1.5 4"/><path d="M2 5h30" stroke="#000" stroke-width="2"/></svg>Railroad Tracks</div>`;
   if (curMap === 'at' && typeof AT_KINDS !== 'undefined') h += (atSw('atLineBtn').on ? row('#fff', '', 4, 'Appalachian Trail', AT_COLOR) : '') + Object.entries(AT_KINDS).filter(([kk]) => (typeof AT_SW !== 'undefined' && AT_SW || []).some(sw => sw.on && sw.kinds && sw.kinds.includes(kk))).map(([, k]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
   if (curMap === 'sup' && typeof SUP_KINDS !== 'undefined') h += Object.values(SUP_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}</div>`).join('');
@@ -3130,10 +3226,11 @@ function legendHtml() {
   const z = map.getZoom(), notes = [];
   if (bnd.on) { notes.push('State lines are for the US.'); if (z < 8) notes.push('Zoom in for county lines.'); if (z < 11) notes.push('Zoom in closer for city and town lines.'); }
   if (grn.on && z < 11) notes.push('Zoom in a bit for forests and reserves.');
-  if (areas.on && z < 12) notes.push('Zoom in a bit for the other outlined areas.');
+  { const far = [cem, golf, ind, lake, pond, res].filter(o => o.on && z < o.minZoom).map(o => AREA[o.akind || o.kind].label.toLowerCase()); if (far.length) notes.push(`Zoom in a bit for ${far.join(', ').replace(/, ([^,]*)$/, ' and $1')}.`); }
+  if (mil.on && z < mil.minZoom) notes.push('Military Land shows as red shields; zoom in for its outlines.');
   if (water.on && z < 10) notes.push('Zoom in a bit for water.'); else if (water.on && z < 13) notes.push('Zoom in closer for streams and brooks.');
   if (power.on && z < 11) notes.push('Zoom in a bit for power lines.'); else if (power.on && z < 14) notes.push('Zoom in closer for towers and smaller lines.');
-  if (grn.on || areas.on || water.on) notes.push('Tap an outline or waterway to see its name.');
+  if (grn.on || landKinds.some(o => o.on) || waterKinds.some(o => o.on) || water.on) notes.push('Tap an outline or waterway to see its name.');
   if (grn.on && z >= 11 && z < 13) notes.push('Zoom in closer to add woods and forests.');
   if (curMap === 'at' && typeof at !== 'undefined') { if (at.chain) notes.push(`The trail here measures about ${Math.round(MT_UNITS.fromMi(at.total)).toLocaleString()} ${MT_UNITS.duWord}. Tap the trail or any pin for its trail mile, which is approximate.`); if (z < 10) notes.push('Zoom in for shelters, campsites, trailheads and water.'); }
   if (curMap === 'sup') { if (z < 10) notes.push('Zoom in on an area to see its suppliers.'); notes.push('Suppliers come from OpenStreetMap, so coverage varies and some yards may be missing. Tap a pin for details.'); }
@@ -3151,7 +3248,15 @@ function legendHtml() {
   if (bnd.failed || hgv.failed || extras.some(o => o.failed)) notes.push(inClaude ? 'These lines load at your GitHub Pages address.' : 'Some lines couldn\u2019t load just now.');
   return h + (notes.length ? `<p>${notes.join(' ')}</p>` : '');
 }
+// Build I-1 (MJ, Dec 24): the Boundary Lines key sits right under its switch: each line's picture in its own color on the left,
+// its name on the right, like the Power Lines, Railroad Tracks and Water rows
+function bndKeyHtml() {
+  const row = (color, dash, w, label) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="${color}" stroke-width="${w}" ${dash ? `stroke-dasharray="${dash}"` : ''} stroke-linecap="round"/></svg><span>${label}</span></div>`;
+  return '<div class="lg-hd">Boundary Lines, Biggest to Smallest</div>' + Object.values(BND).map(b => row(b.color, b.dash, b.w, b.label)).join('') + '<div class="lg-hd">Regions</div>'
+    + [['W', 'West'], ['MW', 'Midwest'], ['S', 'South'], ['NE', 'Northeast']].map(([k, n]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${REGION_FILL[k]}" stroke="#6a1b9a" stroke-width="1.5"/></svg><span>${n}</span></div>`).join('');
+}
 function updLegend() {
+  { const bk = document.querySelector('.layers .bnd-key'); if (bk) { if (bk.hidden === bnd.on) bk.hidden = !bnd.on; if (bnd.on && !bk.childElementCount) bk.innerHTML = bndKeyHtml(); } }
   const el = $('legend'); if (!el) return;
   el.hidden = !(bnd.on || hgv.on || extras.some(o => o.on) || (typeof traf !== 'undefined' && traf.on) || (typeof radar !== 'undefined' && radar.on) || (typeof l511 !== 'undefined' && l511.on)); if (!el.hidden) el.innerHTML = legendHtml();
   $('bndBtn')?.setAttribute('aria-pressed', bnd.on); $('hgvBtn')?.setAttribute('aria-pressed', hgv.on);
@@ -5328,6 +5433,7 @@ window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, di
 <script src="elevation.js"></script>
 <script src="hillshade.js"></script>
 <script src="hospitals.js"></script>
+<script src="public-safety.js"></script>
 <script src="mile-markers.js"></script>
 <script src="zoom-buttons.js"></script>
 <script src="auto-switch.js"></script>

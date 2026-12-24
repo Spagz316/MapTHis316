@@ -19,14 +19,30 @@
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
     // stay on every map, in My Travels
     { id: 'landnav', name: 'Land Nav & Trails', only: 'at', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
-    { id: 'travels', name: 'My Travels', ids: ['crumbsBtn', 'crumbsRecBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
-    { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn', 'talkBtn'] },
-    { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'radarBtn', 'goldBtn'] },
-    { id: 'stores', name: 'Store Pins by State', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
-    { id: 'places', name: 'Places', ids: ['openBtn', 'open24Btn', 'hospBtn', 'pinGroupsBtn', 'wikiBtn', 'radioBtn', 'funBtn', 'savedPinsBtn'] },
-    { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'latBtn', 'railBtn', 'powerBtn', 'areaBtn', 'waterBtn'] },
-    { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'keySrvBtn', 'talkRelayBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
+    // Build I-1 (MJ, Dec 24): Activities moves here from More > Places, above the Breadcrumb Trail Options drop-down
+    { id: 'travels', name: 'My Travels', ids: ['activitiesBtn', 'crumbsBtn', 'crumbsRecBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
+    { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
+    // Build I-1 (MJ, Dec 24): Key Server Address moves here, right below 511; Golden Hour gets its own Photography group
+    { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'keySrvBtn', 'radarBtn'] },
+    { id: 'photo', name: 'Photography', ids: ['goldBtn'] },
+    // Build I-1 (MJ, Dec 24): Radios and Repeaters on every map: the Walkie-Talkie, its relay address and radio repeaters
+    { id: 'radios', name: 'Radios and Repeaters', ids: ['radioBtn', 'talkBtn', 'talkRelayBtn'] },
+    // Build I-1 (MJ, Dec 24): Public Safety: Fire Departments, Hospitals and Police Stations
+    { id: 'safety', name: 'Public Safety', ids: ['fireBtn', 'hospBtn', 'policeBtn'] },
+    // Build I-1 (MJ, Dec 24): Land Areas and Waterways replace Other Outlined Areas
+    { id: 'land', name: 'Land Areas', ids: ['cemBtn', 'golfBtn', 'indBtn', 'milBtn'] },
+    { id: 'waterways', name: 'Waterways', ids: ['lakeBtn', 'pondBtn', 'resBtn', 'waterBtn'] },
+    { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'latBtn', 'railBtn', 'powerBtn'] },
+    { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
+    // Build I-1 (MJ, Dec 24): these sit in the search pull-up instead of Layers (host: 'search'); index.html shows them
+    // under their own headings: Saved Pins at the top of My Places, then Discover (the old Places group), then Store Pins by State
+    { id: 'myplaces', name: 'My Places', host: 'search', ids: ['savedPinsBtn'] },
+    { id: 'discover', name: 'Discover', host: 'search', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'wikiBtn', 'funBtn'] },
+    { id: 'stores', name: 'Store Pins by State', host: 'search', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
     { id: 'more', name: 'More', ids: [] }];
+  // a few rows that don't go A to Z: Open Now sits beside 24-Hour Only at the top of Discover (MJ, Dec 24), and
+  // Key Server Address sits right below 511 Traffic
+  const PIN_RANK = { openBtn: '\u0001a', open24Btn: '\u0001b' }, PIN_AFTER = { keySrvBtn: 'b511Btn' };
   // a small picture for each section heading
   const SICON = {
     style: '<rect x="3" y="3" width="8" height="8" rx="2" fill="#43a047"/><rect x="13" y="3" width="8" height="8" rx="2" fill="#1e88e5"/><rect x="3" y="13" width="8" height="8" rx="2" fill="#fdd835"/><rect x="13" y="13" width="8" height="8" rx="2" fill="#8d6e63"/>',
@@ -41,7 +57,14 @@
     traffic: '<rect x="8" y="2.5" width="8" height="19" rx="3" fill="#263238"/><circle cx="12" cy="7" r="1.8" fill="#e53935"/><circle cx="12" cy="12" r="1.8" fill="#fdd835"/><circle cx="12" cy="17" r="1.8" fill="#43a047"/>',
     travels: '<path d="M5 19c3-1 3-5 6-6s4-4 3-7" fill="none" stroke="#00897b" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2.5 3"/><circle cx="17.5" cy="5" r="2.5" fill="#00897b"/>',
     trip: '<rect x="4" y="3" width="16" height="18" rx="2" fill="#5e35b1"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',
-    truck: '<path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#e65100"/><circle cx="6" cy="17" r="2" fill="#263238"/><circle cx="17" cy="17" r="2" fill="#263238"/>' };
+    truck: '<path d="M2 16V7h11v9M13 10h4l3 3v3h-7" fill="#e65100"/><circle cx="6" cy="17" r="2" fill="#263238"/><circle cx="17" cy="17" r="2" fill="#263238"/>',
+    photo: '<rect x="2.5" y="6.5" width="19" height="13" rx="3" fill="#6d4c41"/><path d="M8 6.5 9.5 4h5L16 6.5" fill="#6d4c41"/><circle cx="12" cy="13" r="4.2" fill="#ffca28" stroke="#fff" stroke-width="1.6"/>',
+    radios: '<path d="M9 1.8v4.4" stroke="#263238" stroke-width="2" stroke-linecap="round"/><rect x="6" y="6" width="9" height="16" rx="2.4" fill="#e65100"/><rect x="7.8" y="8.2" width="5.4" height="3.6" rx=".8" fill="#fff3e0"/><path d="M17.5 8.5a5 5 0 0 1 0 7M20 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="#00695c" stroke-width="1.8" stroke-linecap="round"/>',
+    safety: '<path d="M12 2.5 4 5.5v6c0 4.8 3.4 8.7 8 10 4.6-1.3 8-5.2 8-10v-6Z" fill="#1565c0"/><path d="M12 7.5v8M8 11.5h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>',
+    land: '<path d="M2 19 8 9l4 5 3-3 7 8Z" fill="#8d6e63"/><path d="M5.5 6.5h5v4h-5Z" fill="#b71c1c"/><path d="M5.5 6.5V3" stroke="#455a64" stroke-width="1.4"/><circle cx="18" cy="6" r="2.2" fill="#7cb342"/>',
+    waterways: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0" fill="none" stroke="#0091ea" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="12" cy="16" rx="8.5" ry="4.5" fill="#00b0ff" stroke="#0277bd" stroke-width="1.4"/>',
+    discover: '<circle cx="12" cy="12" r="9.5" fill="#00897b"/><path d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3Z" fill="#fff"/><circle cx="12" cy="12" r="1.3" fill="#00897b"/>',
+    myplaces: '<path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" fill="#1a73e8"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>' };
   // MJ's rule: labels in Title Case (small joining words and units stay small)
   // standard title case (MJ, Dec 19): first and last words capitalised, small joining words in between lowercase
   const UNITS = new Set(['mi', 'ft', 'km', 'm', 'sq', 'mph', 'min', 'h']);
@@ -68,11 +91,17 @@
   // MJ (Dec 23): Explored Map in My Travels, Grid with the coordinates, a Terrain drop-down, and one Traffic drop-down
   const LSUB = [{ g: 'landnav', n: 'appalachian trail', name: 'Appalachian Trail', ids: ['atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
     { g: 'landnav', n: 'coordinates', name: 'Coordinates', ids: ['ctrBtn', 'gridBtn', 'liveLLBtn'] }, { g: 'landnav', n: 'terrain', name: 'Terrain', ids: ['elevBtn', 'grnBtn'] },
-    { g: 'travels', n: 'explored map', name: 'Explored Map', ids: ['exploredBtn', 'exploredSetBtn'] }, { g: 'traffic', n: 'traffic', name: 'Traffic', ids: ['b511Btn', 'trafBtn', 'trafKeyBtn'] }];
+    { g: 'travels', n: 'explored map', name: 'Explored Map', ids: ['exploredBtn', 'exploredSetBtn'] },
+    // Build I-1 (MJ, Dec 24): the breadcrumb trail's options, Record and Show in one drop-down, A to Z inside
+    { g: 'travels', n: 'breadcrumb trail options', name: 'Breadcrumb Trail Options', ids: ['crumbsSetBtn', 'crumbsRecBtn', 'crumbsBtn'] }, { g: 'traffic', n: 'traffic', name: 'Traffic', ids: ['b511Btn', 'keySrvBtn', 'trafBtn', 'trafKeyBtn'] }];
   const lsubOf = (g, id) => LSUB.find(t => t.g === g && t.ids.includes(id));
   const SUB_KEY = 'myMapSubOpen'; let subOpen = []; try { subOpen = JSON.parse(ls.get(SUB_KEY) || '[]'); } catch { }
   const legend = menu.querySelector('#legend');
   const box = {};
+  // Build I-1: the groups that live in the search pull-up wait here, out of sight, while the pull-up is closed, so
+  // their switches stay in the page (Help's Show Me, the per-map pause and the add-ons still find them by id)
+  const hold = document.createElement('div'); hold.id = 'mgHold'; hold.hidden = true; document.body.appendChild(hold);
+  const isHost = g => !!(g && g.host);
   let open = ls.get(KEY) || '';
 
   [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
@@ -82,19 +111,20 @@
     w.querySelector('.lg-i').innerHTML = SICON[g.id] || SICON.more;
     w.querySelector('.lg-h').addEventListener('click', e => { e.stopPropagation(); setOpen(open === g.id ? '' : g.id); });
     box[g.id] = { w, body: w.querySelector('.lg-b'), head: w.querySelector('.lg-h'), g };
+    if (g.host) { w.hidden = true; box[g.id].body.classList.add('mg-hb'); box[g.id].body.dataset.host = g.id; hold.appendChild(w); return; }   // shown in the search pull-up
     if (legend) menu.insertBefore(w, legend); else menu.appendChild(w);
   });
   LSUB.forEach(t => { const h = document.createElement('button'); h.type = 'button'; h.className = 'lg-fold'; h.dataset.lgr = t.n; h.dataset.lsubH = t.n;
     h.innerHTML = `<span class="lf-t"></span><span class="lg-n" hidden></span><svg class="lg-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     h.querySelector('.lf-t').textContent = t.name;
     h.addEventListener('click', e => { e.stopPropagation(); subOpen = subOpen.includes(t.n) ? subOpen.filter(x => x !== t.n) : [...subOpen, t.n]; ls.set(SUB_KEY, JSON.stringify(subOpen)); paint(); });
-    h.dataset.subg = t.g; box[t.g].body.appendChild(h); });
+    h.dataset.subg = t.g; const bd = box[t.g].body, af = [...bd.children].find(c => c.dataset.lgr != null && c.dataset.lgr > t.n); bd.insertBefore(h, af || null); });   // in A to Z place among the other drop-downs
   TSUB.forEach(t => { const h = document.createElement('div'); h.className = 'lg-sub'; h.dataset.lgr = t.n; h.dataset.tsub = t.n; h.textContent = t.name; h.style.setProperty('--sc', t.color); box.trip.body.appendChild(h); });
 
   // where an item sits inside its group: in the order above; a block that follows a switch (like the clearance key
   // under Low Clearance Bridges) stays right after it
   // a switch's place is its label, A to Z (the little picture in front of it doesn't count)
-  const label = el => [...el.childNodes].filter(n => !(n.classList && (n.classList.contains('aa') || n.tagName === 'svg'))).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim().toLowerCase();
+  const label = el => [...el.childNodes].filter(n => !(n.classList && (n.classList.contains('aa') || n.classList.contains('mh') || n.tagName === 'svg'))).map(n => n.textContent).join('').replace(/\s+/g, ' ').trim().toLowerCase();   // the explanation under it doesn't count either
   function rank(el) {
     if (el.dataset.lgr != null) return el.dataset.lgr;
     return label(el);
@@ -105,12 +135,13 @@
     let h = el.tagName === 'BUTTON' && el.dataset.base ? { g: GROUPS[0] } : home.get(el.id), target, r;
     if (!h && el.tagName !== 'BUTTON') {
       // a key or note that belongs to the switch just above it
-      const prev = el._lgPrev || el.previousElementSibling, ph = prev && (prev.dataset.lgr != null || home.get(prev.id)) ? prev : null;
+      const prev = (el.dataset.lgAfter && document.getElementById(el.dataset.lgAfter)) || el._lgPrev || el.previousElementSibling, ph = prev && (prev.dataset.lgr != null || home.get(prev.id)) ? prev : null;
       if (ph && ph.parentNode === menu) place(ph);
       const host = ph && ph.closest('.lg-b');
       target = host ? host : box.more.body; r = (ph ? rank(ph) : '\uffff') + '\u0001';
       if (ph && ph.dataset.lsub) el.dataset.lsub = ph.dataset.lsub;
-    } else { titleLabel(el); target = h ? box[h.g.id].body : box.more.body; r = el.dataset.lgPin || label(el);
+    } else { titleLabel(el); target = h ? box[h.g.id].body : box.more.body; r = el.dataset.lgPin || PIN_RANK[el.id] || label(el);
+      if (PIN_AFTER[el.id]) { const o = document.getElementById(PIN_AFTER[el.id]); r = (o ? label(o) : PIN_AFTER[el.id]) + '\u0001'; }
       const lsb = h && lsubOf(h.g.id, el.id); if (lsb) { r = lsb.n + '\u0001' + r; el.dataset.lsub = lsb.n; }
       const ts = h && h.g.id === 'trip' && tsubOf(el.id); if (ts) { r = ts.n + r; el.dataset.tsub = ts.n; el.style.setProperty('--sc', ts.color); } }   // lgPin: a row that sits paired under another
     el.dataset.lgr = r;
@@ -133,6 +164,12 @@
         setHidden(ne, !t); if (ne.textContent !== t) ne.textContent = t; });
       if (g.id === 'trip') b.body.querySelectorAll('.lg-sub').forEach(h => setHidden(h, !b.body.querySelector(`button[data-tsub="${h.dataset.tsub}"]:not([hidden])`)));
       const items = [...b.body.children].filter(c => !c.hidden && !c.classList.contains('lg-sub') && !c.classList.contains('lg-fold'));
+      if (isHost(g)) {   // a search pull-up group: always open there (its heading in the pull-up folds it); its count goes on that heading
+        setHidden(b.body, false); b.has = items.length > 0;
+        const n = b.body.querySelectorAll('button[aria-pressed="true"]:not([hidden])').length, t = n ? `${n} on` : '';
+        document.querySelectorAll(`[data-mg-cnt="${g.id}"]`).forEach(ne => { setHidden(ne, !t); if (ne.textContent !== t) ne.textContent = t; });
+        return;
+      }
       setHidden(b.w, !items.length || (g.only && g.only !== ((window.mapthis316 && window.mapthis316.curMap) || 'main')));
       const n = g.id === 'style' ? 0 : b.body.querySelectorAll('button[aria-pressed="true"]:not([hidden])').length;
       const cur = g.id === 'style' ? b.body.querySelector('[data-base][aria-checked="true"]') : null;
@@ -147,7 +184,7 @@
   function setOpen(id) { open = id; ls.set(KEY, id); paint(); }
 
   // add-ons add their switches as they load, and some switches show or hide with the map you're on
-  new MutationObserver(ms => {
+  const mo = new MutationObserver(ms => {
     let move = false;
     let look = false;
     ms.forEach(m => {
@@ -155,15 +192,25 @@
       else if (m.type === 'attributes' && !m.target.classList.contains('lgrp') && !m.target.classList.contains('lg-b') && !m.target.classList.contains('lg-n') && !m.target.classList.contains('lg-h')) look = true;
     });
     if (move) sweep(); else if (look) paint();
-  }).observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-checked', 'hidden'] });
+  });
+  mo.observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-checked', 'hidden'] });
+  GROUPS.filter(isHost).forEach(g => {
+    const b = box[g.id].body;
+    mo.observe(b, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'aria-checked', 'hidden'] });
+    // the switches that the layers menu answered (Open Now, 24-Hour Only, Wikipedia Nearby) still get their answer here
+    b.addEventListener('click', e => { if (typeof menu.onclick === 'function') menu.onclick.call(menu, e); });
+  });
   sweep();
   // a switch that rewrites its own words later (Grid: lat-long, Fuel Range: 120 mi) stays in Title Case
   let tcQ = false;
-  new MutationObserver(ms => {
+  const hostBodies = () => GROUPS.filter(isHost).map(g => box[g.id].body);
+  const tco = new MutationObserver(ms => {
     if (tcQ) return;
     if (!ms.some(m => { const n = m.target.nodeType === 3 ? m.target.parentElement : m.target; return n && n.closest && n.closest('.lg-b > button[data-tc]'); })) return;
-    tcQ = true; queueMicrotask(() => { tcQ = false; menu.querySelectorAll('.lg-b > button[data-tc]').forEach(titleLabel); });
-  }).observe(menu, { childList: true, subtree: true, characterData: true });
+    tcQ = true; queueMicrotask(() => { tcQ = false; menu.querySelectorAll('.lg-b > button[data-tc]').forEach(titleLabel); hostBodies().forEach(b => b.querySelectorAll(':scope > button[data-tc]').forEach(titleLabel)); });
+  });
+  tco.observe(menu, { childList: true, subtree: true, characterData: true });
+  GROUPS.filter(isHost).forEach(g => tco.observe(box[g.id].body, { childList: true, subtree: true, characterData: true }));
   // switching saved maps shows or hides sections that belong to one map
   // A section that belongs to one map takes its switches with it: leaving that map turns them off quietly and keeps a
   // note of which were on; coming back turns those on again.
@@ -240,5 +287,9 @@
   body.dark.hivis .layers .lmenu .lg-h { color:#fff; }
   body:has(.layers .lmenu:not([hidden])) #spWrap { visibility:hidden; }`;
   document.head.appendChild(css);
-  (window.mapthis316 = window.mapthis316 || {}).menuGroups = { groups: GROUPS, setOpen, sweep, get open() { return open; } };
+  // the search pull-up (index.html) puts these groups under its own headings: mount() into its rows, park() before it redraws
+  const hosts = {}; GROUPS.filter(isHost).forEach(g => { hosts[g.id] = { name: g.name, body: box[g.id].body, get has() { paint(); return !!box[g.id].has; } }; });
+  function park() { GROUPS.filter(isHost).forEach(g => { const b = box[g.id]; if (b.body.parentNode !== b.w) b.w.appendChild(b.body); }); }
+  function mount(root) { (root || document).querySelectorAll('[data-sp-host]').forEach(li => { const b = box[li.dataset.spHost]; if (b && isHost(b.g) && b.body.parentNode !== li) li.appendChild(b.body); }); paint(); }
+  (window.mapthis316 = window.mapthis316 || {}).menuGroups = { groups: GROUPS, setOpen, sweep, hosts, park, mount, hostBodies, get open() { return open; } };
 })();
