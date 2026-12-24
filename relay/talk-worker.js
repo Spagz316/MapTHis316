@@ -63,7 +63,8 @@ const ipKey = ip => {
   return g.slice(0, 4).map(x => (parseInt(x, 16) || 0).toString(16)).join(':') + '::/64';
 };
 const memHits = new Map();
-export async function limited(req, env) {
+export function limited(req, env) { return limitedNow(req, env); }   // (plain export: some tests load this file as a page script)
+async function limitedNow(req, env) {
   const ip = ipKey(req.headers.get('CF-Connecting-IP') || 'x');
   if (env && env.LIMITER && typeof env.LIMITER.limit === 'function') { try { const { success } = await env.LIMITER.limit({ key: ip }); return !success; } catch { } }
   const now = Date.now(), h = memHits.get(ip) || { t: now, n: 0 };
