@@ -24,14 +24,20 @@
     if (!st.hand.includes(b.id)) st.hand.push(b.id);
     st.auto = st.auto.filter(x => x !== b.id); save();
   }, true);
+  // which of them were off on the last other map: one that's on at the trucking map but was off there (the app's own
+  // truck settings can switch it on) goes back off on the other maps too (MJ: other maps keep them off)
+  let offBefore = null;
   function apply() {
     const trk = (app.curMap || 'main') === 'trk';
     let changed = false;
     Object.entries(SW).forEach(([id, s]) => {
       if (st.hand.includes(id)) return;
-      if (trk && !s.get()) { s.set(true); if (!st.auto.includes(id)) st.auto.push(id); changed = true; }
-      else if (!trk && st.auto.includes(id)) { if (s.get()) s.set(false); st.auto = st.auto.filter(x => x !== id); changed = true; }
+      if (trk) {
+        if (!s.get()) { s.set(true); if (!st.auto.includes(id)) { st.auto.push(id); changed = true; } }
+        else if (offBefore && offBefore.has(id) && !st.auto.includes(id)) { st.auto.push(id); changed = true; }
+      } else if (st.auto.includes(id)) { if (s.get()) s.set(false); st.auto = st.auto.filter(x => x !== id); changed = true; }
     });
+    if (!trk) offBefore = new Set(Object.keys(SW).filter(id => !SW[id].get()));
     if (changed) save();
   }
   document.addEventListener('mapthis316:map', apply);

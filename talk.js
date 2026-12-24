@@ -1105,6 +1105,7 @@
   new MutationObserver(soonClear).observe(box, { attributes: true, attributeFilter: ['class'] });   // panel opened or folded
   addEventListener('resize', soonClear);
   document.addEventListener('mapthis316:map', soonClear);
+  document.addEventListener('mapthis316:gpspanel', soonClear);   // the GPS Readout Panel showed or hid
   if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(soonClear); ['.dock', '#trkTools', '#spWrap', '#liveLL', '#zpRe', '#mtTools', '#locate'].forEach(sel => { const e = document.querySelector(sel); if (e) ro.observe(e); }); }
   { const tt = document.getElementById('trkTools'); if (tt) new MutationObserver(soonClear).observe(tt, { attributes: true, attributeFilter: ['hidden'] }); }
   natListen();

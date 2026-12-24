@@ -89,8 +89,9 @@
   const place = () => { if (!raf) raf = requestAnimationFrame(doPlace); };
   function doPlace() {
     raf = 0;
-    const hide = !on || body.classList.contains('directions') || body.classList.contains('navigating') || body.classList.contains('card-open');
-    if (panel.hidden !== hide) { panel.hidden = hide; if (!hide) paint(); }
+    const tk = document.getElementById('tkBox');   // the open Walkie-Talkie panel needs this corner (Hold to Talk drops back down)
+    const hide = !on || body.classList.contains('directions') || body.classList.contains('navigating') || body.classList.contains('card-open') || !!(tk && tk.classList.contains('open'));
+    if (panel.hidden !== hide) { panel.hidden = hide; if (!hide) paint(); document.dispatchEvent(new CustomEvent('mapthis316:gpspanel', { detail: !hide })); }
     if (hide) return;
     const sp = $('spWrap');
     let bottom = '', h = '', maxW = '';
@@ -105,6 +106,7 @@
     if (panel.style.maxWidth !== maxW) panel.style.maxWidth = maxW;
   }
   new MutationObserver(place).observe(body, { attributes: true, attributeFilter: ['class'] });
+  { const tk = document.getElementById('tkBox'); if (tk) new MutationObserver(place).observe(tk, { attributes: true, attributeFilter: ['class'] }); }
   addEventListener('resize', place);
   document.addEventListener('mapthis316:map', () => { place(); paint(); });
   { const sp = $('spWrap'); if (sp && typeof ResizeObserver === 'function') new ResizeObserver(place).observe(sp);

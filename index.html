@@ -4926,7 +4926,7 @@ function placeHosNow() {
   const br = bar.getBoundingClientRect();
   let low = innerHeight;
   ['tkPtt', 'spWrap', 'zoomPill', 'gpsPanel'].forEach(id => { const e = document.getElementById(id); if (!e || !e.offsetParent || getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none') return;
-    const r = e.getBoundingClientRect(); if (r.height && r.left < br.right && r.right > br.left && r.bottom > br.bottom - 4 && r.top < br.bottom) low = Math.min(low, r.top); });
+    const r = e.getBoundingClientRect(); if (r.height && r.left < br.right && r.right > br.left && r.top > innerHeight * .4 && r.bottom > br.top - 4) low = Math.min(low, r.top); });   // anything in the lower screen it would touch (Hold to Talk now sits above the GPS Readout Panel)
   const v = low < innerHeight ? `${Math.round(innerHeight - low + 10)}px` : '';
   if (bar.style.bottom !== v) bar.style.bottom = v;
 }
