@@ -314,11 +314,16 @@
     if (nat) { const r = await app.voices(); vs = r.list.map(v => ({ name: v.name, lang: v.lang || '' })); cur = r.chosen || store.get('myMapNavVoice') || ''; }
     else { vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).map(v => ({ name: v.name, lang: v.lang || '' })); cur = store.get('myMapNavVoice') || ''; }
     vs = vs.filter(v => v.name).sort((a, b) => (b.lang.startsWith('en') - a.lang.startsWith('en')) || a.name.localeCompare(b.name));
-    if (!vs.length || !app.openDialog) { toast(nat ? 'The phone\u2019s speech engine has no offline voices to pick from. You can add voices in the phone\u2019s Text-to-Speech settings.' : 'This phone has no other voices to pick from', 3600); return; }
+    if (!app.openDialog) return;
+    if (!vs.length) toast(nat ? 'The phone\u2019s speech engine has no offline voices to pick from. You can add voices in the phone\u2019s Text-to-Speech settings.' : 'This phone has no other voices to pick from', 3600);
     const use = async name => { if (nat) await app.setVoice(name); store.set('myMapNavVoice', name); };
+    const ko = keepOn(), web = !nat;
     const r = await app.openDialog(`<h2>Voice</h2><p>The phone's own voices. The one you pick calls the turns.</p>
-      <select id="fVoice"><option value="">Phone's Default</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)}${v.lang ? ` (${esc(v.lang)})` : ''}</option>`).join('')}</select>
+      <select id="fVoice"${vs.length ? '' : ' hidden'}><option value="">Phone's Default</option>${vs.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name)}${v.lang ? ` (${esc(v.lang)})` : ''}</option>`).join('')}</select>
+      <label class="pgrow nv-keep"><input type="checkbox" id="fKeepOn"${ko ? ' checked' : ''}> <span>Keep Screen On</span></label>
+      <p class="hint nv-keep-x">The screen stays on while a route runs, so the turn calls keep coming.${web ? ' On the website, turn calls stop while the screen is off or another app is open: the browser pauses the map. They start again when you come back.' : ''}</p>
       <div class="row"><button type="button" id="fVoiceTry">Try It</button><button value="cancel">Cancel</button><button value="ok" class="go">Use This Voice</button></div>`, () => {
+      const kb = document.getElementById('fKeepOn'); if (kb) kb.onchange = () => { store.set('myMapNavWake', kb.checked ? '1' : '0'); if (!kb.checked) { try { nv.wake && nv.wake.release(); } catch { } nv.wake = null; } else if (nv.on && navigator.wakeLock && !nv.wake) { try { navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { } } };
       document.getElementById('fVoiceTry').onclick = async () => { const sel = document.getElementById('fVoice').value; await use(sel); const m = muted; muted = false; speak('In half a mile, turn left'); muted = m; };
     });
     if (r === 'ok') { const sel = (document.getElementById('fVoice') || {}).value || ''; await use(sel); toast(sel ? 'Voice set' : 'Using the phone\u2019s default voice', 2000); }
@@ -391,7 +396,7 @@
     document.body.classList.add('navigating'); paintOver();
     if (!slow() && app.view && app.view.mode && app.view.mode() !== '3d') { try { app.view.setMode('3d', true); nv.used3d = true; } catch { } }
     if (app.followMe && !app.followMe.following) app.followMe.follow();
-    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { }
+    try { if (navigator.wakeLock && keepOn()) navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { }
     nv.timedOut = false;
     try { nv.watch = navigator.geolocation.watchPosition(onPos, e => { if (e && e.code === 3 && nv.on) { nv.timedOut = true; gpsCheck(); } }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 }); } catch { }
     clearInterval(nv.gpsT); nv.gpsT = setInterval(gpsCheck, 2000);   // only while navigating
@@ -584,7 +589,18 @@
       let n = 0; const t = setInterval(() => { n++; const d = app.dir; if (d.routes && d.routes.length && d.routes !== before) { clearInterval(t); ok(); } else if (n > 30) { clearInterval(t); no(new Error('slow')); } }, 500);
     });
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && nv.on && navigator.wakeLock && !nv.wake) { try { navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { } } });
+  // Build I-1 (MJ: turn calls with the screen off). A web page can't keep its GPS and voice going while the screen is off
+  // or another app is in front: the browser pauses it. So Keep Screen On (on to start) holds the screen on while a route
+  // runs; if the page goes to the background anyway, one line says the calls pause, and coming back says the next turn.
+  document.addEventListener('visibilitychange', () => {
+    if (!nv.on) return;
+    if (document.visibilityState === 'hidden') { nv.hidAt = Date.now(); if (!muted && !nv.arrived) speak('Turn calls pause while the map is off screen'); return; }
+    if (navigator.wakeLock && !nv.wake && keepOn()) { try { navigator.wakeLock.request('screen').then(w => { nv.wake = w; }).catch(() => { }); } catch { } }
+    if (nv.hidAt && Date.now() - nv.hidAt > 4000 && !nv.arrived) { const r = render(nv.lastD || 0); if (r && r.st) speak((r.st.maneuver && r.st.maneuver.type === 'arrive') || r.st.arrive ? `${fmtDist(r.toNext, true)} to ${app.dir.name}` : `${fmtDist(r.toNext, true)}, then ${text(r.st).replace(/^./, c => c.toLowerCase())}`, r.k); }
+    nv.hidAt = 0;
+  });
+  // the wake lock can drop by itself (low battery saver); ask again while the page shows
+  function keepOn() { return store.get('myMapNavWake') !== '0'; }
   // closing directions ends navigation
   new MutationObserver(() => { if (bar.hidden && nv.on) stop(false); }).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
 

@@ -118,6 +118,10 @@
   addEventListener('resize', () => requestAnimationFrame(clearBanner));
 
   function compassTap() {
+    if (st.mode === '3d' && st.twist) {   // turned by hand: back to heading-up, following you
+      st.twist = false; st.look = false; st.headUp = true; if (app.followMe && app.followMe.follow && !app.followMe.following) app.followMe.follow();
+      schedule(); toast('3D view: the way you\u2019re heading is up again', 2400); return;
+    }
     if (st.mode === '3d') {
       st.headUp = !st.headUp;
       if (!st.headUp) turnTo(0); else if (heading() != null) turnTo(heading());
@@ -266,10 +270,32 @@
     Object.assign(sw, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false });
     addEventListener('pointermove', swMove, true); addEventListener('pointerup', swEnd, true); addEventListener('pointercancel', swEnd, true);
   }, { capture: true, passive: true });
+  // ---------- two-finger turn in the drive view (Build I-1, MJ: map rotation) ----------
+  // Twist two fingers to turn the leaned-back map by hand; the compass needle keeps pointing north. Tap the compass to
+  // go back to heading-up (and again for north up), or Recenter. Only in the 3D drive view, where the map is already
+  // drawn turned: the flat 2D map stays north up (see the build report).
+  const tw = new Map(); let twA = null, twOn = false;
+  const twAng = () => { const [a, b] = [...tw.values()]; return Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI; };
+  function twMove(e) {
+    if (!tw.has(e.pointerId)) return;
+    tw.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (tw.size !== 2 || st.mode !== '3d') return;
+    const a = twAng(); if (twA == null) { twA = a; return; }
+    let d = a - twA; d = ((d + 540) % 360) - 180;
+    if (!twOn && Math.abs(d) < 8) return;   // a pinch moves the angle a little: only a clear twist turns the map
+    if (!twOn) { twOn = true; st.twist = true; st.look = true; if (app.followMe && app.followMe.look) app.followMe.look(); }
+    st.bearing -= d; twA = a; schedule();
+  }
+  function twEnd(e) { tw.delete(e.pointerId); twA = null; if (!tw.size) { removeEventListener('pointermove', twMove, true); removeEventListener('pointerup', twEnd, true); removeEventListener('pointercancel', twEnd, true); } }
+  map.getContainer().addEventListener('pointerdown', e => {
+    if (st.mode !== '3d' || e.pointerType === 'mouse' || e.target.closest('.leaflet-popup, .leaflet-control')) return;
+    if (!tw.size) { twOn = false; addEventListener('pointermove', twMove, true); addEventListener('pointerup', twEnd, true); addEventListener('pointercancel', twEnd, true); }
+    tw.set(e.pointerId, { x: e.clientX, y: e.clientY }); twA = null;
+  }, { capture: true, passive: true });
   // Recentre, Locate or turn-by-turn following again
   document.addEventListener('mapthis316:follow', () => {
     if (!st.look || !app.followMe || !app.followMe.following) return;
-    st.look = false;
+    st.look = false; st.twist = false;
     if (st.mode === '3d') { if (st.lastFix) map.setView(st.lastFix, map.getZoom(), { animate: true, duration: 0.8 }); schedule(); }
   });
   function setMode(m, fromTap) {
