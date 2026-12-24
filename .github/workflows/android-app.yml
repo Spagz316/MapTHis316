@@ -5,6 +5,7 @@ name: Android app
 on:
   push:
     branches: [android-app]
+    paths-ignore: ['.github/workflows/key-save.yml', '.github/workflows/android-app.yml']   # one-time key save (Dec 24): no app build; removed with it
 
 permissions:
   contents: write   # to publish the release
