@@ -37,7 +37,7 @@
   const BAND = 60;                     // metres: the width of the smooth cleared band (the same as the squares' band)
   const DP_TOL = 5;                    // metres: the path is thinned so it stays within this of where you went
   const MIN_STEP = 3;                  // metres: closer fixes than this (standing still) aren't kept
-  const PATH_CAP = 1000000;            // characters kept for the path; past it the oldest pieces go (their squares come back)
+  const PATH_CAP = 250000;             // characters kept for the path (about 0.5 MB; keeps room for pins and logs); past it the oldest pieces go (their squares come back)
 
   // ---------- the squares ----------
   const rows = new Map();   // row -> Set of columns
@@ -156,9 +156,8 @@
   const rnd = v => Math.round(v * 1e5);
   const b36 = n => (n < 0 ? '-' : '') + Math.abs(n).toString(36);
   // pieces "|"-separated; in a piece the first point whole and the rest as steps from the one before, all in base 36
-  function encodePath() {
-    return segs.map(sg => { let la = 0, lo = 0; return sg.pts.map((p, i) => { const a = rnd(p[0]), o = rnd(p[1]), t = i ? b36(a - la) + ':' + b36(o - lo) : b36(a) + ':' + b36(o); la = a; lo = o; return t; }).join(','); }).join('|');
-  }
+  const encSeg = sg => { let la = 0, lo = 0; return sg.pts.map((p, i) => { const a = rnd(p[0]), o = rnd(p[1]), t = i ? b36(a - la) + ':' + b36(o - lo) : b36(a) + ':' + b36(o); la = a; lo = o; return t; }).join(','); };
+  function encodePath() { return segs.map(encSeg).join('|'); }
   function decodePath(str) {
     const out = [];
     for (const piece of String(str || '').split('|')) {
@@ -193,12 +192,14 @@
   }
   // past the size cap the oldest pieces go; the squares only they cleared are drawn again, so nothing goes gray
   function capPath(str) {
-    while (str.length > PATH_CAP && segs.length > 1) {
+    // each piece is encoded on its own, so dropping the oldest takes its own length off; no re-encoding of the rest (review fix)
+    let len = str.length;
+    while (len > PATH_CAP && segs.length > 1) {
       const old = segs.shift(); if (old === live) live = null;
+      len -= encSeg(old).length + 1;
       cellsOfLine(old.pts, (r, c) => { const s = pathCells.get(r); if (s && s.has(c)) { s.delete(c); if (!s.size) pathCells.delete(r); if (inMap(rows, r, c)) addBig(r, c); } });
-      str = encodePath();
     }
-    return str;
+    return len === str.length ? str : encodePath();
   }
   function savePath() {
     if (!pathDirty) return; pathDirty = false;
@@ -332,7 +333,8 @@
     if (!live) { live = { pts: [p], b: box([p]) }; segs.push(live); moved = true; }
     else if (dist(live.pts[live.pts.length - 1], p) >= MIN_STEP) {
       live.pts.push(p); grow(live.b, p); moved = true;
-      if (live.pts.length > 400) live.pts = simplify(live.pts);
+      // thin again only once the piece has doubled since the last thinning, so a long drive doesn't redo it on every fix (review fix)
+      if (live.pts.length > Math.max(400, 2 * (live.dpAt || 0))) { live.pts = simplify(live.pts); live.dpAt = live.pts.length; }
     }
     if (moved) pathDirty = true;
     gps.last = p; gps.lastAt = at;

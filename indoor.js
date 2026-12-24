@@ -53,7 +53,7 @@
   }
   async function load() {
     if (!active() || map.getZoom() < MIN_Z || document.hidden) return;
-    if (st.busy) return;
+    if (st.busy) { st.again = true; return; }   // a pan during a request is picked up after it
     const wait = st.lastAsk + GAP - Date.now();
     if (wait > 0) { clearTimeout(st.waitT); st.waitT = setTimeout(() => { st.waitT = null; load(); }, wait); return; }   // one ask a few seconds apart (stops when off)
     const miss = wantCells().filter(([y, x]) => !st.cells.has(y + ':' + x));
@@ -66,11 +66,12 @@
       if (st.cells.size > MAX_CELLS) { st.cells.clear(); st.feats.clear(); }
       miss.forEach(([y, x]) => st.cells.set(y + ':' + x, 1));
       (j.elements || []).forEach(add);
-      st.failed = false;
-    } catch { st.failed = true; if (active()) toast('Indoor maps couldn\u2019t load just now. Move the map to try again.', 3000); }
+      st.failed = false; st.failTold = false;
+    } catch { st.failed = true; if (active() && !st.failTold) { st.failTold = true; toast('Indoor maps couldn\u2019t load just now. Move the map to try again.', 3000); } }
     finally { st.busy = false; }
     draw();
     if (active() && !st.failed && !st.told && !inView().length) { st.told = true; toast('No indoor maps here. Only some malls, airports and hospitals are mapped inside.', 3600); }
+    if (st.again) { st.again = false; load(); }
   }
   function add(el) {
     const k = el.type + el.id; if (st.feats.has(k)) return;

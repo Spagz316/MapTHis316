@@ -63,15 +63,16 @@
   async function fetchRoads() {
     if (!active() || map.getZoom() < MIN_Z || !app.overpassJSON) return;
     if (roads.busy) { roads.again = true; return; }
-    const b = map.getBounds().pad(0.2), miss = [];
+    const b = map.getBounds(), miss = [];   // no padding: keeps the first ask at zoom 10 small
     for (let y = f(b.getSouth()); y <= f(b.getNorth()); y++) for (let x = f(b.getWest()); x <= f(b.getEast()); x++) if (!roads.cells.has(y + ':' + x)) miss.push([y, x]);
     if (!miss.length) return;
     const s = Math.min(...miss.map(c => c[0])) * CELL, n = (Math.max(...miss.map(c => c[0])) + 1) * CELL, w = Math.min(...miss.map(c => c[1])) * CELL, e = (Math.max(...miss.map(c => c[1])) + 1) * CELL;
     roads.busy = true;
     try {
       const j = await app.overpassJSON(`[out:json][timeout:25];way["highway"="motorway"]["ref"~"^I [0-9]"](${s.toFixed(2)},${w.toFixed(2)},${n.toFixed(2)},${e.toFixed(2)});out geom;`);
+      // too many kept: start fresh, and forget which areas were loaded so they're asked for again (review fix)
+      if (roads.ways.size > 4000) { roadLayer.clearLayers(); roads.ways.clear(); roads.cells.clear(); }
       miss.forEach(c => roads.cells.add(c[0] + ':' + c[1]));
-      if (roads.ways.size > 4000) { roadLayer.clearLayers(); roads.ways.clear(); }
       (j.elements || []).forEach(addWay);
       roads.failed = false;
     } catch { roads.failed = true; }
@@ -119,7 +120,7 @@
   function refresh() {
     if (!active()) return;
     const z = map.getZoom();
-    if (z >= MIN_Z) { roadLayer.addTo(map); shieldLayer.addTo(map); styleRoads(); placeShields(); fetchRoads(); }
+    if (z >= MIN_Z) { roadLayer.addTo(map); shieldLayer.addTo(map); placeShields(); fetchRoads(); }   // restyling is done on zoom and day/night only (battery)
     else { map.removeLayer(roadLayer); map.removeLayer(shieldLayer); }
   }
 
@@ -135,7 +136,7 @@
     let prev = readPrev();
     if (!prev) { prev = {}; overlays().forEach(([k, get]) => { prev[k] = !!get(); }); store.set(PREV_KEY, JSON.stringify(prev)); }
     overlays().forEach(([, get, set]) => { if (!get()) set(true); });
-    swap(); refresh(); app.updLegend && app.updLegend();
+    swap(); styleRoads(); refresh(); app.updLegend && app.updLegend();
     if (say) toast('Truck style on: truck routes in orange, with low bridges and no-truck roads.', 3200);
   }
   function stop() {

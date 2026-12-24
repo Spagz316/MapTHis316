@@ -10,7 +10,7 @@
   if (!app || !app.bases || typeof app.setBase !== 'function') return;
   const KEY = 'myMapBaseMaps', store = app.store;
   let m = {}; try { m = JSON.parse(store.get(KEY) || '{}') || {}; } catch { m = {}; }
-  const ok = n => !!(n && app.bases[n]);
+  const ok = n => !!(n && Object.prototype.hasOwnProperty.call(app.bases, n));
   // the first time: the style in use now is the shared one (unless it's Terrain only because Land Nav was open)
   if (!ok(m.other) || m.other === 'truck') {
     const now = app.baseName;

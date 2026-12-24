@@ -78,7 +78,7 @@
     const g = val('gps'); setT(g, q || '--'); if (g.dataset.q !== q.toLowerCase()) g.dataset.q = q.toLowerCase();
     setT(val('acc'), fresh && src.acc != null ? U.len(src.acc) : '--');
     const sp = app.driveAids && app.driveAids.speed;
-    setT(val('road'), (sp && roadName(sp.road)) || '--');
+    setT(val('road'), (sp && q !== 'Lost' && roadName(sp.road)) || '--');   // no stale road name once the GPS is lost
     const lab = ROWS.map(([k, n]) => `${n} ${val(k).textContent === '--' ? 'unknown' : val(k).textContent}`).join(', ');
     if (panel.getAttribute('aria-label') !== 'GPS Readout Panel: ' + lab) panel.setAttribute('aria-label', 'GPS Readout Panel: ' + lab);
   }

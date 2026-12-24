@@ -8,6 +8,7 @@
   if (!app || !app.store) return;
   const KEY = 'myMapTrkSafety', store = app.store;
   let st = { hand: [], auto: [] }; try { st = Object.assign(st, JSON.parse(store.get(KEY) || '{}')); } catch { }
+  if (!Array.isArray(st.hand)) st.hand = []; if (!Array.isArray(st.auto)) st.auto = [];   // a restored odd value can't break the switches
   const save = () => store.set(KEY, JSON.stringify(st));
   const SW = {
     mmBtn: { get: () => app.mileMarkers && app.mileMarkers.on, set: v => app.mileMarkers && app.mileMarkers.setOn(v, false) },

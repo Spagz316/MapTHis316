@@ -1233,7 +1233,7 @@ const LayerCtl = L.Control.extend({
 });
 const layerCtl = new LayerCtl().addTo(map);
 function setBase(name) {
-  if (!bases[name]) return;
+  if (!Object.prototype.hasOwnProperty.call(bases, name)) return;   // only real style names (a bad saved value can't blank the map)
   Object.values(bases).forEach(b => map.removeLayer(b.layer));
   bases[name].layer.addTo(map).bringToBack();
   if (name === 'terrain') hillshade.addTo(map); else map.removeLayer(hillshade);
