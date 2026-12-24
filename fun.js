@@ -43,17 +43,18 @@
   };
   // Build I-1 (MJ, Dec 24): Amelia Earhart, an original cartoon: a woman pilot in a brown flying cap and goggles, a few wavy
   // strands of hair, in the cockpit of a silver twin-engine, twin-tail Lockheed Electra 10E with NR16020 on the nose
-  ART.amelia = `<circle cx="16" cy="16" r="15" fill="#bbdefb" stroke="#1565c0" stroke-width="2"/><path d="M3 22c4-1 7 1 13 0s9-1 13 0" fill="none" stroke="#fff" stroke-width="1.2" opacity=".8"/>`
-    + `<path d="M3.5 13.5 9 9.5h1.6l-.6 4Z" fill="#b0bec5" stroke="#455a64" stroke-width=".6"/><path d="M3 8.5h2.4l1.2 5H4Z" fill="#cfd8dc" stroke="#455a64" stroke-width=".6"/><path d="M5.6 7.6h2.2l1 5.4H6.6Z" fill="#cfd8dc" stroke="#455a64" stroke-width=".6"/>`
-    + `<path d="M4 15.5c0-2.2 4-3.6 12-3.6 6 0 10.6 1.3 12 3.2.6.8.2 1.8-1 2.1-3 .7-7 1-11 1-7 0-12-.9-12-2.7Z" fill="#cfd8dc" stroke="#455a64" stroke-width=".8"/>`
-    + `<path d="M5 16.6c3 .6 8 .9 12 .8 4 0 7.5-.4 10-1" fill="none" stroke="#90a4ae" stroke-width=".6"/>`
-    + `<path d="M9 19.5h17l1.5 1.4H7.5Z" fill="#b0bec5" stroke="#455a64" stroke-width=".7"/><rect x="11" y="17.6" width="3.6" height="3.2" rx="1.4" fill="#90a4ae" stroke="#455a64" stroke-width=".6"/><rect x="19.4" y="17.6" width="3.6" height="3.2" rx="1.4" fill="#90a4ae" stroke="#455a64" stroke-width=".6"/>`
-    + `<path d="M23 19.2v-.1M10.6 17.8v3M23.6 17.8v3" stroke="#37474f" stroke-width=".7"/>`
-    + `<path d="M15 12.2c.4-2.8 2.2-4.2 4.6-4.2s3.6 1.3 4 3.8Z" fill="#81d4fa" fill-opacity=".55" stroke="#455a64" stroke-width=".7"/>`
-    + `<circle cx="19.4" cy="9.9" r="2.3" fill="#ffccbc" stroke="#5d4037" stroke-width=".5"/><path d="M17 9.6c.1-1.9 1.2-2.8 2.5-2.8s2.4.9 2.5 2.6c-1.6-.7-3.4-.7-5 .2Z" fill="#6d4c41" stroke="#3e2723" stroke-width=".5"/>`
-    + `<path d="M17.4 10.4c-.6.4-.8 1-.5 1.5M21.6 10.3c.5.4.7 1 .4 1.5M18 7.6c-.7-.4-1.3-.2-1.6.3" fill="none" stroke="#a1887f" stroke-width=".55" stroke-linecap="round"/>`
-    + `<rect x="18.3" y="8.7" width="2.6" height="1" rx=".5" fill="#fbc02d" stroke="#5d4037" stroke-width=".3"/>`
-    + `<text x="24.4" y="16.4" font-family="Arial,sans-serif" font-size="2.3" font-weight="700" fill="#263238" text-anchor="middle">NR16020</text>`;
+  ART.amelia = `<circle cx="16" cy="16" r="15" fill="#bbdefb" stroke="#1565c0" stroke-width="2"/><path d="M2.5 22.5c4-1.2 8 .8 13.5-.2s9.5-1.2 13.5-.1" stroke="#fff" stroke-width="1.3" fill="none" opacity=".85"/>`
+    + `<ellipse cx="8.6" cy="11.6" rx="1.5" ry="3.4" fill="#b0bec5" stroke="#455a64" stroke-width=".6"/><path d="M3.6 14.6h7l.6.9H4.2Z" fill="#b0bec5" stroke="#455a64" stroke-width=".5"/><ellipse cx="5.6" cy="11.4" rx="1.7" ry="3.7" fill="#cfd8dc" stroke="#455a64" stroke-width=".6"/>`
+    + `<path d="M18 13.2c.6-3.6 2.6-5.2 4.8-5.2s3.9 1.6 4.4 5.4Z" fill="#e1f5fe" stroke="#455a64" stroke-width=".6"/>`
+    + `<path d="M20.3 13.2c0-1.6.9-2.9 2.6-2.9s2.6 1.3 2.6 2.9Z" fill="#8d6e63"/><circle cx="22.9" cy="9.9" r="1.75" fill="#ffccbc" stroke="#5d4037" stroke-width=".4"/>`
+    + `<path d="M21 9.8c0-1.7.8-2.6 1.9-2.6s2 .9 2 2.5c-.6-.5-1.3-.7-2-.7s-1.4.3-1.9.8Z" fill="#6d4c41" stroke="#3e2723" stroke-width=".4"/><path d="M21.1 9.7v1.5" stroke="#6d4c41" stroke-width=".8" stroke-linecap="round"/>`
+    + `<rect x="21.6" y="7.9" width="1.1" height=".8" rx=".35" fill="#ffca28" stroke="#5d4037" stroke-width=".25"/><rect x="23" y="7.9" width="1.1" height=".8" rx=".35" fill="#ffca28" stroke="#5d4037" stroke-width=".25"/>`
+    + `<circle cx="22.4" cy="10" r=".25" fill="#3e2723"/><circle cx="23.5" cy="10" r=".25" fill="#3e2723"/><path d="M22.3 10.9q.6.4 1.2 0" stroke="#bf360c" stroke-width=".3" fill="none" stroke-linecap="round"/>`
+    + `<path d="M20.9 10.4c-.5.5-.4 1 .1 1.4M20.5 9.5c-.6.3-.8.8-.5 1.3M24.8 10.1c.4.4.4.9 0 1.3" stroke="#795548" stroke-width=".4" fill="none" stroke-linecap="round"/>`
+    + `<path d="M4.6 15.1c4-1.7 10.5-2.3 17-2.2 3.6.1 6 .9 7 2.1.5.6.3 1.3-.4 1.6-1.4.6-3.8.9-6.6.9H9.5c-2.2 0-4-.8-4.9-2.4Z" fill="#cfd8dc" stroke="#455a64" stroke-width=".7"/><path d="M6 15.7c5 .5 13 .6 22.4-.1" stroke="#90a4ae" stroke-width=".45" fill="none"/>`
+    + `<path d="M10.5 16.6h12.5l1.2 1H9.8Z" fill="#b0bec5" stroke="#455a64" stroke-width=".5"/><rect x="14.2" y="15.9" width="5" height="2.8" rx="1.3" fill="#b0bec5" stroke="#455a64" stroke-width=".55"/>`
+    + `<path d="M19.2 16.1v2.4" stroke="#37474f" stroke-width=".7"/><ellipse cx="19.9" cy="17.3" rx=".55" ry="2.6" fill="#90a4ae" fill-opacity=".55" stroke="#455a64" stroke-width=".35"/>`
+    + `<text x="24" y="16" font-family="Arial,sans-serif" font-size="2" font-weight="700" fill="#263238" text-anchor="middle">NR16020</text>`;
   const SPOTS = [
     { id: 'area51', art: 'ufo', name: 'Area 51', ll: [37.2431, -115.793], fact: 'The famous secret air base at Groom Lake, Nevada. The base is closed to the public: the nearest you can go is the guarded gate on public land, and the Extraterrestrial Highway (Nevada 375) runs nearby.', act: 'saucer' },
     { id: 'roswell', art: 'alien', name: 'International UFO Museum, Roswell', ll: [33.39369, -104.52296], fact: 'All about the 1947 Roswell UFO incident, on Main Street in Roswell, New Mexico.', addr: '114 N Main St, Roswell, NM 88203', act: 'wiggle' },
