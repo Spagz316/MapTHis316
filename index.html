@@ -69,6 +69,13 @@
   #results .spmaps button { display:inline-flex; align-items:center; gap:6px; }
   #results .spmaps .mdot { width:10px; height:10px; border-radius:50%; background:var(--mc); flex:none; }
   #results .spmaps button[aria-current="true"] { border-color:var(--mc); box-shadow:inset 0 0 0 1px var(--mc); font-weight:700; }
+  /* MJ (Dec 24): each Saved Maps pill is trimmed in its own map's colour (the one exception to blue trim) */
+  #results .spmaps button { border:2px solid var(--mc) !important; outline:0 !important; }
+  /* MJ (Dec 24): every Nearby box has the blue trim and its icon, and so will anything added to Nearby later */
+  #results .chips button[data-cat], #nearChips button { outline:2px solid #1a73e8 !important; outline-offset:-2px; border-color:transparent !important; }
+  body.dark #results .chips button[data-cat], body.dark #nearChips button { outline-color:#8ab4f8 !important; }
+  .near-ic { display:inline-flex !important; align-items:center; gap:6px; padding-left:6px !important; }
+  .near-ic svg { width:28px; height:28px; flex:none; margin:-3px 0; }
   #results .hd .hdi { display:inline-block; vertical-align:-3px; margin-right:6px; color:var(--blue, #1a73e8); }
   #results .attr { padding:6px 16px 2px; font-size:11px; color:var(--muted); }
   #results .nm small { display:block; font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
@@ -847,6 +854,15 @@ function ohState(h, now = new Date()) {   // {s:'open'|'closed'|'unknown', alway
   const open = ohDay(rules, wd).some(([a, b]) => b > a ? t >= a && t < b : t >= a)   // after midnight spans run into the next day
     || ohDay(rules, yd).some(([a, b]) => b <= a && t < b);
   return { s: open ? 'open' : 'closed', always };
+}
+// MJ (Dec 24): one plain line of hours for a favorite place, e.g. "Open 24 Hours", "Today 6 AM to 10 PM", "Closed Today"
+function ohOneLine(h, now = new Date()) {
+  const rules = h ? ohParse(h) : null; if (!rules) return 'Hours Not Listed';
+  const st = ohState(h, now); if (st.always) return 'Open 24 Hours';
+  const t = m => { m = ((m % 1440) + 1440) % 1440; const hh = Math.floor(m / 60), mm = m % 60, ap = hh < 12 ? 'AM' : 'PM', h12 = hh % 12 || 12; return mm ? `${h12}:${String(mm).padStart(2, '0')} ${ap}` : `${h12} ${ap}`; };
+  const spans = ohDay(rules, now.getDay());
+  if (!spans.length) return 'Closed Today';
+  return 'Today ' + spans.map(([a, b]) => b - a >= 1440 ? 'Open All Day' : `${t(a)} to ${t(b)}`).join(', ') + (st.s === 'open' ? ' \u00b7 Open Now' : ' \u00b7 Closed Now');
 }
 // ---------- sunrise and sunset, worked out on the phone ----------
 function sunTimes(date, lat, lng) {
@@ -2208,10 +2224,13 @@ map.on('popupopen', e => {
   const src = e.popup && e.popup._source; if (!(src instanceof L.Marker)) return;
   const pe = e.popup.getElement && e.popup.getElement(); if (pe && pe.querySelector('.pop')) document.body.classList.add('card-open');
 });   // (the centering itself is fitCard, above)
+// MJ (Dec 24): dropped, picked and shared pins use the red pin built like the Nearby icons; its point sits on the exact spot
+const DROP_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 10 96 133" width="29" height="40" aria-hidden="true"><path d="M60 140C52 122 16 94 16 58a44 44 0 0 1 88 0c0 36-36 64-44 82z" fill="#d32f2f" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><circle cx="60" cy="58" r="24" fill="#ffffff" stroke="#000000" stroke-width="5"/><path d="M60 38l5 15 15 5-15 5-5 15-5-15-15-5 15-5z" fill="#000000"/><path d="M60 38l5 15-5 5-5-5z" fill="#d32f2f"/></svg>`;
+const dropPinIcon = () => L.divIcon({ className: 'drop-pin', html: DROP_PIN_SVG, iconSize: [29, 40], iconAnchor: [14.5, 39], popupAnchor: [0, -36] });
 function tempPin(ll, name, sub, zoom, saveDesc = '') {
   if (tempMarker) map.removeLayer(tempMarker);
   ll = L.latLng(ll);
-  tempMarker = L.marker(ll, { icon: pinIcon('#e52592'), pmIgnore: true, zIndexOffset: 500 }).addTo(map);
+  tempMarker = L.marker(ll, { icon: dropPinIcon(), pmIgnore: true, zIndexOffset: 500 }).addTo(map);
   tempMarker.getElement()?.classList.add('shared-pin');
   // the tools bar Delete mode skips pmIgnore layers, so a dropped pin removes itself when tapped in that mode
   { const m = tempMarker; m.on('click', () => { if (!map.pm.globalRemovalModeEnabled() || tempMarker !== m) return; map.removeLayer(m); tempMarker = null; toast('Pin deleted', 1800); }); }
@@ -5231,8 +5250,22 @@ const CATS = {
   groceries: { label: 'Groceries', q: 'nwr["shop"~"^(supermarket|convenience|grocery)$"]', ph: ['shop:supermarket', 'shop:convenience', 'shop:grocery'], color: '#188038' },
   charging: { label: 'EV Charging', q: 'nwr["amenity"="charging_station"]', ph: ['amenity:charging_station'], color: '#12b5cb' }
 };
-const chipsHtml = () => Object.entries(CATS).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, c]) => `<button type="button" data-cat="${k}">${c.label}</button>`).join('');
+// MJ (Dec 24): each Nearby box has its own icon, built like the official parking icons (a rounded square ending in a small
+// map-pin point, white edge, white symbol with a black trim). Parking uses MJ's official car and truck parking icons as they
+// are (truck on the trucking map); the others are the set MJ saved on Dec 24 (design/nearby-icons), in the colours MJ picked.
+const NEAR_SVG = {
+  coffee: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 116 116" width="28" height="28" aria-hidden="true"><path transform="translate(62 8)" d="M-44 0h88a12 12 0 0 1 12 12v68a12 12 0 0 1-12 12h-32l-12 16l-12-16h-32a12 12 0 0 1-12-12v-68a12 12 0 0 1 12-12z" fill="#a9744f" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(62 54)"><path stroke="#000000" stroke-width="10" d="M-22-6h34v18a12 12 0 0 1-12 12h-10a12 12 0 0 1-12-12zM12 0h4a8 8 0 0 1 0 16h-5M-26 31h44M-12-16q-5-6 0-12M2-16q-5-6 0-12"/><path stroke="#ffffff" stroke-width="4.5" d="M-22-6h34v18a12 12 0 0 1-12 12h-10a12 12 0 0 1-12-12zM12 0h4a8 8 0 0 1 0 16h-5M-26 31h44M-12-16q-5-6 0-12M2-16q-5-6 0-12"/></g></svg>`,
+  charging: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 116 116" width="28" height="28" aria-hidden="true"><path transform="translate(62 8)" d="M-44 0h88a12 12 0 0 1 12 12v68a12 12 0 0 1-12 12h-32l-12 16l-12-16h-32a12 12 0 0 1-12-12v-68a12 12 0 0 1 12-12z" fill="#2f9e6e" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(62 54)"><path stroke="#000000" stroke-width="10" d="M-20 29v-52a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v52M-25 29h38M8-6h7a5 5 0 0 1 5 5v15a5 5 0 0 0 10 0v-24l-8-8M-4-19l-9 17h12l-8 17"/><path stroke="#ffffff" stroke-width="4.5" d="M-20 29v-52a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v52M-25 29h38M8-6h7a5 5 0 0 1 5 5v15a5 5 0 0 0 10 0v-24l-8-8M-4-19l-9 17h12l-8 17"/></g></svg>`,
+  food: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 116 116" width="28" height="28" aria-hidden="true"><path transform="translate(62 8)" d="M-44 0h88a12 12 0 0 1 12 12v68a12 12 0 0 1-12 12h-32l-12 16l-12-16h-32a12 12 0 0 1-12-12v-68a12 12 0 0 1 12-12z" fill="#c2557a" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(62 54)"><path stroke="#000000" stroke-width="11" d="M-18-28v14a8 8 0 0 0 16 0v-14M-10-28v56M16 28v-56q-13 12-9 30h9"/><path stroke="#ffffff" stroke-width="5" d="M-18-28v14a8 8 0 0 0 16 0v-14M-10-28v56M16 28v-56q-13 12-9 30h9"/></g></svg>`,
+  gas: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 116 116" width="28" height="28" aria-hidden="true"><path transform="translate(62 8)" d="M-44 0h88a12 12 0 0 1 12 12v68a12 12 0 0 1-12 12h-32l-12 16l-12-16h-32a12 12 0 0 1-12-12v-68a12 12 0 0 1 12-12z" fill="#4a8fd9" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(62 54)"><path stroke="#000000" stroke-width="10" d="M-22 29v-52a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v52M-27 29h38M-15-19h14v13h-14zM6-6h7a5 5 0 0 1 5 5v15a5 5 0 0 0 10 0v-24l-8-8"/><path stroke="#ffffff" stroke-width="4.5" d="M-22 29v-52a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v52M-27 29h38M-15-19h14v13h-14zM6-6h7a5 5 0 0 1 5 5v15a5 5 0 0 0 10 0v-24l-8-8"/></g></svg>`,
+  groceries: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 116 116" width="28" height="28" aria-hidden="true"><path transform="translate(62 8)" d="M-44 0h88a12 12 0 0 1 12 12v68a12 12 0 0 1-12 12h-32l-12 16l-12-16h-32a12 12 0 0 1-12-12v-68a12 12 0 0 1 12-12z" fill="#8a6fd1" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(62 54) scale(0.8) translate(-180 -76)"><path stroke="#000000" stroke-width="11" d="M140 36h9q5 0 6.5 5l14 44q1.5 5 7 5h30q5 0 7-5l12-35q2-6-4-6h-63M169 88l-4 7q-3 6 4 6h43"/><path stroke="#000000" stroke-width="7" d="M162 59h56M168 75h45M177 46l4 42M194 46v42M211 46l-6 42"/><path stroke="#ffffff" stroke-width="5" d="M140 36h9q5 0 6.5 5l14 44q1.5 5 7 5h30q5 0 7-5l12-35q2-6-4-6h-63M169 88l-4 7q-3 6 4 6h43"/><path stroke="#ffffff" stroke-width="3" d="M162 59h56M168 75h45M177 46l4 42M194 46v42M211 46l-6 42"/><g fill="#ffffff" stroke="#000000" stroke-width="3"><circle cx="173" cy="115" r="8"/><circle cx="209" cy="115" r="8"/></g></g></svg>`,
+};
+const NEAR_PARK_CAR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 8 156 152" width="28" height="28" aria-hidden="true"><path d="M36 14h84a16 16 0 0 1 16 16v80a16 16 0 0 1-16 16H90l-12 18l-12-18H36a16 16 0 0 1-16-16V30a16 16 0 0 1 16-16z" fill="#1f6fc4" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M50 100V40h22a17 17 0 0 1 0 34H50" stroke="#000000" stroke-width="19"/><path d="M50 100V40h22a17 17 0 0 1 0 34H50" stroke="#ffffff" stroke-width="11"/></g><g fill="#1d1d1f" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"><path d="M92 104l9-24q2-6 9-6h30q7 0 9 6l9 24q6 3 6 10v22h-8v8h-12v-8h-38v8H94v-8h-8v-22q0-7 6-10z"/></g><g fill="#ffffff"><path d="M105 82h40l7 19h-54z"/><rect x="94" y="114" width="14" height="8" rx="4"/><rect x="142" y="114" width="14" height="8" rx="4"/></g></svg>`;
+const NEAR_PARK_TRUCK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 8 156 152" width="28" height="28" aria-hidden="true"><path d="M36 14h84a16 16 0 0 1 16 16v80a16 16 0 0 1-16 16H90l-12 18l-12-18H36a16 16 0 0 1-16-16V30a16 16 0 0 1 16-16z" fill="#d96a00" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M50 100V40h22a17 17 0 0 1 0 34H50" stroke="#000000" stroke-width="19"/><path d="M50 100V40h22a17 17 0 0 1 0 34H50" stroke="#ffffff" stroke-width="11"/></g><g transform="translate(-180 0)"><g fill="#1d1d1f" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"><path d="M278 58q0-7 7-7h44q7 0 7 7v48l6 4v26h-8v10h-13v-10h-28v10h-13v-10h-8v-26l6-4z"/></g><g fill="#ffffff"><rect x="287" y="61" width="18" height="24" rx="3"/><rect x="309" y="61" width="18" height="24" rx="3"/><rect x="296" y="93" width="22" height="30" rx="3"/><circle cx="285" cy="124" r="5"/><circle cx="329" cy="124" r="5"/></g><path d="M300 100h14M300 108h14M300 116h14" stroke="#1d1d1f" stroke-width="3"/></g></svg>`;
+function nearIcon(k) { if (k === 'parking') return curMap === 'trk' ? NEAR_PARK_TRUCK : NEAR_PARK_CAR; return NEAR_SVG[k] || ''; }
+const chipsHtml = () => Object.entries(CATS).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, c]) => `<button type="button" data-cat="${k}" class="near-ic">${nearIcon(k)}<span>${c.label}</span></button>`).join('');
 $('nearChips').innerHTML = chipsHtml();
+document.addEventListener('mapthis316:map', () => { $('nearChips').innerHTML = chipsHtml(); });   // the truck parking icon on the trucking map
 const near = { layer: L.layerGroup().addTo(map), seq: 0, items: [] };
 const nearCache = new Map();
 // backup: Photon's nearby search with the category's OpenStreetMap tags (radius in km)
@@ -5493,7 +5526,7 @@ document.addEventListener('mapthis316:units', () => {
   try { lowbRedraw(); } catch { }
 });
 window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
-  openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; } };
+  openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>
 <script src="saver.js"></script>

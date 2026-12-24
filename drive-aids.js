@@ -26,9 +26,8 @@
   const gr = { on: store.get(GRADE_KEY) ? store.get(GRADE_KEY) !== '0' : !window.MT_NEW_PHONE,   // Build I-1 (MJ, Dec 24): off to start on a new phone
     route: null, cum: null, hills: [], layer: L.layerGroup(), seq: 0, warned: new Set(), banner: null };
   if (!store.get(GRADE_KEY)) store.set(GRADE_KEY, gr.on ? '1' : '0');   // the first choice sticks, so a second visit doesn't flip it
-  // MJ (Dec 23): the speed box hides while you're parked and comes back as soon as you roll. It waits 2 minutes without
-  // movement before hiding, so red lights and stop-and-go traffic don't make it blink. Miles keep counting while it's hidden,
-  // and Tools > More > Weekly, Monthly and Yearly Miles opens them any time.
+  // MJ (Dec 24, replaces Dec 23's hide-when-parked): the speed box stays on in its own spot, parked or driving; its fold tab
+  // (dir-tidy.js) folds it down to just the speed. body.sp-parked still marks 2 minutes without movement.
   const PARK_MS = 120000, PARK_V = 2.7;   // 2.7 m/s is about 6 mph
   const sp = { movedAt: Date.now(), on: store.get(SPEED_KEY) !== '0', limit: null, hgv: null, road: '', qAt: 0, qLL: null, busy: false, lastFix: null, fixAt: 0, watch: null, speed: null };
 
@@ -530,7 +529,7 @@
   function renderSpeed() {
     renderNavLim();
     const parked = sp.on && Date.now() - sp.movedAt > PARK_MS;
-    setH(speedo, !sp.on); setH(odoEl, !sp.on); setH(spWrap, !sp.on || parked); document.body.classList.toggle('sp-parked', parked);
+    setH(speedo, !sp.on); setH(odoEl, !sp.on); setH(spWrap, !sp.on); document.body.classList.toggle('sp-parked', parked);
     if (sp.on) renderOdo();
     if (!sp.on) return;
     const fresh = sp.fixAt && Date.now() - sp.fixAt < 15000;
@@ -548,9 +547,9 @@
   setInterval(() => { if (!document.hidden) renderSpeed(); }, 5000);
   U.on(() => { renderSpeed(); if (gr.on && gr.route) { drawHills(); renderList(); } });
 
-  // ---------- the miles from the More menu, any time (MJ, Dec 23: the speed box hides while parked) ----------
+  // ---------- the miles from the More menu, any time ----------
   { const mb = document.createElement('button'); mb.type = 'button'; mb.id = 'milesBtn';
-    mb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><path d="M4 19h16M6 16V9M10 16V5M14 16v-6M18 16V7" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/></svg>Weekly, Monthly and Yearly Miles<small class="mh">Your truck, car and all-driving miles. The speed box hides while you\u2019re parked; the miles are always here.</small>';
+    mb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true"><path d="M4 19h16M6 16V9M10 16V5M14 16v-6M18 16V7" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/></svg>Weekly, Monthly and Yearly Miles<small class="mh">Your truck, car and all-driving miles. The fold tab on the speed box folds it down to just the speed; the miles are always here.</small>';
     mb.addEventListener('click', e => { e.stopPropagation(); odoDialog(); });
     const menu = document.getElementById('menu'); if (menu) menu.appendChild(mb); }
 

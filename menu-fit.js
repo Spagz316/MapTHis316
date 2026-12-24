@@ -94,7 +94,14 @@
      contour lines over the whole menu, Screen & Battery included (MJ, Dec 23: every menu and submenu there) */
   body.mt-on-at #menu, body.mt-on-at #menu .mf-sb { background-image:var(--mt-topo) !important; background-repeat:repeat !important; background-size:160px 60px !important; }
   body.dark.mt-on-at #menu, body.dark.mt-on-at #menu .mf-sb { background-image:var(--mt-topo-n) !important; }   /* High Visibility keeps them too: MJ asked for them in every menu there */
+  body.mt-on-at #rpHist { background-image:var(--mt-topo) !important; background-repeat:repeat !important; background-size:160px 60px !important; }
+  body.dark.mt-on-at #rpHist { background-image:var(--mt-topo-n) !important; }
+  body.mt-on-at #rpHist .rp-h { background-image:none !important; }
   body.mt-on-at #menu .mf-h { background-image:none !important; }
+  /* MJ (Dec 24): the Tools menu follows the same background settings: contour lines on the Land Nav & Trails Map */
+  body.mt-on-at #mtTools { background-image:var(--mt-topo) !important; background-repeat:repeat !important; background-size:160px 60px !important; }
+  body.dark.mt-on-at #mtTools { background-image:var(--mt-topo-n) !important; }
+  body.mt-on-at #mtTools .mt-th { background-image:none !important; background-color:transparent !important; }
   #menu .mh { max-width:46%; }`;
   document.head.appendChild(css);
 
@@ -114,8 +121,8 @@
   // everywhere else, which is kinder on the battery). High Visibility (night only) uses a deeper navy and drops the pattern, for the most contrast.
   // New menus get it from the same list as the blue trim above.
   const TOPO = (c) => `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='60' viewBox='0 0 160 60' fill='none' stroke='${c}' stroke-opacity='.16' stroke-width='1'%3E%3Cpath d='M-10 48c20-14 38-14 58-4s40 10 60-6 38-14 62-2'/%3E%3Cpath d='M-10 36c22-12 40-12 60-2s38 8 58-8 40-12 62 0'/%3E%3Cpath d='M-10 24c24-10 42-10 62 0s36 6 56-10 42-10 62 2'/%3E%3Cpath d='M-10 12c24-8 44-8 64 2s34 4 54-12 44-8 62 4'/%3E%3C/svg%3E")`;
-  const PANEL_SEL = `.layers .lmenu, .pop-up, dialog, #results, .dock, #dirbar, #nearbar, #brandbar, #corrbar, #trackbar, #hosbar, #goldbar, #tkPanel, #trkTools, #tripTools, #navTop, #navBot, #helpBox, .mt-trim, .leaflet-popup-content-wrapper, #tkBox, #tkInvite`;
-  const HEAD_SEL = `dialog h2, #helpBox h2, #menu .mf-h, .layers .lg-h, #dirbar .dh, #routeMenu .rs-top`;
+  const PANEL_SEL = `.layers .lmenu, .pop-up, dialog, #results, .dock, #dirbar, #nearbar, #brandbar, #corrbar, #trackbar, #hosbar, #goldbar, #tkPanel, #trkTools, #tripTools, #navTop, #navBot, #helpBox, .mt-trim, .leaflet-popup-content-wrapper, #tkBox, #tkInvite, #rpHist`;   /* #rpHist: History (MJ, Dec 24: the same background as the other menus) */
+  const HEAD_SEL = `dialog h2, #helpBox h2, #menu .mf-h, .layers .lg-h, #dirbar .dh, #routeMenu .rs-top, #rpHist .rp-h`;
   const panel = document.createElement('style');
   panel.textContent = `
   :is(${PANEL_SEL}) { --bg:#eef3fb; background-color:var(--bg) !important; }
@@ -397,6 +404,19 @@
       const r = e.getBoundingClientRect(); if (r.height && r.left < innerWidth * 0.6 && r.bottom > innerHeight - 260) low = Math.min(low, r.top);
     }
     el.parentElement.style.bottom = Math.max(0, Math.round(innerHeight - low + 2)) + 'px';
+    // MJ (Dec 24): miles and kilometres sit side by side just underneath the search bar while it shows
+    const sc = document.querySelector('.leaflet-control-scale'), bar = document.getElementById('mtBar');
+    if (sc) {
+      const br = bar && bar.offsetParent && getComputedStyle(bar).display !== 'none' ? (bar.querySelector('#searchForm') || bar).getBoundingClientRect() : null;
+      const under = !!(br && br.height && br.bottom < innerHeight);
+      // an ancestor of the map corner moves fixed items, so the scale moves to the page while it sits under the bar
+      if (!sc._mtHome) sc._mtHome = sc.parentElement;
+      if (under && sc.parentElement !== document.body) document.body.appendChild(sc);
+      else if (!under && sc.parentElement !== sc._mtHome) sc._mtHome.appendChild(sc);
+      sc.classList.toggle('mt-scale-under', under);
+      if (under) { sc.style.top = Math.round(br.bottom + 1) + 'px'; sc.style.left = Math.round(br.left + br.width / 2) + 'px'; }
+      else { sc.style.top = ''; sc.style.left = ''; }
+    }
   }
   function paint() {
     const show = Date.now() < until || stay();
@@ -417,7 +437,11 @@
     text-shadow:0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
   .leaflet-control-attribution.mt-attr a { color:inherit !important; text-decoration:none; }
   body.dark .leaflet-control-attribution.mt-attr { color:#c8cdd3 !important; text-shadow:0 0 2px #000, 0 0 2px #000, 0 0 3px #000; }
-  .leaflet-control-attribution.mt-attr.mt-attr-off { display:none !important; }`;
+  .leaflet-control-attribution.mt-attr.mt-attr-off { display:none !important; }
+  .leaflet-control-scale.mt-scale-under { position:fixed !important; margin:0 !important; transform:translateX(-50%); z-index:1000;
+    display:flex !important; flex-direction:row !important; align-items:center; gap:8px; pointer-events:none; }
+  .leaflet-control-scale.mt-scale-under .leaflet-control-scale-line { margin:0 !important; border-width:0 2px 2px !important; border-top:0 !important;
+    font:700 9px/1 system-ui, sans-serif !important; padding:0 3px !important; }`;
   document.head.appendChild(css);
   app.mapCredits = { show: () => showFor(5000) };
 })();
