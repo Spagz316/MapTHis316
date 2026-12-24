@@ -1,5 +1,5 @@
-// MapTHis316 add-on (Build I-1; MJ, Dec 24): the Layers, Compass and 3D pill sits at the top middle of the screen, with
-// nothing else about it changed. While a route is running on the driving maps it folds into the turn banner: a small
+// MapTHis316 add-on (Build I-1; MJ, Dec 24): the Layers, Compass and 3D pill sits at the top middle of the screen, side by
+// side (MJ, Dec 24, as in the sketch). While directions are open, or a route is running, on the driving maps it folds into the directions panel's top row or the turn banner: a small
 // Layers tab at the banner's edge opens it back out (tap again to fold it). On the Land Nav & Trails Map it stays open.
 // The layers menu opens below the pill, in the middle, since there's no room beside it now.
 (() => {
@@ -16,11 +16,15 @@
   tab.addEventListener('click', e => { e.stopPropagation(); body.classList.toggle('pill-open'); paint(); });
   if (window.L) L.DomEvent.disableClickPropagation(tab);
   function paint() {
-    const nt = $('navTop'); if (nt && tab.parentNode !== nt) nt.appendChild(tab);
+    const nt = $('navTop');
     const nav = body.classList.contains('navigating'), at = (app.curMap || 'main') === 'at';
-    const fold = nav && !at;
+    // MJ (Dec 24): it folds while directions are on screen too, into the top row of the directions panel
+    const dirs = !nav && body.classList.contains('directions'), dh = document.querySelector('#dirbar .dh');
+    const home = nav ? nt : dirs ? dh : null;
+    if (home && tab.parentNode !== home) { if (home === dh) home.prepend(tab); else home.appendChild(tab); }
+    const fold = (nav || dirs) && !at;
     if (body.classList.contains('pill-fold') !== fold) body.classList.toggle('pill-fold', fold);
-    if (!nav && body.classList.contains('pill-open')) body.classList.remove('pill-open');
+    if (!nav && !dirs && body.classList.contains('pill-open')) body.classList.remove('pill-open');
     if (tab.hidden !== !fold) tab.hidden = !fold;
     tab.setAttribute('aria-expanded', String(fold && body.classList.contains('pill-open')));
     const p = pill(); if (p && !p.classList.contains('mt-top')) p.classList.add('mt-top');
@@ -43,7 +47,17 @@
   const css = document.createElement('style');
   css.textContent = `
   .leaflet-top.leaflet-right .mt-pill.mt-top.leaflet-control { position:fixed; left:50%; top:calc(12px + ${SAT}); margin:0 !important; margin-top:0 !important; float:none; transform:translateX(-50%); z-index:1000; }
-  .mt-pill.mt-top .layers .lmenu { right:auto !important; left:50%; top:152px !important; transform:translateX(-50%); }
+  /* MJ (Dec 24): side by side, as in the sketch, with the blue lines between the three */
+  .mt-pill.mt-top { flex-direction:row !important; width:auto !important; height:48px; }
+  .mt-pill.mt-top > .leaflet-bar.mt-view { display:flex !important; flex-direction:row !important; border-top:0 !important; border-left:2px solid #1a73e8 !important; }
+  body.cs-drive:not(.cs-peek) .mt-pill.mt-top > .leaflet-bar.mt-view { border-left:0 !important; }
+  body.pill-open.cs-drive .mt-pill.mt-top > .leaflet-bar.mt-view { border-left:2px solid #1a73e8 !important; }
+  .mt-pill.mt-top .mt-view button + button { border-top:0 !important; border-left:2px solid #1a73e8 !important; }
+  body.dark .mt-pill.mt-top > .leaflet-bar.mt-view, body.dark .mt-pill.mt-top .mt-view button + button { border-left-color:#8ab4f8 !important; }
+  .mt-pill.mt-top .layers .lmenu { position:fixed !important; right:auto !important; left:50%; top:54px !important; transform:translateX(-50%); }   /* fixed inside the pill (it has a transform), so this centers it under the whole pill */
+  /* opened from the directions panel: above the panel */
+  body.directions.pill-open .leaflet-top.leaflet-right { z-index:1700; }
+  #dirbar .dh #pillTab { position:static; width:36px; height:36px; flex:none; margin-right:auto; }
   body.pill-fold:not(.pill-open) .mt-pill.mt-top { display:none !important; }
   body.pill-open.cs-drive .mt-pill.mt-top > .leaflet-bar.layers { display:block !important; }   /* opened from the banner: the whole pill, Layers too */
   #pillTab { position:absolute; right:8px; bottom:-20px; width:40px; height:40px; border-radius:20px; border:0; padding:0; display:grid; place-items:center;
@@ -52,8 +66,8 @@
   #pillTab[aria-expanded="true"] { background:#1a73e8; color:#fff; }
   body.dark #pillTab { background:#202124; color:#8ab4f8; outline-color:#8ab4f8; } body.dark #pillTab[aria-expanded="true"] { background:#8ab4f8; color:#202124; }
   /* the top: map name and chips stay clear of the pill in the middle */
-  .top:not(.mt-sbar) { width:min(400px, calc(50% - 42px)) !important; }
-  #note { max-width:min(400px, calc(50% - 42px)) !important; }`;
+  .top:not(.mt-sbar) { width:min(400px, calc(50% - 106px)) !important; }
+  #note { max-width:min(400px, calc(50% - 106px)) !important; }`;
   document.head.appendChild(css);
   app.pillTop = { paint };
 })();

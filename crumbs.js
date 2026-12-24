@@ -76,7 +76,7 @@
   // ---------- drawing (one canvas line for the whole trail keeps it quick) ----------
   const canCanvas = (() => { try { return !!(L.canvas && document.createElement('canvas').getContext('2d')); } catch { return false; } })();
   const renderer = canCanvas ? L.canvas({ padding: 0.3 }) : undefined;
-  const opts = (casing) => ({ renderer, interactive: false, pmIgnore: true, smoothFactor: 1.5, lineCap: 'round', lineJoin: 'round', ...(casing ? { color: '#000', weight: 6, opacity: 0.35 } : { color: lineColor(), weight: 3, opacity: 0.95 }) });
+  const opts = (casing) => ({ renderer, interactive: false, pmIgnore: true, smoothFactor: 1.5, lineCap: 'round', lineJoin: 'round', ...(casing ? { color: '#000', weight: 5.4, opacity: 0.35 } : { color: lineColor(), weight: 2.7, opacity: 0.95 }) });
   function lineColor() { const b = document.body.classList; return b.contains('dark') ? '#ff4dff' : b.contains('hivis') ? '#d500f9' : '#aa00ff'; }
   const layer = L.layerGroup();
   const casing = L.polyline([], opts(true)).addTo(layer);
@@ -87,7 +87,27 @@
   function redraw() {
     if (!cr.show) return;   // hidden: nothing to draw (the trail still grows)
     const segs = cr.segs.filter(s => s.length > 1);
-    casing.setLatLngs(segs); line.setLatLngs(segs); line.setStyle({ color: lineColor() });
+    const drawn = segs.map(roundCorners);
+    casing.setLatLngs(drawn); line.setLatLngs(drawn); line.setStyle({ color: lineColor() });
+  }
+  // MJ (Dec 24): smoother corners and a line 10% thinner (weights 3 and 6 went to 2.7 and 5.4). Only the drawing changes:
+  // the kept points stay as they are. At a turn the line bends through a short curve that starts and ends at most 8 m
+  // either side of the corner (a third of a short side at most), so it stays within the road and never cuts across a block.
+  function roundCorners(seg) {
+    if (seg.length < 3) return seg;
+    const R = 8, k = 111320, out = [seg[0]];
+    for (let i = 1; i < seg.length - 1; i++) {
+      const a = seg[i - 1], b = seg[i], c = seg[i + 1], cos = Math.cos(b[0] * Math.PI / 180);
+      const v1 = [(a[1] - b[1]) * k * cos, (a[0] - b[0]) * k], v2 = [(c[1] - b[1]) * k * cos, (c[0] - b[0]) * k];
+      const l1 = Math.hypot(v1[0], v1[1]), l2 = Math.hypot(v2[0], v2[1]);
+      if (l1 < 1 || l2 < 1) { out.push(b); continue; }
+      const turn = Math.PI - Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2))));
+      if (turn < 0.5 || turn > 2.6) { out.push(b); continue; }   // gentle bends need nothing; a near U-turn keeps its point
+      const r = Math.min(R, l1 / 3, l2 / 3), p = [b[0] + (a[0] - b[0]) * r / l1, b[1] + (a[1] - b[1]) * r / l1], q = [b[0] + (c[0] - b[0]) * r / l2, b[1] + (c[1] - b[1]) * r / l2];
+      for (let t = 0; t <= 1.0001; t += 0.25) { const u = 1 - t; out.push([u * u * p[0] + 2 * u * t * b[0] + t * t * q[0], u * u * p[1] + 2 * u * t * b[1] + t * t * q[1]]); }
+    }
+    out.push(seg[seg.length - 1]);
+    return out;
   }
   new MutationObserver(() => { if (cr.show) line.setStyle({ color: lineColor() }); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
@@ -232,5 +252,5 @@
 
   if (cr.show) setShow(true, false); else updBtn();
   setTimeout(updBtn, 1500);
-  app.crumbs = { cr, setOn, setShow, addFix, gated, onPos, save, load: loadTrail, encode, decode, count, trailMiles, fitTrail, options, MAX_POINTS };
+  app.crumbs = { cr, setOn, setShow, addFix, gated, onPos, save, load: loadTrail, encode, decode, count, trailMiles, fitTrail, options, MAX_POINTS, roundCorners, _line: line };
 })();

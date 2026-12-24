@@ -87,6 +87,14 @@
   body.dark #menu .mf-sb .sw-pill[aria-pressed="true"]::after, body.dark #menu .mf-sb .sw-pill[aria-checked="true"]::after { background:#1e4620; color:#a8dab5; border-color:#34a853; }
   #menu .mf-b[hidden] { display:none; }
   #menu .mf-g + .mf-g { border-top:1px solid var(--line, #dadce0); }
+  /* MJ (Dec 24): blue trim around each section of the More menu, the way Screen & Battery has it */
+  #menu .mf-g:not([hidden]) { outline:2px solid #1a73e8; outline-offset:-2px; border-radius:12px; margin:4px 0; border-top:0 !important; }
+  body.dark #menu .mf-g:not([hidden]) { outline-color:#8ab4f8; }
+  /* MJ (Dec 24): the More menu follows the background set up for each map: on the Land Nav & Trails Map that's the
+     contour lines over the whole menu, Screen & Battery included (MJ, Dec 23: every menu and submenu there) */
+  body.mt-on-at #menu, body.mt-on-at #menu .mf-sb { background-image:var(--mt-topo) !important; background-repeat:repeat !important; background-size:160px 60px !important; }
+  body.dark.mt-on-at #menu, body.dark.mt-on-at #menu .mf-sb { background-image:var(--mt-topo-n) !important; }   /* High Visibility keeps them too: MJ asked for them in every menu there */
+  body.mt-on-at #menu .mf-h { background-image:none !important; }
   #menu .mh { max-width:46%; }`;
   document.head.appendChild(css);
 
@@ -383,7 +391,8 @@
   function place() {
     // sit just above whatever is along the bottom left (the coordinates box, the round three-dot button, the directions bar)
     let low = innerHeight;
-    for (const id of ['liveLL', 'csPeek', 'dirbar', 'navBot', 'tkChip']) {
+    // Build I-1 fix (Dec 24, MJ's screenshot): the Tools and mode buttons of the bottom bar count too, so the scale bar sits above them
+    for (const id of ['liveLL', 'csPeek', 'dirbar', 'navBot', 'tkChip', 'csTools', 'mtMode']) {
       const e = document.getElementById(id); if (!e || !e.offsetParent) continue;
       const r = e.getBoundingClientRect(); if (r.height && r.left < innerWidth * 0.6 && r.bottom > innerHeight - 260) low = Math.min(low, r.top);
     }
@@ -392,14 +401,15 @@
   function paint() {
     const show = Date.now() < until || stay();
     el.classList.toggle('mt-attr-off', !show);
-    if (show) place();
+    place();   // the scale bar shares this corner, so it's kept clear even while the credit line is hidden
   }
   function showFor(ms) { until = Date.now() + ms; clearTimeout(t); t = setTimeout(paint, ms + 30); paint(); }
   showFor(5000);
   map.getContainer().addEventListener('pointerdown', () => { if (until > Date.now()) { until = 0; paint(); } }, { capture: true, passive: true });
   map.on('layeradd', e => { if (e.layer && typeof e.layer.getAttribution === 'function' && e.layer.getAttribution()) setTimeout(() => showFor(5000), 0); });
   map.on('layerremove', () => setTimeout(paint, 0));
-  addEventListener('resize', () => { if (!el.classList.contains('mt-attr-off')) place(); });
+  addEventListener('resize', () => place());
+  { let q = 0; new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; place(); }); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); setInterval(() => { if (!document.hidden) place(); }, 2000); }   // bars come and go (directions, driving, live coordinates)
   const css = document.createElement('style');
   css.textContent = `
   .leaflet-control-attribution.mt-attr { background:none !important; box-shadow:none !important; padding:0 6px !important; margin:0 0 2px 0 !important;
