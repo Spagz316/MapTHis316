@@ -19,6 +19,7 @@
   // a HERE key already typed for Live Traffic is used for routes too, until a routes key is typed
   const hereKey = () => { const c = cfg(); if (c.here) return c.here; try { const t = JSON.parse(store.get('myMapTraffic') || '{}'); return t.prov === 'here' && t.key ? t.key : ''; } catch { return ''; } };
   const st = { last: '', down: { here: 0, mapbox: 0 }, warned: {} };
+  const SHORT = 90e3;        // a server or network error rests that supplier for 90 seconds
   const PAUSE = 10 * 60e3;   // a key that was refused, or free routes that ran out, rest for 10 minutes before the next try
 
   // ---------- HERE's flexible polyline ----------
@@ -60,7 +61,8 @@
       if (v.hz) q.set('vehicle[shippedHazardousGoods]', 'explosive,gas,flammable,combustible,organic,poison,radioActive,corrosive,poisonousInhalation,harmfulToWater,other');
     }
     q.set('apikey', k);
-    const r = await fetch(`${HERE_URL}?${q.toString()}`);
+    let r; try { r = await fetch(`${HERE_URL}?${q.toString()}`); } catch { st.down.here = Date.now() + SHORT; return null; }   // network trouble: rest briefly
+    if (r.status >= 500) { st.down.here = Date.now() + SHORT; return null; }   // server trouble: rest briefly instead of asking again on every end
     if (r.status === 401 || r.status === 403 || r.status === 429) { st.down.here = Date.now() + PAUSE; warn('here', r.status === 429 ? 'HERE\u2019s free routes ran out for now' : 'The HERE key didn\u2019t work for routes'); return null; }
     if (!r.ok) return null;
     const j = await r.json(); if (!j || !Array.isArray(j.routes) || !j.routes.length) return null;
@@ -90,7 +92,8 @@
     const ex = [...(o.avoid || []), o.dirt && 'unpaved'].filter(Boolean);
     const url = MB_URL + coords.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=full&geometries=geojson&steps=true&alternatives=' + (coords.length === 2 && !o.one)
       + (ex.length ? '&exclude=' + ex.join(',') : '') + (head != null ? '&bearings=' + head + ',60' + ';'.repeat(coords.length - 1) : '') + '&access_token=' + encodeURIComponent(k);
-    const r = await fetch(url);
+    let r; try { r = await fetch(url); } catch { st.down.mapbox = Date.now() + SHORT; return null; }
+    if (r.status >= 500) { st.down.mapbox = Date.now() + SHORT; return null; }
     if (r.status === 401 || r.status === 403 || r.status === 429) { st.down.mapbox = Date.now() + PAUSE; warn('mapbox', r.status === 429 ? 'Mapbox\u2019s free routes ran out for now' : 'The Mapbox key didn\u2019t work for routes'); return null; }
     let j = null; try { j = await r.json(); } catch { }
     if (!r.ok || !j || j.code !== 'Ok' || !Array.isArray(j.routes)) return null;
@@ -143,6 +146,7 @@
       <label for="lrMb">Mapbox Key</label><input type="text" id="lrMb" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your Mapbox key" value="${esc(c.mapbox)}">
       <p class="hint lr-x">Free from <a href="https://account.mapbox.com/auth/signup/" target="_blank" rel="noopener">Mapbox (sign up)</a>. The backup when HERE can\u2019t answer. Cars only. Mapbox routes are never kept, so saved routes come from the free routes.</p>
       <p class="hint lr-x">Keys stay only on this phone, in this browser. They aren\u2019t part of the map\u2019s files, backups or shared links.</p>
+      <p class="hint lr-x lr-warn">\u26a0\ufe0f Remove Keys erases both the HERE and Mapbox route keys from this phone. You would need to paste them again.</p>
       <div class="row"><button value="del" class="bad">Remove Keys</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`);
     if (r === 'del') { store.set(KEY, '{}'); paintRow(); toast('Route keys removed from this phone'); return; }
     if (r !== 'ok') return;

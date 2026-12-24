@@ -2342,7 +2342,7 @@ async function truckRoutes(from, to, pts, opt) {
   try { return await valhallaReq(body); }
   catch (e) {
     if (tk.exclude_unpaved && e.answered && [442, 171].includes(e.code)) { dirtFailed = true; return truckRoutes(from, to, pts, { ...opt, dirtOff: true, free: true }); }   // no way avoids every dirt road
-    if ((opt.head != null || opt.street) && [170, 171, 172].includes(e.code)) return truckRoutes(from, to, pts, { ...opt, head: null, street: '' });   // the heading or street can't be met here: ask without them
+    if ((opt.head != null || opt.street) && [170, 171, 172].includes(e.code)) return truckRoutes(from, to, pts, { ...opt, head: null, street: '', free: true });   // the heading or street can't be met here: ask without them
     if (!e.answered || e.code === 442 || e.code === 171) throw e; body.alternates = 0; return valhallaReq(body);
   }
 }
@@ -2643,15 +2643,22 @@ async function placeEntrances() {
 }
 async function toPlace(from, to, ro, one) {
   const truck = mode === 'truck', raw = L.latLng(dir.to), o = one ? { ...ro, one: true } : ro;
-  const asks = [truck ? () => truckRoutes(from, to, null, o) : () => osrm([from, to], o)];
+  const asks = [{ f: truck ? () => truckRoutes(from, to, null, o) : () => osrm([from, to], o), tgt: null }];
+  // the extra ends use the free routes only, so a live-traffic key isn't spent three times on one search (review fix)
+  const xo = { ...o, one: true, free: true };
   const moved = truck ? !!(ro.street || dir.street) : to.distanceTo(raw) > 12;
-  if (moved) asks.push(truck ? () => truckRoutes(from, raw, null, { ...o, street: '', one: true }) : () => osrm([from, raw], { ...o, one: true }));
+  if (moved) asks.push({ f: truck ? () => truckRoutes(from, raw, null, { ...xo, street: '' }) : () => osrm([from, raw], xo), tgt: raw });
   const ents = (await placeEntrances()).filter(e => e.distanceTo(to) > 12 && e.distanceTo(raw) > 12);
-  ents.forEach(e => asks.push(truck ? () => truckRoutes(from, e, null, { ...o, street: '', one: true }) : () => osrm([from, e], { ...o, one: true })));
-  if (asks.length === 1) return asks[0]();
-  const sets = await Promise.all(asks.map((f, i) => f().catch(e => { if (i === 0) throw e; return []; }).catch(e => ({ err: e }))));
+  ents.forEach(e => asks.push({ f: truck ? () => truckRoutes(from, e, null, { ...xo, street: '' }) : () => osrm([from, e], xo), tgt: e }));
+  if (asks.length === 1) return asks[0].f();
+  const sets = await Promise.all(asks.map((a, i) => a.f().catch(e => { if (i === 0) throw e; return []; }).catch(e => ({ err: e }))));
   if (sets[0] && sets[0].err && sets.slice(1).every(x => !x.length)) throw sets[0].err;
-  let rs = sets.filter(Array.isArray).flat().sort((a, b) => a.time - b.time);
+  // an extra end counts only if its route really ends at that spot (not snapped to a highway or a back lane beside it),
+  // and it wins only when it is clearly quicker (30 s or more) than the street end (review fix)
+  const endOk = (r, t) => { try { const c = r.coords; return !!(c && c.length) && L.latLng(c[c.length - 1]).distanceTo(t) <= 30; } catch { return false; } };
+  const tagged = [];
+  sets.forEach((x, i) => { if (!Array.isArray(x)) return; x.forEach(r => { if (i === 0 || endOk(r, asks[i].tgt)) tagged.push({ r, k: r.time + (i === 0 ? 0 : 30) }); }); });
+  let rs = tagged.sort((a, b) => a.k - b.k).map(t => t.r);
   rs = rs.filter((r, i) => !rs.slice(0, i).some(x => Math.abs(x.time - r.time) < 45 && sameAs(r, x) && sameAs(x, r)));   // the same way in, asked twice
   return rs;
 }
@@ -2986,11 +2993,15 @@ function openSharedRoute(q) {
   const ds = window.mapthis316 && window.mapthis316.dirSheet; if (ds && ds.appNote) ds.appNote();
   return true;
 }
+// the picked trip asked again from the free routes only (used before saving or sharing a live-traffic route)
+async function freeRouteNow() {
+  try { const pts = [L.latLng(dir.from), ...dir.vias.map(w => L.latLng(w.ll)), L.latLng(dir.to)]; return dir.vias.length ? await viaRoute(pts, { free: true }) : (await osrm(pts, { one: true, free: true }))[0]; } catch { return null; }
+}
 $('dirSave').onclick = async () => {
   let r = dir.routes[dir.pick]; if (!r) { toast('No route to save yet'); return; }
-  // Build I-1: Mapbox's terms don't allow keeping its routes, so the same trip is asked again from the free routes
-  if (r.src === 'mapbox') {
-    try { const pts = [L.latLng(dir.from), ...dir.vias.map(w => L.latLng(w.ll)), L.latLng(dir.to)]; r = dir.vias.length ? await viaRoute(pts, { free: true }) : (await osrm(pts, { one: true, free: true }))[0]; } catch { r = null; }
+  // Build I-1: Mapbox's and HERE's terms don't allow keeping their routes, so the same trip is asked again from the free routes
+  if (r.src === 'mapbox' || r.src === 'here') {
+    r = await freeRouteNow();
     if (!r) { toast('This route couldn\u2019t be saved right now. Try again in a moment.', 3500); return; }
   }
   const name = `${MODE_WORD[mode] || 'Drive'} to ${dir.name}`;
@@ -3001,7 +3012,7 @@ $('dirSave').onclick = async () => {
     if (res !== 'ok') return; group = pg.read();
   }
   const l = L.polyline(r.coords, pathStyle(current));
-  l.feature = { type: 'Feature', properties: Object.assign({ name, desc: `${fmtMi(r.dist)}, about ${fmtMin(r.time)}`, color: current, route: 1 }, group ? { group } : {}, r.src === 'here' ? { src: 'here', at: Date.now(), mode } : {}) };
+  l.feature = { type: 'Feature', properties: Object.assign({ name, desc: `${fmtMi(r.dist)}, about ${fmtMin(r.time)}`, color: current, route: 1 }, group ? { group } : {} ) };
   drawn.addLayer(l); setup(l); save();
   toast(group ? `Route saved in ${pg.nameOf(group) || 'your group'}` : 'Route saved in Saved Routes');
 };
@@ -5481,7 +5492,7 @@ document.addEventListener('mapthis316:units', () => {
   try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
   try { lowbRedraw(); } catch { }
 });
-window.mapthis316 = { map, store, toast, esc, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; } };
 }
 </script>

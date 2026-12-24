@@ -167,7 +167,7 @@
     let n = 0; const iv = setInterval(() => {
       n++;
       const dir = d(), go = $('navStart');
-      if (dir.routes && dir.routes.length && go && !go.hidden && (!t.vias.length || dir.vias.length)) { clearInterval(iv); if (app.nav && !app.nav.on) app.nav.start(); return; }
+      if (dir.routes && dir.routes.length && go && !go.hidden && (!(t.vias || []).length || dir.vias.length)) { clearInterval(iv); if (app.nav && !app.nav.on) app.nav.start(); return; }
       if (n > 60 || $('dirbar').hidden) clearInterval(iv);
     }, 500);
   }

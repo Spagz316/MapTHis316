@@ -14,7 +14,7 @@
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const GROUPS = [
     { id: 'style', name: 'Map Style', ids: ['hillBtn'] },
-    { id: 'trip', name: 'Trip Planning', ids: ['tpRouteBtn', 'tpTripBtn', 'geofBtn', 'fuelEcoBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn', 'hosBtn', 'tpAheadBtn'] },
+    { id: 'trip', name: 'Trip Planning', ids: ['tpTripBtn', 'geofBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn', 'hosBtn', 'tpAheadBtn'] },
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'camerasBtn'] },
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
     // stay on every map, in My Travels
@@ -83,7 +83,7 @@
   }
   const home = new Map(); GROUPS.forEach(g => g.ids.forEach((id, k) => home.set(id, { g, k })));
   // MJ (Dec 23): Trip Planning in three small groups, each with its own color: Plan, Logs and Trucking
-  const TSUB = [{ n: '1', name: 'Plan', color: '#1a73e8', ids: ['tpRouteBtn', 'tpFuelBtn'] }, { n: '2', name: 'Logs', color: '#188038', ids: ['tpTripBtn', 'fuelEcoBtn', 'geofBtn'] },
+  const TSUB = [{ n: '1', name: 'Plan', color: '#1a73e8', ids: ['tpFuelBtn'] }, { n: '2', name: 'Logs', color: '#188038', ids: ['tpTripBtn', 'geofBtn'] },
     { n: '3', name: 'Trucking', color: '#e65100', ids: ['tpAheadBtn', 'hosBtn', 'tpStopsBtn', 'tpExitBtn'] }];
   const tsubOf = id => TSUB.find(t => t.ids.includes(id));
   // MJ (Dec 23): drop-down sub-groups inside Land Nav & Trails, so it isn't cluttered: the four Appalachian Trail

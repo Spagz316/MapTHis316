@@ -51,7 +51,8 @@
   }
   async function shareGpx() {
     { const pv = window.mapthis316 && window.mapthis316.privacy; if (pv && pv.ghost && pv.ghost() && pv.blocked(null)) return; }   // Ghost Mode: nothing with your trips leaves the phone
-    const r = route(); if (!r) { toast('No route yet'); return; }
+    let r = route(); if (!r) { toast('No route yet'); return; }
+    if (r.src === 'mapbox' || r.src === 'here') { const f = window.mapthis316 && window.mapthis316.freeRouteNow; r = f ? await f() : null; if (!r) { toast('This route couldn\u2019t be shared right now. Try again in a moment.', 3500); return; } }   // their terms don't allow handing their routes out as files
     const name = `Route to ${app.dir.name || 'destination'}`, file = name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, ' ') + '.gpx';
     const blob = new Blob([gpx(r, name)], { type: 'application/gpx+xml' });
     try {

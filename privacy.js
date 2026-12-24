@@ -56,6 +56,8 @@
     const tl = app.tripLog;
     if (tl && tl.db && Array.isArray(tl.db.trips)) { const before = tl.db.trips.length; tl.db.trips = tl.db.trips.filter(t => (t.end || t.start || 0) >= cut); if (tl.db.trips.length !== before) { n += before - tl.db.trips.length; try { store.set('myMapTrips', JSON.stringify(tl.db)); } catch { } tl.render && tl.render(); } }
     else { const db = json('myMapTrips', null); if (db && Array.isArray(db.trips)) { const b = db.trips.length; db.trips = db.trips.filter(t => (t.end || t.start || 0) >= cut); if (db.trips.length !== b) { n += b - db.trips.length; put('myMapTrips', JSON.stringify(db)); } } }
+    { const rr = json('myMapRecentRoutes', null); if (Array.isArray(rr)) { const keep = rr.filter(e => e && (+e.at || 0) >= cut); if (keep.length !== rr.length) { n += rr.length - keep.length; put('myMapRecentRoutes', JSON.stringify(keep)); } } }   // Build I-1: recent routes and a kept trip are trip history too
+    { const tp = json('myMapTrip', null); if (tp && (+tp.at || 0) < cut) { try { localStorage.removeItem('myMapTrip'); } catch { } n++; } }
     const vs = json('myMapPlaceVisits', null);
     if (Array.isArray(vs)) { const keep = vs.filter(v => (v.leave || v.arrive || 0) >= cut); if (keep.length !== vs.length) { n += vs.length - keep.length; put('myMapPlaceVisits', JSON.stringify(keep)); } }
     const cr = app.crumbs && app.crumbs.cr;

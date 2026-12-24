@@ -44,7 +44,7 @@
   const ex = t => `<p class="ms-ex">${t}</p>`;
   const swRow = (id, label, on, note) => `<label class="ms-sw"><span>${label}</span><input type="checkbox" role="switch" data-k="${id}"${on ? ' checked' : ''}></label>${ex(note)}`;
   const slider = (k, label, v, min, max, step, txt, note) => `<div class="ms-sl" style="--c:${COL[k]}"><div class="ms-slh"><span>${label}</span><b data-v="${k}">${esc(txt)}</b></div>
-    <input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${label}">${ex(note)}</div>`;
+    <input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${Math.min(max, Math.max(min, Number(v) || 0))}" aria-label="${label}">${ex(note)}</div>`;
   const hillsTxt = v => v <= 20 ? 'Avoid Hills' : v >= 80 ? 'Hills Are Fine' : 'Some Hills';
   const roughTxt = v => v <= 20 ? 'Rough Roads Are Fine' : v >= 80 ? 'Avoid Rough Roads' : 'Some Rough Roads';
   const avoidRows = () => [['avDirt', 'Avoid Dirt Roads', 'Leaves out unpaved roads where it can.'], ['avFerry', 'Avoid Ferries', 'Leaves out ferry crossings.'], ['avHwy', 'Avoid Highways', 'Stays off interstates and highways where it can.'], ['avTolls', 'Avoid Tolls', 'Leaves out toll roads where it can.']]
