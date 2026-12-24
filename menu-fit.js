@@ -410,7 +410,7 @@
     // sit just above whatever is along the bottom left (the coordinates box, the round three-dot button, the directions bar)
     let low = innerHeight;
     // Build I-1 fix (Dec 24, MJ's screenshot): the Tools and mode buttons of the bottom bar count too, so the scale bar sits above them
-    for (const id of ['liveLL', 'csPeek', 'dirbar', 'navBot', 'tkChip', 'csTools', 'mtMode']) {
+    for (const id of ['liveLL', 'csPeek', 'dirbar', 'navBot', 'tkChip', 'csTools', 'mtMode', 'gpsPanel']) {   // gpsPanel: the GPS Readout Panel (MJ, Dec 24)
       const e = document.getElementById(id); if (!e || !e.offsetParent) continue;
       const r = e.getBoundingClientRect(); if (r.height && r.left < innerWidth * 0.6 && r.bottom > innerHeight - 260) low = Math.min(low, r.top);
     }

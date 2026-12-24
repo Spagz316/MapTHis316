@@ -4925,7 +4925,7 @@ function placeHosNow() {
   if (bar.style.bottom) bar.style.bottom = '';
   const br = bar.getBoundingClientRect();
   let low = innerHeight;
-  ['tkPtt', 'spWrap', 'zoomPill'].forEach(id => { const e = document.getElementById(id); if (!e || !e.offsetParent || getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none') return;
+  ['tkPtt', 'spWrap', 'zoomPill', 'gpsPanel'].forEach(id => { const e = document.getElementById(id); if (!e || !e.offsetParent || getComputedStyle(e).visibility === 'hidden' || getComputedStyle(e).display === 'none') return;
     const r = e.getBoundingClientRect(); if (r.height && r.left < br.right && r.right > br.left && r.bottom > br.bottom - 4 && r.top < br.bottom) low = Math.min(low, r.top); });
   const v = low < innerHeight ? `${Math.round(innerHeight - low + 10)}px` : '';
   if (bar.style.bottom !== v) bar.style.bottom = v;
@@ -5598,5 +5598,8 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="map-bases.js"></script>
 <script src="indoor.js"></script>
 <script src="trk-defaults.js"></script>
+<script src="gps-panel.js"></script>
+<script src="night-red.js"></script>
+<script src="backpacker.js"></script>
 </body>
 </html>

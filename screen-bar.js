@@ -47,7 +47,7 @@
     search: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#1a73e8" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="m15.4 15.4 4.8 4.8"/></svg>',
     hist: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#b8860b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5M12 8v4l3 2"/></svg>',
     dir: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2.2 21.8 12 12 21.8 2.2 12Z" fill="#188038"/><path d="M8.8 15.2v-3.4a1.6 1.6 0 0 1 1.6-1.6h4.4M12.6 7.8l2.6 2.4-2.6 2.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-    tools: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#8b5cf6" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
+    tools: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
     recenter: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#000" stroke-width="2" aria-hidden="true"><circle class="rc-dot" cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
     layers: '<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="#000" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 4 8l8 4 8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg>'
   };
@@ -288,7 +288,7 @@
   #mtBar #results { margin:0 0 8px; max-height:min(55vh, 440px, calc(var(--vbot, 100vh) - 190px - ${SAT})); }
   body.directions #mtBar, body.navigating #mtBar { display:none !important; }
   /* the three-line button and Recenter, above the bar */
-  #csTools.mt-cs { position:absolute; z-index:1001; left:12px; bottom:${ROW2}; gap:0; color:#8b5cf6; }
+  #csTools.mt-cs { position:absolute; z-index:1001; left:12px; bottom:${ROW2}; gap:0; color:#000; }   /* MJ (Dec 24): black lines (were purple); white face at night (night-red.js) */
   html body #csTools.mt-cs { display:grid !important; }
   html body.directions #csTools.mt-cs, html body.navigating #csTools.mt-cs, html body.cs-drive:not(.cs-peek) #csTools.mt-cs { display:none !important; }
   body.cs-open #csTools.mt-cs { background:#ede7fb; }
