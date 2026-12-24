@@ -64,15 +64,26 @@
         <label for="frGal">Fuel left (${U.vuWord})</label><input type="number" id="frGal" inputmode="decimal" min="0" step="any" value="${esc(g0)}" placeholder="e.g. ${met ? 225 : 60}">
         <label for="frMpg">${EW}</label><input type="number" id="frMpg" inputmode="decimal" min="0" step="any" value="${esc(m0)}">
         <p class="hint">${fe ? `${EW} is your average from the fill-ups you logged.` : `${EW} is saved on this phone.`}</p>
+        ${ecoPart()}
         <div class="row">${fr.center ? '<button value="clear" class="bad">Remove Ring</button>' : '<button value="cancel">Cancel</button>'}<button value="ok" class="go">Show Range</button></div>`, () => { const i = document.getElementById('frGal'); i && i.focus(); });
     } else r = 'ok';
     if (r === 'clear') { clearRing(); return; }
+    if (r === 'log') { if (app.fuelEco) app.fuelEco.fillDialog(); return; }
     if (r !== 'ok') return;
     const gEl = document.getElementById('frGal'), mEl = document.getElementById('frMpg');
     const gal = U.toGal(num(gEl && gEl.value, 0)), mpg = U.toMpg(num(mEl && mEl.value, 0));
     if (!gal || !mpg) { toast(`Enter the fuel left and ${met ? 'litres per 100 km' : 'miles per gallon'}`, 3000); return; }
     store.set(K.gal, String(gal)); store.set(K.mpg, String(mpg));
     await drawRing(gal * mpg);
+  }
+  // Build I-1 (MJ, Dec 24): Fuel Economy lives here now: last tank and average MPG from your fill-ups, and Log Fill-Up
+  function ecoPart() {
+    const fe = app.fuelEco; if (!fe) return '';
+    const v = truckMode() ? 'truck' : 'car', s = fe.stats(v), f = x => { const y = x == null ? null : U.econN(x); return y == null ? '--' : y >= 100 ? Math.round(y) : y.toFixed(1); };
+    return `<div class="fr-eco"><h3>Fuel Economy (${v === 'truck' ? 'Truck' : 'Car'})</h3>
+      <div class="fr-ec"><div><small>Last Tank</small><b>${f(s.last)}</b><span>${U.eu}</span></div><div><small>Average</small><b>${f(s.avg)}</b><span>${U.eu}</span></div></div>
+      <p class="hint">${s.last == null ? `Log each fill-up. Your ${U.metric() ? 'L/100 km' : 'MPG'} shows after two full fill-ups, and then in the speed box too.` : `From ${s.tanks} tank${s.tanks === 1 ? '' : 's'} you logged. It shows in the speed box too.`}</p>
+      <button value="log" class="fr-log">Log Fill-Up</button></div>`;
   }
   async function drawRing(rangeMi) {
     const ll = await fixNow(8000);
@@ -356,6 +367,11 @@
   #trkTools button svg { width:22px; height:22px; flex:none; }
   .frtag, .lgetag { display:inline-block; padding:2px 7px; border-radius:6px; font:800 12px/1.2 system-ui, sans-serif; white-space:nowrap; border:2px solid #000; box-shadow:0 1px 3px rgba(0,0,0,.5); }
   .frtag { background:#00c853; color:#000; }
+  .fr-eco { margin:10px 0 6px; padding:8px 12px 10px; border-radius:14px; outline:2px solid #1a73e8; outline-offset:-2px; }
+  .fr-eco h3 { margin:2px 0 6px; font-size:15px; color:#188038; } body.dark .fr-eco h3 { color:#81c995; } body.dark .fr-eco { outline-color:#8ab4f8; }
+  .fr-ec { display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:center; }
+  .fr-ec small { display:block; font-size:12px; color:var(--muted, #5f6368); } .fr-ec b { font-size:22px; } .fr-ec span { margin-left:4px; font-size:12px; }
+  .fr-eco .hint { margin:6px 0 8px; } .fr-log { width:100%; min-height:42px; border-radius:21px; border:0; background:#188038; color:#fff; font-weight:700; }
   .lgetag { background:#e65100; color:#fff; }
   #exitBanner { position:absolute; z-index:1001; left:50%; transform:translateX(-50%); top:calc(116px + env(safe-area-inset-top)); max-width:calc(100% - 120px);
     padding:8px 14px; border-radius:12px; background:#e65100; color:#fff; border:2px solid #000; font:800 15px/1.25 system-ui, sans-serif; box-shadow:0 2px 8px rgba(0,0,0,.45); text-align:center; }

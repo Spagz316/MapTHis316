@@ -78,7 +78,7 @@
   function paint() {
     place();
     const v = profile(), s = stats(v);
-    row.hidden = !st.on;
+    row.hidden = !s.fills;   // Build I-1 (MJ, Dec 24): no switch any more; MPG shows once a fill-up is logged
     row.classList.toggle('truck', v === 'truck');
     row.querySelector('small').textContent = EU();
     row.querySelector('b').textContent = fmt(s.last);
@@ -166,12 +166,8 @@
     paint();
     if (tell) toast(on ? `Fuel economy on: tap ${EU()} in the speedometer box to log a fill-up` : 'Fuel economy off. Your fill-up log is kept.', 3500);
   }
-  function placeBtn() {
-    const menu = document.querySelector('.layers .lmenu'); if (!menu) return;
-    const after = document.getElementById('speedoBtn');
-    if (after && after.parentNode) after.after(btn); else menu.insertBefore(btn, menu.querySelector('#legend'));
-  }
-  placeBtn();
+  // Build I-1 (MJ, Dec 24): Fuel Economy folds into the Fuel Range window (last tank, average, Log Fill-Up), so its own
+  // switch is gone from the layers menu; the button stays off the page and the log is kept as before.
 
   // Car or Truck changed: show that vehicle's log
   document.addEventListener('mapthis316:mode', () => paint());

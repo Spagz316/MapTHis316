@@ -40,7 +40,7 @@
     if (v == null && sp.lastFix && pos.timestamp && sp.fixAt) { const dt = (pos.timestamp - sp.fixAt) / 1000; if (dt > 0.5 && dt < 10) v = map.distance(sp.lastFix, ll) / dt; }
     // Friday build: parked, the phone's GPS can report 1 to 5 mph from drift. A tiny speed from a poor fix shows as 0.
     if (v != null && ((v < 2.3 && (c.accuracy == null || c.accuracy > 12)) || (vDev == null && v < 4 && (c.accuracy == null || c.accuracy > 20)) || v < 0.45)) v = 0;
-    sp.lastFix = ll; sp.fixAt = pos.timestamp || Date.now(); sp.speed = v;
+    sp.lastFix = ll; sp.fixAt = pos.timestamp || Date.now(); sp.speed = v; sp.acc = c.accuracy;   // accuracy: the GPS label (speed-box.js)
     // rolling: the phone's own speed over about 6 mph, or a worked-out speed over about 9 mph from a good fix (parked drift stays under)
     if ((vDev != null && vDev > PARK_V) || (vDev == null && v != null && v > PARK_V * 1.6 && (c.accuracy == null || c.accuracy <= 20))) sp.movedAt = Date.now();
     odoAdd(ll, c.accuracy, sp.fixAt, vDev); renderSpeed(); limitFor(ll); checkAhead(ll);
