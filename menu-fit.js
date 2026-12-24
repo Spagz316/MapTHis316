@@ -186,7 +186,10 @@
       const off = Math.max(0, Math.round((need - host) / sc));
       if (lm.style.top !== off + 'px') lm.style.top = off + 'px';
       const top = lm.getBoundingClientRect().top;
-      lm.style.maxHeight = Math.max(150, (visibleHeight() - 12 - top) / sc) + 'px';
+      // Friday build: end above the three-line button and the bottom bar, so nothing on the map sits on the menu
+      let bot = visibleHeight() - 12;
+      ['#csTools', '#locate', '#mtBar'].forEach(q => { const e = document.querySelector(q); if (e && !e.hidden && getComputedStyle(e).display !== 'none') { const r = e.getBoundingClientRect(); if (r.height && r.top > top + 150) bot = Math.min(bot, r.top - 10); } });
+      lm.style.maxHeight = Math.max(150, (bot - top) / sc) + 'px';
     }
   }
   const lmBtn = document.querySelector('.layers > button');

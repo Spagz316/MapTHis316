@@ -352,6 +352,8 @@
   .mt-pill .mt-view button + button { border-top:2px solid #1a73e8 !important; color:#0d9488 !important; font:700 17px/1 system-ui, sans-serif !important; }
   .mt-pill .mt-view #mtCompass svg { width:32px; height:32px; }
   .mt-pill .layers .lmenu { right:54px; }
+  /* self-check fix: the open Layers menu ends above the bottom bar, and the zoom buttons and scale step aside while it's open */
+  body:has(.layers .lmenu:not([hidden])) #zoomPill, body:has(.layers .lmenu:not([hidden])) .leaflet-control-scale, body:has(.layers .lmenu:not([hidden])) .leaflet-control-attribution { visibility:hidden; }
   body.dark .mt-pill .layers > button svg { stroke:#e8eaed; }
   /* the top: map name and chips stay clear of the pill */
   .top:not(.mt-sbar) { width:min(400px, calc(100% - 90px)); }

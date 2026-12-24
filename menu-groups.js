@@ -218,6 +218,8 @@
   .layers .lmenu .lg-fold[hidden] { display:none; }
   .layers .lmenu .lg-b > [data-lsub] { margin-left:10px; }
   .layers .lmenu .lg-b > .sub-shut { display:none !important; }
+  .layers .lmenu button > .crl { flex:0 0 38%; white-space:normal; }
+  .layers .lmenu button > .crl + .mh { flex:1 1 0; min-width:0; white-space:normal; }
   body.dark .layers .lmenu .lg-fold { color:#8ab4f8; }
   /* MJ (Dec 23): faint themed backgrounds, day and night, none in High Visibility: highway lines for Traffic & Weather,
      a dotted trail with a backpacker (316 on the pack lid, compass on the hip belt) for My Travels, tiny planes and ships
