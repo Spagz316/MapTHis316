@@ -670,7 +670,10 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 
-<script>/* a phone that never opened the map before has no myMap settings yet (read before anything is saved) */ try { window.MT_NEW_PHONE = !Object.keys(localStorage).some(k => /^myMap/.test(k)); } catch { window.MT_NEW_PHONE = false; }</script>
+<script>/* a phone that never opened the map before has no myMap settings yet (read before anything is saved) */ try { window.MT_NEW_PHONE = !Object.keys(localStorage).some(k => /^myMap/.test(k));
+  /* Build I-1: the Explored Map now records from the first GPS fix, so a new phone has myMap data by its second open; its two
+     new-phone choices are kept now, so Bigger Map Text and High Visibility stay off until switched on */
+  if (window.MT_NEW_PHONE) { localStorage.setItem('myMapBigText', '0'); localStorage.setItem('myMapHiVis', '0'); } } catch { window.MT_NEW_PHONE = false; }</script>
 <script src="vendor/leaflet-1.9.4/dist/leaflet.js"></script>
 <script src="vendor/leaflet-geoman-2.20.9/dist/leaflet-geoman.js"></script>
 <script src="units.js"></script>
@@ -2069,7 +2072,7 @@ function fitCard(pop) {
     box.style.maxHeight = Math.max(60, (ch - (total - room)) / k) + 'px'; box.style.overflowY = 'auto';
     r = el.getBoundingClientRect(); total = r.height + Math.max(0, pin.y - r.bottom);
   }
-  const want = L.point(mr.left + mr.width / 2, top + Math.min(room, Math.max(room / 2, total)));   // the pin in the middle, lower only as far as its card needs
+  const want = L.point(mr.left + mr.width / 2, top + Math.min(room, Math.max(room / 2, mr.top + mr.height * 0.55 - top, total)));   // the pin in the middle, a little below center (MJ, Dec 20), lower only as far as its card needs
   const d = pin.subtract(want).divideBy(k);
   if (Math.abs(d.x) < 2 && Math.abs(d.y) < 2) return;
   const fm = window.mapthis316 && window.mapthis316.followMe; if (fm && fm.pause) fm.pause();   // counts as you moving the map
