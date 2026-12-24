@@ -628,7 +628,7 @@
   const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 1.5v5" stroke="#263238" stroke-width="2" stroke-linecap="round"/><rect x="5.5" y="6" width="13" height="16.5" rx="3" fill="#e65100"/><rect x="8" y="8.5" width="8" height="4.5" rx="1" fill="#fff3e0"/><circle cx="12" cy="17.5" r="2.6" fill="#fff3e0"/></svg>';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'talkBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = `<span class="aa" aria-hidden="true">${ICON}</span><span class="tk-l">Walkie-Talkie</span><small class="mh">Push to talk with other people on a channel, like a CB, using call signs. Needs your relay address (below).</small>`;
+  btn.innerHTML = `<span class="aa" aria-hidden="true">${ICON}</span><span class="tk-l crl">Walkie-Talkie</span><small class="mh">Push to talk with others on a channel, like a CB. Needs the relay address below.</small>`;
   btn.title = 'Push-to-talk with other people on a channel, using call signs';
   btn.hidden = !isTrk();
   btn.addEventListener('click', async e => { e.stopPropagation(); audio(); if (!on) { if (!call && !(await askCall())) return; setOn(true, true); } else setOn(false, true); });
@@ -785,7 +785,7 @@
   const relayRow = document.createElement('button');
   relayRow.type = 'button'; relayRow.id = 'talkRelayBtn'; relayRow.className = 'shset';
   // sorted A to Z by its own label like every other row (MJ: everything is alphabetized)
-  relayRow.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Walkie-Talkie Relay Address</span><small class="mh">Where the Walkie-Talkie connects. Typed on this phone only.</small>';
+  relayRow.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span class="crl">Walkie-Talkie Relay Address</span><small class="mh">Where the Walkie-Talkie connects. Typed on this phone only.</small>';
   relayRow.addEventListener('click', async e => {
     e.stopPropagation(); if (!app.openDialog) return;
     const cur = ls.get(K.relay) || '';

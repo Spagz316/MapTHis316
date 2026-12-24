@@ -126,7 +126,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'pinGroupsBtn';
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 21s5-5.2 5-9a5 5 0 0 0-10 0c0 3.8 5 9 5 9Z" fill="#1a73e8"/><path d="M17 17s4-4.1 4-7.1a4 4 0 0 0-8 0c0 3 4 7.1 4 7.1Z" fill="#e65100"/></svg></span><span class="pgl">POI Groups</span>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 21s5-5.2 5-9a5 5 0 0 0-10 0c0 3.8 5 9 5 9Z" fill="#1a73e8"/><path d="M17 17s4-4.1 4-7.1a4 4 0 0 0-8 0c0 3 4 7.1 4 7.1Z" fill="#e65100"/></svg></span><span class="pgl">POI Groups</span><small class="mh">Pick which groups of your saved places show on the map.</small>';
   btn.addEventListener('click', e => { e.stopPropagation(); groupsBox(); });
   function updBtn() { btn.querySelector('.pgl').textContent = cfg.hidden.length ? `POI Groups: ${cfg.hidden.length} hidden` : 'POI Groups'; btn.setAttribute('aria-pressed', cfg.hidden.length > 0); }
   const menu = document.querySelector('.layers .lmenu');

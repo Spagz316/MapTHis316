@@ -24,7 +24,7 @@
 
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'hospBtn'; btn.setAttribute('aria-pressed', 'false');
-  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="10" fill="' + RED + '"/><path d="M8.5 7v10M15.5 7v10M8.5 12h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>Hospitals<small class="mh">A red H for each hospital, grouped into bubbles with a count when zoomed out; up close their grounds are outlined. Tap one for its address, phone and directions.</small>';
+  btn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="10" fill="' + RED + '"/><path d="M8.5 7v10M15.5 7v10M8.5 12h7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>Hospitals<small class="mh">Red H pins, grouped into count bubbles when zoomed out; grounds outlined up close. Tap one for its address and phone.</small>';
   btn.title = 'Hospitals from OpenStreetMap, with their grounds outlined in red';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!st.on, true); });
   const legend = menu.querySelector('#legend');

@@ -22,7 +22,7 @@
     b.on = store.get(b.key) === '1';
     b.icon = L.divIcon({ className: 'store-ic store-' + b.k, html: b.svg, iconSize: b.size, iconAnchor: b.anchor, popupAnchor: [0, -b.size[1] + 4] });
     const btn = document.createElement('button'); btn.type = 'button'; btn.id = b.id;
-    btn.innerHTML = `<span class="aa" aria-hidden="true">${b.svg.replace(/width="\d+" height="\d+"/, 'width="20" height="24"')}</span>${esc(b.name)}`;
+    btn.innerHTML = `<span class="aa" aria-hidden="true">${b.svg.replace(/width="\d+" height="\d+"/, 'width="20" height="24"')}</span>${esc(b.name)}<small class="mh">Every ${esc(b.name)} in New England, kept in the map so it works with no signal. Zoomed out they group into count bubbles.</small>`;
     btn.title = `${b.name} stores, saved in the map so they work with no signal`;
     btn.addEventListener('click', e => { e.stopPropagation(); setOn(b, !b.on, true); });
     const legend = menu.querySelector('#legend'); legend ? menu.insertBefore(btn, legend) : menu.appendChild(btn);

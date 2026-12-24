@@ -20,9 +20,9 @@
   };
   const KINDS = [
     { id: 'police', btn: 'policeBtn', key: 'myMapPolice', name: 'Police Stations', one: 'Police station', tag: 'police', color: '#1565c0',
-      mh: 'Police stations from OpenStreetMap, as blue badges. Zoomed out they group into bubbles with a count. Tap one for its address, phone and directions. For an emergency, call 911.' },
+      mh: 'Blue badges, grouped into count bubbles when zoomed out. Tap one for its address and phone. For an emergency, call 911.' },
     { id: 'fire', btn: 'fireBtn', key: 'myMapFire', name: 'Fire Departments', one: 'Fire department', tag: 'fire_station', color: '#e64a19',
-      mh: 'Fire stations from OpenStreetMap, as orange-red FD emblems. Zoomed out they group into bubbles with a count. Tap one for its address, phone and directions. For an emergency, call 911.' }];
+      mh: 'Orange-red FD emblems, grouped into count bubbles when zoomed out. Tap one for its address and phone. For an emergency, call 911.' }];
   const tx = (lng, n) => Math.floor((lng + 180) / 360 * n);
   const ty = (lat, n) => { const r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n); };
   function squares() {

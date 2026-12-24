@@ -216,7 +216,7 @@
   const ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="3" fill="#5f6368"/><path d="M6 17c2-4 4-2 6-6s4-4 6-5v14H6Z" fill="#fff"/><circle cx="8" cy="8" r="1.6" fill="#fff"/></svg>';
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'exploredBtn';
-  btn.innerHTML = `<span class="aa" aria-hidden="true">${ICON}</span><span class="xp-l">Explored Map</span><small class="mh">Grays the map over; everywhere you go clears for good. It always records where you go on every map, on or off; this switch only shows or hides the gray. Nothing is recorded with Ghost Mode on or inside a Home Zone.</small>`;
+  btn.innerHTML = `<span class="aa" aria-hidden="true">${ICON}</span><span class="xp-l crl">Explored Map</span><small class="mh">Grays the map; where you go clears for good. It always records on every map; this switch only shows or hides the gray. Not with Ghost Mode on or in a Home Zone.</small>`;
   btn.title = 'Greys over the map, and everywhere you go clears for good';
   btn.addEventListener('click', e => { e.stopPropagation(); setOn(!on, true); });
   const setBtn = document.createElement('button');
