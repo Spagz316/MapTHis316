@@ -15,13 +15,14 @@
     myMapCrumbTrail: 'Breadcrumb trail', myMapNavMute: 'Navigation voice muted', myMapLaneMute: 'Lane words muted', myMapStopLights: 'Stop Lights switch', myMapFasterOffers: 'Faster Route Offers switch', myMapMyLimit: 'My Top Speed for each mode', myMapNavVoice: 'Navigation voice', myMapExplored: 'Explored Map', myMapExploredOn: 'Explored Map switch', myMapExploredPath: 'Explored Map traced path', myMapIndoor: 'Indoor Maps switch', myMapRedStreets: 'Red Street Names at Night switch', myMapTrkSafety: 'Trucking safety switches you set', myMapTruckStylePrev: 'Switches to put back after Truck style', myMapIndoorLevel: 'Indoor Maps floor', myMapGpsPanel: 'GPS Readout Panel switch', myMapBaseMaps: 'Map style for each map', myMapPlaces: 'Geofence places', myMapPlaceVisits: 'Place visits',
     myMapStoreDunkin: "Dunkin' stores layer", myMapStoreHomeDepot: 'Home Depot stores layer',
     myMapTripOdo: 'Trip Odometer and Trip Stats', myMapCrumbSpeed: 'Speed-Colored Tracks switch',
+    myMapAzimuth: 'Azimuth bearing and declination', myMapPaceCount: 'Pace Counter',   // Build 142
     myMapConfigure: 'Configure Map choices for each map', myMapUnitClock: 'Units: clock', myMapUnitMeas: 'Units: measurements', myMapUnitTemp: 'Units: temperature'
   };
   const MAPS = { at: 'Land Nav & Trails Map (was Appalachian Trail)', sup: 'Materials Suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
 
   const KEY_OK = /^myMap[^<>"'`\\\u0000-\u001f]{0,80}$/, MAX_ONE = 5 * 1048576, MAX_ALL = 20 * 1048576;
   // stored items that are always a JSON object or list: pins on every map, groups, logs, stop cards, places
-  const JSON_KEYS = new Set(['myMap', 'myMapPinGroups', 'myMapIfta', 'myMapStops', 'myMapTrips', 'myMapBrands', 'myMapHos', 'myMapOdometer', 'myMapTruckMiles', 'myMapCarMiles', 'myMapMilesKept', 'myMapFuelLog', 'myMapCrumbTrail', 'myMapTripOdo', 'myMapExplored', 'myMapExploredPath', 'myMapPlaces', 'myMapPlaceVisits', 'myMapRecent', 'myMapDiesel', 'myMapGas', 'myMapMyLimit']);
+  const JSON_KEYS = new Set(['myMap', 'myMapPinGroups', 'myMapIfta', 'myMapStops', 'myMapTrips', 'myMapBrands', 'myMapHos', 'myMapOdometer', 'myMapTruckMiles', 'myMapCarMiles', 'myMapMilesKept', 'myMapFuelLog', 'myMapCrumbTrail', 'myMapTripOdo', 'myMapAzimuth', 'myMapPaceCount', 'myMapExplored', 'myMapExploredPath', 'myMapPlaces', 'myMapPlaceVisits', 'myMapRecent', 'myMapDiesel', 'myMapGas', 'myMapMyLimit']);
   const mustJson = k => k.startsWith('myMap@') || JSON_KEYS.has(k);
   // addresses the map sends your location, voice or key requests to: a restore never changes these without asking
   const ADDR = { myMapPlanesRelay: 'Planes relay', myMapTalkRelay: 'Walkie-Talkie relay', myMapKeyServer: 'Key Server' };
