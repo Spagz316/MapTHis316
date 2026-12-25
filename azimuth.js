@@ -15,6 +15,7 @@
 // of its own), and the card redraws at most about 6 times a second.
 (() => {
   const app = window.mapthis316;
+  let startedLoc = false;   // Build 142: Azimuth turned location on itself
   if (!app || !app.map || !window.L) return;
   const map = app.map, toast = app.toast || (() => { });
   const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
@@ -189,7 +190,7 @@
       document.addEventListener('mapthis316:face', onFace);
       document.addEventListener('mapthis316:fix', onFix);
       borrow().then(ok => { if (!ok && on && say && needsTap()) toast('Safari didn\u2019t allow the compass. Tap Allow Compass to ask again.', 3600); });
-      if (app.followMe && !app.followMe.on) { try { app.followMe.start(false); } catch { } }   // the line starts at your location dot
+      if (app.followMe && !app.followMe.on) { try { app.followMe.start(false); startedLoc = true; } catch { } }   // the line starts at your location dot
       drawLine(); paint();
       if (say) toast(st.az == null ? 'Azimuth on. Point the top of the phone and tap Lock Bearing.' : `Azimuth on: ${deg3(st.az)}`, 3000);
     } else {
@@ -197,6 +198,8 @@
       document.removeEventListener('mapthis316:fix', onFix);
       if (borrowed && app.view && app.view.borrowFace) app.view.borrowFace(false);
       borrowed = false; clearTimeout(paintT); paintT = null; drawLine();
+      { const fm = app.followMe, others = (app.paceCounter && app.paceCounter.o && app.paceCounter.o.state === 'run') || (app.backtrack && app.backtrack.on);   // Build 142: location Azimuth turned on goes off with it (battery), unless another tool still uses it
+        if (startedLoc && fm && fm.on && !others) { try { fm.stop(true); } catch { } } startedLoc = false; }
       if (say) toast('Azimuth off', 1800);
     }
   }

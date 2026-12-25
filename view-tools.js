@@ -155,7 +155,7 @@
     if (st.routeHead != null) return st.routeHead;
     if (st.gpsHead != null) return st.gpsHead;
     if (st.lastHead != null && Date.now() - st.lastHeadAt < 600000) return st.lastHead;
-    return st.face;
+    return st.faceOn ? st.face : null;   // Build 142: a borrowed compass (Azimuth) never turns the 3D view
   }
   function setRouteHead(h) {
     st.routeHead = h == null || isNaN(h) ? null : norm(h);
@@ -169,10 +169,11 @@
     const b = st.mode === '3d' ? st.bearing : 0;
     const needle = document.getElementById('mtNeedle'), face = document.getElementById('mtFace'), cbtn = document.getElementById('mtCompass');
     if (needle) needle.setAttribute('transform', `rotate(${(-b).toFixed(1)} 24 24)`);
-    if (face) { face.style.display = st.face != null ? '' : 'none'; if (st.face != null) face.setAttribute('transform', `rotate(${(st.face - b).toFixed(1)} 24 24)`); }
+    const fc = st.faceOn ? st.face : null;   // Build 142: the cone shows only when its own switch is on, not while Azimuth borrows the compass
+    if (face) { face.style.display = fc != null ? '' : 'none'; if (fc != null) face.setAttribute('transform', `rotate(${(fc - b).toFixed(1)} 24 24)`); }
     if (cbtn) cbtn.setAttribute('aria-label', st.mode === '3d' && norm(b) > 1 && norm(b) < 359 ? `Compass. North is ${Math.round(norm(-b))} degrees from up. Tap for north up.` : 'Compass. North is up.');
-    body.classList.toggle('mt-face', st.face != null);
-    body.style.setProperty('--mt-face', (st.face || 0).toFixed(1) + 'deg');
+    body.classList.toggle('mt-face', fc != null);
+    body.style.setProperty('--mt-face', (fc || 0).toFixed(1) + 'deg');
     body.style.setProperty('--mt-h', b.toFixed(1) + 'deg');
     if (st.mode === '3d') place3d();
   }

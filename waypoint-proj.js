@@ -2,7 +2,7 @@
 // Land Nav Tools. Pick a start (My Location, Map Center or a spot you tap), type a bearing in degrees and a distance (feet
 // or miles, or metres or kilometres with Metric in Units), and tap Project: a pin drops where that bearing and distance
 // land, with its coordinates in the format you picked for Live Coordinates (MGRS, UTM, decimal and the rest, coords.js).
-// - Bearings are True (from true north). The app has no magnetic declination setting yet, so the panel says so and asks
+// - Bearings are True (from true north). There is no magnetic option here (Azimuth has its own Declination setting), so the panel says so and asks
 //   you to take your declination off a compass bearing first.
 // - Worked out on the phone on a round Earth (great-circle), so it holds over long distances. No network calls.
 // - Each projection adds a numbered pin (WP 1, WP 2...) and a dashed line from its start. Clear (red) removes them all.
@@ -56,7 +56,7 @@
     <small class="mh">Where the bearing and distance are measured from. Tap the Map lets you pick any spot.</small>
     <div class="wp-row"><label class="wp-f"><span class="wp-l">Bearing (Degrees True)</span><input id="wpBrg" type="number" inputmode="decimal" min="0" max="360" step="any" placeholder="0 to 360"></label>
       <label class="wp-f"><span class="wp-l">Distance</span><span class="wp-d"><input id="wpDist" type="number" inputmode="decimal" min="0" step="any" placeholder="How Far"><select id="wpUnit" aria-label="Distance Unit"></select></span></label></div>
-    <small class="mh">Degrees clockwise from true north (90 is east). True north only: the map has no magnetic declination setting yet, so take your declination off a compass bearing first.</small>
+    <small class="mh">Degrees clockwise from true north (90 is east). True north only, so take your declination off a compass bearing first.</small>
     <p class="msg" id="wpMsg" hidden></p>
     <div class="wp-acts"><button type="button" id="wpClear" class="bad">Clear</button><button type="button" id="wpGo" class="go">Project</button></div>
     <small class="mh wipe-note">Clear removes every projected waypoint from the map. It can\u2019t be undone.</small>`;
@@ -155,7 +155,8 @@
     try { if (!map.getBounds().pad(-0.1).contains(to)) map.fitBounds(L.latLngBounds([s.at, to]), { padding: [40, 40], maxZoom: 16 }); } catch { }
     return to;
   }
-  function clear() {
+  async function clear() {
+    if (st.pins.length > 1 && typeof app.confirmBox === 'function' && !(await app.confirmBox(`Clear all ${st.pins.length} projected waypoints? This can\u2019t be undone.`, 'Clear'))) return;   // Build 142: wipe-all asks first
     stopPick();
     layer.clearLayers(); st.pins = []; st.n = 0; st.at = null; if (st.from === 'tap') { st.from = 'me'; paint(); }
     msg('Cleared. Projected waypoints are gone from the map.');
