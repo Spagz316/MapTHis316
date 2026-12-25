@@ -217,8 +217,8 @@
   dialog .wz-link a { font-weight:700; }`;
   document.head.appendChild(css);
 
-  app.workZones = { setOn, load, sources, keyBox, get on() { return wz.on; }, get msg() { return wz.msg; }, get items() { return wz.items; }, get unplaced() { return wz.unplaced; }, get src() { return wz.src; }, lines, get pins() { return pins; } };
+  app.workZones = { setOn, load, sources, keyBox, get on() { return wz.on; }, get shown() { return wz.on && allowed(); }, get msg() { return wz.msg; }, get items() { return wz.items; }, get unplaced() { return wz.unplaced; }, get src() { return wz.src; }, lines, get pins() { return pins; } };
   apply();
   // live feeds start off unless Remember Live Feeds is on (MJ)
-  if (store.get(ON) === '1' && keepFeeds()) setOn(true, false); else { wz.on = false; refresh(); }
+  if (store.get(ON) === '1' && keepFeeds()) setOn(true, false); else { wz.on = false; if (!keepFeeds()) store.set(ON, '0'); refresh(); }   // review fix: no stale saved switch
 })();

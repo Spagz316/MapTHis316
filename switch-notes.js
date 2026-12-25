@@ -25,7 +25,7 @@
     hillBtn: 'Shaded hills and valleys over any map style.',
     lcbBtn: 'About 9,700 low bridges across the US, colored by clearance.',
     liveLLBtn: 'Your own coordinates, updating as you move.',
-    liveTimerBtn: 'Planes, ships, traffic, 511, radar and work zones turn themselves off after 30 minutes on, to save battery and data.',
+    liveTimerBtn: 'Planes, ships, traffic, 511, radar, work zones and traffic cameras turn themselves off after 30 minutes on, to save battery and data.',
     lowbBtn: 'Bridges lower than your vehicle show in red. Zoom in to see them.',
     mmBtn: 'Green mile marker signs on the interstates, for the area you\u2019re looking at.',
     notrBtn: 'Roads trucks aren\u2019t allowed on, in orange.',

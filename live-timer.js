@@ -29,7 +29,7 @@
   const paint = () => {
     btn.setAttribute('aria-pressed', String(timerOn));
     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>Auto-Off After 30 Minutes'
-      + '<small class="mh">Planes, ships, traffic, 511, radar and work zones turn themselves off after 30 minutes on, to save battery and data.</small>';
+      + '<small class="mh">Planes, ships, traffic, 511, radar, work zones and traffic cameras turn themselves off after 30 minutes on, to save battery and data.</small>';
   };
   paint();
   btn.addEventListener('click', e => { e.stopPropagation(); setTimer(!timerOn, true); });
@@ -63,8 +63,9 @@
       toast(`${names} turned off after 30 minutes to save battery. Tap ${stopped.length === 1 ? 'it' : 'one'} to turn it back on.`, 4500);
     }
   }
-  // on load, keep the start time of a feed that was left on, so the time it was on before still counts
-  feeds.forEach(f => { const s = state(f); was[f.name] = false; if (s && s.on && !+store.get(f.at)) store.set(f.at, String(Date.now())); });
+  // review fix: a feed brought back on when the app opens gets a fresh 30 minutes (an old start time from before the app
+  // was closed would switch it straight off again)
+  feeds.forEach(f => { was[f.name] = false; store.set(f.at, '0'); });
   setTimer(timerOn, false);
   setInterval(() => { if (!document.hidden) check(); }, 15000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
