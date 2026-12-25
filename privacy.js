@@ -150,10 +150,10 @@
     b._paint(); menu.appendChild(b); return b;
   }
   const gBtn = item('ghostBtn', ico('<path d="M6 20V10a6 6 0 0 1 12 0v10l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5Z"/><circle cx="10" cy="10" r=".8" fill="currentColor"/><circle cx="14" cy="10" r=".8" fill="currentColor"/>'), 'Ghost Mode',
-    () => ghost() ? 'On: the map won\u2019t share your location with anyone.' : 'Off: one tap stops the map sharing your location with anyone.',
+    () => ghost() ? 'On: the map won\u2019t share your location with anyone, except SOS Share Location.' : 'Off: one tap stops the map sharing your location with anyone, except SOS Share Location.',
     () => { put(K.ghost, ghost() ? '0' : '1'); gBtn._paint(); toast(ghost() ? 'Ghost Mode on. Your location won\u2019t be shared.' : 'Ghost Mode off', 2600); }, ghost);
   const zBtn = item('homeZonesBtn', ico('<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><circle cx="12" cy="14" r="2.2"/>'), 'Home Zones',
-    () => { const n = zones().length; return n ? `${n} place${n === 1 ? '' : 's'} where your location is never shared.` : 'Mark places like home or work where your location is never shared.'; },
+    () => { const n = zones().length; return n ? `${n} place${n === 1 ? '' : 's'} where your location isn\u2019t shared, except by SOS.` : 'Mark places like home or work where your location isn\u2019t shared, except by SOS.'; },
     () => { closeMenu(); zonesBox(); });
   const wBtn = item('autoWipeBtn', ico('<path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/><path d="M12 11v5M10 14l2 2 2-2"/>'), 'Trip History Auto-Wipe',
     () => { const d = +get(K.wipe) || 0; return d ? `On: trips, recordings, place visits and the breadcrumb trail are erased after ${d} days.` : 'Off: your trip history stays until you delete it.'; },
@@ -168,7 +168,7 @@
   async function zonesBox() {
     const list = zones();
     const rows = list.map((z, i) => `<li><span>${esc(z.name)} <small>(${Math.round(z.r || 300)} m)</small></span><button type="button" value="del${i}" class="bad">Remove</button></li>`).join('');
-    const v = await app.openDialog(`<h2>Home Zones</h2><p class="hint">Your location is never shared inside these, even with Ghost Mode off. They stay on this phone.</p>
+    const v = await app.openDialog(`<h2>Home Zones</h2><p class="hint">Your location isn\u2019t shared inside these, even with Ghost Mode off. SOS Share Location still works. They stay on this phone.</p>
       ${rows ? `<ul class="pv-zones">${rows}</ul>` : '<p>No Home Zones yet.</p>'}
       <label>Name <input type="text" id="pvZName" maxlength="30" placeholder="Home"></label>
       <label>Size <select id="pvZR"><option value="150">Small, About 500 ft</option><option value="300" selected>Medium, About 1,000 ft</option><option value="800">Large, About Half a Mile</option></select></label>

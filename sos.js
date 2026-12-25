@@ -7,8 +7,8 @@
 //   OpenStreetMap lookup), the way you're heading, and the nearest mile marker (Interstate; Build 138: US and state routes too where known) (from the mile marker files
 //   kept with the map; "Mile marker not known" when there isn't one close by or it isn't on this phone).
 // - Call 911 is a plain phone link (tel:911): the phone's dialer opens and YOU press call. Nothing ever dials by itself.
-//   Share Location sends the same lines through the phone's share sheet (or copies them), and follows Ghost Mode and
-//   Home Zones like Share My Spot does. Close puts the map back.
+//   Share Location sends the same lines through the phone's share sheet (or copies them). Build 142 (MJ, Dec 25:
+//   "it should bypass everything to share location"): it shares your exact spot even with Ghost Mode or Home Zones on. Close puts the map back.
 // - Works with no signal: nothing on the card needs the internet. GPS works without signal.
 // Battery: no timers at rest. The hold uses one 2-second timeout while your finger is down; a GPS watch runs only while
 // the card is open and stops when it closes or the page is hidden.
@@ -135,6 +135,7 @@
     <div class="sos-f">
       <a class="sos-call" id="sosCall" href="tel:911">Call 911</a>
       <div class="sos-row"><button type="button" id="sosShare">Share Location</button><button type="button" id="sosClose">Close</button></div>
+      <p class="sos-note sos-share-note">Shares your exact spot, even with Ghost Mode or Home Zones on.</p>
       <p class="sos-note">Call 911 opens your phone’s dialer. Nothing is called until you press call there.</p>
     </div>`;
   body.appendChild(card);
@@ -215,7 +216,7 @@
   card.querySelector('#sosShare').addEventListener('click', async () => {
     const w = where();
     if (!w) { toast('No GPS position yet, so there\u2019s nothing to share.', 3500); return; }
-    const pv = app.privacy; if (pv && pv.blocked && pv.blocked(w.ll)) return;   // Ghost Mode and Home Zones, as for Share My Spot
+    // Build 142 (MJ, Dec 25): an SOS share gets past Ghost Mode and Home Zones; it only goes out when you tap it
     const lat = w.ll.lat.toFixed(5), lng = w.ll.lng.toFixed(5);
     const url = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
     const lines = [`SOS. My location: ${lat}, ${lng}${w.acc != null && U ? ` (\u00b1 ${U.len(w.acc)})` : ''}`];

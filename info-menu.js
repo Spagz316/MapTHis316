@@ -193,7 +193,7 @@
       'Switch maps from the search bar under Saved Maps, or tap the colored map name at the top.',
       'Layers \u203a Map Style picks Street, Satellite, Satellite + Labels or Terrain (and Truck on the ' + TN + ').',
       'Offline Maps, at the bottom of Saved Maps, keeps the map pictures you look at so they show with no signal.']],
-    ['Privacy', ['Tools \u203a More \u203a Privacy: App Lock (a PIN), Ghost Mode (stops all location sharing), Home Zones, Trip History Auto-Wipe and Panic Wipe.',
+    ['Privacy', ['Tools \u203a More \u203a Privacy: App Lock (a PIN), Ghost Mode (stops all location sharing except SOS), Home Zones, Trip History Auto-Wipe and Panic Wipe.',
       'Panic Wipe erases everything the map keeps on the phone. It can\u2019t be undone, so back up first.',
       'Keys and addresses you type stay only on this phone.']],
     ['Saved Places and Pins', ['Press and hold the map, or tap a search result, to drop a pin. Tap it to save it, share it or get directions.',
