@@ -96,6 +96,9 @@
     ['crumbsSetBtn', 'My Travels', 'Breadcrumb Trail Options', 'Show the whole trail or clear it.', YOURS],
     ['crumbsRecBtn', 'My Travels', 'Breadcrumb Trail Record', 'Adds where you go on every map while the map is open.', 'Your phone\u2019s GPS. ' + YOURS],
     ['crumbsBtn', 'My Travels', 'Breadcrumb Trail Show', 'Shows or hides the purple line of where you\u2019ve been.', YOURS],
+    ['crumbsSpdBtn', 'My Travels', 'Speed-Colored Tracks', 'Colours your breadcrumb trail by how fast you were going: green slow, yellow medium, red fast.', 'Your phone\u2019s GPS. ' + YOURS],   // Build 138
+    ['tripOdoBtn', 'My Travels', 'Trip Odometer', 'Counts distance, moving time and speeds for a trip, by travel type.', 'Your phone\u2019s GPS. ' + YOURS],
+    ['tripStatsBtn', 'My Travels', 'Trip Stats', 'The current or last trip, and your last 10 trips.', YOURS],
     ['exploredBtn', 'My Travels', 'Explored Map', 'Grays the map; where you go clears for good. It always records; the switch only shows or hides the gray.', 'Your phone\u2019s GPS. ' + YOURS],
     ['exploredSetBtn', 'My Travels', 'Explored Map Options', 'How much has been explored, and a way to start over.', YOURS],
     ['heatBtn', 'My Travels', 'Heat Map', 'Where you\u2019ve driven most glows warmer.', 'Your breadcrumb trail, Trip Log and recordings. ' + PHONE],
