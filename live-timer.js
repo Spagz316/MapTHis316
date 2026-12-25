@@ -1,7 +1,7 @@
 // MapTHis316 add-on: 30-minute auto-off for the battery-heavy live feeds (MJ, Dec 18; widened in Build 133). Each feed
 // turns itself off 30 minutes after it was switched on, with a short note, so a feed left on by mistake doesn't run the
 // battery down. Tapping it again starts a fresh 30 minutes.
-// - Build 133 (MJ): Live Planes, Live Ships, Live Traffic, 511 Traffic, Weather Radar and Work Zones. (Weather Along the
+// - Build 133 (MJ): Live Planes, Live Ships, Live Traffic, 511 Traffic, Weather Radar and Work Zones; Build 134 adds MBTA Transit. (Weather Along the
 //   Way isn't on the list: it's asked for once per route, with nothing running in the background to switch off.)
 // - Build 133 (MJ): the switch is "Auto-Off After 30 Minutes" in More > Settings > Screen & Battery (on unless you switch
 //   it off; myMapLiveTimer). It used to sit in Layers > Live Planes & Ships.
@@ -22,14 +22,15 @@
     { name: '511 Traffic', get: () => G('l511'), off: () => window.set511(false), at: 'myMap511OnAt' },
     { name: 'Weather Radar', get: () => G('radar'), off: () => window.setRadar(false), at: 'myMapRadarOnAt' },
     { name: 'Work Zones', get: () => app.workZones || null, off: () => app.workZones.setOn(false, false), at: 'myMapWorkZonesOnAt' },
-    { name: 'Traffic Cameras', get: () => app.trafficCams || null, off: () => app.trafficCams.setOn(false, false), at: 'myMapTrafficCamsOnAt' }];
+    { name: 'Traffic Cameras', get: () => app.trafficCams || null, off: () => app.trafficCams.setOn(false, false), at: 'myMapTrafficCamsOnAt' },
+    { name: 'MBTA Transit', get: () => app.mbta || null, off: () => app.mbta.setOn(false, false), at: 'myMapMbtaOnAt' }];   // Build 134
   const was = {};
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'liveTimerBtn';
   const paint = () => {
     btn.setAttribute('aria-pressed', String(timerOn));
     btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>Auto-Off After 30 Minutes'
-      + '<small class="mh">Planes, ships, traffic, 511, radar and work zones turn themselves off after 30 minutes on, to save battery and data.</small>';
+      + '<small class="mh">Planes, ships, traffic, 511, radar, work zones, cameras and MBTA Transit turn themselves off after 30 minutes on, to save battery and data.</small>';
   };
   paint();
   btn.addEventListener('click', e => { e.stopPropagation(); setTimer(!timerOn, true); });
