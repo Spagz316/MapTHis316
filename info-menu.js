@@ -120,6 +120,7 @@
     ['radarBtn', 'Traffic & Weather', 'Weather Radar', 'Rain and snow over the map. Tap the radar chip at the top to play the last hour.', 'NOAA / National Weather Service. No key needed.'],
     ['wzBtn', 'Traffic & Weather', 'Work Zones', 'Massachusetts road work now (solid orange) and planned this week (dashed).', 'MassDOT.', 'massdot', M_MT],
     ['wzKeyBtn', 'Traffic & Weather', 'Work Zones Key', 'Where you paste your free MassDOT key.', YOURS, 'massdot', M_MT],
+    ['mbtaKeyBtn', 'Transit', 'MBTA Key', 'Where you paste your free MBTA key, so the map can ask for updates more often.', YOURS, 'mbta', 'On My Map only.'],
     ['mbta', 'Transit', 'MBTA Transit', 'Live MBTA buses, subway and trains around Boston.', 'The MBTA (Massachusetts Bay Transportation Authority).', 'mbta', 'On My Map only.'],
 
     ['tpFuelBtn', 'Trip Planning', 'Fuel Range', 'How far you can go on what\u2019s in the tank, and your MPG.', 'Your own numbers. ' + PHONE, '', 'Every map but the ' + LN + '.'],
