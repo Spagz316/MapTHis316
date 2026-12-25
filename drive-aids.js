@@ -508,6 +508,8 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') odoSave(); });
   window.addEventListener('pagehide', odoSave);
 
+  // Friday batch: your own top speed (my-limit.js) warns too; the lower of it and the posted limit counts
+  const topOf = l => { let c = null; try { c = window.MT_MYLIMIT ? window.MT_MYLIMIT.mph(app.mode) : null; } catch { } return c != null && (l == null || c < l) ? c : l; };
   function renderNavLim() {
     const show = !!gr.route && sp.watch != null;
     // a new route while navigating (a reroute) clears the old one for a moment: wait 1.5 s before hiding, so the sign doesn't blink;
@@ -521,7 +523,7 @@
     setT(navLim.querySelector('b'), lim != null ? U.limit(lim) : '--');
     const h = navLim.querySelector('.nl-hgv'); setH(h, !tk); setT(h, tk ? `Trucks ${U.limit(sp.hgv)}` : '');
     const mph = fresh && sp.speed != null ? Math.round(sp.speed * MPH) : null;
-    const top = tk ? sp.hgv : lim;
+    const top = topOf(tk ? sp.hgv : lim);
     navLim.classList.toggle('over', mph != null && top != null && mph > top);
     navLim.classList.toggle('none', lim == null);
     navLim.setAttribute('aria-label', lim != null ? `Speed limit ${U.limit(lim)} ${U.su}${tk ? `, trucks ${U.limit(sp.hgv)}` : ''}${sp.road ? ' on ' + sp.road : ''}` : 'Speed limit not listed for this road');
@@ -540,7 +542,7 @@
     const lim = speedo.querySelector('.sp-lim'), hg = speedo.querySelector('.sp-hgv');
     setH(lim, sp.limit == null || !fresh); setT(lim.querySelector('b'), sp.limit != null ? U.limit(sp.limit) : '');
     setH(hg, sp.hgv == null); setT(hg, sp.hgv != null ? `Trucks ${U.limit(sp.hgv)}` : '');
-    const over = mph != null && sp.limit != null && mph > sp.limit;
+    const top = topOf(sp.limit), over = mph != null && top != null && mph > top;
     speedo.classList.toggle('over', over); spWrap.classList.toggle('over', over); speedo.classList.toggle('nogps', sp.watch == null);
     speedo.setAttribute('aria-label', mph == null ? 'Speedometer: no GPS speed yet. Tap to use GPS.' : `Speed ${shown} ${U.su}${sp.limit != null ? `, limit ${U.limit(sp.limit)}` : ', limit not listed'}${over ? ', over the limit' : ''}`);
   }

@@ -54,6 +54,8 @@
     if (coords.length === 2 && !o.one) q.set('alternatives', '3');
     const av = [(o.avoid || []).includes('toll') && 'tollRoad', (o.avoid || []).includes('motorway') && 'controlledAccessHighway', (o.avoid || []).includes('ferry') && 'ferry', o.dirt && 'dirtRoad'].filter(Boolean);
     if (av.length) q.set('avoid[features]', av.join(','));
+    // Avoid This Road (avoid-road.js): small boxes on the road, as HERE's areas to keep out of
+    if (o.areas && o.areas.length) q.set('avoid[areas]', o.areas.slice(0, 20).map(b => `bbox:${b.w.toFixed(6)},${b.s.toFixed(6)},${b.e.toFixed(6)},${b.n.toFixed(6)}`).join('|'));
     if (o.mode === 'truck' && o.veh) {   // the vehicle size from Vehicle Size, in HERE's units (cm and kg)
       const v = o.veh;
       q.set('vehicle[height]', Math.round(v.h * 100)); q.set('vehicle[width]', Math.round(v.w * 100)); q.set('vehicle[length]', Math.round(v.l * 100));
@@ -89,7 +91,8 @@
   async function mapbox(coords, o) {
     const k = (cfg().mapbox || '').trim(); if (!k || o.mode === 'truck' || Date.now() < st.down.mapbox || coords.length > 25) return null;
     const head = o.head != null && isFinite(o.head) ? Math.round(((o.head % 360) + 360) % 360) : null;
-    const ex = [...(o.avoid || []), o.dirt && 'unpaved'].filter(Boolean);
+    const ex = [...(o.avoid || []), o.dirt && 'unpaved'].filter(Boolean)
+      .concat((o.areas || []).slice(0, 50).map(b => encodeURIComponent(`point(${b.lng.toFixed(6)} ${b.lat.toFixed(6)})`)));   // Avoid This Road: Mapbox's points to keep off
     const url = MB_URL + coords.map(c => `${c.lng.toFixed(6)},${c.lat.toFixed(6)}`).join(';') + '?overview=full&geometries=geojson&steps=true&alternatives=' + (coords.length === 2 && !o.one)
       + (ex.length ? '&exclude=' + ex.join(',') : '') + (head != null ? '&bearings=' + head + ',60' + ';'.repeat(coords.length - 1) : '') + '&access_token=' + encodeURIComponent(k);
     let r; try { r = await fetch(url); } catch { st.down.mapbox = Date.now() + SHORT; return null; }
