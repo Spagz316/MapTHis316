@@ -93,6 +93,26 @@
   #results .hd.sh .sh-b > span:first-child { flex:1; }
   #results .sp-off .aa { width:26px; flex:none; display:inline-grid; place-items:center; }
   #results .dot.geo { background:#e52592; border-radius:50% 50% 50% 0; transform:rotate(-45deg); }
+  /* Build 132 (MJ): Nearby, Categories and Address tabs at the top of the search panel, styled like the directions tabs
+     (blue line under the one that's open) inside a blue-trimmed row; they show only while the panel is open */
+  #results .sp-tabrow { position:sticky; top:-6px; z-index:3; background:var(--bg); padding:2px 10px 6px; }
+  #results .sp-tabs { display:flex; gap:2px; border:2px solid #1a73e8; border-radius:12px; padding:2px; }
+  #results .sp-tabs .sp-tab { flex:1 1 0; width:auto; min-height:40px; justify-content:center; gap:6px; padding:6px 4px 3px; border:0; border-bottom:3px solid transparent; border-radius:8px 8px 2px 2px; color:var(--muted); font:600 14px/1.1 system-ui, sans-serif; }
+  #results .sp-tabs .sp-tab svg { flex:none; }
+  #results .sp-tabs .sp-tab[aria-selected="true"] { color:#1a73e8; border-bottom-color:#1a73e8; background:rgba(26,115,232,.08); }
+  body.dark #results .sp-tabs { border-color:#8ab4f8; }
+  body.dark #results .sp-tabs .sp-tab[aria-selected="true"] { color:#8ab4f8; border-bottom-color:#8ab4f8; background:rgba(138,180,248,.14); }
+  #results .sp-pane { padding:4px 16px 8px; }
+  #results .sp-pane > b { display:block; font-size:15px; }
+  #results .sp-pane .mh { display:block; font-size:12px; line-height:1.3; color:var(--muted); margin:5px 0 2px; }
+  #results .sp-seg { display:flex; gap:8px; }
+  #results .sp-seg button { flex:1 1 0; width:auto; min-height:38px; justify-content:center; padding:0 10px; border:2px solid #1a73e8; border-radius:19px; font:600 14px/1 system-ui, sans-serif; color:var(--ink, #202124); }
+  #results .sp-seg button[aria-pressed="true"] { background:#1a73e8; color:#fff; }
+  #results .sp-seg button:disabled { opacity:.45; }
+  body.dark #results .sp-seg button { border-color:#8ab4f8; color:#e8eaed; }
+  body.dark #results .sp-seg button[aria-pressed="true"] { background:#8ab4f8; color:#202124; }
+  #results .sp-cat .aa, #results .sp-grp .aa { width:28px; flex:none; display:inline-grid; place-items:center; }
+  #results .sp-grp[aria-expanded="true"] { color:#1a73e8; font-weight:600; } body.dark #results .sp-grp[aria-expanded="true"] { color:#8ab4f8; }
 
   #dirbar { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:min(400px, calc(100% - 72px));
             background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px 12px; max-height:calc(100% - 210px); overflow:auto; }
@@ -758,6 +778,19 @@ function parseCoords(text) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   return L.latLng(lat, lng);
 }
+// Build 132 (MJ): the Address tab (and the search box) also takes the military grid, MGRS / US National Grid, like
+// "18T WL 8395 0735" (grid.js does the maths). A reference with no digits, or an odd count, isn't taken, so short
+// street names can't be mistaken for one. It goes to the middle of the square the reference names.
+function parseGrid(text) {
+  const g = window.mapthis316 && window.mapthis316.grid; if (!g || !g.fromMGRS) return null;
+  const s = String(text).toUpperCase().replace(/\s+/g, '');
+  const m = s.match(/^(\d{1,2})([C-HJ-NP-X])([A-HJ-NP-Z])([A-HJ-NP-V])(\d{2,10})$/);
+  if (!m || +m[1] < 1 || +m[1] > 60 || m[5].length % 2) return null;
+  const dg = m[5].length / 2, mid = v => dg < 5 ? v + '5' + '0'.repeat(4 - dg) : v;
+  try { const r = g.fromMGRS(m[1] + m[2] + m[3] + m[4] + mid(m[5].slice(0, dg)) + mid(m[5].slice(dg)));
+    return r && isFinite(r.lat) && isFinite(r.lng) && Math.abs(r.lat) <= 84 ? Object.assign(L.latLng(r.lat, r.lng), { grid: true }) : null; } catch { return null; }
+}
+const anyCoords = text => parseCoords(text) || parseGrid(text);
 async function copyText(t, msg) {
   try { await navigator.clipboard.writeText(t); toast(msg || 'Copied'); return; } catch { }
   await openDialog(`<h2>Copy</h2><input type="text" id="fCopyTxt" readonly><div class="row"><button value="close" class="go">Done</button></div>`, () => { const i = $('fCopyTxt'); i.value = t; i.focus(); i.select(); });
@@ -1112,7 +1145,9 @@ function hosSet(h, st, now) {
 }
 
 // ---------- map ----------
-const map = L.map('map', { zoomControl: false }).setView([37.7749, -122.4194], 12);
+// Build 132 (MJ): a phone with no location yet opens on the whole United States (the lower 48), not San Francisco
+const US_VIEW = [[24.5, -124.8], [49.4, -66.9]];
+const map = L.map('map', { zoomControl: false }).fitBounds(US_VIEW);
 L.control.zoom({ position: 'topright' }).addTo(map);
 L.control.scale({ position: 'bottomleft', metric: true, imperial: true }).addTo(map);
 // ---------- offline maps: keep the map tiles you look at, so they show without signal ----------
@@ -1481,7 +1516,7 @@ function queueGeo(text) {
       const j = await r.json();
       geoHits = (j.features || []).filter(f => f.geometry && f.geometry.type === 'Point')
         .map(f => { const p = f.properties || {}; return { ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]], ...geoLabel(p),
-          area: p.osm_type === 'W' || p.osm_type === 'R', ext: Array.isArray(p.extent) && p.extent.length === 4 ? p.extent : null, street: p.housenumber && p.street ? p.street : '' }; });
+          area: p.osm_type === 'W' || p.osm_type === 'R', ext: Array.isArray(p.extent) && p.extent.length === 4 ? p.extent : null, street: p.housenumber && p.street ? p.street : '', pc: String(p.postcode || ''), typ: String(p.type || '') }; });
       geoHits.forEach(h => { h.m = map.distance(c, h.ll); });
       geoHits.sort((a, b) => a.m - b.m);
       geoErr = false; geoBy = 'photon';
@@ -1558,15 +1593,86 @@ const spMg = () => window.mapthis316 && window.mapthis316.menuGroups;
 const spHostRow = k => `<li class="sp-host" data-sp-host="${k}"></li>`;
 const spHostSec = (k, label) => { const mg = spMg(), h = mg && mg.hosts && mg.hosts[k]; return h && h.has ? spHead(k, label, k) + (spOpen(k) ? spHostRow(k) : '') : ''; };
 const SP_OFFLINE = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="#00838f" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="#00838f" stroke-width="2" stroke-linecap="round"/></svg>';
+// Build 132 (MJ): three tabs at the top of the search panel, Nearby, Categories and Address. With no tab picked the panel is
+// as before (Saved Maps, Nearby, My Places, Discover, Store Pins by State, Recent Searches); tap a tab to see only that,
+// tap it again to go back. The pick is forgotten when the panel closes, so it always opens the usual way.
+const SP_TAB_IC = {
+  near: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.3" fill="currentColor"/></svg>',
+  cats: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6" stroke="currentColor" stroke-width="2"/></svg>',
+  addr: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M4 11 12 4l8 7v9h-5v-5H9v5H4Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+};
+const SP_TABS = [['near', 'Nearby'], ['cats', 'Categories'], ['addr', 'Address']];
+let spTab = '', spNearAt = 'auto', spGrp = '';
+const spTabsHtml = () => `<li class="sp-tabrow"><div class="sp-tabs" role="tablist" aria-label="Search By">${SP_TABS.map(([k, l]) => `<button type="button" role="tab" class="sp-tab" data-sptab="${k}" aria-selected="${spTab === k}">${SP_TAB_IC[k]}<span>${l}</span></button>`).join('')}</div></li>`;
+const spPlaceLL = l => { try { return l.getLatLng ? l.getLatLng() : l.getBounds ? l.getBounds().getCenter() : null; } catch { return null; } };
+const spPlaceRow = (l, extra) => { const p = l.feature.properties; return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name || 'Place')}</span><span class="kind">${extra != null ? esc(extra) : isCircle(l) ? 'Circle' : KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`; };
+function spNearHtml(text) {
+  const f = nearFrom(spNearAt), t = text.toLowerCase();
+  const kinds = nearKinds().filter(k => !t || CATS[k].label.toLowerCase().includes(t));
+  let h = `<li class="sp-pane"><div class="sp-seg" role="group" aria-label="Look Near"><button type="button" data-spnear="me" aria-pressed="${f.where === 'you'}"${f.me ? '' : ' disabled'}>Near Me</button><button type="button" data-spnear="center" aria-pressed="${f.where !== 'you'}">Map Center</button></div>`
+    + `<small class="mh">${f.me ? 'Looks around your blue dot, or around the middle of the map.' : 'Your location isn\u2019t known yet, so it looks around the middle of the map.'}</small></li>`;
+  h += '<li class="hd">Find Nearby</li>' + (kinds.length ? `<li><div class="chips">${chipsHtml(kinds)}</div></li>` : '<li class="empty">No kinds of places match.</li>');
+  const ref = f.at, mine = drawn.getLayers().filter(l => !t || String(l.feature.properties.name || '').toLowerCase().includes(t))
+    .map(l => { const ll = spPlaceLL(l); return ll ? { l, d: ref.distanceTo(ll) } : null; }).filter(Boolean).sort((a, b) => a.d - b.d).slice(0, 8);
+  h += '<li class="hd">My Places Nearby</li>' + (mine.length ? mine.map(x => spPlaceRow(x.l, fmtMi(x.d))).join('') : `<li class="empty">${drawn.getLayers().length ? 'No saved places match.' : 'No saved places on this map yet.'}</li>`);
+  return h;
+}
+function spCatsHtml(text) {
+  const t = text.toLowerCase(), allowed = curMap === 'at' ? nearKinds() : Object.keys(CATS), where = nearFrom(spNearAt).where;
+  const groups = [[curMap === 'at' ? 'Travel' : 'Everyday Stops', allowed.filter(k => !CATS[k].out)], ['Outdoors', allowed.filter(k => CATS[k].out)]]
+    .map(([n, ks]) => [n, ks.filter(k => !t || CATS[k].label.toLowerCase().includes(t) || n.toLowerCase().includes(t)).sort((a, b) => CATS[a].label.localeCompare(CATS[b].label))])
+    .filter(g => g[1].length).sort((a, b) => a[0].localeCompare(b[0]));
+  let h = groups.map(([n, ks]) => `<li class="hd">${esc(n)}</li>` + ks.map(k => `<li><button type="button" class="sp-cat" data-cat="${k}"><span class="aa">${nearIcon(k)}</span><span class="nm">${esc(CATS[k].label)}<small>Within ${esc(fmtMi(CATS[k].r || 2500))} of ${where}</small></span></button></li>`).join('')).join('');
+  // your own saved places by their group (Home, Work, Camping, Truck Stops and your own), A to Z
+  const pg = window.mapthis316 && window.mapthis316.pinGroups, I = window.mapthis316 && window.mapthis316.icons, by = new Map();
+  drawn.getLayers().forEach(l => { const p = l.feature.properties, id = p.group || (p.route ? '_routes' : '_none');
+    const nm = p.group ? (pg && pg.nameOf ? pg.nameOf(p.group) || p.group : p.group) : p.route ? 'Saved Routes' : 'No Group';
+    if (!by.has(id)) by.set(id, { nm, ls: [] }); by.get(id).ls.push(l); });
+  const gs = [...by.entries()].filter(([, g]) => !t || g.nm.toLowerCase().includes(t) || g.ls.some(l => String(l.feature.properties.name || '').toLowerCase().includes(t)))
+    .sort((a, b) => a[0] === '_none' ? 1 : b[0] === '_none' ? -1 : a[1].nm.localeCompare(b[1].nm));
+  if (gs.length) h += '<li class="hd">My Place Groups</li>' + gs.map(([id, g]) => {
+    const ic = id[0] !== '_' && I && pg && pg.iconOf ? I.svg(pg.iconOf(id), 18) : '<span class="dot geo" style="background:#1a73e8"></span>', open = spGrp === id;
+    return `<li><button type="button" class="sp-grp" data-spgrp="${esc(id)}" aria-expanded="${open}"><span class="aa">${ic}</span><span class="nm">${esc(g.nm)}</span><span class="kind">${g.ls.length}</span></button></li>`
+      + (open ? g.ls.slice().sort((a, b) => String(a.feature.properties.name || '').localeCompare(String(b.feature.properties.name || ''))).slice(0, 60).map(l => spPlaceRow(l)).join('') : '');
+  }).join('');
+  return h || '<li class="empty">No kinds of places match.</li>';
+}
+const SP_ATTR = () => geoBy === 'nominatim' && !geoErr ? '<li class="attr">Backup search by Nominatim &middot; &copy; OpenStreetMap contributors</li>' : '<li class="attr">Address search by Photon &middot; &copy; OpenStreetMap contributors</li>';
+function spGeoRows(text, hits) {
+  if (geoFor !== text) { queueGeo(text); return '<li class="empty">Searching\u2026</li>'; }
+  if (geoErr) return inClaude ? '<li class="empty">Address search works at your GitHub Pages address.</li>'
+    : `<li class="empty">Address search isn\u2019t reachable right now.</li><li><button type="button" data-geobk="1"><span class="dot geo"></span><span class="nm">Try the Backup Search<small>Asks OpenStreetMap\u2019s own search once</small></span></button></li>`;
+  if (!hits.length) return '<li class="empty">No addresses found.</li>';
+  return hits.map(h => `<li><button type="button" data-geo="${geoHits.indexOf(h)}"><span class="dot geo"></span><span class="nm">${esc(h.title)}<small>${h.m != null ? esc(MT_UNITS.dist(h.m)) + (h.sub ? ' \u00b7 ' : '') : ''}${esc(h.sub || '')}</small></span></button></li>`).join('');
+}
+function spCoordRow(cc) {
+  const g = window.mapthis316 && window.mapthis316.grid, ref = g && g.toMGRS ? g.toMGRS(cc.lat, cc.lng, 5) : '';
+  return `<li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}${ref ? ' \u00b7 ' + esc(ref) : ''}</small></span></button></li>`;
+}
+function spAddrHtml(text, cc) {
+  if (!text) {
+    const c = map.getCenter(), g = window.mapthis316 && window.mapthis316.grid, ref = g && g.toMGRS ? g.toMGRS(c.lat, c.lng, 4) : '';
+    return `<li class="sp-pane"><b>Type in the Search Box</b><small class="mh">A city or town, a ZIP code, a street address, or coordinates: decimal degrees, degrees minutes seconds, or the military grid (MGRS / US National Grid).</small>`
+      + `<small class="mh">The middle of the map reads: ${esc(c.lat.toFixed(4) + ', ' + c.lng.toFixed(4))} \u00b7 ${esc(fmtDMS(c))}${ref ? ' \u00b7 ' + esc(ref) : ''}</small></li>`;
+  }
+  if (cc) return `<li class="hd">${cc.grid ? 'Grid Reference' : 'Coordinates'}</li>` + spCoordRow(cc);
+  if (text.length < 3) return '<li class="empty">Keep typing: a city or town, a ZIP code, an address or coordinates.</li>';
+  let hits = geoHits.slice();
+  const zip = /^\d{5}(-\d{4})?$/.test(text) ? text.slice(0, 5) : '';
+  if (zip && geoFor === text) hits.sort((a, b) => ((b.typ === 'postcode') - (a.typ === 'postcode')) || ((b.pc.slice(0, 5) === zip) - (a.pc.slice(0, 5) === zip)) || (a.m - b.m));
+  return `<li class="hd">${zip ? 'ZIP Code' : 'Addresses, Cities and Towns'}</li>` + spGeoRows(text, hits) + SP_ATTR();
+}
+function spPaint(html) { const mg = spMg(); if (mg && mg.park) mg.park(); list.innerHTML = html; if (mg && mg.mount) mg.mount(list); list.hidden = false; }
 function showResults() {
   const text = q.value.trim(), found = matches(q.value);
-  const cc = parseCoords(text);
+  const cc = anyCoords(text);
+  if (spTab) { spPaint(spTabsHtml() + (spTab === 'near' ? spNearHtml(text) : spTab === 'cats' ? spCatsHtml(text) : spAddrHtml(text, cc))); return; }
   // MJ (Dec 20): the search panel holds Saved Maps, Nearby, My Places and Recent Searches, each one folding on its heading
   // Build I-1 (MJ, Dec 24): Offline Maps sits at the bottom of Saved Maps (moved from More > Maps); Discover and Store Pins
   // by State follow My Places
-  let html = text ? '' : spHead('maps', 'Saved Maps') + (spOpen('maps') ? `<li><div class="chips spmaps">${spMapChips()}</div></li><li><button type="button" class="sp-off" data-offline="1"><span class="aa">${SP_OFFLINE}</span><span class="nm">Offline Maps<small>Keeps the map you look at on this phone, so it shows with no signal</small></span></button></li>` : '')
-    + spHead('near', 'Nearby') + (spOpen('near') ? `<li><div class="chips">${chipsHtml()}</div></li>` : '');
-  if (cc) html += `<li class="hd">Coordinates</li><li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}</small></span></button></li>`;
+  let html = spTabsHtml() + (text ? '' : spHead('maps', 'Saved Maps') + (spOpen('maps') ? `<li><div class="chips spmaps">${spMapChips()}</div></li><li><button type="button" class="sp-off" data-offline="1"><span class="aa">${SP_OFFLINE}</span><span class="nm">Offline Maps<small>Keeps the map you look at on this phone, so it shows with no signal</small></span></button></li>` : '')
+    + spHead('near', 'Nearby') + (spOpen('near') ? `<li><div class="chips">${chipsHtml()}</div></li>` : ''));
+  if (cc) html += `<li class="hd">${cc.grid ? 'Grid Reference' : 'Coordinates'}</li>` + spCoordRow(cc);
   if (!text) { const mg = spMg(), sp = mg && mg.hosts && mg.hosts.myplaces; html += spHead('places', 'My Places', sp && sp.has ? 'myplaces' : ''); if (spOpen('places') && sp && sp.has) html += spHostRow('myplaces'); }
   if (!text && !spOpen('places')) { /* folded: heading only */ }
   else if (!drawn.getLayers().length) { if (!text) html += '<li class="empty">No saved places on this map yet. Pick a search result and tap Save, or use Point in Tools (the three lines).</li>'; }
@@ -1601,7 +1707,7 @@ function showResults() {
 const RECENT_KEY = 'myMapRecent';
 function recentList() { try { const r = JSON.parse(store.get(RECENT_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch { return []; } }
 function addRecent(ll, name, sub) { ll = L.latLng(ll); const r = recentList().filter(x => !(Math.abs(x.ll[0] - ll.lat) < 1e-4 && Math.abs(x.ll[1] - ll.lng) < 1e-4)); r.unshift({ ll: [+ll.lat.toFixed(6), +ll.lng.toFixed(6)], name, sub: sub || '' }); store.set(RECENT_KEY, JSON.stringify(r.slice(0, 8))); }
-const hideResults = () => { list.hidden = true; };
+const hideResults = () => { list.hidden = true; spTab = ''; spGrp = ''; };
 // MJ (Dec 23): the search list had no way out but the keyboard's check mark, and the keyboard covered the lower screen.
 // An X beside the search box closes the list and the keyboard; what you typed stays, so a tap on the box brings it back.
 { const qx = $('qClose'), sync = () => { qx.hidden = list.hidden; };
@@ -1611,6 +1717,13 @@ function refreshResults() { if (!list.hidden) showResults(); }
 q.addEventListener('focus', showResults);
 q.addEventListener('input', showResults);
 list.addEventListener('click', e => {
+  // Build 132: the Nearby, Categories and Address tabs (a second tap on the open tab goes back to the usual panel)
+  const tb = e.target.closest('button[data-sptab]');
+  if (tb) { spTab = spTab === tb.dataset.sptab ? '' : tb.dataset.sptab; spGrp = ''; showResults(); list.scrollTop = 0; const tb2 = list.querySelector(`button[data-sptab="${tb.dataset.sptab}"]`); tb2 && tb2.focus({ preventScroll: true }); if (spTab === 'addr' && !q.value.trim()) q.focus({ preventScroll: true }); return; }
+  const nb = e.target.closest('button[data-spnear]');
+  if (nb) { spNearAt = nb.dataset.spnear; showResults(); return; }
+  const gb = e.target.closest('button[data-spgrp]');
+  if (gb) { spGrp = spGrp === gb.dataset.spgrp ? '' : gb.dataset.spgrp; showResults(); const b2 = list.querySelector(`button[data-spgrp="${CSS.escape(gb.dataset.spgrp)}"]`); b2 && b2.focus({ preventScroll: true }); return; }
   const fb = e.target.closest('button[data-fold]');
   if (fb) { const k = fb.dataset.fold, f = spFolded().filter(x => x !== k); if (spOpen(k)) f.push(k); store.set(SP_FOLD, JSON.stringify(f)); showResults(); const nb = list.querySelector(`button[data-fold="${k}"]`); nb && nb.focus({ preventScroll: true }); return; }
   if (e.target.closest('button[data-offline]')) { hideResults(); q.blur(); const ob = $('offlineBtn'); if (ob) ob.click(); return; }
@@ -1630,9 +1743,9 @@ list.addEventListener('click', e => {
 $('searchForm').addEventListener('submit', e => {
   e.preventDefault(); cardFitAt = Date.now();
   if (!q.value.trim()) { hideResults(); fitAll(); return; }
-  const cc = parseCoords(q.value);
-  if (cc) { hideResults(); q.blur(); tempPin(cc, 'Coordinates', '', 16, fmtLL(cc)); return; }
-  const first = matches(q.value)[0];
+  const cc = anyCoords(q.value);
+  if (cc) { hideResults(); q.blur(); tempPin(cc, cc.grid ? 'Grid Reference' : 'Coordinates', '', 16, fmtLL(cc)); return; }
+  const first = spTab === 'addr' ? null : matches(q.value)[0];   // the Address tab goes straight to the address search
   if (!first) {
     const h = geoFor === q.value.trim() && geoHits[0];
     if (h) { pickGeo(h); return; }
@@ -5531,8 +5644,20 @@ const CATS = {
   coffee: { label: 'Coffee', q: 'nwr["amenity"="cafe"]', ph: ['amenity:cafe'], color: '#795548' },
   parking: { label: 'Parking', q: 'nwr["amenity"="parking"]["access"!~"^(private|no)$"]', ph: ['amenity:parking'], color: '#1a73e8' },
   groceries: { label: 'Groceries', q: 'nwr["shop"~"^(supermarket|convenience|grocery)$"]', ph: ['shop:supermarket', 'shop:convenience', 'shop:grocery'], color: '#188038' },
-  charging: { label: 'EV Charging', q: 'nwr["amenity"="charging_station"]', ph: ['amenity:charging_station'], color: '#12b5cb' }
+  charging: { label: 'EV Charging', q: 'nwr["amenity"="charging_station"]', ph: ['amenity:charging_station'], color: '#12b5cb' },
+  // Build 132 (MJ): outdoors kinds for the Categories tab, and the Nearby boxes on the Land Nav & Trails Map (outdoors and
+  // travel only there, no stores). They look farther out (8 km), since trailheads and campsites are spread out.
+  camp: { label: 'Campgrounds', q: 'nwr["tourism"~"^(camp_site|caravan_site)$"]', ph: ['tourism:camp_site', 'tourism:caravan_site'], color: '#558b2f', r: 8000, out: 1 },
+  water: { label: 'Drinking Water', q: 'nwr["amenity"="drinking_water"]', ph: ['amenity:drinking_water'], color: '#0277bd', r: 8000, out: 1 },
+  picnic: { label: 'Picnic Sites', q: 'nwr["tourism"="picnic_site"]', ph: ['tourism:picnic_site'], color: '#8d6e63', r: 8000, out: 1 },
+  trailhead: { label: 'Trailheads', q: 'nwr["highway"="trailhead"]', ph: ['highway:trailhead'], color: '#2e7d32', r: 8000, out: 1 },
+  view: { label: 'Viewpoints', q: 'nwr["tourism"="viewpoint"]', ph: ['tourism:viewpoint'], color: '#00897b', r: 8000, out: 1 }
 };
+// which Nearby boxes each map shows: the Land Nav & Trails Map holds only outdoors and travel kinds (no stores)
+const NEAR_MAIN = ['charging', 'coffee', 'food', 'gas', 'groceries', 'parking'];
+const nearKinds = () => curMap === 'at' ? ['camp', 'gas', 'parking', 'picnic', 'trailhead', 'view', 'water'] : NEAR_MAIN;
+// the outdoors icons: the same rounded square with a map-pin point, white symbol with a black trim
+const nearBadge = (fill, d) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 116 116" width="28" height="28" aria-hidden="true"><path transform="translate(62 8)" d="M-44 0h88a12 12 0 0 1 12 12v68a12 12 0 0 1-12 12h-32l-12 16l-12-16h-32a12 12 0 0 1-12-12v-68a12 12 0 0 1 12-12z" fill="${fill}" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(62 54)"><path stroke="#000000" stroke-width="10" d="${d}"/><path stroke="#ffffff" stroke-width="4.5" d="${d}"/></g></svg>`;
 // MJ (Dec 24): each Nearby box has its own icon, built like the official parking icons (a rounded square ending in a small
 // map-pin point, white edge, white symbol with a black trim). Parking uses MJ's official car and truck parking icons as they
 // are (truck on the trucking map); the others are the set MJ saved on Dec 24 (design/nearby-icons), in the colours MJ picked.
@@ -5545,8 +5670,15 @@ const NEAR_SVG = {
 };
 const NEAR_PARK_CAR = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 8 156 152" width="28" height="28" aria-hidden="true"><path d="M36 14h84a16 16 0 0 1 16 16v80a16 16 0 0 1-16 16H90l-12 18l-12-18H36a16 16 0 0 1-16-16V30a16 16 0 0 1 16-16z" fill="#1f6fc4" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M50 100V40h22a17 17 0 0 1 0 34H50" stroke="#000000" stroke-width="19"/><path d="M50 100V40h22a17 17 0 0 1 0 34H50" stroke="#ffffff" stroke-width="11"/></g><g fill="#1d1d1f" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"><path d="M92 104l9-24q2-6 9-6h30q7 0 9 6l9 24q6 3 6 10v22h-8v8h-12v-8h-38v8H94v-8h-8v-22q0-7 6-10z"/></g><g fill="#ffffff"><path d="M105 82h40l7 19h-54z"/><rect x="94" y="114" width="14" height="8" rx="4"/><rect x="142" y="114" width="14" height="8" rx="4"/></g></svg>`;
 const NEAR_PARK_TRUCK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 8 156 152" width="28" height="28" aria-hidden="true"><path d="M36 14h84a16 16 0 0 1 16 16v80a16 16 0 0 1-16 16H90l-12 18l-12-18H36a16 16 0 0 1-16-16V30a16 16 0 0 1 16-16z" fill="#d96a00" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M50 100V40h22a17 17 0 0 1 0 34H50" stroke="#000000" stroke-width="19"/><path d="M50 100V40h22a17 17 0 0 1 0 34H50" stroke="#ffffff" stroke-width="11"/></g><g transform="translate(-180 0)"><g fill="#1d1d1f" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"><path d="M278 58q0-7 7-7h44q7 0 7 7v48l6 4v26h-8v10h-13v-10h-28v10h-13v-10h-8v-26l6-4z"/></g><g fill="#ffffff"><rect x="287" y="61" width="18" height="24" rx="3"/><rect x="309" y="61" width="18" height="24" rx="3"/><rect x="296" y="93" width="22" height="30" rx="3"/><circle cx="285" cy="124" r="5"/><circle cx="329" cy="124" r="5"/></g><path d="M300 100h14M300 108h14M300 116h14" stroke="#1d1d1f" stroke-width="3"/></g></svg>`;
+Object.assign(NEAR_SVG, {
+  camp: nearBadge('#558b2f', 'M-28 26L0-24L28 26ZM-9 26L0 8L9 26'),
+  water: nearBadge('#0277bd', 'M0-28C-8-14-18-2-18 10a18 18 0 0 0 36 0C18-2 8-14 0-28Z'),
+  picnic: nearBadge('#8d6e63', 'M-26-12h52M-20 6h40M-12-12l-10 36M12-12l10 36'),
+  trailhead: nearBadge('#2e7d32', 'M-4 30V-28M-4-22h24l8 7-8 7h-24M-4 4h-20l-8 7 8 7h20'),
+  view: nearBadge('#00897b', 'M-26 14a10 10 0 1 0 20 0a10 10 0 1 0-20 0M6 14a10 10 0 1 0 20 0a10 10 0 1 0-20 0M-20 6l5-26h8l2 20M20 6l-5-26h-8l-2 20M-6 6h12')
+});
 function nearIcon(k) { if (k === 'parking') return curMap === 'trk' ? NEAR_PARK_TRUCK : NEAR_PARK_CAR; return NEAR_SVG[k] || ''; }
-const chipsHtml = () => Object.entries(CATS).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, c]) => `<button type="button" data-cat="${k}" class="near-ic">${nearIcon(k)}<span>${c.label}</span></button>`).join('');
+const chipsHtml = (kinds = nearKinds()) => kinds.filter(k => CATS[k]).map(k => [k, CATS[k]]).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, c]) => `<button type="button" data-cat="${k}" class="near-ic">${nearIcon(k)}<span>${c.label}</span></button>`).join('');
 $('nearChips').innerHTML = chipsHtml();
 document.addEventListener('mapthis316:map', () => { $('nearChips').innerHTML = chipsHtml(); });   // the truck parking icon on the trucking map
 const near = { layer: L.layerGroup().addTo(map), seq: 0, items: [] };
@@ -5568,17 +5700,23 @@ async function photonNearby(c, at, radius) {
 }
 function nearMsg(t) { $('nearMsg').hidden = !t; $('nearMsg').textContent = t || ''; }
 function closeNearby() { near.seq++; near.layer.clearLayers(); $('nearbar').hidden = true; document.body.classList.remove('nearby'); }
-async function findNearby(cat) {
+// where Nearby looks: around you when your dot is on screen, otherwise the map center (Build 132: the Nearby tab can pick
+// Near Me or Map Center; 'auto' is the old way)
+function nearFrom(pick) {
+  const meLL = me.getLayers()[1] && me.getLayers()[1].getLatLng ? me.getLayers()[1].getLatLng() : null;
+  if (!meLL || pick === 'center') return { at: map.getCenter(), where: 'the map center', me: !!meLL };
+  if (pick === 'me' || map.getBounds().contains(meLL)) return { at: meLL, where: 'you', me: true };
+  return { at: map.getCenter(), where: 'the map center', me: true };
+}
+async function findNearby(cat, pick) {
   const c = CATS[cat]; if (!c) return;
   closePopups(); hideResults(); if (!$('dirbar').hidden) closeDirections();
-  const meLL = me.getLayers()[1] && me.getLayers()[1].getLatLng ? me.getLayers()[1].getLatLng() : null;
-  const at = meLL && map.getBounds().contains(meLL) ? meLL : map.getCenter();
-  const where = at === meLL ? 'you' : 'the map center';
+  const { at, where } = nearFrom(pick);
   $('nearbar').hidden = false; document.body.classList.add('nearby');
   $('nearTitle').textContent = `${c.label} near ${where}`;
   document.querySelectorAll('#nearChips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === cat));
   $('nearList').innerHTML = ''; near.layer.clearLayers(); nearMsg('Looking nearby\u2026');
-  const seq = ++near.seq, radius = 2500;
+  const seq = ++near.seq, radius = c.r || 2500;
   const query = `[out:json][timeout:20];${c.q}(around:${radius},${at.lat.toFixed(5)},${at.lng.toFixed(5)});out center 60;`;
   // MJ (Dec 21-23): Nearby kept failing with "servers are busy". Now: a short memory of recent answers (10 minutes, about
   // 100 m), four Overpass servers, and Photon (free OpenStreetMap search, no Google) as the backup when they're all busy
@@ -5617,7 +5755,7 @@ $('nearChips').onclick = e => { const b = e.target.closest('[data-cat]'); if (b)
 $('nearList').onclick = e => { const b = e.target.closest('[data-n]'); if (b) pickNear(+b.dataset.n); };
 $('nearClose').onclick = closeNearby;
 $('nearbyBtn').onclick = () => { closePopups(); $('nearbar').hidden = false; document.body.classList.add('nearby'); $('nearTitle').textContent = 'Find Nearby'; $('nearList').innerHTML = ''; nearMsg('Pick what you\u2019re looking for.'); };
-list.addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) findNearby(b.dataset.cat); });
+list.addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) findNearby(b.dataset.cat, spNearAt); });
 
 // offline maps dialog
 async function offlineStats() {
@@ -5886,5 +6024,6 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="gps-panel.js"></script>
 <script src="night-red.js"></script>
 <script src="backpacker.js"></script>
+<script src="switch-notes.js"></script>
 </body>
 </html>

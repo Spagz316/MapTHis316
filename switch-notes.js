@@ -1,0 +1,72 @@
+// MapTHis316 add-on: switch explanations (Build 132 tweak). Every switch in Layers and in More > Settings > Screen & Battery
+// gets a short plain "micro explanation" under it, the same <small class="mh"> the other switches use. A switch that already
+// has one keeps its own. Some switches rewrite their own words (Grid: Off / Lat-Long / MGRS, Clean Screen: On...), which
+// would wipe the note, so each one is watched for that and the note goes straight back. Battery: no timers, no polling;
+// the watchers only wake when a switch's own words change.
+(() => {
+  const NOTES = {
+    // Layers
+    atHeadsBtn: 'Where roads meet the Appalachian Trail, to get on or off it.',
+    atLineBtn: 'The whole trail as a bold green line, with trail miles.',
+    atStopsBtn: 'Shelters and campsites along the Appalachian Trail.',
+    atWaterBtn: 'Springs and streams along the Appalachian Trail.',
+    b511Btn: 'State 511 reports: crashes, closures and roadwork.',
+    camerasBtn: 'Speed and red-light cameras, with a spoken warning as you come up on one.',
+    ctrBtn: 'A crosshair in the middle of the map, with its coordinates.',
+    elevBtn: 'A topo map with contour lines and hill shading, plus your elevation.',
+    geofBtn: 'Rings around spots you go to; the map notes when you arrive and leave.',
+    gradeBtn: 'Warns you before long steep downhill stretches on your route.',
+    gridBtn: 'Tap to switch: off, latitude and longitude lines, or the military grid (MGRS).',
+    grnBtn: 'Shades forests, parks and nature reserves in green.',
+    headsUpBtn: 'A chime and a banner about 2 miles before a low bridge or a weigh station.',
+    headsUpVoiceBtn: 'Reads the heads-up alerts out loud.',
+    heatBtn: 'Where you\u2019ve driven most glows warmer. Worked out on this phone only.',
+    hgvBtn: 'Roads marked as truck routes.',
+    hillBtn: 'Shaded hills and valleys over any map style.',
+    lcbBtn: 'About 9,700 low bridges across the US, colored by clearance.',
+    liveLLBtn: 'Your own coordinates, updating as you move.',
+    liveTimerBtn: 'Turns live feeds off by themselves after 30 minutes, to save battery and data.',
+    lowbBtn: 'Bridges lower than your vehicle show in red. Zoom in to see them.',
+    mmBtn: 'Green mile marker signs on the interstates, for the area you\u2019re looking at.',
+    notrBtn: 'Roads trucks aren\u2019t allowed on, in orange.',
+    planesBtn: 'Planes in the sky around you. Needs your own planes relay address.',
+    powerBtn: 'Big power lines and towers. Zoom in close to see them.',
+    radarBtn: 'Rain and snow over the map. Tap the radar chip at the top to play the last hour.',
+    railBtn: 'Railroad tracks. Zoom in close to see them.',
+    shipsBtn: 'Ships near the coast. Zoom in near the water.',
+    speedoBtn: 'Your speed, with the posted limit of the road where it\u2019s known.',
+    stateAlertBtn: 'Tells you when you cross into a new state. Works with no signal.',
+    tparkBtn: 'Places where trucks can park.',
+    tpExitBtn: 'Warns you before a long stretch with no truck stop.',
+    tpFuelBtn: 'How far you can go on what\u2019s in the tank, and your MPG.',
+    tpStopsBtn: 'Shipper and receiver notes for each stop.',
+    trafBtn: 'Colors the roads by how fast traffic is moving.',
+    trailsBtn: 'Marked hiking and walking routes.',
+    wtBtn: 'Roads and bridges with a weight limit, in red. Zoom in close to see them.',
+    // Screen & Battery
+    bigText: 'Larger words on the map, easier to read while driving.',
+    cleanDriveBtn: 'Hides the buttons while you\u2019re moving. Tap the screen to peek.',
+    hivisBtn: 'Stronger colors at night, so roads and labels stand out.',
+    saverBtn: 'Shares one GPS, turns it down when parked and refreshes live layers less often.'
+  };
+  const watched = new WeakSet();
+  const hasNote = b => !!b.querySelector(':scope > .mh, :scope .mh');
+  function note(b) {
+    if (!b || hasNote(b)) return;
+    const s = document.createElement('small'); s.className = 'mh sw-note'; s.textContent = NOTES[b.id];
+    b.appendChild(s);
+  }
+  function wire(b) {
+    if (!b || watched.has(b)) return;
+    watched.add(b); note(b);
+    new MutationObserver(() => note(b)).observe(b, { childList: true });
+  }
+  function all() { for (const id in NOTES) wire(document.getElementById(id)); }
+  all();
+  // add-ons that make their switch a little later (after a key is entered, or on a map switch) are picked up here: the
+  // layers menu and the More menu are watched for new buttons only (not their words)
+  const pick = muts => { for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { if (NOTES[n.id]) wire(n); else if (n.querySelector) n.querySelectorAll('button[id]').forEach(x => { if (NOTES[x.id]) wire(x); }); } };
+  for (const sel of ['.layers .lmenu', '#menu', '#mgHold']) { const el = document.querySelector(sel); if (el) new MutationObserver(pick).observe(el, { childList: true, subtree: true }); }
+  document.addEventListener('mapthis316:map', all);
+  const app = window.mapthis316; if (app) app.switchNotes = { NOTES, all };
+})();
