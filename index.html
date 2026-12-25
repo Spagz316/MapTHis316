@@ -5597,7 +5597,7 @@ hosUi();
 // no warnings, and truck parking comes off the map. Your truck parking switch is remembered for the trucking map.
 // MJ (Dec 18): truck routes, weight limits, low bridges, no truck roads, diesel, vehicle size and Truck directions
 // also live on the New England Trucking Map only. Each switch is remembered and comes back on that map.
-const TRK_ONLY_BTNS = ['hosBtn', 'tparkBtn', 'dslStnBtn', 'hgvBtn', 'wtBtn', 'lowbBtn', 'notrBtn', 'dieselBtn', 'vehLyrBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'lcbBtn', 'wlbBtn'];
+const TRK_ONLY_BTNS = ['hosBtn', 'tparkBtn', 'dslStnBtn', 'hgvBtn', 'wtBtn', 'lowbBtn', 'notrBtn', 'dieselBtn', 'vehLyrBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'lcbBtn', 'wlbBtn', 'lparkBtn'];
 function trkOnly() {
   const trk = curMap === 'trk';
   TRK_ONLY_BTNS.forEach(id => { const b = $(id); if (b) b.hidden = !trk; });

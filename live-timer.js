@@ -23,7 +23,8 @@
     { name: 'Weather Radar', get: () => G('radar'), off: () => window.setRadar(false), at: 'myMapRadarOnAt' },
     { name: 'Work Zones', get: () => app.workZones || null, off: () => app.workZones.setOn(false, false), at: 'myMapWorkZonesOnAt' },
     { name: 'Traffic Cameras', get: () => app.trafficCams || null, off: () => app.trafficCams.setOn(false, false), at: 'myMapTrafficCamsOnAt' },
-    { name: 'MBTA Transit', get: () => app.mbta || null, off: () => app.mbta.setOn(false, false), at: 'myMapMbtaOnAt' }];   // Build 134
+    { name: 'MBTA Transit', get: () => app.mbta || null, off: () => app.mbta.setOn(false, false), at: 'myMapMbtaOnAt' },   // Build 134
+    { name: 'Live Truck Parking', get: () => app.liveParking || null, off: () => app.liveParking.setOn(false, false), at: 'myMapLiveParkingOnAt' }];   // Build 136   // Build 134
   const was = {};
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'liveTimerBtn';

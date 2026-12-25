@@ -158,7 +158,7 @@
     offer.hidden = false; clearTimeout(offerT); offerT = setTimeout(hideOffer, 90e3);
   }
   function arrived(nv) {
-    if (app.mode !== 'truck' && curMapNow() !== 'trk') return;
+    if (app.mode !== 'truck') return;   // review: only truck routes clear on arrival
     const d = app.dir, to = d && d.to ? L.latLng(d.to) : (nv && nv.c && nv.c.length ? nv.c[nv.c.length - 1] : null), name = d && d.name;
     const s = nv && nv.seq;
     setTimeout(() => {

@@ -12,7 +12,7 @@
   const store = app.store, U = window.MT_UNITS, FOLD = 'myMapAheadFold', MI = 1609.344, AHEAD = 20 * MI;
   const KINDS = { stop: { label: 'Truck Stop', letter: 'T', color: '#e65100' }, plaza: { label: 'Service Plaza', letter: 'P', color: '#1565c0' },
     rest: { label: 'Rest Area', letter: 'R', color: '#2e7d32' }, weigh: { label: 'Weigh Station', letter: 'W', color: '#b71c1c' },
-    park: { label: 'Truck Parking', letter: 'P', color: '#00838f' } };
+    park: { label: 'Truck Parking', letter: 'P', color: '#00838f' }, scale: { label: 'Truck Scale', letter: 'S', color: '#6a1b9a' } };
   const st = { on: false, key: '', along: [], shownKey: '', fold: store.get(FOLD) === '1' };
   const truckMode = () => app.mode === 'truck';
   const distTxt = m => U && U.distTxt ? `${U.distTxt(m)} ${U.du}` : `${(m / MI).toFixed(1)} mi`;

@@ -192,8 +192,10 @@
       } catch (e) { if (e && e.name === 'AbortError') return; failed.push(f.name); }
     }
     if (seq !== lp.seq || !shown()) return;
+    const liveKey = live.map(f => f.name).sort().join();   // review: re-ask OpenStreetMap only when the live states change
+    const forceOsm = liveKey !== lp.liveKey; lp.liveKey = liveKey;
     lp.ctl = null; lp.live = live; lp.failed = failed; lp.at = Date.now();
-    draw(); say(); loadOsm(true);
+    draw(); say(); loadOsm(forceOsm);
   }
   function say() {
     const n = lp.live.reduce((a, f) => a + (lp.sites.get(f.st) || []).length, 0);
