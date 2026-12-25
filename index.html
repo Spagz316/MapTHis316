@@ -1654,7 +1654,7 @@ function spGeoRows(text, hits) {
 }
 function spCoordRow(cc) {
   const g = window.mapthis316 && window.mapthis316.grid, ref = g && g.toMGRS ? g.toMGRS(cc.lat, cc.lng, 5) : '';
-  return `<li><button type="button" data-ll="${cc.lat},${cc.lng}"><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}${ref ? ' \u00b7 ' + esc(ref) : ''}</small></span></button></li>`;
+  return `<li><button type="button" data-ll="${cc.lat},${cc.lng}"${cc.grid ? ' data-grid="1"' : ''}><span class="dot geo"></span><span class="nm">Go to ${esc(fmtLL(cc))}<small>${esc(fmtDMS(cc))}${ref ? ' \u00b7 ' + esc(ref) : ''}</small></span></button></li>`;
 }
 function spAddrHtml(text, cc) {
   if (!text) {
@@ -1714,7 +1714,7 @@ function showResults() {
 const RECENT_KEY = 'myMapRecent';
 function recentList() { try { const r = JSON.parse(store.get(RECENT_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch { return []; } }
 function addRecent(ll, name, sub) { ll = L.latLng(ll); const r = recentList().filter(x => !(Math.abs(x.ll[0] - ll.lat) < 1e-4 && Math.abs(x.ll[1] - ll.lng) < 1e-4)); r.unshift({ ll: [+ll.lat.toFixed(6), +ll.lng.toFixed(6)], name, sub: sub || '' }); store.set(RECENT_KEY, JSON.stringify(r.slice(0, 8))); }
-const hideResults = () => { list.hidden = true; spTab = ''; spGrp = ''; };
+const hideResults = () => { list.hidden = true; spTab = ''; spGrp = ''; spNearAt = 'auto'; };   // review fix: a Map Center pick doesn't carry over
 // MJ (Dec 23): the search list had no way out but the keyboard's check mark, and the keyboard covered the lower screen.
 // An X beside the search box closes the list and the keyboard; what you typed stays, so a tap on the box brings it back.
 { const qx = $('qClose'), sync = () => { qx.hidden = list.hidden; };
@@ -1737,7 +1737,7 @@ list.addEventListener('click', e => {
   const mb = e.target.closest('button[data-map]');
   if (mb) { hideResults(); q.blur(); if (mb.dataset.map !== curMap) switchMap(mb.dataset.map); return; }
   const c = e.target.closest('button[data-ll]');
-  if (c) { const [a, b] = c.dataset.ll.split(',').map(Number); hideResults(); q.blur(); tempPin([a, b], 'Coordinates', '', 16, fmtLL(L.latLng(a, b))); return; }
+  if (c) { const [a, b] = c.dataset.ll.split(',').map(Number); hideResults(); q.blur(); tempPin([a, b], c.dataset.grid ? 'Grid Reference' : 'Coordinates', '', 16, fmtLL(L.latLng(a, b))); return; }
   const g = e.target.closest('button[data-geo]');
   if (g) { const h = geoHits[+g.dataset.geo]; if (h) pickGeo(h); return; }
   if (e.target.closest('button[data-geobk]')) { backupGeo(q.value.trim()); return; }
@@ -1756,7 +1756,7 @@ $('searchForm').addEventListener('submit', e => {
   if (!first) {
     const h = geoFor === q.value.trim() && geoHits[0];
     if (h) { pickGeo(h); return; }
-    toast('No saved places match that search'); return;
+    toast(spTab === 'addr' ? 'No addresses found yet. Try a town, ZIP code or coordinates.' : 'No saved places match that search'); return;
   }
   hideResults(); q.blur(); focusLayer(first);
 });
