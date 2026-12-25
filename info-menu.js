@@ -63,6 +63,7 @@
     ['indBtn', 'Land Areas', 'Industrial Land and Landfills', 'Outlines factories, industrial parks and landfills in purple.', OSM + '.'],
     ['milBtn', 'Land Areas', 'Military Land', 'Bases and ranges: red shields that group into count bubbles when zoomed out, outlines up close.', OSM + '.'],
 
+    ['backtrackBtn', 'Land Nav & Trails', 'Backtrack', 'Leads you back along your breadcrumb trail: an arrow to the next point behind you (north is up), its bearing and distance, and how far it is back to the start. Off at first.', 'Your breadcrumb trail and your phone\u2019s GPS. ' + PHONE, '', M_LN],   // Build 142
     ['atLineBtn', 'Land Nav & Trails', 'Appalachian Trail', 'The whole trail as a bold green line, with trail miles.', 'Built into the map from ' + OSM + '.', '', M_LN],
     ['atStopsBtn', 'Land Nav & Trails', 'AT Shelters and Campsites', 'Shelters and campsites along the Appalachian Trail.', OSM + '.', '', M_LN],
     ['atHeadsBtn', 'Land Nav & Trails', 'AT Trailheads', 'Where roads meet the Appalachian Trail, to get on or off it.', OSM + '.', '', M_LN],
@@ -72,6 +73,7 @@
     ['grnBtn', 'Land Nav & Trails', 'Forests and Reserves', 'Shades forests, parks and nature reserves in green.', OSM + '.', '', M_LN],
     ['gridBtn', 'Land Nav & Trails', 'Grid', 'Tap to switch: off, latitude and longitude lines, or the military grid (MGRS).', PHONE, '', M_LN],
     ['trailsBtn', 'Land Nav & Trails', 'Hiking Trails', 'Marked hiking and walking routes.', 'Waymarked Trails, from ' + OSM + '.', '', M_LN],
+    ['wprojBtn', 'Land Nav & Trails', 'Waypoint Projection', 'Drops a pin a set bearing (degrees true; no magnetic declination setting yet) and distance from your location, the map center or a spot you tap, with its coordinates in your Live Coordinates format. Clear removes them.', PHONE, '', M_LN],   // Build 142
     ['liveLLBtn', 'Land Nav & Trails', 'Live Coordinates', 'Your own coordinates, updating as you move.', 'Your phone\u2019s GPS.', '', M_LN],
 
     ['bndBtn', 'Lines & Areas', 'Boundary Lines', 'State lines in purple with each part of the country lightly tinted, and county and city lines up close.', 'US Census outlines (us-atlas) for states; ' + OSM + ' for county and city lines.'],

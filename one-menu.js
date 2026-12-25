@@ -27,6 +27,8 @@
     { id: 'corridor', el: () => $('corrbar'), close: () => clickX('corrClose') },
     // Build 139: the Range Finder panel (range-finder.js); while you're tapping the map to pick its start, that tap doesn't close it
     { id: 'range', el: () => $('rangebar'), close: () => { if (app.rangeFinder) app.rangeFinder.closeFromMenu(); } },
+    // Build 142: the Waypoint Projection panel (waypoint-proj.js), the same way: picking its start on the map doesn't close it
+    { id: 'wproj', el: () => $('wpbar'), close: () => { if (app.wproj) app.wproj.closeFromMenu(); } },
     // Build 141: the Places Hub (places-hub.js) and the Wikipedia article sheet (wiki-guide.js)
     { id: 'placesHub', el: () => $('placesHub'), close: () => clickX('phClose') },
     { id: 'wikiSheet', el: () => $('wikiSheet'), close: () => clickX('wikiSheetX') },

@@ -226,7 +226,7 @@
   // ---------- 2b. nothing opens underneath the tools bar ----------
   // MJ (Dec 19): a panel opened from the tools bar was partly underneath it and couldn't be read. Any panel or menu
   // that starts at the left edge moves to the right of the tools bar while the bar is showing, and sits above it.
-  const PANELS = ['dirbar', 'nearbar', 'corrbar', 'rangebar', 'trackbar', 'hosbar', 'goldbar', 'talkPanel'];
+  const PANELS = ['dirbar', 'nearbar', 'corrbar', 'rangebar', 'wpbar', 'trackbar', 'hosbar', 'goldbar', 'talkPanel'];
   const shown = e => e && !e.hidden && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
   function clearDock() {
     const dk = document.querySelector('.dock');
