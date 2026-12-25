@@ -15,7 +15,7 @@
     myMapCrumbTrail: 'Breadcrumb trail', myMapNavMute: 'Navigation voice muted', myMapLaneMute: 'Lane words muted', myMapStopLights: 'Stop Lights switch', myMapFasterOffers: 'Faster Route Offers switch', myMapMyLimit: 'My Top Speed for each mode', myMapNavVoice: 'Navigation voice', myMapExplored: 'Explored Map', myMapExploredOn: 'Explored Map switch', myMapExploredPath: 'Explored Map traced path', myMapIndoor: 'Indoor Maps switch', myMapRedStreets: 'Red Street Names at Night switch', myMapTrkSafety: 'Trucking safety switches you set', myMapTruckStylePrev: 'Switches to put back after Truck style', myMapIndoorLevel: 'Indoor Maps floor', myMapGpsPanel: 'GPS Readout Panel switch', myMapBaseMaps: 'Map style for each map', myMapPlaces: 'Geofence places', myMapPlaceVisits: 'Place visits',
     myMapStoreDunkin: "Dunkin' stores layer", myMapStoreHomeDepot: 'Home Depot stores layer',
     myMapTripOdo: 'Trip Odometer and Trip Stats', myMapCrumbSpeed: 'Speed-Colored Tracks switch',
-    myMapUnitClock: 'Units: clock', myMapUnitMeas: 'Units: measurements', myMapUnitTemp: 'Units: temperature'
+    myMapConfigure: 'Configure Map choices for each map', myMapUnitClock: 'Units: clock', myMapUnitMeas: 'Units: measurements', myMapUnitTemp: 'Units: temperature'
   };
   const MAPS = { at: 'Land Nav & Trails Map (was Appalachian Trail)', sup: 'Materials Suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
 

@@ -85,6 +85,13 @@
     ['shipsBtn', 'Live Planes & Ships', 'Live Ships', 'Ships near the coast. Zoom in near the water.', 'Open Waters AIS (free for personal use). No key needed.', 'openwaters'],
     ['shipsSetBtn', 'Live Planes & Ships', 'Ships Token (Optional)', 'Where you paste an optional Open Waters token for a bigger area and more updates.', YOURS, 'openwaters'],
 
+    // Build 141: Configure Map (a drop-down in Map Style)
+    ['cfgCycleBtn', 'Map Style', 'Cycle Routes', 'Marked bike routes drawn over the map.', 'Waymarked Trails (free, CC BY-SA), from ' + OSM + '.', '', M_ML],
+    ['cfgHikeBtn', 'Map Style', 'Hiking Routes', 'Marked hiking and walking routes drawn over the map.', 'Waymarked Trails (free, CC BY-SA), from ' + OSM + '.', '', M_ML],
+    ['cfgMagBtn', 'Map Style', 'Map Magnifier', 'Street names and small map details twice as big; pins and buttons stay the same.', 'The map style you picked, drawn from one zoom level out. ' + PHONE],
+    ['cfgMtbBtn', 'Map Style', 'MTB Routes', 'Marked mountain bike trails drawn over the map.', 'Waymarked Trails (free, CC BY-SA), from ' + OSM + '.', '', M_ML],
+    ['cfgOverBtn', 'Map Style', 'Overlay Map', 'A second map style on top of yours, with a Transparency slider.', 'The same free map styles as Map Style (OpenStreetMap, Esri, OpenTopoMap).'],
+    ['cfgUnderBtn', 'Map Style', 'Underlay Map', 'A second map style under yours; its slider makes your map see-through.', 'The same free map styles as Map Style (OpenStreetMap, Esri, OpenTopoMap).'],
     ['hillBtn', 'Map Style', 'Hillshade', 'Shaded hills and valleys over any map style.', 'Terrain Tiles (Mapzen, from SRTM and USGS height data); the shading is worked out on this phone.'],
     ['redStreetBtn', 'Map Style', 'Red Street Names at Night', 'Turns street names red at night, with the Truck style.', PHONE, '', M_TRK],
     ['base:satellite', 'Map Style', 'Satellite', 'Photos from above.', 'Esri imagery (Maxar, Earthstar Geographics and others).'],

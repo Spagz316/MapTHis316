@@ -13,6 +13,13 @@
     b511Btn: 'State 511 reports: crashes, closures and roadwork.',
     catsBtn: 'Make, rename or delete your own categories for saved places. Deleting one keeps its places in No Group.',
     groupByBtn: 'Tap to switch how My Places is sorted inside each category: Off, by state, or by state then town, from each place\u2019s address.',
+    // Build 141: Configure Map (Map Style)
+    cfgCycleBtn: 'Marked bike routes from Waymarked Trails, drawn over the map. Off to start; uses data only while on.',
+    cfgHikeBtn: 'Marked hiking and walking routes from Waymarked Trails, drawn over the map. Off to start.',
+    cfgMagBtn: 'Makes street names and small map details twice as big. Your pins, lines and buttons stay the same size.',
+    cfgMtbBtn: 'Marked mountain bike trails from Waymarked Trails, drawn over the map. Off to start.',
+    cfgOverBtn: 'Draws a second map style on top of yours. Pick the style, then slide to make it more see-through.',
+    cfgUnderBtn: 'Shows a second map style under yours. Slide to make your map see-through so it shows.',
     camerasBtn: 'Speed and red-light cameras, with a spoken warning as you come up on one.',
     cntyBtn: 'Every US county border in orange dots, with county names when you zoom in. Loads only when you switch it on.',
     crumbsSpdBtn: 'Colors your breadcrumb trail by how fast you went: green slow, yellow medium, red fast.',
