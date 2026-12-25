@@ -165,7 +165,7 @@
     if (!mm || !mm.nearest) { mmText = 'Mile marker not known'; return; }
     mm.nearest(ll.lat, ll.lng).then(r => {
       if (mmFor !== key) return;
-      mmText = r ? `${r.label || 'I-' + r.road} Mile ${r.mile}${r.state ? ', ' + r.state : ''}${r.far ? ` (about ${r.far} away)` : ''}` : 'Mile marker not known';
+      mmText = r ? `${r.label != null && r.label !== '' ? r.label : r.interstate ? 'I-' + r.road : 'Mile Marker'} Mile ${r.mile}${r.state ? ', ' + r.state : ''}${r.far ? ` (about ${r.far} away)` : ''}` : 'Mile marker not known';
       if (open) render();
     }).catch(() => { if (mmFor === key) { mmText = 'Mile marker not known'; if (open) render(); } });
   }

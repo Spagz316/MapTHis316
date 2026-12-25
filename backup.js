@@ -46,7 +46,7 @@
     const out = {}; let left = 0;
     for (const [k, v] of Object.entries(items)) {
       if (k.startsWith('myMap@') || k === 'myMap') { out[k] = v; continue; }   // pins and shapes
-      if (k === 'myMapWxTowns') continue;   // a cache of town names along past routes: not backed up
+      if (k === 'myMapWxTowns' || k === 'myMapRouteMMCache') continue;   // a cache of town names along past routes: not backed up
       if (isSecretKey(k, v)) { left++; continue; }
       const s = stripFields(v); if (s != null) { out[k] = s; left++; continue; }
       out[k] = v;

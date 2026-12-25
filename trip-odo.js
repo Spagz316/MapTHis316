@@ -69,6 +69,8 @@
   document.addEventListener('mapthis316:fix', e => onFix(e.detail));
   const restartCount = () => { gate = null; prev = null; prevV = null; };   // after a pause, nothing between counts
 
+  // review: a trip left running before a reload needs the location dot back on
+  setTimeout(() => { if (o.state === 'run' && app.followMe && !app.followMe.on) { try { app.followMe.start(false); } catch { } } }, 1500);
   function start() {
     if (o.state === 'run') return;
     if (o.state === 'idle') { Object.assign(o, fresh()); o.start = Date.now(); }

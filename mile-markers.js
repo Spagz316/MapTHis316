@@ -96,7 +96,8 @@
     const U = window.MT_UNITS, r = best.r, inter = best.inter;
     const name = best.c ? (idx.states[best.c] && idx.states[best.c].name) || best.c : (r[5] || '');
     const road = String(r[3] || '');
-    return { road, label: inter ? 'I-' + road : road, interstate: inter, mile: milesText(r[2]), state: name, posted: !!r[4], src: r[4] === 2 ? 'MassDOT' : 'OpenStreetMap', m: best.m, far: best.m > 400 && U ? `${U.dist(best.m)}` : '' };
+    return { road, label: inter ? 'I-' + road : (road || 'Mile Marker'),   // review: never call a roadless marker an Interstate
+      interstate: inter, mile: milesText(r[2]), state: name, posted: !!r[4], src: r[4] === 2 ? 'MassDOT' : 'OpenStreetMap', m: best.m, far: best.m > 400 && U ? `${U.dist(best.m)}` : '' };
   }
   async function load() {
     if (!st.on || !allowed() || map.getZoom() < MIN_Z) return;
