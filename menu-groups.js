@@ -13,7 +13,7 @@
   const KEY = 'myMapMenuGroup';
   const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
   const GROUPS = [
-    { id: 'style', name: 'Map Style', ids: ['hillBtn', 'redStreetBtn'] },   // Build 130: Red Street Names at Night sits with the Truck style (trucking map only)
+    { id: 'style', name: 'Map Style', ids: ['hillBtn', 'redStreetBtn', 'cfgCycleBtn', 'cfgHikeBtn', 'cfgMagBtn', 'cfgMtbBtn', 'cfgOverBtn', 'cfgUnderBtn'] },   // Build 141: Configure Map's switches (configure-map.js), in their own drop-down   // Build 130: Red Street Names at Night sits with the Truck style (trucking map only)
     { id: 'trip', name: 'Trip Planning', ids: ['tpTripBtn', 'geofBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn', 'hosBtn', 'tpAheadBtn'] },
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'mmRtBtn', 'camerasBtn'] },
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
@@ -98,6 +98,8 @@
   // MJ (Dec 23): Explored Map in My Travels, Grid with the coordinates, a Terrain drop-down, and one Traffic drop-down
   const LSUB = [{ g: 'landnav', n: 'appalachian trail', name: 'Appalachian Trail', ids: ['atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
     { g: 'landnav', n: 'coordinates', name: 'Coordinates', ids: ['ctrBtn', 'gridBtn', 'liveLLBtn'] }, { g: 'landnav', n: 'terrain', name: 'Terrain', ids: ['elevBtn', 'grnBtn'] },
+    // Build 141 (MJ's Build 11): Configure Map, a drop-down inside Map Style: overlay and underlay maps, route layers, magnifier
+    { g: 'style', n: 'configure map', name: 'Configure Map', ids: ['cfgCycleBtn', 'cfgHikeBtn', 'cfgMagBtn', 'cfgMtbBtn', 'cfgOverBtn', 'cfgUnderBtn'] },
     { g: 'travels', n: 'explored map', name: 'Explored Map', ids: ['exploredBtn', 'exploredSetBtn'] },
     // Build I-1 (MJ, Dec 24): the breadcrumb trail's options, Record and Show in one drop-down, A to Z inside
     { g: 'travels', n: 'breadcrumb trail options', name: 'Breadcrumb Trail Options', ids: ['crumbsSetBtn', 'crumbsRecBtn', 'crumbsBtn', 'crumbsSpdBtn'] }, { g: 'traffic', n: 'traffic', name: 'Traffic', ids: ['b511Btn', 'keySrvBtn', 'trafBtn', 'tcamBtn', 'trafKeyBtn'] }];
