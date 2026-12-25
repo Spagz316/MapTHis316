@@ -10,6 +10,7 @@
     atLineBtn: 'The whole trail as a bold green line, with trail miles.',
     atStopsBtn: 'Shelters and campsites along the Appalachian Trail.',
     atWaterBtn: 'Springs and streams along the Appalachian Trail.',
+    aziBtn: 'Lock a compass bearing, then the card says how far to turn left or right, with a thin line on the map.',   // Build 142
     // Build 142: Land Nav Tools (Land Nav & Trails Map)
     backtrackBtn: 'Leads you back along your breadcrumb trail: an arrow to the next point behind you (north is up) and the distance back to the start.',
     b511Btn: 'State 511 reports: crashes, closures and roadwork.',
@@ -46,6 +47,7 @@
     mbtaKeyBtn: 'Optional. Works without one at the MBTA\u2019s low free limit; your own free key, typed on this phone only, raises it.',
     mmBtn: 'Green mile marker signs on the interstates, for the area you\u2019re looking at.',
     mmRtBtn: 'Mile marker signs on US and state highways. Massachusetts uses MassDOT\u2019s own list.',
+    paceBtn: 'Counts your paces from GPS as you walk, with Ranger Beads every 100 m. Shows or hides its card.',   // Build 142
     notrBtn: 'Roads trucks aren\u2019t allowed on, in orange.',
     planesBtn: 'Planes in the sky around you. Needs your own planes relay address.',
     powerBtn: 'Big power lines and towers. Zoom in close to see them.',

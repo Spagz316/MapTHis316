@@ -68,11 +68,13 @@
     ['atStopsBtn', 'Land Nav & Trails', 'AT Shelters and Campsites', 'Shelters and campsites along the Appalachian Trail.', OSM + '.', '', M_LN],
     ['atHeadsBtn', 'Land Nav & Trails', 'AT Trailheads', 'Where roads meet the Appalachian Trail, to get on or off it.', OSM + '.', '', M_LN],
     ['atWaterBtn', 'Land Nav & Trails', 'AT Water Sources', 'Springs and streams along the Appalachian Trail.', OSM + '.', '', M_LN],
+    ['aziBtn', 'Land Nav & Trails', 'Azimuth', 'Lock a compass bearing (or type one) and follow it: how far to turn left or right, and a thin bearing line on the map. Declination only moves the line.', 'Your phone\u2019s compass, or GPS while you walk. ' + YOURS, '', M_LN],   // Build 142
     ['ctrBtn', 'Land Nav & Trails', 'Center Coordinates', 'A crosshair in the middle of the map, with its coordinates.', PHONE, '', M_LN],
     ['elevBtn', 'Land Nav & Trails', 'Elevation', 'A topo map with contour lines and hill shading, plus your elevation.', 'OpenTopoMap (free, built from OpenStreetMap and SRTM height data).', '', M_LN],
     ['grnBtn', 'Land Nav & Trails', 'Forests and Reserves', 'Shades forests, parks and nature reserves in green.', OSM + '.', '', M_LN],
     ['gridBtn', 'Land Nav & Trails', 'Grid', 'Tap to switch: off, latitude and longitude lines, or the military grid (MGRS).', PHONE, '', M_LN],
     ['trailsBtn', 'Land Nav & Trails', 'Hiking Trails', 'Marked hiking and walking routes.', 'Waymarked Trails, from ' + OSM + '.', '', M_LN],
+    ['paceBtn', 'Land Nav & Trails', 'Pace Counter', 'Counts your paces from GPS with Ranger Beads (100 m and 1 km). Set your pace length or paces per 100 m. Keeps counting after a reload; Reset asks first.', 'Your phone\u2019s GPS. ' + YOURS, '', M_LN],   // Build 142
     ['wprojBtn', 'Land Nav & Trails', 'Waypoint Projection', 'Drops a pin a set bearing (degrees true; no magnetic declination setting yet) and distance from your location, the map center or a spot you tap, with its coordinates in your Live Coordinates format. Clear removes them.', PHONE, '', M_LN],   // Build 142
     ['liveLLBtn', 'Land Nav & Trails', 'Live Coordinates', 'Your own coordinates, updating as you move.', 'Your phone\u2019s GPS.', '', M_LN],
 

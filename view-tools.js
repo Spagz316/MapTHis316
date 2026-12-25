@@ -41,12 +41,13 @@
     smooth = smooth ? [smooth[0] * 0.8 + v[0] * 0.2, smooth[1] * 0.8 + v[1] * 0.2] : v;
     st.face = norm(Math.atan2(smooth[0], smooth[1]) * 180 / Math.PI);
     schedule();
+    if (faceUsers) { try { document.dispatchEvent(new CustomEvent('mapthis316:face', { detail: st.face })); } catch { } }   // Build 142: Azimuth (azimuth.js) reads the same heading
   }
   function onOrient(e) {
     if (typeof e.webkitCompassHeading === 'number') { gotHeading(e.webkitCompassHeading + screenAngle()); return; }   // iPhone and iPad
     if ((e.absolute || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') gotHeading(360 - e.alpha + screenAngle());   // Android
   }
-  let listening = false;
+  let listening = false, faceUsers = 0;   // faceUsers: other tools (Azimuth) borrowing the compass while the cone is off
   function listen(on) {
     if (on === listening) return;
     listening = on;
@@ -67,7 +68,21 @@
     listen(true); st.faceOn = true; store.set(FACE_KEY, '1'); schedule();
     return true;
   }
-  function stopFacing() { listen(false); st.faceOn = false; store.set(FACE_KEY, '0'); schedule(); }
+  function stopFacing() { if (!faceUsers) listen(false); st.faceOn = false; store.set(FACE_KEY, '0'); schedule(); }
+  // Build 142: another tool (Azimuth) borrows this same compass listener instead of adding a second one; on must run straight
+  // from a tap (iPhone asks permission there). The compass cone's own switch (FACE_KEY) isn't changed. Give it back with false.
+  async function borrowFace(on) {
+    if (!on) { if (faceUsers > 0) faceUsers--; if (!faceUsers && !st.faceOn) { listen(false); schedule(); } return true; }
+    if (!('DeviceOrientationEvent' in window)) return false;
+    try {
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted') return false;
+      }
+    } catch { return false; }
+    faceUsers++; listen(true); schedule();
+    return true;
+  }
 
   // ---------- compass and 2D / 3D buttons ----------
   const ViewCtl = L.Control.extend({
@@ -529,5 +544,5 @@
   map.on('locationfound', e => { st.lastFix = e.latlng; });
   draw();
 
-  app.view = { relayout: () => { if (st.mode === '3d') { layout3d(); schedule(); } }, setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, state: st };
+  app.view = { relayout: () => { if (st.mode === '3d') { layout3d(); schedule(); } }, setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, borrowFace, state: st };
 })();
