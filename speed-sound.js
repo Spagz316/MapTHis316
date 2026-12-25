@@ -16,7 +16,7 @@
 
   // ---------- the chime ----------
   let actx = null;
-  function unlock() { if (!W.on) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch { } }
+  function unlock() { if (!W.on) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state !== 'running') actx.resume(); clearTimeout(W.sleepT); W.sleepT = setTimeout(() => { try { if (actx && actx.state === 'running') actx.suspend(); } catch { } }, 1200); } catch { } }
   document.addEventListener('pointerdown', unlock, { capture: true });   // phones only allow sound after a tap
   function chime() {
     W.plays++; W.lastAt = Date.now();
@@ -28,6 +28,7 @@
         g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(0.25, s + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, s + 0.22);
         o.connect(g).connect(actx.destination); o.start(s); o.stop(s + 0.25);
       });
+      clearTimeout(W.sleepT); W.sleepT = setTimeout(() => { try { if (actx && actx.state === 'running') actx.suspend(); } catch { } }, 1200);   // review: rest the sound system between chimes to save battery
     } catch { }
   }
 

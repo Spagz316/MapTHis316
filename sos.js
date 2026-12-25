@@ -84,6 +84,9 @@
     holdAt = 0;
   }
   chip.addEventListener('pointerdown', e => { e.preventDefault(); startHold(e); });
+  let downXY = null;
+  chip.addEventListener('pointerdown', e => { downXY = [e.clientX, e.clientY]; }, true);
+  chip.addEventListener('pointermove', e => { if (downXY && Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 10) { downXY = null; endHold(); } });   // review: a slide cancels the hold
   chip.addEventListener('pointerup', endHold);
   chip.addEventListener('pointercancel', endHold);
   chip.addEventListener('pointerleave', endHold);
@@ -189,7 +192,7 @@
     if (watch != null || !navigator.geolocation) return;
     try {
       watch = navigator.geolocation.watchPosition(p => { took(p.coords, p.timestamp || Date.now()); if (open) render(); },
-        () => { stopWatch(); if (open) render(); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+        err => { if (err && err.code === 1) stopWatch(); if (open) render(); }, { enableHighAccuracy: true, maximumAge: 5000 });   // review: keep trying with no signal; stop only if location is refused
     } catch { watch = null; }
   }
   function stopWatch() { if (watch != null) { try { navigator.geolocation.clearWatch(watch); } catch { } } watch = null; }
