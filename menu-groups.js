@@ -15,7 +15,7 @@
   const GROUPS = [
     { id: 'style', name: 'Map Style', ids: ['hillBtn', 'redStreetBtn'] },   // Build 130: Red Street Names at Night sits with the Truck style (trucking map only)
     { id: 'trip', name: 'Trip Planning', ids: ['tpTripBtn', 'geofBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn', 'hosBtn', 'tpAheadBtn'] },
-    { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'camerasBtn'] },
+    { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'mmRtBtn', 'camerasBtn'] },
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
     // stay on every map, in My Travels
     { id: 'landnav', name: 'Land Nav & Trails', only: 'at', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },

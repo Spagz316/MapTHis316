@@ -4,7 +4,7 @@
 //   so a pocket bump or a stray tap does nothing.
 // - The SOS card fills the screen with big text: where you are (in the coordinates format picked for the live
 //   coordinates box, plus plain decimal degrees when that's another format), the road you're on (the speed box's own
-//   OpenStreetMap lookup), the way you're heading, and the nearest Interstate mile marker (from the mile marker files
+//   OpenStreetMap lookup), the way you're heading, and the nearest mile marker (Interstate; Build 138: US and state routes too where known) (from the mile marker files
 //   kept with the map; "Mile marker not known" when there isn't one close by or it isn't on this phone).
 // - Call 911 is a plain phone link (tel:911): the phone's dialer opens and YOU press call. Nothing ever dials by itself.
 //   Share Location sends the same lines through the phone's share sheet (or copies them), and follows Ghost Mode and
@@ -165,7 +165,7 @@
     if (!mm || !mm.nearest) { mmText = 'Mile marker not known'; return; }
     mm.nearest(ll.lat, ll.lng).then(r => {
       if (mmFor !== key) return;
-      mmText = r ? `I-${r.road} Mile ${r.mile}${r.state ? ', ' + r.state : ''}${r.far ? ` (about ${r.far} away)` : ''}` : 'Mile marker not known';
+      mmText = r ? `${r.label || 'I-' + r.road} Mile ${r.mile}${r.state ? ', ' + r.state : ''}${r.far ? ` (about ${r.far} away)` : ''}` : 'Mile marker not known';
       if (open) render();
     }).catch(() => { if (mmFor === key) { mmText = 'Mile marker not known'; if (open) render(); } });
   }
