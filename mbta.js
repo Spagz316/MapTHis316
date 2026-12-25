@@ -34,7 +34,7 @@
   // the MBTA's route types: 0 light rail, 1 subway, 2 commuter rail, 3 bus, 4 ferry; a colour for each if a route has none
   const TYPE_WORD = { 0: 'Light Rail', 1: 'Subway', 2: 'Commuter Rail', 3: 'Bus', 4: 'Ferry' };
   const TYPE_COLOR = { 0: '#00843d', 1: '#da291c', 2: '#80276c', 3: '#ffc72c', 4: '#008eaa' };
-  const st = { on: false, list: [], routes: {}, stops: {}, at: 0, msg: '', busy: false, tried: 0, seq: 0, timer: null, withBus: false, busyUntil: 0, keyNote: '' };
+  const st = { on: false, list: [], routes: Object.create(null), stops: Object.create(null), at: 0, msg: '', busy: false, tried: 0, seq: 0, timer: null, withBus: false, busyUntil: 0, keyNote: '' };
   const marks = new Map();   // vehicle id -> marker
   let group = L.layerGroup(), clusterP = null;
   const cluster = () => clusterP || (clusterP = (app.ensureCluster ? app.ensureCluster() : Promise.reject()).then(() => {
@@ -169,8 +169,8 @@
     st.keyNote = note;
     if (!j) { st.err = err; st.at = st.at || 0; paintMsg(); return; }
     st.err = '';
+    if (Object.keys(st.stops).length > 3000) st.stops = Object.create(null);   // review fix: trim before adding, so open cards keep their stop
     (j.included || []).forEach(x => { if (x.type === 'route') st.routes[x.id] = routeOf(x); else if (x.type === 'stop' && x.attributes) st.stops[x.id] = String(x.attributes.name || '').slice(0, 80); });
-    if (Object.keys(st.stops).length > 3000) st.stops = {};
     st.list = j.data.map(vehOf).filter(Boolean); st.withBus = withBus; st.at = Date.now();
     render(); soon();   // zoomed in while this ask was out: ask again for the buses
   }
@@ -193,16 +193,16 @@
     if (say) toast(st.on ? (inArea() ? 'MBTA Transit on: live trains and ferries. Zoom in for buses.' : 'MBTA Transit on. Move the map to the Boston area to see it.') : 'MBTA Transit off', 3000);
   }
   // zooming or panning: show or hide buses right away from what's in hand; ask again when buses are needed and weren't asked for
-  const needNow = () => st.on && allowed() && inArea() && ((map.getZoom() >= BUS_ZOOM && !st.withBus) || !st.at);
+  const needNow = () => st.on && allowed() && inArea() && Date.now() >= (st.busyUntil || 0) && ((map.getZoom() >= BUS_ZOOM && !st.withBus) || (!st.at && !st.err));   // review fix: no extra asks while refused or after a failed first ask
   // never two asks within 3 seconds (the free limit is 20 a minute): a quick zoom waits for the gap, then asks once
   function soon() {
     clearTimeout(st.soonT); if (!needNow()) return;
-    const wait = 3000 - (Date.now() - (st.tried || 0));
+    const wait = 5000 - (Date.now() - (st.tried || 0));
     st.soonT = setTimeout(() => { if (needNow() && !st.busy) load(true); }, Math.max(0, wait));
   }
   map.on('moveend', () => { if (!st.on || !allowed()) return; render(); soon(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && st.on && Date.now() - (st.tried || 0) >= EVERY()) load(); });
-  document.addEventListener('mapthis316:map', () => setTimeout(() => { apply(); if (!allowed()) { st.list = []; render(); } else if (st.on && !st.list.length) load(true); }, 0));
+  document.addEventListener('mapthis316:map', () => setTimeout(() => { apply(); if (!allowed()) { st.list = []; render(); } else if (st.on && !st.list.length) soon(); }, 0));
 
   // ---------- the switch and its key row (Layers > Transit) ----------
   const TICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1a1a1a"/><path d="M6.5 7.5h11M12 7.5V18" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg>';

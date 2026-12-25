@@ -29,7 +29,7 @@
     mapbox: { name: 'Mapbox', for: 'Live-Traffic Routes, as the backup when HERE can\u2019t answer (cars only).', link: 'https://account.mapbox.com/auth/signup/', how: 'Sign up for a free Mapbox account and copy your key.', where: 'Directions, drag up \u203a Live-Traffic Routes' },
     massdot: { name: 'MassDOT', for: 'Work Zones (Massachusetts road work). Without a key it tries MassDOT\u2019s open feed.', link: 'https://api-app.massdot-swzm.com/my-account', how: 'Make a free MassDOT account and copy your key.', where: 'Layers \u203a Traffic & Weather \u203a Work Zones Key' },
     // Build 134 (MBTA Transit, the other half of this build): listed once its switch is in the map
-    mbta: { name: 'MBTA', for: 'MBTA Transit (Boston-area buses, subway and trains).', link: 'https://api-v3.mbta.com/portal', how: 'Sign up on the MBTA\u2019s developer portal and make a free key.', where: 'The MBTA Key box beside MBTA Transit in Layers', need: 'mbta' },
+    mbta: { name: 'MBTA', for: 'MBTA Transit (Boston-area buses, subway and trains).', link: 'https://api-v3.mbta.com/portal', how: 'Sign up on the MBTA\u2019s developer portal and make a free key.', where: 'Layers › Transit › MBTA Key', need: 'mbta' },
     ne511: { name: 'New England 511', for: '511 Traffic in Maine, New Hampshire and Vermont, and Traffic Cameras (the same key does both).', link: 'https://newengland511.org', how: 'Sign up on New England 511, then ask for a key on its Developers page.', where: 'Layers \u203a Traffic & Weather \u203a 511 Traffic (pick Maine, New Hampshire or Vermont)' },
     openwaters: { name: 'Open Waters AIS (Optional)', for: 'Live Ships works without it; a free personal token gives a bigger area and more updates.', link: 'https://openwaters.io/ais/', how: 'Ask Open Waters AIS for a free personal token.', where: 'Layers \u203a Live Planes & Ships \u203a Ships Token (Optional)' },
     tomtom: { name: 'TomTom', for: 'Live Traffic (or use HERE instead).', web: 'developer.tomtom.com', how: 'Sign up for a free TomTom developer account and make a key.', where: 'Layers \u203a Traffic & Weather \u203a Traffic Key' } };
@@ -120,7 +120,7 @@
     ['radarBtn', 'Traffic & Weather', 'Weather Radar', 'Rain and snow over the map. Tap the radar chip at the top to play the last hour.', 'NOAA / National Weather Service. No key needed.'],
     ['wzBtn', 'Traffic & Weather', 'Work Zones', 'Massachusetts road work now (solid orange) and planned this week (dashed).', 'MassDOT.', 'massdot', M_MT],
     ['wzKeyBtn', 'Traffic & Weather', 'Work Zones Key', 'Where you paste your free MassDOT key.', YOURS, 'massdot', M_MT],
-    ['mbta', 'Traffic & Weather', 'MBTA Transit', 'Live MBTA buses, subway and trains around Boston.', 'The MBTA (Massachusetts Bay Transportation Authority).', 'mbta'],
+    ['mbta', 'Transit', 'MBTA Transit', 'Live MBTA buses, subway and trains around Boston.', 'The MBTA (Massachusetts Bay Transportation Authority).', 'mbta', 'On My Map only.'],
 
     ['tpFuelBtn', 'Trip Planning', 'Fuel Range', 'How far you can go on what\u2019s in the tank, and your MPG.', 'Your own numbers. ' + PHONE, '', 'Every map but the ' + LN + '.'],
     ['geofBtn', 'Trip Planning', 'Geofence Places', 'Rings around spots you go to; the map notes when you arrive and leave.', 'Your phone\u2019s GPS. ' + YOURS, '', M_MT],
@@ -251,7 +251,7 @@
     ents.forEach(e => { if (!by.has(e.group)) by.set(e.group, []); by.get(e.group).push(e); });
     const secs = [...by.entries()].map(([g, es]) => [g, es.sort((a, b) => az(a.t, b.t)).map(e => entryCard(e)).join(''), es.length]);
     const ks = Object.keys(KEYS).filter(keyOn).map(k => KEYS[k]).sort((a, b) => az(a.name, b.name));
-    secs.push([KEYS_SEC, `<p class="im-n">Each free key is your own: sign up once, then paste it in the box named under it. Keys stay only on this phone and are never part of the map\u2019s files, backups or shared links.</p>${ks.map(keyCard).join('')}<div class="im-sub">Addresses You Paste In (No Sign-Up)</div>${[...ADDR].sort((a, b) => az(a.name, b.name)).map(a => `<div class="im-e"><b>${esc(a.name)}</b><p>${esc(a.for)}</p><p class="im-w">Type it in: ${esc(a.where)}</p></div>`).join('')}`, ks.length + ADDR.length]);
+    secs.push([KEYS_SEC, `<p class="im-n">Each free key is your own: sign up once, then paste it in the box named under it. Keys stay only on this phone and are never part of the map\u2019s files, plain backups or shared links.</p>${ks.map(keyCard).join('')}<div class="im-sub">Addresses You Paste In (No Sign-Up)</div>${[...ADDR].sort((a, b) => az(a.name, b.name)).map(a => `<div class="im-e"><b>${esc(a.name)}</b><p>${esc(a.for)}</p><p class="im-w">Type it in: ${esc(a.where)}</p></div>`).join('')}`, ks.length + ADDR.length]);
     return secs.sort((a, b) => az(a[0], b[0]));
   }
   const useSections = () => USE.map(([n, ls]) => [n, `<ul class="im-ul">${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`, 0]).sort((a, b) => az(a[0], b[0]));
