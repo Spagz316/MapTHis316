@@ -10,6 +10,8 @@
     atLineBtn: 'The whole trail as a bold green line, with trail miles.',
     atStopsBtn: 'Shelters and campsites along the Appalachian Trail.',
     atWaterBtn: 'Springs and streams along the Appalachian Trail.',
+    // Build 142: Land Nav Tools (Land Nav & Trails Map)
+    backtrackBtn: 'Leads you back along your breadcrumb trail: an arrow to the next point behind you (north is up) and the distance back to the start.',
     b511Btn: 'State 511 reports: crashes, closures and roadwork.',
     catsBtn: 'Make, rename or delete your own categories for saved places. Deleting one keeps its places in No Group.',
     groupByBtn: 'Tap to switch how My Places is sorted inside each category: Off, by state, or by state then town, from each place\u2019s address.',
@@ -62,6 +64,7 @@
     trafBtn: 'Colors the roads by how fast traffic is moving.',
     trailsBtn: 'Marked hiking and walking routes.',
     // Build 141: the Wikipedia section in the search pull-up
+    wprojBtn: 'Drops a pin a set bearing (degrees true) and distance from your location, the map center or a spot you tap, with its coordinates.',
     wikiGuideBtn: 'Adds a Travel Guide tab from Wikivoyage on towns and cities: things to see, eat and do.',
     wikiPicsBtn: 'Shows the article\u2019s small picture on Wikipedia cards. Off saves data.',
     wzBtn: 'Massachusetts road work now (solid orange) and planned this week (dashed). Tap one for the road, lanes and times.',
