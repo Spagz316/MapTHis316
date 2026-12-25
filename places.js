@@ -20,10 +20,11 @@
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const KEY = 'myMapPlaces', VKEY = 'myMapPlaceVisits', ON_KEY = 'myMapPlacesOn';
-  // Build 139 (MJ's Build 9 tweak): ring sizes up to 5 km (picked from 100 m to 5 km), and a colour per ring from a small palette.
+  // Build 139 (MJ's Build 9 tweak): ring sizes (Build 141: 20 m to 1,000 m per the plan), and a colour per ring from a small palette.
   // Places saved before keep their size (even under 100 m) and their tag colour until you pick another.
-  const R_MIN = 50, R_MAX = 5000, R_DEF = 150, FREE_DEF = 120, OUT_K = 1.25;
-  const SIZES = [100, 250, 500, 1000, 2000, 5000];
+  const R_MIN = 20, R_MAX = 1000, R_KEEP = 5000, R_DEF = 150,   // Build 141: back to MJ's planned 20 m to 1,000 m (Dec 21); rings saved bigger in v139 keep their size
+  FREE_DEF = 120, OUT_K = 1.25;
+  const SIZES = [20, 50, 100, 250, 500, 1000];
   // the tag colour first, then A to Z
   const COLORS = [['', 'Tag Color'], ['#1565c0', 'Blue'], ['#6d4c41', 'Brown'], ['#2e7d32', 'Green'], ['#e65100', 'Orange'], ['#ad1457', 'Pink'], ['#6a1b9a', 'Purple'], ['#c62828', 'Red'], ['#00838f', 'Teal']];
   const okColor = c => COLORS.some(([v]) => v && v === c) ? c : '';
@@ -45,7 +46,7 @@
   const byId = id => db.places.find(p => p.id === id);
   const active = (m = curMapNow()) => db.places.filter(p => onMapFor(p, m));
   const newId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  const clampR = r => Math.round(Math.min(R_MAX, Math.max(R_MIN, +r || R_DEF)));
+  const clampR = r => Math.round(Math.min(R_KEEP, Math.max(R_MIN, +r || R_DEF)));
 
   // ---------- text helpers ----------
   const dur = ms => { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? `${m} m` : `${Math.floor(m / 60)} h ${m % 60} m`; };
@@ -210,9 +211,9 @@
     const det = isNew ? p.tag === 'trucking' : p.det !== false;
     const r = await openDialog(`<h2>${isNew ? 'New geofence place' : 'Edit place'}</h2>
       <label for="plName">Name</label><input type="text" id="plName" autocomplete="off" placeholder="e.g. Acme dock" value="${esc(p.name || '')}">
-      <label for="plR">Ring Size: <span id="plRv">${esc(ringTxt(p.r))}</span></label><input type="range" id="plR" min="${Math.min(100, p.r)}" max="${R_MAX}" step="25" value="${p.r}">
+      <label for="plR">Ring Size: <span id="plRv">${esc(ringTxt(p.r))}</span></label><input type="range" id="plR" min="${Math.min(R_MIN, p.r)}" max="${Math.max(R_MAX, p.r)}" step="10" value="${p.r}">
       <div class="chips pl-sizes" role="group" aria-label="Ring Size">${SIZES.map(r => `<button type="button" data-r="${r}" aria-pressed="${r === p.r}">${esc(sizeTxt(r))}</button>`).join('')}</div>
-      <p class="hint">How far out the ring goes, from 100 m to 5 km. The map notes you arriving once you\u2019re inside it.</p>
+      <p class="hint">How far out the ring goes, from 20 m to 1,000 m. The map notes you arriving once you\u2019re inside it. Rings under about 50 m can flicker on and off as the GPS wanders.</p>
       <label>Ring Color</label><div class="pl-colors" role="radiogroup" aria-label="Ring Color">${COLORS.map(([v, n]) => `<button type="button" role="radio" data-c="${v}" aria-checked="${v === (okColor(p.color) || '')}" title="${n}"><span class="plsw${v ? '' : ' pl-' + p.tag}" ${v ? `style="background:${v}"` : ''}></span>${n}</button>`).join('')}</div>
       <p class="hint">The ring\u2019s color on the map. Tag Color keeps the usual colour: orange for Trucking, green for Personal, purple for Both.</p>
       <label>Show and Watch It On</label><div class="tl-tags pl-tags">${Object.entries(TAGS).map(([k, v]) => `<label><input type="radio" name="plTag" value="${k}" ${p.tag === k ? 'checked' : ''}> ${v}</label>`).join('')}</div>
