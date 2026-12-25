@@ -363,7 +363,7 @@
   function load() {
     const d = app.dir; const r = d && d.routes && d.routes[d.pick]; if (!r) return false;
     nv.route = r; const p = prep(r); nv.c = p.c; nv.cum = p.cum; nv.stepAt = p.at; nv.seg = 0; nv.said = new Set(); nv.off = 0;
-    nv.wrong = 0; nv.grow = 0; nv.lastLeft = null; nv.uturn = false; nv.k = 0; nv.toNext = null; nv.viaOff = 0; nv.wpSaid = new Set();
+    nv.wrong = 0; nv.grow = 0; nv.lastLeft = null; nv.uturn = false; nv.k = 0; nv.toNext = null; nv.viaOff = 0; nv.wpSaid = new Set(); nv.hOff = 0; nv.offGrow = 0; nv.offD = null;
     return true;
   }
   // ---------- the map turns with the route line, not the phone (Friday build) ----------
@@ -471,6 +471,23 @@
     const q = nv.prevFix; if (!q || (c.accuracy || 0) > 30) return null;
     const d = q.p.distanceTo(p); return d >= 12 ? brg(q.p, p) : null;
   }
+  // how far the way you're moving is from the route line right where you are (the nearer of the two pieces at a corner)
+  function segDiff(hit, h) {
+    const c = nv.c, i = hit.i; if (!c || i == null || i >= c.length - 1) return null;
+    let best = null;
+    const tryS = j => { if (j < 0 || j >= c.length - 1 || c[j].distanceTo(c[j + 1]) < 1) return; const d = angDiff(h, brg(c[j], c[j + 1])); if (best == null || d < best) best = d; };
+    // past the corner of a turn you didn't take (beyond the end of this piece and before the start of the next): the
+    // route goes the next piece's way, so only that one counts
+    if (nv.cum[i + 1] - hit.d < 0.5 && i + 2 < c.length && nv.last) {
+      const p = nv.last.p, kx = 111320 * Math.cos(p.lat * Math.PI / 180), ky = 110540;
+      const t = (a, b) => { const ax = (p.lng - a.lng) * kx, ay = (p.lat - a.lat) * ky, dx = (b.lng - a.lng) * kx, dy = (b.lat - a.lat) * ky, l2 = dx * dx + dy * dy; return l2 ? (ax * dx + ay * dy) / l2 : 0; };
+      if (t(c[i], c[i + 1]) > 1 && t(c[i + 1], c[i + 2]) <= 0) { tryS(i + 1); return best; }
+    }
+    tryS(i);
+    if (nv.cum[i + 1] - hit.d < 4) tryS(i + 1);
+    if (hit.d - nv.cum[i] < 4) tryS(i - 1);
+    return best;
+  }
   function onPos(pos) {
     if (!nv.on || nv.arrived) return;
     const c = pos.coords; if (!c) return;
@@ -488,19 +505,38 @@
     // whichever way in, not only at the end of the line (no stops left, and near the end of the trip)
     { const dd = app.dir; if (dd && dd.to && !(dd.vias || []).length && map.distance(p, dd.to) <= (slow() ? 25 : 45) + Math.min(20, acc) && nv.cum[nv.cum.length - 1] - hit.d < 600 && (slow() || (speedMs != null && speedMs < 7) || nv.cum[nv.cum.length - 1] - hit.d < 150)) { render(hit.d); arrive(); return; } }   // review fix: not while driving past at speed
     const tol = slow() ? 30 : 45;
+    // Build 143 (MJ's drive, Dec 25: a wrong turn took about 8 seconds to notice). The way you're moving and the distance
+    // from the line together say you've left the route in about half the time: heading more than 55 degrees off the line
+    // for two good fixes while moving (over about 9 mph) with the distance growing past 25 m, or more than 50 m away and
+    // still pulling away on a sharp fix (35 m when it's been pulling away at a slant for four fixes: a missed exit). A bend or curve (heading follows the line), a road or ramp right beside the route
+    // (close by, heading alike), weak GPS (over 30 m: the slower rule below) and stopped or crawling don't count.
+    const good = acc <= 30 && !slow(), quick = speedMs != null && speedMs > 4;
+    const hd = head != null ? segDiff(hit, head) : null;
+    nv.hOff = good && quick && hd != null && hd > 55 ? (nv.hOff || 0) + 1 : 0;
+    const grew = good && nv.offD != null && hit.dist > nv.offD + 1.5;
+    nv.offGrow = grew ? (nv.offGrow || 0) + 1 : 0; nv.offD = hit.dist;
+    const early = good && quick && ((nv.hOff >= 2 && hit.dist >= 25 && grew) || (hit.dist > 50 && acc <= 20 && nv.offGrow >= 2)
+      || (hit.dist > 35 && acc <= 20 && nv.offGrow >= 3 && hd != null && hd > 10));   // a missed exit: pulling steadily away at a slant
+    const leaving = early || (good && quick && nv.hOff >= 2 && hit.dist >= 12 && grew);   // clearly off: the arrow comes off the line
+    // review fix: a new route starts on the nearest road, so parked off it you'd stay 'off route'; after one new route,
+    // ask again only once you've moved 50 m from where it was asked, or 30 s later
+    const settled = !nv.rrFrom || map.distance(p, nv.rrFrom) > 50 || Date.now() - nv.rrAt > 30000;
     if (hit.dist > tol + Math.min(40, acc)) {
       if (acc > 80) return;   // one rough fix can't say you've left the route
       nv.off++;
       setHead(null);          // off the line: the view turns with your own movement until the new route comes
       // like the big GPS apps: a new route as soon as you leave this one (two fixes, or one clearly away on a good fix)
-      // review fix: a new route starts on the nearest road, so parked off it you'd stay 'off route'; after one new route,
-      // ask again only once you've moved 50 m from where it was asked, or 30 s later
-      const settled = !nv.rrFrom || map.distance(p, nv.rrFrom) > 50 || Date.now() - nv.rrAt > 30000;
-      if ((nv.off >= 2 || (hit.dist > 120 && acc <= 25)) && !nv.rerouting && settled) reroute(p);
+      if ((nv.off >= 2 || early || (hit.dist > 120 && acc <= 25)) && !nv.rerouting && settled) reroute(p);
       if (!nv.over && !needSnap()) autoZoom(p, speedMs, null);
       return;
     }
     nv.off = 0; nv.seg = hit.i;
+    if (leaving) {
+      nv.off = 1; setHead(null);   // the arrow leaves the line (route-look.js holds it only while nv.off is 0) and the view turns with you
+      if (early && !nv.rerouting && settled) reroute(p);
+      if (!nv.over && !needSnap()) autoZoom(p, speedMs, null);
+      return;
+    }
     const { k, st, toNext, left } = render(hit.d);
     if (left < (slow() ? 20 : 40)) { arrive(); return; }
     // wrong way: moving against the route (after turning back along the same road the distance left grows)

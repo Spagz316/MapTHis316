@@ -2570,7 +2570,7 @@ async function valhallaReq(body) {
         if (end && li < legs.length - 1) return;                              // arriving at a waypoint: the waypoint line takes its place
         // Build 131: the toll flag and the exit number on the sign, for the step list
         const exits = ((m.sign && m.sign.exit_number_elements) || []).map(x => x && x.text).filter(Boolean).join(';');
-        steps.push({ text: m.instruction, distance: (m.length || 0) * 1000, duration: isFinite(m.time) ? m.time : undefined, arrive: end, roads: m.street_names || [], _leg: li, _depart: [1, 2, 3].includes(m.type), toll: !!m.toll, exits });
+        steps.push({ text: m.instruction, distance: (m.length || 0) * 1000, duration: isFinite(m.time) ? m.time : undefined, arrive: end, roads: m.street_names || [], vtype: m.type, _leg: li, _depart: [1, 2, 3].includes(m.type), toll: !!m.toll, exits });
       });
     });
     return { dist: t.summary.length * 1000, time: t.summary.time, coords, toll: !!t.summary.has_toll, ferry: !!t.summary.has_ferry, steps,
@@ -2704,8 +2704,49 @@ async function osrm(coords, opt) {
   }
 }
 const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+// Build 143 (MJ's drive, Dec 25): "Turn right onto X" and then "Continue onto X" read as the same turn twice. A straight
+// "continue" or "new name" step on the road you're already on is folded into the step before it (its distance and time
+// added), so the banner, the voice and the step list say it once. One left over where you're already on X (after a stop)
+// reads "Continue on X". Real turns are never folded.
+function stepRoadKey(st) {
+  if (!st) return '';
+  const r = st.name || st.ref || (st.roads || [])[0] || '';
+  if (r) return String(r).split(';')[0].trim().toLowerCase();
+  const m = /\b(?:onto|on)\s+(.+?)(?:\.|,|\s+toward\b|\s+for\b|\s+and\b|$)/i.exec(st.text || '');
+  return m ? m[1].trim().toLowerCase() : '';
+}
+function stepStraight(st) {
+  if (!st || st.arrive || st.waypoint || st.transit) return false;
+  const m = st.maneuver;
+  if (m && m.type) return (m.type === 'continue' || m.type === 'new name') && (!m.modifier || m.modifier === 'straight');
+  if (st.vtype != null) return st.vtype === 7 || st.vtype === 8;   // Valhalla: "becomes" and "continue"
+  return /^continue\b/i.test(st.text || '') && !/\b(left|right)\b/i.test(st.text || '');
+}
+function tidySteps(r) {
+  if (!r || !Array.isArray(r.steps) || r.transit || r._tidy) return r;
+  r._tidy = true;
+  const out = [];
+  for (const st of r.steps) {
+    const prev = out[out.length - 1];
+    if (prev && !prev.waypoint && !prev.arrive && !(prev.maneuver && prev.maneuver.type === 'arrive') && (prev._leg || 0) === (st._leg || 0) && stepStraight(st)) {
+      const a = stepRoadKey(prev);
+      if (a && a === stepRoadKey(st)) {
+        prev.distance = (prev.distance || 0) + (st.distance || 0);
+        if (prev.duration != null || st.duration != null) prev.duration = (prev.duration || 0) + (st.duration || 0);
+        if (st.intersections) prev.intersections = (prev.intersections || []).concat(st.intersections);
+        if (st.toll) prev.toll = true;
+        continue;
+      }
+    }
+    out.push(st);
+  }
+  let road = '';
+  out.forEach(st => { if (st.waypoint) return; const k = stepRoadKey(st); if (k && k === road && stepStraight(st)) st._stay = true; if (k) road = k; });
+  r.steps = out;
+  return r;
+}
 function stepText(st) {
-  if (st.text) return st.text;
+  if (st.text) return st._stay ? st.text.replace(/^Continue onto /i, 'Continue on ') : st.text;
   const m = st.maneuver || {}, mod = m.modifier || '', road = st.name || st.ref || '', onto = road ? ` onto ${road}` : '';
   // Friday build: exit numbers and the names on the signs, where OSRM has them ("Take exit 5 toward Concord onto I 93 North")
   const ex = String(st.exits || '').split(';')[0].trim(), dest = String(st.destinations || '').split(/[,;]/).map(x => x.replace(/^[^:]*:\s*/, '').trim()).filter(Boolean).slice(0, 2).join(' and ');
@@ -2714,7 +2755,7 @@ function stepText(st) {
     case 'depart': return `Head ${['north','northeast','east','southeast','south','southwest','west','northwest'][Math.round(((m.bearing_after || 0) % 360) / 45) % 8]}${road ? ' on ' + road : ''}`;
     case 'arrive': return mod && mod !== 'straight' ? `Arrive at ${dir.name}, on the ${mod.replace('slight ', '')}` : `Arrive at ${dir.name}`;
     case 'turn': case 'end of road': return mod === 'uturn' ? `Make a U-turn${onto}` : `Turn ${mod}${onto}${m.type === 'end of road' ? ' at the end of the road' : ''}`;
-    case 'continue': case 'new name': return mod && !/straight/.test(mod) ? `Keep ${mod.replace('slight ', '')}${onto}` : `Continue${onto || ' straight'}`;
+    case 'continue': case 'new name': return mod && !/straight/.test(mod) ? `Keep ${mod.replace('slight ', '')}${onto}` : st._stay && road ? `Continue on ${road}` : `Continue${onto || ' straight'}`;
     case 'merge': return `Merge${mod ? ' ' + mod.replace('slight ', '') : ''}${onto}`;
     case 'on ramp': return `Take the ramp${mod ? ' on the ' + mod.replace('slight ', '') : ''}${onto}${toward}`;
     case 'off ramp': return `Take ${ex ? 'exit ' + ex : 'the exit'}${mod ? ' on the ' + mod.replace('slight ', '') : ''}${toward}${onto}`;
@@ -3248,6 +3289,7 @@ function drawRoutesList() {
       : i === 0 ? '<span class="tag">Fastest</span>' : `<span class="tag tag-slow">+${fmtMin(60 * (Math.round(r.time / 60) - Math.round(fastest.time / 60)))}</span>`}${n ? `<span class="tag tag-slow">\u26a0 ${n === 1 ? '1 Delay' : n + ' Delays'}</span>` : ''}</button></li>`; }).join('');
 }
 function drawRoutes(fit) {
+  dir.routes.forEach(tidySteps);   // Build 143: one step per turn (see tidySteps)
   dir.layers.clearLayers();
   dir.routes.forEach((r, i) => {
     if (i === dir.pick) return;
