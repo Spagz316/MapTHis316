@@ -30,7 +30,8 @@
     // Build I-1 (MJ, Dec 24): Radios and Repeaters on every map: the Walkie-Talkie, its relay address and radio repeaters
     { id: 'radios', name: 'Radios and Repeaters', ids: ['radioBtn', 'talkBtn', 'talkRelayBtn'] },
     // Build I-1 (MJ, Dec 24): Public Safety: Fire Departments, Hospitals and Police Stations
-    { id: 'safety', name: 'Public Safety', ids: ['fireBtn', 'hospBtn', 'policeBtn'] },
+    // Build 137 (MJ's Build 7, safety): renamed Emergency Services, with Ranger Stations (My Map and the Land Nav & Trails Map)
+    { id: 'safety', name: 'Emergency Services', ids: ['fireBtn', 'hospBtn', 'policeBtn', 'rangerBtn'] },
     // Build I-1 (MJ, Dec 24): Land Areas and Waterways replace Other Outlined Areas
     { id: 'land', name: 'Land Areas', ids: ['cemBtn', 'golfBtn', 'indoorBtn', 'indBtn', 'milBtn'] },   // Build 130: Indoor Maps with the other place layers
     { id: 'waterways', name: 'Waterways', ids: ['lakeBtn', 'pondBtn', 'resBtn', 'waterBtn'] },

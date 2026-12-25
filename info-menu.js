@@ -17,7 +17,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const TN = 'New England Trucking Map', LN = 'Land Nav & Trails Map';
   const OSM = 'OpenStreetMap (free, made by volunteers)', PHONE = 'Worked out on this phone; nothing is sent anywhere.', YOURS = 'Your own, kept only on this phone.';
-  const M_TRK = 'On the ' + TN + ' only.', M_MT = 'On My Map and the ' + TN + '.', M_LN = 'On the ' + LN + ' only.';
+  const M_TRK = 'On the ' + TN + ' only.', M_MT = 'On My Map and the ' + TN + '.', M_LN = 'On the ' + LN + ' only.', M_ML = 'On My Map and the ' + LN + '.';
 
   // ---------- keys: each one, how to get it, and where to type it ----------
   // link: only addresses the app's own key boxes already use. web: an address the app names in words only.
@@ -101,9 +101,10 @@
 
     ['goldBtn', 'Photography', 'Golden Hour', 'The best light for photos: golden hour and blue hour for a day and place, and where the sun is.', PHONE],
 
-    ['fireBtn', 'Public Safety', 'Fire Departments', 'Orange-red FD emblems. Tap one for its address and phone.', OSM + '.', '', M_MT],
-    ['hospBtn', 'Public Safety', 'Hospitals', 'Red H pins, grounds outlined up close. Tap one for its address and phone.', OSM + '.', '', M_MT],
-    ['policeBtn', 'Public Safety', 'Police Stations', 'Blue badges. Tap one for its address and phone.', OSM + '.', '', M_MT],
+    ['fireBtn', 'Emergency Services', 'Fire Departments', 'Orange-red FD emblems. Tap one for its address and directions.', 'In Massachusetts, the state\u2019s own fire station list (MassGIS / MEMA), kept in the app so it works with no signal; elsewhere ' + OSM + '.', '', M_MT],
+    ['hospBtn', 'Emergency Services', 'Hospitals', 'Red H pins, grounds outlined up close. Tap one for its address and phone.', OSM + '.', '', M_MT],
+    ['policeBtn', 'Emergency Services', 'Police Stations', 'Blue badges. Tap one for its address and phone.', OSM + '.', '', M_MT],
+    ['rangerBtn', 'Emergency Services', 'Ranger Stations', 'Green ranger-hat badges for park and forest ranger stations. Tap one for its address and directions.', OSM + '.', '', M_ML],
 
     ['radioBtn', 'Radios and Repeaters', 'Radio Repeaters', 'GMRS and ham radio repeaters near you. Check a current directory before you transmit.', OSM + ' (it lists only a few).'],
     ['talkBtn', 'Radios and Repeaters', 'Walkie-Talkie', 'Push to talk with others on a channel, like a CB.', 'Your own relay; nothing goes through anyone else\u2019s server.', 'addr:Walkie-Talkie Relay Address'],
