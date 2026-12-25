@@ -677,6 +677,7 @@
   <button type="button" id="mapsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5m6-11V20" stroke="currentColor" stroke-width="2"/></svg>Saved Maps</button>
   <button type="button" id="radiusBtn" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius Circle</button>
   <button type="button" id="nearbyBtn" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg>Nearby Places</button>
+  <button type="button" id="rangeBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5c3.6 0 7.5 2.3 8 6.2.5 3.6-1.8 5.4-2.9 7.8-1.2 2.4-2.8 3.5-5.1 3.5-3.5 0-8-2.6-8.4-7.3C3.2 8.8 7.4 3.5 12 3.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="currentColor" fill-opacity=".15"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Range Finder</button>
   <button type="button" id="hosBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2.5M9 2.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Truck Driving Hours<small class="mh">Countdown for drivers</small></button>
   <button type="button" id="offlineBtn" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Offline Maps</button>
   <button type="button" id="shareMe"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="2"/><path d="m8.2 10.8 7.6-4.4m-7.6 6.8 7.6 4.4" stroke="currentColor" stroke-width="2"/></svg>Share My Location</button>
@@ -6208,6 +6209,8 @@ document.addEventListener('mapthis316:units', () => {
   try { lowbRedraw(); } catch { }
 });
 window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+  // Build 139 (Range Finder): the Nearby kinds, dropped pins, your blue dot and the last search result for range-finder.js
+  nearCats: CATS, nearKinds, tempPin, get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },
   openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; },
   bases, setBase, get baseName() { return baseName; }, setTrucks, get trucksOn() { return hgv.on; }, setExtra, lowb, notr, updLegend, veh, htParse, wtParse, rchk: { run: o => rchkRun(o), get hits() { return rchk.hits; }, get lookups() { return rchk.lookups; } } };   // Build 130: map styles and the trucking overlays for map-bases.js and truck-style.js
 }
@@ -6299,5 +6302,6 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="landscape.js"></script>
 <script src="sos.js"></script>
 <script src="trip-odo.js"></script>
+<script src="range-finder.js"></script>
 </body>
 </html>
