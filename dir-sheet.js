@@ -71,14 +71,15 @@
     STATES.forEach(k => document.body.classList.toggle('ds-' + k, !bar.hidden && k === s));
     grab.setAttribute('aria-label', s === 'full' ? 'Tuck the directions away' : 'Show more of the directions');
     if (s === 'min') bar.scrollTop = 0;
-    if (refit && s !== 'full') setTimeout(() => app.dirRefit && app.dirRefit(), 240);
+    if (refit && (s !== 'full' || (app.landscape && app.landscape.on()))) setTimeout(() => app.dirRefit && app.dirRefit(), 240);
   }
   app.dirSheet = { get state() { return state; }, set: s => set(s, true), appNote };
 
   // Room the route needs above the sheet, used when the map fits the route.
   app.dirFitPad = function () {
-    if (bar.hidden || state === 'full') return null;
-    const r = bar.getBoundingClientRect(), wide = innerWidth >= 700;
+    const land = !!(app.landscape && app.landscape.on());   // Build 132: held sideways the sheet is a side column, even opened all the way
+    if (bar.hidden || (state === 'full' && !land)) return null;
+    const r = bar.getBoundingClientRect(), wide = innerWidth >= 700 || land;
     if (wide) return { paddingTopLeft: [r.right + 16, 80], paddingBottomRight: [60, 30] };
     return { paddingTopLeft: [24, 80], paddingBottomRight: [60, Math.max(0, innerHeight - r.top) + 20] };
   };
