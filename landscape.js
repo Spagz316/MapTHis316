@@ -88,7 +88,7 @@
   html body .leaflet-control-attribution.mt-attr { max-width:calc(var(--ls-w) / var(--ls-sc)); }
 
   /* other panels and windows: never taller or wider than the screen; they scroll inside */
-  html body :is(#nearbar, #brandbar, #corrbar, #trackbar, #hosbar, #goldbar, #talkPanel, #tkPanel, #tripTools, #helpBox) {
+  html body :is(#nearbar, #corrbar, #trackbar, #hosbar, #goldbar, #talkPanel, #tkPanel, #tripTools, #helpBox) {
     max-height:calc(var(--ls-vh) - 24px - var(--ls-t) - var(--ls-b)); max-width:calc(100vw - 24px - var(--ls-l) - var(--ls-r)); overflow-y:auto; }
   html body dialog[open] { max-width:calc(100vw - 24px - var(--ls-l) - var(--ls-r)); }
   }

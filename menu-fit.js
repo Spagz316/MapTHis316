@@ -226,7 +226,7 @@
   // ---------- 2b. nothing opens underneath the tools bar ----------
   // MJ (Dec 19): a panel opened from the tools bar was partly underneath it and couldn't be read. Any panel or menu
   // that starts at the left edge moves to the right of the tools bar while the bar is showing, and sits above it.
-  const PANELS = ['dirbar', 'nearbar', 'brandbar', 'corrbar', 'trackbar', 'hosbar', 'goldbar', 'talkPanel'];
+  const PANELS = ['dirbar', 'nearbar', 'corrbar', 'trackbar', 'hosbar', 'goldbar', 'talkPanel'];
   const shown = e => e && !e.hidden && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
   function clearDock() {
     const dk = document.querySelector('.dock');
@@ -277,7 +277,9 @@
     { id: 'files', name: 'Files & Backup', ids: ['import', 'export', 'backupBtn', 'restoreBtn', 'clear', 'exportBtn', 'importBtn'] },
     { id: 'maps', name: 'Maps', ids: ['mapsBtn', 'offlineBtn'] },
     { id: 'privacy', name: 'Privacy', ids: ['appLockBtn', 'autoWipeBtn', 'ghostBtn', 'homeZonesBtn', 'panicBtn'] },
-    { id: 'places', name: 'Places', ids: ['nearbyBtn', 'radiusBtn', 'brandBtn', 'rangeBtn'] },   // Build I-1: Nearby Places and Radius Circle are hidden (the search pull-up's Nearby and a place's Radius button do the same); Activities moved to Layers > My Travels
+    // Build 135 (MJ): Places is gone from More: Store Pins by State moved to the search panel (its picker is a drop-down there);
+    // Nearby Places and Radius Circle stay hidden (Build I-1), so they sit in More unseen
+    { id: 'places', name: 'Places', ids: [] },   // Build I-1: Nearby Places and Radius Circle are hidden (the search pull-up's Nearby and a place's Radius button do the same); Activities moved to Layers > My Travels
     { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn', 'zoomBtnsBtn', 'autoSwBtn'] },
     { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
     { id: 'truck', name: 'Trucking', ids: [] },
