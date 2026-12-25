@@ -57,7 +57,9 @@
   .mt-pill.mt-top .layers .lmenu { position:fixed !important; right:auto !important; left:50%; top:54px !important; transform:translateX(-50%); }   /* fixed inside the pill (it has a transform), so this centers it under the whole pill */
   /* opened from the directions panel: above the panel */
   body.directions.pill-open .leaflet-top.leaflet-right { z-index:1700; }
-  #dirbar .dh #pillTab { position:static; width:36px; height:36px; flex:none; margin-right:auto; }
+  /* Build 143 (MJ, Dec 25): in the panel's top row the Layers tab sits at the left end and the X at the right end, both 44 px to tap, nothing crammed */
+  html body #dirbar .dh > button#pillTab { position:static; order:-1; width:44px; height:44px; border-radius:22px; flex:none; margin:0 auto 0 0; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+  html body #dirbar .dh > button#dirClose { width:44px; height:44px; min-width:44px; flex:none; display:grid; place-items:center; padding:0; }
   body.pill-fold:not(.pill-open) .mt-pill.mt-top { display:none !important; }
   body.pill-open.cs-drive .mt-pill.mt-top > .leaflet-bar.layers { display:block !important; }   /* opened from the banner: the whole pill, Layers too */
   #pillTab { position:absolute; right:8px; bottom:-20px; width:40px; height:40px; border-radius:20px; border:0; padding:0; display:grid; place-items:center;
