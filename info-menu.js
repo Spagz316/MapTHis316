@@ -48,11 +48,12 @@
     ['pinGroupsBtn', 'Discover', 'POI Groups', 'Pick which groups of your saved places show on the map.', YOURS],
     ['wikiBtn', 'Discover', 'Wikipedia Nearby', 'Black W dots for Wikipedia articles about places near you. Tap one for its summary.', 'Wikipedia (free, no key).'],
 
-    ['mmBtn', 'Driving', 'Interstate Mile Markers', 'Green mile marker signs on the interstates, for the area you\u2019re looking at.', 'Built into the map from OpenStreetMap roads and posted markers.', '', M_MT],
+    ['mmBtn', 'Driving', 'Interstate Mile Markers', 'Green mile marker signs on the interstates, for the area you\u2019re looking at.', 'Built into the map from OpenStreetMap roads and posted markers; in Massachusetts, MassDOT\u2019s own milepost list (every 0.2 mile).', '', M_MT],
     ['speedoBtn', 'Driving', 'Speedometer', 'Your speed, with the posted limit of the road where it\u2019s known.', 'Your phone\u2019s GPS; speed limits from ' + OSM + '.'],
     ['camerasBtn', 'Driving', 'Speed Cameras', 'Speed and red-light cameras, with a spoken warning as you come up on one.', OSM + ', saved in the map so it works with no signal.', '', M_MT],
     ['stateAlertBtn', 'Driving', 'State Line Alert', 'Tells you when you cross into a new state.', 'US Census state outlines, built into the map; your phone\u2019s GPS.'],
     ['gradeBtn', 'Driving', 'Steep Downhill Warnings', 'Warns you before long steep downhill stretches on your route.', 'Heights along your route from Open-Meteo (free, no key).'],
+    ['mmRtBtn', 'Driving', 'US and State Mile Markers', 'Mile marker signs on US and state highways, with the road\u2019s name on top. Zoom in to 11 or closer.', 'Massachusetts: MassDOT\u2019s own milepost list, built into the map (every half mile). Elsewhere: mile markers mapped in ' + OSM + ', kept on this phone once loaded.', '', M_MT],
 
     ['cemBtn', 'Land Areas', 'Cemeteries', 'Outlines cemeteries and graveyards in gray. Zoom in close.', OSM + '.'],
     ['golfBtn', 'Land Areas', 'Golf Courses', 'Outlines golf courses in green.', OSM + '.'],
@@ -157,7 +158,7 @@
       'Drag the bar up for the turn list, Weather Along the Way, Save and Share.',
       'Tap Start for turn-by-turn: the map follows you, a banner shows the next turn and the phone\u2019s voice calls it out.',
       'The round button beside the search bar picks how you travel: Bike, Car, Transit or Walk (and Truck on the ' + TN + ').']],
-    ['Driving', ['Layers \u203a Driving holds the Speedometer, Speed Cameras, State Line Alert, Steep Downhill Warnings and Interstate Mile Markers.',
+    ['Driving', ['Layers \u203a Driving holds the Speedometer, Speed Cameras, State Line Alert, Steep Downhill Warnings, Interstate Mile Markers and US and State Mile Markers.',
       'The speed box sits above Recenter. Tap its tab to fold it; tap the miles for this week, month and year.',
       'Recenter, the round target at the bottom right, puts the blue dot back on you and follows you.']],
     ['Files and Backup', ['Tools \u203a More \u203a Files & Backup: Export makes a Backup or a map file (CSV, GeoJSON, GPX, KML or KMZ); Import brings one in.',

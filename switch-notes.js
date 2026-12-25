@@ -32,6 +32,7 @@
     mbtaBtn: 'Live Boston-area trains, buses and ferries in each line\u2019s colour, pointing the way they\u2019re going. Buses show when zoomed in. Tap one for where it\u2019s headed.',
     mbtaKeyBtn: 'Optional. Works without one at the MBTA\u2019s low free limit; your own free key, typed on this phone only, raises it.',
     mmBtn: 'Green mile marker signs on the interstates, for the area you\u2019re looking at.',
+    mmRtBtn: 'Mile marker signs on US and state highways. Massachusetts uses MassDOT\u2019s own list.',
     notrBtn: 'Roads trucks aren\u2019t allowed on, in orange.',
     planesBtn: 'Planes in the sky around you. Needs your own planes relay address.',
     powerBtn: 'Big power lines and towers. Zoom in close to see them.',
