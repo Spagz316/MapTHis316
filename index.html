@@ -898,7 +898,7 @@ async function detailsBox(title, p) {
   const r = await openDialog(`<h2>${esc(title)}</h2>
     <label for="fName">Name</label><input type="text" id="fName" placeholder="Untitled" autocomplete="off" value="${esc(p.name === 'Untitled' ? '' : p.name || '')}">
     <label for="fDesc">Notes</label><textarea id="fDesc" placeholder="e.g. tight lot, back in from the left">${esc(p.desc || '')}</textarea>
-    ${window.mapthis316?.pinGroups ? `<label for="fGroup">Group</label>${window.mapthis316.pinGroups.field(p.group)}` : ''}
+    ${window.mapthis316?.pinGroups ? `<label for="fGroup">Category</label>${window.mapthis316.pinGroups.field(p.group)}` : ''}
     <label>Color</label><div class="sws" id="fColors">${swatches(okColor(p.color), 'radio')}</div>
     <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
     () => {
@@ -1448,13 +1448,14 @@ function paint(l) {
 function popupFor(l) {
   const p = l.feature.properties, el = document.createElement('div'); el.className = 'pop';
   const circ = isCircle(l), pt = l instanceof L.Marker || circ;
-  el.innerHTML = `<b></b>${p.desc ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="edit">Edit</button>${circ ? '<button type="button" data-a="rad">Change Radius</button>' : ''}<button type="button" data-a="dir">Directions</button>${l instanceof L.Marker ? '<button type="button" data-a="ring">Radius</button>' : ''}<button type="button" data-a="share">Share</button><button type="button" data-a="del">Delete</button></div>`;
+  el.innerHTML = `<b></b>${p.desc ? '<p></p>' : ''}<div class="acts"><button type="button" data-a="edit">Edit</button>${window.mapthis316?.categories ? '<button type="button" data-a="cat">Category</button>' : ''}${circ ? '<button type="button" data-a="rad">Change Radius</button>' : ''}<button type="button" data-a="dir">Directions</button>${l instanceof L.Marker ? '<button type="button" data-a="ring">Radius</button>' : ''}<button type="button" data-a="share">Share</button><button type="button" data-a="del">Delete</button></div>`;
   el.querySelector('b').textContent = p.name; if (p.desc) { el.querySelector('p').textContent = p.desc; el.querySelector('p').className = 'pnotes'; }
   window.mapthis316?.pinGroups?.chip(el, p);
   if (pt) el.insertBefore(coordRow(l.getLatLng(), circ ? 'Center' : ''), el.querySelector('.acts'));
   if (circ) el.querySelector('[data-a=rad]').onclick = async () => { l.closePopup(); const r = await radiusBox(l.getRadius(), p.unit); if (r) { l.setRadius(r.m); p.unit = r.unit; if (/ radius$/.test(p.name)) p.name = `${fmtRadius(r.m, r.unit)} radius`; save(); } };
   if (l instanceof L.Marker) el.querySelector('[data-a=ring]').onclick = () => { l.closePopup(); addCircleAt(l.getLatLng()); };
   el.querySelector('[data-a=edit]').onclick = () => { l.closePopup(); editLayer(l); };
+  { const cb = el.querySelector('[data-a=cat]'); if (cb) cb.onclick = () => { l.closePopup(); window.mapthis316.categories.assign(l); }; }   // Build 139: put this place in a category
   el.querySelector('[data-a=dir]').onclick = () => { l.closePopup(); openDirections(l.getLatLng ? l.getLatLng() : l.getCenter(), p.name); };
   el.querySelector('[data-a=share]').onclick = () => { l.closePopup(); sharePoint(l.getBounds ? l.getBounds().getCenter() : l.getLatLng(), p.name); };
   // MJ (Dec 24): deleting one pin is one press, no "Are you sure" box (Delete All, Clear Map and Clear All keep theirs)
@@ -1729,10 +1730,13 @@ function showResults() {
     // MJ (Dec 19): each group heading shows the group's picture
     const gid = k => { const l = byGroup.get(k)[0], p = l.feature.properties; return p.group || (p.route ? '_routes' : ''); };
     const gic = k => { const id = gid(k), I = window.mapthis316 && window.mapthis316.icons; return id && I && pg && pg.iconOf ? `<span class="hdi">${I.svg(pg.iconOf(id), 16)}</span>` : ''; };
-    html += keys.map(k => `<li class="hd${text ? '' : ' sub'}">${gic(k)}${text ? (k ? 'My Places \u00b7 ' + esc(k) : (keys.length > 1 ? 'My Places \u00b7 No Group' : 'My Places')) : (k ? esc(k) : keys.length > 1 ? 'No Group' : '')}</li>` + byGroup.get(k).map(l => {
-      const p = l.feature.properties;
-      return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${isCircle(l) ? 'Circle' : KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`;
-    }).join('')).join('');
+    const prow = l => { const p = l.feature.properties;
+      return `<li><button type="button" data-id="${L.stamp(l)}"><span class="dot" style="background:${okColor(p.color)}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${isCircle(l) ? 'Circle' : KIND[l.toGeoJSON().geometry.type] || ''}</span></button></li>`; };
+    // Build 139 (MJ's Build 9): Group By State, or State Then Town, nests each category's places by their address (categories.js)
+    const cats = window.mapthis316 && window.mapthis316.categories, gbm = cats ? cats.groupBy : 'off';
+    const inner = ls => gbm === 'off' ? ls.map(prow).join('') : cats.nest(ls).map(s => `<li class="hd sub2 gb-st">${esc(s.state)}</li>`
+      + s.towns.map(t => (gbm === 'town' ? `<li class="hd sub3 gb-tn">${esc(t.town)}</li>` : '') + t.ls.map(prow).join('')).join('')).join('');
+    html += keys.map(k => `<li class="hd${text ? '' : ' sub'}">${gic(k)}${text ? (k ? 'My Places \u00b7 ' + esc(k) : (keys.length > 1 ? 'My Places \u00b7 No Group' : 'My Places')) : (k ? esc(k) : keys.length > 1 ? 'No Group' : '')}</li>` + inner(byGroup.get(k))).join('');
   } else html += '<li class="empty">No saved places match.</li>';
   if (!text) html += spHostSec('discover', 'Discover') + spHostSec('stores', 'Store Pins by State');
   if (!text) { const rec = recentList(); if (rec.length) html += spHead('recent', 'Recent Searches') + (!spOpen('recent') ? '' : rec.map((r, i) => `<li><button type="button" data-rec="${i}"><span class="dot geo"></span><span class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></button></li>`).join('')); }
@@ -2327,7 +2331,7 @@ async function lookupAddr(ll) {
   let out = { addr: '', name: '' };
   try {
     const r = await fetch(`${GEO_URL.replace(/api\/?$/, 'reverse')}?lat=${ll.lat.toFixed(6)}&lon=${ll.lng.toFixed(6)}&lang=en&limit=1&radius=0.25`);
-    if (r.ok) { const j = await r.json(), f = j && j.features && j.features[0]; out = { addr: addrFrom(f), name: nameFrom(f) }; }
+    if (r.ok) { const j = await r.json(), f = j && j.features && j.features[0], fp = (f && f.properties) || {}; out = { addr: addrFrom(f), name: nameFrom(f), town: fp.city || fp.town || fp.village || fp.locality || '', state: fp.country && !/^(united states|usa?)$/i.test(fp.country) ? '' : fp.state || '' }; }
   } catch { return null; }   // no signal: try again next tap
   addrCache.set(k, out); if (addrCache.size > 300) addrCache.delete(addrCache.keys().next().value);
   return out;
@@ -2352,10 +2356,14 @@ map.on('popupopen', e => {
   };
   const pv = window.mapthis316 && window.mapthis316.privacy;
   if (pv && pv.ghost && pv.ghost()) { show(null); return; }
+  // Build 139: a saved place keeps the town and state of the address it shows, for Group By in My Places (only filled
+  // in when it was missing; nothing else about the place changes)
+  const keep = res => { if (!res || !src.feature || !drawn.hasLayer(src)) return; const p = src.feature.properties; let ch = false;
+    if (res.state && !p.addrState) { p.addrState = res.state; ch = true; } if (res.town && !p.addrTown) { p.addrTown = res.town; ch = true; } if (ch) save(); };
   const k = ADDR_KEY(ll);
-  if (addrCache.has(k)) { show(addrCache.get(k)); return; }
+  if (addrCache.has(k)) { show(addrCache.get(k)); keep(addrCache.get(k)); return; }
   line.textContent = 'Finding the address\u2026'; line.classList.add('pop-ll');
-  lookupAddr(ll).then(res => { if (line.isConnected) show(res || null); });
+  lookupAddr(ll).then(res => { if (line.isConnected) show(res || null); keep(res); });
 });
 // MJ (Dec 20): fuel prices live inside the speedometer box, as a small line under the speed and miles. With the
 // speedometer switched off they return to one small pill in that corner. My Map shows Regular Gas; the New England
@@ -2435,7 +2443,7 @@ function tempPin(ll, name, sub, zoom, saveDesc = '') {
     // MJ (Dec 18): pick a group as you save, so the place shows under it in the search bar
     const pg = window.mapthis316 && window.mapthis316.pinGroups; let group = '';
     if (pg && typeof openDialog === 'function') {
-      const r = await openDialog(`<h2>Save Place</h2><p>${esc(name)}</p><label for="fGroup">Group</label>${pg.field('')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
+      const r = await openDialog(`<h2>Save Place</h2><p>${esc(name)}</p><label for="fGroup">Category</label>${pg.field('')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
       if (r !== 'ok') return; group = pg.read();
     }
     if (!tempMarker) return;
@@ -3964,6 +3972,10 @@ let brands = { sets: [] };
 try { const b = JSON.parse(store.get(BRAND_KEY) || 'null'); if (b && Array.isArray(b.sets)) brands = b; } catch { }
 const brandSave = () => { if (!store.set(BRAND_KEY, JSON.stringify(brands))) toast('This browser couldn\u2019t save the store pins', 3500); };
 const brandLayers = new Map();   // set id -> cluster or layer group
+// Build 139 (MJ's Build 9): one Store Pins switch shows or hides every store list you added, all at once, without
+// deleting anything; each list keeps its own Show/Hide. Zoomed out, each list groups into its brand-colored badges.
+const SPINS_KEY = 'myMapStorePins';
+let storePinsOn = store.get(SPINS_KEY) !== '0';
 let mcP = null;
 const ensureCluster = () => mcP || (mcP = (L.markerClusterGroup ? Promise.resolve() : loadScript(MC_JS)).catch(e => { mcP = null; throw e; }));
 const brandPin = c => L.divIcon({ className: 'bpin', iconSize: [22, 32], iconAnchor: [11, 31], popupAnchor: [0, -27],
@@ -4026,14 +4038,16 @@ function storePopup(set, st, mk) {
   };
   return el;
 }
+const renderTok = new Map();   // Build 139 fix: two draws of one list at once (start-up and a map switch) left a second copy on the map that no switch could hide; only the newest draw is kept
 async function renderSet(set) {
+  const tok = (renderTok.get(set.id) || 0) + 1; renderTok.set(set.id, tok);
   const old = brandLayers.get(set.id); if (old) map.removeLayer(old);
   brandLayers.delete(set.id);
-  if (set.hidden || curMap !== 'main') return;
+  if (set.hidden || curMap !== 'main' || !storePinsOn) return;
   let group;
-  try { await ensureCluster(); group = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50, chunkedLoading: true,
+  try { await ensureCluster(); if (renderTok.get(set.id) !== tok) return; group = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 50, chunkedLoading: true,
     iconCreateFunction: c => L.divIcon({ html: `<div style="background:${okColor(set.color)}"><span>${c.getChildCount()}</span></div>`, className: 'marker-cluster bc', iconSize: [40, 40] }) }); }
-  catch { group = L.layerGroup(); }
+  catch { if (renderTok.get(set.id) !== tok) return; group = L.layerGroup(); }
   storesOf(set).forEach(st => {
     if (!ohOk(st.hours)) return;
     const mk = ohMark(L.marker([st.lat, st.lng], { icon: isDunkin(set) ? cupPin() : brandPin(set.color), pmIgnore: true, draggable: true, title: st.name }), st.hours);
@@ -4086,6 +4100,7 @@ async function runBrand(brand, state, color, existing) {
   const set = existing || { id: 's' + Date.now().toString(36), brand, state, color, edits: {} };
   set.stores = stores; set.at = Date.now();
   if (!existing) brands.sets.push(set);
+  if (!storePinsOn) setStorePins(true);   // Build 139: pins you just asked for show, so the Store Pins switch comes on
   brandSave(); await renderSet(set); renderBrandSets();
   const n = storesOf(set).length;
   brandMsg(n ? `Found ${n.toLocaleString()} ${brand} ${n === 1 ? 'location' : 'locations'} in ${STATES[state]}.` : `No ${brand} locations were found in ${STATES[state]}. Check the spelling, or try the name as it appears on the sign.`);
@@ -4109,7 +4124,7 @@ $('brandSets').onclick = async e => {
   const b = e.target.closest('[data-b]'); if (!b) return;
   const set = brands.sets.find(s => s.id === b.closest('[data-set]').dataset.set); if (!set) return;
   const act = b.dataset.b;
-  if (act === 'show') { set.hidden = !set.hidden; brandSave(); await renderSet(set); renderBrandSets(); }
+  if (act === 'show') { set.hidden = !set.hidden; brandSave(); if (!set.hidden && !storePinsOn) setStorePins(true); else await renderSet(set); renderBrandSets(); }
   if (act === 'fit') { const g = brandLayers.get(set.id); try { map.fitBounds(g.getBounds(), { padding: [40, 40] }); } catch { toast('Nothing to show in this list'); } }
   if (act === 'refresh') { b.disabled = true; await runBrand(set.brand, set.state, set.color, set); }
   if (act === 'del') { if (await confirmBox(`Delete the ${set.brand} pins for ${STATES[set.state]}, and your fixes to them?`, 'Delete')) { const g = brandLayers.get(set.id); if (g) map.removeLayer(g); brandLayers.delete(set.id); brands.sets = brands.sets.filter(s => s !== set); brandSave(); renderBrandSets(); } }
@@ -4128,6 +4143,18 @@ function closeBrands() { $('brandbar').hidden = true; $('brandBtn').setAttribute
 // not on the Land Nav & Trails Map, which holds only outdoors and travel places (MJ's rule: no stores there)
 function brandDropSync() { const d = $('brandDrop'), off = curMap === 'at'; if (d.hidden !== off) d.hidden = off; if (off && !$('brandbar').hidden) closeBrands(); }
 document.addEventListener('mapthis316:map', brandDropSync); brandDropSync();
+const storePinsBtn = document.createElement('button');
+storePinsBtn.type = 'button'; storePinsBtn.id = 'storePinsBtn';
+storePinsBtn.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 26 32" width="20" height="24"><path d="M9.2 20.5 13 30l3.8-9.5Z" fill="#f57c00"/><circle cx="13" cy="12" r="10.6" fill="#f57c00" stroke="#fff" stroke-width="2"/><path d="M7.5 10.5h11l-1-3.5h-9Zm1 0v5.5h9v-5.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span><span>Store Pins</span>';
+function setStorePins(on, say) {
+  storePinsOn = !!on; store.set(SPINS_KEY, storePinsOn ? '1' : '0'); storePinsBtn.setAttribute('aria-pressed', String(storePinsOn));
+  brands.sets.forEach(renderSet);
+  if (say) toast(storePinsOn ? (brands.sets.some(st => !st.hidden) ? 'Store pins showing' : 'Store Pins is on. Add a store list in Any Store in Any State.') : 'Store pins hidden. They\u2019re kept.', 2400);
+}
+storePinsBtn.setAttribute('aria-pressed', String(storePinsOn));
+storePinsBtn.addEventListener('click', e => { e.stopPropagation(); setStorePins(!storePinsOn, true); });
+{ const lm = document.querySelector('.layers .lmenu'); if (lm) lm.appendChild(storePinsBtn); }   // menu-groups.js puts it in Store Pins by State
+{ const sync = () => { storePinsBtn.hidden = curMap !== 'main'; }; document.addEventListener('mapthis316:map', sync); sync(); }   // your store lists draw on My Map only
 $('brandBtn').onclick = e => { e.stopPropagation(); if ($('brandbar').hidden) openBrands(); else closeBrands(); };
 brands.sets.forEach(renderSet);
 // the first time, start with every Dunkin' in Massachusetts in orange
@@ -6208,7 +6235,7 @@ document.addEventListener('mapthis316:units', () => {
   try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
   try { lowbRedraw(); } catch { }
 });
-window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   // Build 139 (Range Finder): the Nearby kinds, dropped pins, your blue dot and the last search result for range-finder.js
   nearCats: CATS, nearKinds, tempPin, get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },
   openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; },
@@ -6227,6 +6254,7 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="trip-log.js"></script>
 <script src="icons.js"></script>
 <script src="pin-groups.js"></script>
+<script src="categories.js"></script>
 <script src="stop-cards.js"></script>
 <script src="trip-planning.js"></script>
 <script src="places.js"></script>
