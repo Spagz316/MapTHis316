@@ -117,6 +117,8 @@
     if (g.host) { box[g.id].body.classList.add('mg-hb'); box[g.id].body.dataset.host = g.id; hold.appendChild(w); return; }   // shown in the search pull-up
     if (legend) menu.insertBefore(w, legend); else menu.appendChild(w);
   });
+  // Build 135 (MJ): the any-state store picker (index.html #brandDrop) is a drop-down at the top of Store Pins by State (A to Z)
+  { const bd = document.getElementById('brandDrop'); if (bd) box.stores.body.appendChild(bd); }
   LSUB.forEach(t => { const h = document.createElement('button'); h.type = 'button'; h.className = 'lg-fold'; h.dataset.lgr = t.n; h.dataset.lsubH = t.n;
     h.innerHTML = `<span class="lf-t"></span><span class="lg-n" hidden></span><svg class="lg-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     h.querySelector('.lf-t').textContent = t.name;

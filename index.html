@@ -153,11 +153,24 @@
   #nearbar { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:min(400px, calc(100% - 72px));
              background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px 12px; max-height:calc(100% - 210px); overflow:auto; }
   #nearbar[hidden], #brandbar[hidden] { display:none; }
-  #brandbar { position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:min(400px, calc(100% - 72px));
-             background:var(--bg); border-radius:14px; box-shadow:var(--shadow); padding:10px 12px; max-height:calc(100% - 210px); overflow:auto; }
-  body.brands #note { display:none; }
-  #brandbar .dh { display:flex; align-items:center; gap:8px; } #brandbar .dh b { flex:1; font-size:16px; }
-  #brandbar .x { width:36px; height:36px; border:0; border-radius:50%; background:none; font-size:22px; color:var(--muted); }
+  /* Build 135 (MJ): the any-state store picker is a drop-down in the search panel's Store Pins by State, with blue trim
+     and the contour-line background the other menus use (High Visibility keeps it, like every menu) */
+  #brandDrop { display:none; } .mg-hb > #brandDrop:not([hidden]) { display:block; }   /* not on the Land Nav & Trails Map (no stores there) */
+  #results #brandDrop #brandBtn .bd-c { flex:none; margin-left:auto; transition:transform .15s; }
+  #results #brandDrop #brandBtn[aria-expanded="true"] { color:var(--blue, #1a73e8); font-weight:600; }
+  #results #brandDrop #brandBtn[aria-expanded="true"] .mh { font-weight:400; }
+  #results #brandDrop #brandBtn[aria-expanded="true"] .bd-c { transform:rotate(180deg); }
+  body.dark #results #brandDrop #brandBtn[aria-expanded="true"] { color:#8ab4f8; }
+  #brandbar { margin:0 12px 8px; padding:8px 10px; border-radius:12px; background-color:var(--bg);
+             background-image:var(--mt-topo); background-repeat:repeat; background-size:160px 60px; }
+  body.dark #brandbar { background-image:var(--mt-topo-n); }
+  #results #brandbar li button, #results #brandbar button { width:auto; min-height:32px; display:inline-flex; align-items:center; justify-content:center; flex-wrap:nowrap; gap:0; padding:0 11px; }
+  #results #brandbar .sw { width:26px; min-height:26px; height:26px; padding:0; border-width:2px; }
+  #results #brandbar .go { min-height:40px; padding:0 18px; border:0; border-radius:20px; background:var(--blue, #1a73e8); color:#fff; font-size:15px; margin-top:4px; }
+  #results #brandbar .go:disabled { opacity:.6; }
+  #results #brandbar li { padding:8px 10px; }
+  body.dark #brandSets .ba button { background:#303134; color:#e8eaed; border-color:#5f6368; } body.dark #brandSets .ba .bad { background:#e00000; border-color:#e00000; color:#fff; }
+  body.dark .bf input, body.dark .bf select { background:#303134; color:#e8eaed; border-color:#5f6368; }
   #brandSets { list-style:none; margin:4px 0 8px; padding:0; }
   #brandSets li { border:1px solid var(--line); border-radius:10px; padding:8px 10px; margin-bottom:6px; font-size:14px; }
   #brandSets .bt { display:flex; align-items:center; gap:8px; } #brandSets .bt b { flex:1; }
@@ -173,7 +186,6 @@
   .bf .go { min-height:40px; padding:0 18px; border-radius:20px; border:0; background:var(--blue); color:#fff; font-size:15px; margin-top:4px; }
   #brandbar .msg { font-size:14px; color:var(--muted); margin:6px 0; }
   #brandbar .attr { margin:8px 0 0; font-size:11px; color:var(--muted); }
-  body.recording #brandbar { top:calc(206px + env(safe-area-inset-top)); }
   .bpin { background:none; border:0; }
   .marker-cluster.bc div { color:#fff; font-weight:700; }
   /* MJ (Dec 23): grouped brand pins (Dunkin' and the like) drew as solid colored blocks with a number. Now a small round
@@ -645,7 +657,6 @@
   <label><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v5h14v-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Import a File<small class="mh">CSV, GeoJSON, GPX, KML or KMZ</small><input type="file" id="import" accept=".csv,.kml,.kmz,.gpx,.geojson,.json,.xml,text/csv,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/gpx+xml,application/geo+json,application/json,text/xml,application/xml" hidden></label>
   <button type="button" id="mapsBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4v13.5m6-11V20" stroke="currentColor" stroke-width="2"/></svg>Saved Maps</button>
   <button type="button" id="radiusBtn" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2" stroke-dasharray="3.5 2.5"/><path d="M12 12h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/></svg>Radius Circle</button>
-  <button type="button" id="brandBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10h16l-1.5-5h-13Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 10v9h13v-9M10 19v-5h4v5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Store Pins by State</button>
   <button type="button" id="nearbyBtn" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="2"/><path d="m20 20-4.2-4.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="11" r="2" fill="currentColor"/></svg>Nearby Places</button>
   <button type="button" id="hosBtn"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="2"/><path d="M12 9v4l2.5 2.5M9 2.5h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Truck Driving Hours<small class="mh">Countdown for drivers</small></button>
   <button type="button" id="offlineBtn" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 10v6m0 0-2.5-2.5M12 16l2.5-2.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Offline Maps</button>
@@ -703,8 +714,11 @@
   <div class="da"><button type="button" id="dirSave">Save This Route</button><span id="dirOpen">Open In <span id="dirMWrap"><a id="dirM" rel="noopener">Magic Earth</a> &middot; </span><a id="dirA" target="_blank" rel="noopener">Apple Maps</a></span></div>
   <p class="attr" id="dirAttr">Driving routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors</p>
 </div>
+<!-- Build 135 (MJ): the any-state store picker moved from More > Places into the search panel's Store Pins by State, as a
+     drop-down (menu-groups.js puts it there); its own contour-line background like the other menus -->
+<div id="brandDrop" data-lgr="any store in any state">
+  <button type="button" id="brandBtn" aria-expanded="false" aria-controls="brandbar"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none"><path d="M4 10h16l-1.5-5h-13Z" stroke="#f57c00" stroke-width="2" stroke-linejoin="round"/><path d="M5.5 10v9h13v-9M10 19v-5h4v5" stroke="#f57c00" stroke-width="2" stroke-linejoin="round"/></svg></span>Any Store in Any State<svg class="bd-c" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><small class="mh">Type a store or brand, pick a state and a pin color, then tap Add Pins. Your store lists show here too.</small></button>
 <div id="brandbar" hidden aria-label="Store pins by state">
-  <div class="dh"><b>Store Pins by State</b><button type="button" class="x" id="brandClose" aria-label="Close store pins">&times;</button></div>
   <ul id="brandSets"></ul>
   <form id="brandForm" class="bf">
     <div class="bfrow"><label for="bName">Store or Brand</label><input id="bName" type="text" autocomplete="off" placeholder="Dunkin'"></div>
@@ -714,6 +728,7 @@
   </form>
   <p class="msg" id="brandMsg" hidden></p>
   <p class="attr">Store locations from OpenStreetMap contributors, via the Overpass API. Volunteers keep this up, so a few new or closed stores may be missing or out of date. Tap a pin to fix, move or remove it.</p>
+</div>
 </div>
 <div id="nearbar" hidden aria-label="Nearby places">
   <div class="dh"><b id="nearTitle">Nearby</b><button type="button" class="x" id="nearClose" aria-label="Close nearby places">&times;</button></div>
@@ -1714,7 +1729,7 @@ function showResults() {
 const RECENT_KEY = 'myMapRecent';
 function recentList() { try { const r = JSON.parse(store.get(RECENT_KEY) || '[]'); return Array.isArray(r) ? r : []; } catch { return []; } }
 function addRecent(ll, name, sub) { ll = L.latLng(ll); const r = recentList().filter(x => !(Math.abs(x.ll[0] - ll.lat) < 1e-4 && Math.abs(x.ll[1] - ll.lng) < 1e-4)); r.unshift({ ll: [+ll.lat.toFixed(6), +ll.lng.toFixed(6)], name, sub: sub || '' }); store.set(RECENT_KEY, JSON.stringify(r.slice(0, 8))); }
-const hideResults = () => { list.hidden = true; spTab = ''; spGrp = ''; spNearAt = 'auto'; };   // review fix: a Map Center pick doesn't carry over
+const hideResults = () => { list.hidden = true; spTab = ''; spGrp = ''; spNearAt = 'auto'; const bb = $('brandbar'); if (bb && !bb.hidden) { bb.hidden = true; $('brandBtn').setAttribute('aria-expanded', 'false'); } };   // Build 135: the store picker drop-down folds with the panel   // review fix: a Map Center pick doesn't carry over
 // MJ (Dec 23): the search list had no way out but the keyboard's check mark, and the keyboard covered the lower screen.
 // An X beside the search box closes the list and the keyboard; what you typed stays, so a tap on the box brings it back.
 { const qx = $('qClose'), sync = () => { qx.hidden = list.hidden; };
@@ -4070,7 +4085,7 @@ $('brandSets').onclick = async e => {
   if (act === 'refresh') { b.disabled = true; await runBrand(set.brand, set.state, set.color, set); }
   if (act === 'del') { if (await confirmBox(`Delete the ${set.brand} pins for ${STATES[set.state]}, and your fixes to them?`, 'Delete')) { const g = brandLayers.get(set.id); if (g) map.removeLayer(g); brandLayers.delete(set.id); brands.sets = brands.sets.filter(s => s !== set); brandSave(); renderBrandSets(); } }
   if (act === 'add') {
-    closeBrands(); toast('Tap the map where the store is', 3000);
+    closeBrands(); hideResults(); q.blur(); toast('Tap the map where the store is', 3000);
     map.once('click', async ev => {
       const r = await storeBox(`Add a ${set.brand}`, { name: set.brand, addr: '' }); if (!r) return;
       editsOf(set).added.push({ id: 'u' + Date.now().toString(36), lat: +ev.latlng.lat.toFixed(6), lng: +ev.latlng.lng.toFixed(6), ...r });
@@ -4078,10 +4093,13 @@ $('brandSets').onclick = async e => {
     });
   }
 };
-function openBrands() { closePopups(); hideResults(); if (!$('nearbar').hidden) closeNearby(); if (!$('dirbar').hidden) closeDirections(); renderBrandSets(); $('brandbar').hidden = false; document.body.classList.add('brands'); }
-function closeBrands() { $('brandbar').hidden = true; document.body.classList.remove('brands'); brandMsg(''); }
-$('brandBtn').onclick = openBrands;
-$('brandClose').onclick = closeBrands;
+// Build 135 (MJ): the picker is a drop-down in the search panel's Store Pins by State; it opens in place, under its row
+function openBrands() { if (!$('nearbar').hidden) closeNearby(); renderBrandSets(); $('brandbar').hidden = false; $('brandBtn').setAttribute('aria-expanded', 'true'); }
+function closeBrands() { $('brandbar').hidden = true; $('brandBtn').setAttribute('aria-expanded', 'false'); brandMsg(''); }
+// not on the Land Nav & Trails Map, which holds only outdoors and travel places (MJ's rule: no stores there)
+function brandDropSync() { const d = $('brandDrop'), off = curMap === 'at'; if (d.hidden !== off) d.hidden = off; if (off && !$('brandbar').hidden) closeBrands(); }
+document.addEventListener('mapthis316:map', brandDropSync); brandDropSync();
+$('brandBtn').onclick = e => { e.stopPropagation(); if ($('brandbar').hidden) openBrands(); else closeBrands(); };
 brands.sets.forEach(renderSet);
 // the first time, start with every Dunkin' in Massachusetts in orange
 if (!store.get(BRAND_KEY) && !inClaude) { brandSave(); runBrand("Dunkin'", 'MA', '#f57c00').then(set => { if (set) toast(`${storesOf(set).length.toLocaleString()} Dunkin' pins added in Massachusetts`, 4000); }); }

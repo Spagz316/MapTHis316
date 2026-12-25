@@ -22,7 +22,8 @@
     // Directions, Measure and Record stay up while you open something else, because they're things you're doing.
     { id: 'search', el: () => $('results') },
     { id: 'nearby', el: () => $('nearbar'), close: () => clickX('nearClose') },
-    { id: 'brands', el: () => $('brandbar'), close: () => clickX('brandClose') },
+    // Build 135: Store Pins by State's picker is a drop-down inside the search panel, so it keeps the panel open
+    { id: 'brands', el: () => $('brandbar'), parent: 'search', close: () => { const b = $('brandBtn'); if (b && b.getAttribute('aria-expanded') === 'true') b.click(); } },
     { id: 'corridor', el: () => $('corrbar'), close: () => clickX('corrClose') },
     { id: 'hours', el: () => $('hosbar'), close: () => clickX('hosClose') },
     { id: 'gold', el: () => $('goldbar'), close: () => clickX('goldClose') },
