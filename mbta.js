@@ -197,7 +197,7 @@
   // never two asks within 3 seconds (the free limit is 20 a minute): a quick zoom waits for the gap, then asks once
   function soon() {
     clearTimeout(st.soonT); if (!needNow()) return;
-    const wait = 5000 - (Date.now() - (st.tried || 0));
+    const wait = 3000 - (Date.now() - (st.tried || 0));
     st.soonT = setTimeout(() => { if (needNow() && !st.busy) load(true); }, Math.max(0, wait));
   }
   map.on('moveend', () => { if (!st.on || !allowed()) return; render(); soon(); });
