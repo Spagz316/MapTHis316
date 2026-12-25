@@ -9,7 +9,7 @@
   const app = window.mapthis316;
   const menu = document.querySelector('.layers .lmenu');
   if (!app || !menu || typeof window.switchMap !== 'function') return;
-  const KEEP = new Set(['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn',
+  const KEEP = new Set(['wikiPicsBtn', 'wikiGuideBtn', 'bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn',
     'speedoBtn', 'gradeBtn', 'stateAlertBtn', 'camerasBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'crumbsBtn', 'crumbsRecBtn', 'exploredBtn',
     'geofBtn', 'talkBtn', 'liveTimerBtn', 'zoomBtnsBtn', 'savedPinsBtn', 'redStreetBtn', 'groupByBtn', 'storePinsBtn', 'savedRoutesBtn']);   // Build 140: Show Saved Routes is a look, like Saved Pins   // Build 139: Group By is how My Places is sorted, and Store Pins already shows only on My Map   // Build 130: Red Street Names at Night is a look, not a feed
   const kept = {};   // map id -> ids of the layer switches that were on when you left it

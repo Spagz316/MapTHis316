@@ -4119,7 +4119,7 @@ async function fetchBrand(brand, state) {
   }
   return out;
 }
-async function runBrand(brand, state, color, existing) {
+async function runBrand(brand, state, color, existing, seed) {   // seed: the first-run Dunkin' list, which leaves Store Pins off (Build 141, plan row "off until turned on")
   brandMsg(`Looking for every ${brand} in ${STATES[state]}\u2026 this can take up to a minute.`);
   let stores;
   try { stores = await fetchBrand(brand, state); }
@@ -4133,8 +4133,7 @@ async function runBrand(brand, state, color, existing) {
   const set = existing || { id: 's' + Date.now().toString(36), brand, state, color, edits: {} };
   set.stores = stores; set.at = Date.now();
   if (!existing) brands.sets.push(set);
-  if (!storePinsOn) setStorePins(true, false);   // Build 141: adding a store list turns Store Pins on so the new pins show
-  if (!storePinsOn) setStorePins(true);   // Build 139: pins you just asked for show, so the Store Pins switch comes on
+  if (!storePinsOn && !seed) setStorePins(true);   // Build 139: pins you just asked for show, so the Store Pins switch comes on
   brandSave(); await renderSet(set); renderBrandSets();
   const n = storesOf(set).length;
   brandMsg(n ? `Found ${n.toLocaleString()} ${brand} ${n === 1 ? 'location' : 'locations'} in ${STATES[state]}.` : `No ${brand} locations were found in ${STATES[state]}. Check the spelling, or try the name as it appears on the sign.`);
@@ -4192,7 +4191,7 @@ storePinsBtn.addEventListener('click', e => { e.stopPropagation(); setStorePins(
 $('brandBtn').onclick = e => { e.stopPropagation(); if ($('brandbar').hidden) openBrands(); else closeBrands(); };
 brands.sets.forEach(renderSet);
 // the first time, start with every Dunkin' in Massachusetts in orange
-if (!store.get(BRAND_KEY) && !inClaude) { brandSave(); runBrand("Dunkin'", 'MA', '#f57c00').then(set => { if (set) toast(`${storesOf(set).length.toLocaleString()} Dunkin' pins added in Massachusetts`, 4000); }); }
+if (!store.get(BRAND_KEY) && !inClaude) { brandSave(); runBrand("Dunkin'", 'MA', '#f57c00', null, true).catch(() => { }); }
 
 // ---------- saved maps, and the Appalachian Trail map ----------
 var AT_COLOR = '#1b5e20', AT_LINE = '#0a7a2f', AT_CACHE = 'mapthis316-data', AT_URL = 'https://mapthis316.local/at-v1.json';
