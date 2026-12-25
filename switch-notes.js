@@ -57,6 +57,9 @@
     wtBtn: 'Roads and bridges with a weight limit, in red. Zoom in close to see them.',
     wlbBtn: 'Signs with the posted weight, axle and height limits on roads and bridges; red when your truck is over. Zoom in close to load them.',
     // More
+    // Build 140: the Corridor panel's Corridor/Radius switch and its radius slider
+    corrMode: 'Corridor finds places along a route or line. Radius finds them inside a circle around a spot you tap.',
+    corrRad: 'Slide to make the circle bigger or smaller. Move Center picks a new spot.',
     rangeBtn: 'Shades how far you can get on real roads in a set time or distance, then finds places inside that area.',
     // Screen & Battery
     bigText: 'Larger words on the map, easier to read while driving.',
