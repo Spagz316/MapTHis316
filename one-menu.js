@@ -25,6 +25,8 @@
     // Build 135: Store Pins by State's picker is a drop-down inside the search panel, so it keeps the panel open
     { id: 'brands', el: () => $('brandbar'), parent: 'search', close: () => { const b = $('brandBtn'); if (b && b.getAttribute('aria-expanded') === 'true') b.click(); } },
     { id: 'corridor', el: () => $('corrbar'), close: () => clickX('corrClose') },
+    // Build 139: the Range Finder panel (range-finder.js); while you're tapping the map to pick its start, that tap doesn't close it
+    { id: 'range', el: () => $('rangebar'), close: () => { if (app.rangeFinder) app.rangeFinder.closeFromMenu(); } },
     { id: 'hours', el: () => $('hosbar'), close: () => clickX('hosClose') },
     { id: 'gold', el: () => $('goldbar'), close: () => clickX('goldClose') },
     { id: 'walkie', el: () => $('tkBox'), open: () => { const b = $('tkBox'); return !!(b && b.classList.contains('open')); }, close: () => clickX('tkChip') },
