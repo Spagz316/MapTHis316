@@ -37,12 +37,12 @@
     // Build I-1 (MJ, Dec 24): Land Areas and Waterways replace Other Outlined Areas
     { id: 'land', name: 'Land Areas', ids: ['cemBtn', 'golfBtn', 'indoorBtn', 'indBtn', 'milBtn'] },   // Build 130: Indoor Maps with the other place layers
     { id: 'waterways', name: 'Waterways', ids: ['lakeBtn', 'pondBtn', 'resBtn', 'waterBtn'] },
-    { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'latBtn', 'railBtn', 'powerBtn'] },
+    { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'cntyBtn', 'latBtn', 'railBtn', 'powerBtn'] },
     { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn'] },   // Build 133: the auto-off switch moved to Screen & Battery
     // Build I-1 (MJ, Dec 24): these sit in the search pull-up instead of Layers (host: 'search'); index.html shows them
     // under their own headings: Saved Pins at the top of My Places, then Discover (the old Places group), then Store Pins by State
     // Build 139 (MJ's Build 9): My Categories and Group By sit under Saved Pins
-    { id: 'myplaces', name: 'My Places', host: 'search', ids: ['savedPinsBtn', 'catsBtn', 'groupByBtn'] },
+    { id: 'myplaces', name: 'My Places', host: 'search', ids: ['savedPinsBtn', 'catsBtn', 'groupByBtn', 'savedRoutesBtn'] },
     { id: 'discover', name: 'Discover', host: 'search', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'wikiBtn', 'funBtn'] },
     { id: 'stores', name: 'Store Pins by State', host: 'search', ids: ['storeDunkinBtn', 'storeHomeDepotBtn', 'storePinsBtn'] },   // Build 139: Store Pins, one switch for every store list you added
     { id: 'more', name: 'More', ids: [] }];
