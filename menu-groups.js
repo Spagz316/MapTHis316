@@ -41,13 +41,14 @@
     { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn'] },   // Build 133: the auto-off switch moved to Screen & Battery
     // Build I-1 (MJ, Dec 24): these sit in the search pull-up instead of Layers (host: 'search'); index.html shows them
     // under their own headings: Saved Pins at the top of My Places, then Discover (the old Places group), then Store Pins by State
-    { id: 'myplaces', name: 'My Places', host: 'search', ids: ['savedPinsBtn'] },
+    // Build 139 (MJ's Build 9): My Categories and Group By sit under Saved Pins
+    { id: 'myplaces', name: 'My Places', host: 'search', ids: ['savedPinsBtn', 'catsBtn', 'groupByBtn'] },
     { id: 'discover', name: 'Discover', host: 'search', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'wikiBtn', 'funBtn'] },
-    { id: 'stores', name: 'Store Pins by State', host: 'search', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
+    { id: 'stores', name: 'Store Pins by State', host: 'search', ids: ['storeDunkinBtn', 'storeHomeDepotBtn', 'storePinsBtn'] },   // Build 139: Store Pins, one switch for every store list you added
     { id: 'more', name: 'More', ids: [] }];
   // a few rows that don't go A to Z: Open Now sits beside 24-Hour Only at the top of Discover (MJ, Dec 24),
   // Key Server Address sits right below 511 Traffic, and MBTA Key right below MBTA Transit (Build 134)
-  const PIN_RANK = { openBtn: '\u0001a', open24Btn: '\u0001b' }, PIN_AFTER = { keySrvBtn: 'b511Btn', mbtaKeyBtn: 'mbtaBtn' };
+  const PIN_RANK = { openBtn: '\u0001a', open24Btn: '\u0001b', savedPinsBtn: '\u0001a' }, PIN_AFTER = { keySrvBtn: 'b511Btn', mbtaKeyBtn: 'mbtaBtn' };
   // a small picture for each section heading
   const SICON = {
     style: '<rect x="3" y="3" width="8" height="8" rx="2" fill="#43a047"/><rect x="13" y="3" width="8" height="8" rx="2" fill="#1e88e5"/><rect x="3" y="13" width="8" height="8" rx="2" fill="#fdd835"/><rect x="13" y="13" width="8" height="8" rx="2" fill="#8d6e63"/>',

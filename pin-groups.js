@@ -28,16 +28,78 @@
     else { const g = cfg.groups.find(x => x.id === id); if (!g) return; g.icon = icon; saveCfg(); }
     applyAll();
   }
+  // Build 139 (MJ, Dec 20: "categorize stuff themselves and make basically innumerable categories"): a name you type is
+  // put in Title Case (small joining words lowercase mid-name), as all the app's labels are. Old names stay as they were.
+  const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'nor', 'of', 'on', 'or', 'the', 'to', 'with']);
+  const titleCase = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); if (/[A-Z]{5}/.test(t) && t === t.toUpperCase()) t = t.toLowerCase();   // ALL CAPS typed: cased like the rest
+    return t.replace(/[A-Za-z\u00c0-\u024f][A-Za-z\u00c0-\u024f']*/g, (w, i, all) => {
+    const lw = w.toLowerCase(), last = !/[A-Za-z\u00c0-\u024f]/.test(all.slice(i + w.length));
+    if (i > 0 && !last && SMALL.has(lw)) return lw;
+    if (w === w.toUpperCase() && w.length > 1) return w.length <= 4 ? w : w[0] + w.slice(1).toLowerCase();   // short forms like USA or DOT stay; a shouted word doesn't
+    return w[0].toUpperCase() + w.slice(1);
+  }); };
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
   function add(name) {
-    name = String(name || '').trim().slice(0, 40); if (!name) return '';
+    name = titleCase(String(name || '').slice(0, 40)); if (!name) return '';
     const have = cfg.groups.find(g => g.name.toLowerCase() === name.toLowerCase()); if (have) return have.id;
     let id = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'group'; while (cfg.groups.some(g => g.id === id)) id += '-2';
     cfg.groups.push({ id, name }); saveCfg(); return id;
   }
+  // Build 139: your categories A to Z, then No Group, then New Category at the bottom
   function field(sel) {
     const known = !sel || cfg.groups.some(g => g.id === sel);
-    return `<select id="fGroup"><option value="">No Group</option>${[...cfg.groups].sort((a, b) => a.name.localeCompare(b.name)).map(g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${known ? '' : `<option value="${esc(sel)}" selected>${esc(sel)}</option>`}<option value="__new">New Group\u2026</option></select>
-      <input type="text" id="fGroupNew" placeholder="New group name" autocomplete="off" hidden>`;
+    return `<select id="fGroup">${[...cfg.groups].sort(byName).map(g => `<option value="${esc(g.id)}" ${g.id === sel ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${known ? '' : `<option value="${esc(sel)}" selected>${esc(sel)}</option>`}<option value="" ${sel ? '' : 'selected'}>No Group</option><option value="__new">New Category\u2026</option></select>
+      <input type="text" id="fGroupNew" placeholder="New category name" autocomplete="off" maxlength="40" hidden>`;
+  }
+  // Build 139: rename a category (its pins stay in it: they keep the category's id, only the name changes)
+  function rename(id, name) {
+    const g = cfg.groups.find(x => x.id === id); name = titleCase(String(name || '').slice(0, 40));
+    if (!g || !name) return 'empty';
+    if (cfg.groups.some(x => x !== g && x.name.toLowerCase() === name.toLowerCase())) return 'taken';
+    g.name = name; saveCfg(); return 'ok';
+  }
+  // Build 139: delete categories. Their places are never deleted: they move to No Group, on this map and on every other
+  // saved map (each map keeps its own places), so no place is left pointing at a category that's gone.
+  function remove(ids) {
+    ids = (ids || []).filter(id => id && id !== NONE); if (!ids.length) return 0;
+    const gone = new Set(ids); let moved = 0;
+    cfg.groups = cfg.groups.filter(g => !gone.has(g.id)); cfg.hidden = (cfg.hidden || []).filter(h => !gone.has(h));
+    if (app.drawn) app.drawn.eachLayer(l => { const p = l.feature && l.feature.properties; if (p && gone.has(p.group)) { delete p.group; moved++; } });
+    if (moved && app.save) app.save();
+    const cur = app.curMap || 'main', curKey = cur === 'main' ? 'myMap' : 'myMap@' + cur;
+    try {
+      const ls = window.localStorage;
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i); if (!k || k === curKey || !(k === 'myMap' || /^myMap@[a-z]+$/.test(k))) continue;
+        let gj; try { gj = JSON.parse(ls.getItem(k)); } catch { continue; }
+        if (!gj || !Array.isArray(gj.features)) continue;
+        let hit = 0; gj.features.forEach(f => { if (f && f.properties && gone.has(f.properties.group)) { delete f.properties.group; hit++; } });
+        if (hit) { store.set(k, JSON.stringify(gj)); moved += hit; }
+      }
+    } catch { }
+    saveCfg(); applyAll(); updBtn();
+    return moved;
+  }
+  // a yes/no box whose question can hold a category name: the name goes in as text only (textContent), never as page code
+  async function confirmText(title, ok) {
+    if (typeof openDialog !== 'function') return false;
+    return (await openDialog(`<h2 class="ct-q"></h2><div class="row"><button value="no">Cancel</button><button value="yes" class="bad ct-ok"></button></div>`, () => {
+      const d = document.querySelector('dialog[open]'); if (!d) return;
+      d.querySelector('.ct-q').textContent = title; d.querySelector('.ct-ok').textContent = ok;
+    })) === 'yes';
+  }
+  // how many places are in each category across every saved map (for the delete warning)
+  function countAll(ids) {
+    const want = new Set(ids); let n = 0;
+    try {
+      const ls = window.localStorage, cur = app.curMap || 'main', curKey = cur === 'main' ? 'myMap' : 'myMap@' + cur;
+      if (app.drawn) app.drawn.eachLayer(l => { const p = l.feature && l.feature.properties; if (p && want.has(p.group)) n++; });
+      for (let i = 0; i < ls.length; i++) {
+        const k = ls.key(i); if (!k || k === curKey || !(k === 'myMap' || /^myMap@[a-z]+$/.test(k))) continue;
+        try { const gj = JSON.parse(ls.getItem(k)); (gj && gj.features || []).forEach(f => { if (f && f.properties && want.has(f.properties.group)) n++; }); } catch { }
+      }
+    } catch { }
+    return n;
   }
   function wire() {
     const s = document.getElementById('fGroup'), n = document.getElementById('fGroupNew'); if (!s || !n) return;
@@ -114,12 +176,13 @@
     if (r !== 'ok') return;
     const gone = [...document.querySelectorAll('#pgList .pggone [data-g]')].map(i => i.dataset.g);
     cfg.hidden = [...document.querySelectorAll('#pgList [data-g]')].filter(i => !i.checked && !gone.includes(i.dataset.g)).map(i => i.dataset.g);
-    if (gone.length) {
-      cfg.groups = cfg.groups.filter(g => !gone.includes(g.id));
-      let moved = 0; if (app.drawn) app.drawn.eachLayer(l => { const p = l.feature && l.feature.properties; if (p && gone.includes(p.group)) { delete p.group; moved++; } });
-      if (moved && app.save) app.save();
+    const nn = (document.getElementById('pgNew') || {}).value;
+    if (gone.length) {   // Build 139: a delete warns first; the places move to No Group, never deleted
+      const n = countAll(gone), names = gone.map(nameOf).filter(Boolean).join(', ');
+      if (!await confirmText(`Delete ${gone.length === 1 ? 'the category' : gone.length + ' categories'} ${names}? ${n ? `Its ${n} place${n === 1 ? '' : 's'} move${n === 1 ? 's' : ''} to No Group.` : 'No places are in it.'} No places are deleted.`, 'Delete')) { saveCfg(); applyAll(); updBtn(); return; }
+      remove(gone);
     }
-    const nn = (document.getElementById('pgNew') || {}).value; if (nn && nn.trim()) add(nn);
+    if (nn && nn.trim()) add(nn);
     saveCfg(); applyAll(); updBtn();
     toast(cfg.hidden.length ? `${cfg.hidden.length} group${cfg.hidden.length === 1 ? '' : 's'} hidden` : 'All POI groups showing', 2200);
   }
@@ -209,5 +272,5 @@
   // saved maps reload their places when you switch maps; keep hidden groups hidden
   document.addEventListener('mapthis316:map', () => setTimeout(() => { if (app.drawn) applyAll(); }, 0));
   setInterval(() => { if (app.drawn && !document.hidden) applyAll(); }, 10000);
-  app.pinGroups = { field, wire, read, chip, apply, applyAll, add, cfg, groupsBox, NONE, nameOf, iconOf, setIconOf, savedPins: sp, paintSavedPins: () => { sp.dirty = true; spPaint(); } };
+  app.pinGroups = { field, wire, read, chip, apply, applyAll, add, rename, remove, countAll, confirmText, titleCase, byName, saveCfg, updBtn, cfg, groupsBox, NONE, nameOf, iconOf, setIconOf, savedPins: sp, paintSavedPins: () => { sp.dirty = true; spPaint(); } };
 })();

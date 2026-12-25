@@ -91,6 +91,8 @@
     ['truckStyleBtn', 'Map Style', 'Truck', 'Bold blue interstates, orange truck routes and faded side streets, light by day and dark at night.', 'Esri gray canvas map, with truck routes from ' + OSM + '.', '', M_TRK],
 
     ['savedPinsBtn', 'My Places', 'Saved Pins', 'Shows or hides the places you saved on this map.', YOURS],
+    ['catsBtn', 'My Places', 'My Categories', 'Your own categories for saved places: make, rename or delete them. Deleting one keeps its places in No Group.', YOURS],
+    ['groupByBtn', 'My Places', 'Group By', 'Sorts My Places inside each category by state, or by state then town, from each place\u2019s address.', 'Each place\u2019s address; with no address, the state it sits in (outlines kept in the app). ' + YOURS],
 
     ['activitiesBtn', 'My Travels', 'Activities', 'Your recorded trips (Tools \u203a Record): show one, share it as a GPX file or delete it.', YOURS],
     ['crumbsSetBtn', 'My Travels', 'Breadcrumb Trail Options', 'Show the whole trail or clear it.', YOURS],
@@ -112,6 +114,7 @@
     ['talkRelayBtn', 'Radios and Repeaters', 'Walkie-Talkie Relay Address', 'Where the Walkie-Talkie connects. Typed on this phone only.', YOURS, 'addr:Walkie-Talkie Relay Address'],
 
     ['storeDunkinBtn', 'Store Pins by State', 'Dunkin\u2019', 'Every Dunkin\u2019 in New England.', 'Built from ' + OSM + ' and saved in the map, so it works with no signal.', '', M_MT],
+    ['storePinsBtn', 'Store Pins by State', 'Store Pins', 'Shows or hides every store list you added in Any Store in Any State, all at once. Nothing is deleted.', 'Your store lists, found in ' + OSM + ' when you added them.', '', 'On My Map only.'],
     ['storeHomeDepotBtn', 'Store Pins by State', 'Home Depot', 'Every Home Depot in New England.', 'Built from ' + OSM + ' and saved in the map, so it works with no signal.', '', M_MT],
 
     ['b511Btn', 'Traffic & Weather', '511 Traffic', 'State 511 reports: crashes, closures and roadwork. Massachusetts and Rhode Island link to their own 511 sites.', 'CTroads for Connecticut; New England 511 for Maine, New Hampshire and Vermont.', 'ct511 ne511'],
