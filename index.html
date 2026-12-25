@@ -3159,6 +3159,8 @@ function drawRoutes(fit) {
     L.polyline(sel.coords, { color: ROUTE_COLORS[dir.pick], weight: 6, opacity: 1, pmIgnore: true, interactive: false, className: `mt-rt-sel mt-rc${dir.pick}` }).addTo(dir.layers);
     if (fit) dirRefit();
   }
+  // Build 135 (route-look.js): route bubbles, stop lights, and while driving the grey driven part and the turn arrow
+  try { if (window.MT_ROUTE_LOOK) window.MT_ROUTE_LOOK.drawn({ colors: ROUTE_COLORS, pick: i => { dir.pick = i; drawRoutes(false); } }); } catch { }
   drawRoutesList();
   renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset();
   $('wxBox').hidden = !sel;
@@ -5818,14 +5820,18 @@ $('locate').onclick = () => {
 };
 let meCircle = null, meMk = null;
 function mePopup() {
-  const ll = meMk.getLatLng(), el = document.createElement('div'); el.className = 'pop';
+  const ll = meRaw || meMk.getLatLng(), el = document.createElement('div'); el.className = 'pop';
   el.innerHTML = '<b>My Location</b><div class="acts"><button type="button" data-a="ring">Radius</button><button type="button" data-a="share">Share</button></div>';
   el.insertBefore(coordRow(ll), el.querySelector('.acts'));
   el.querySelector('[data-a=ring]').onclick = () => { meMk.closePopup(); addCircleAt(ll); };
   el.querySelector('[data-a=share]').onclick = () => { meMk.closePopup(); sharePoint(ll, 'My location'); };
   return el;
 }
+let meRaw = null;   // the real GPS spot, for My Location's coordinates while the arrow is held to the route
 function showMe(latlng, accuracy) {
+  meRaw = L.latLng(latlng);
+  // Build 135: while navigating, the arrow is held to the route line when it's within about 30 m (route-look.js)
+  try { if (window.MT_SNAP) latlng = window.MT_SNAP(meRaw) || latlng; } catch { }
   if (!meMk) {
     meCircle = L.circle(latlng, { radius: accuracy || 0, color: '#1a73e8', weight: 1, fillOpacity: .1, interactive: false, pmIgnore: true }).addTo(me);
     meMk = L.marker(latlng, { icon: L.divIcon({ className: 'me-dot', iconSize: [18, 18] }), keyboard: false, pmIgnore: true, title: 'My location', zIndexOffset: 400 }).addTo(me);
@@ -6047,6 +6053,7 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="avoid-road.js"></script>
 <script src="faster-route.js"></script>
 <script src="dead-reckon.js"></script>
+<script src="route-look.js"></script>
 <script src="my-limit.js"></script>
 <script src="truck-style.js"></script>
 <script src="map-bases.js"></script>

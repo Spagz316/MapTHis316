@@ -351,7 +351,12 @@
       uturn: 'M7 21V9a5 5 0 0 1 10 0v6m-4-3 4 4 4-4', round: 'M12 21v-6m0-6a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm0 0V3m-3 3 3-3 3 3', arrive: 'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12Zm0-9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z' };
     return `<svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${'<path d="' + P[k] + '"/>'}</svg>`;
   }
-  const text = st => { try { return app.stepText(st); } catch { return st.text || 'Continue'; } };
+  // Build 135: a turn at a traffic light is called "At the light, turn left" (route-look.js marks those turns; Stop Lights switch)
+  const text = st => {
+    let t; try { t = app.stepText(st); } catch { t = (st && st.text) || 'Continue'; }
+    try { if (st && st._light && window.MT_ROUTE_LOOK && MT_ROUTE_LOOK.lightsOn() && /^(turn|make a) /i.test(t)) t = 'At the light, ' + t[0].toLowerCase() + t.slice(1); } catch { }
+    return t;
+  };
 
   // ---------- following the route ----------
   const slow = () => app.mode === 'foot' || app.mode === 'bike';
