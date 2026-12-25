@@ -20,7 +20,9 @@
     // stay on every map, in My Travels
     { id: 'landnav', name: 'Land Nav & Trails', only: 'at', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
     // Build I-1 (MJ, Dec 24): Activities moves here from More > Places, above the Breadcrumb Trail Options drop-down
-    { id: 'travels', name: 'My Travels', ids: ['activitiesBtn', 'crumbsBtn', 'crumbsRecBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
+    // Build 138 (MJ's Build 8, trips and tracks): Speed-Colored Tracks in the Breadcrumb Trail Options drop-down; Trip
+    // Odometer and Trip Stats as plain rows (each opens its own window)
+    { id: 'travels', name: 'My Travels', ids: ['activitiesBtn', 'crumbsBtn', 'crumbsRecBtn', 'crumbsSetBtn', 'crumbsSpdBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn', 'tripOdoBtn', 'tripStatsBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'wlbBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'lparkBtn', 'dslStnBtn', 'dieselBtn', 'vehLyrBtn'] },
     // Build I-1 (MJ, Dec 24): Key Server Address moves here, right below 511; Golden Hour gets its own Photography group
     { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'keySrvBtn', 'radarBtn', 'wzBtn', 'wzKeyBtn', 'tcamBtn'] },
@@ -97,7 +99,7 @@
     { g: 'landnav', n: 'coordinates', name: 'Coordinates', ids: ['ctrBtn', 'gridBtn', 'liveLLBtn'] }, { g: 'landnav', n: 'terrain', name: 'Terrain', ids: ['elevBtn', 'grnBtn'] },
     { g: 'travels', n: 'explored map', name: 'Explored Map', ids: ['exploredBtn', 'exploredSetBtn'] },
     // Build I-1 (MJ, Dec 24): the breadcrumb trail's options, Record and Show in one drop-down, A to Z inside
-    { g: 'travels', n: 'breadcrumb trail options', name: 'Breadcrumb Trail Options', ids: ['crumbsSetBtn', 'crumbsRecBtn', 'crumbsBtn'] }, { g: 'traffic', n: 'traffic', name: 'Traffic', ids: ['b511Btn', 'keySrvBtn', 'trafBtn', 'tcamBtn', 'trafKeyBtn'] }];
+    { g: 'travels', n: 'breadcrumb trail options', name: 'Breadcrumb Trail Options', ids: ['crumbsSetBtn', 'crumbsRecBtn', 'crumbsBtn', 'crumbsSpdBtn'] }, { g: 'traffic', n: 'traffic', name: 'Traffic', ids: ['b511Btn', 'keySrvBtn', 'trafBtn', 'tcamBtn', 'trafKeyBtn'] }];
   const lsubOf = (g, id) => LSUB.find(t => t.g === g && t.ids.includes(id));
   const SUB_KEY = 'myMapSubOpen'; let subOpen = []; try { subOpen = JSON.parse(ls.get(SUB_KEY) || '[]'); } catch { }
   const legend = menu.querySelector('#legend');

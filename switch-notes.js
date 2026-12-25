@@ -12,6 +12,7 @@
     atWaterBtn: 'Springs and streams along the Appalachian Trail.',
     b511Btn: 'State 511 reports: crashes, closures and roadwork.',
     camerasBtn: 'Speed and red-light cameras, with a spoken warning as you come up on one.',
+    crumbsSpdBtn: 'Colors your breadcrumb trail by how fast you went: green slow, yellow medium, red fast.',
     ctrBtn: 'A crosshair in the middle of the map, with its coordinates.',
     dslStnBtn: 'Plain fuel stations that sell diesel, as grey D pins. Real truck stops keep the orange T.',
     elevBtn: 'A topo map with contour lines and hill shading, plus your elevation.',

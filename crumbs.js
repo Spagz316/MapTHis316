@@ -33,20 +33,25 @@
   const SAVE_EVERY = 20000;
 
   // ---------- stored trail: pieces of line, each as delta-coded integers (1e5 degrees), which is small ----------
-  function encode(seg) {
+  // Build 138 (Speed-Colored Tracks): version 2 keeps your speed at each point too (a third number, tenths of a metre a
+  // second, -1 where it isn't known). Version 1 trails (no speed) still load; their points just have no speed.
+  function encode(seg, v2) {
     let pl = 0, pg = 0; const out = [];
-    for (const [la, lg] of seg) { const a = Math.round(la * 1e5), b = Math.round(lg * 1e5); out.push(a - pl, b - pg); pl = a; pg = b; }
+    for (const p of seg) { const a = Math.round(p[0] * 1e5), b = Math.round(p[1] * 1e5); out.push(a - pl, b - pg); if (v2) out.push(p[2] >= 0 ? Math.round(p[2] * 10) : -1); pl = a; pg = b; }
     return out.join(',');
   }
-  function decode(str) {
-    const n = String(str || '').split(',').map(Number), seg = []; let a = 0, b = 0;
-    for (let i = 0; i + 1 < n.length; i += 2) { if (!isFinite(n[i]) || !isFinite(n[i + 1])) return []; a += n[i]; b += n[i + 1]; seg.push([a / 1e5, b / 1e5]); }
+  function decode(str, v2) {
+    const n = String(str || '').split(',').map(Number), seg = [], k = v2 ? 3 : 2; let a = 0, b = 0;
+    for (let i = 0; i + k - 1 < n.length; i += k) {
+      if (!isFinite(n[i]) || !isFinite(n[i + 1])) return []; a += n[i]; b += n[i + 1];
+      if (v2 && isFinite(n[i + 2]) && n[i + 2] >= 0) seg.push([a / 1e5, b / 1e5, n[i + 2] / 10]); else seg.push([a / 1e5, b / 1e5]);
+    }
     return seg;
   }
   function loadTrail() {
     try {
       const o = JSON.parse(store.get(TRAIL_KEY) || 'null');
-      if (o && Array.isArray(o.segs)) return { segs: o.segs.map(decode).filter(s => s.length), since: o.since || null, keptAt: +o.at || 0 };
+      if (o && Array.isArray(o.segs)) return { segs: o.segs.map(s => decode(s, o.v === 2)).filter(s => s.length), since: o.since || null, keptAt: +o.at || 0 };
     } catch { }
     return { segs: [], since: null, keptAt: 0 };
   }
@@ -65,11 +70,11 @@
   function save() {
     if (!cr.dirty) return;
     trim();
-    const body = JSON.stringify({ v: 1, since: cr.since, at: cr.lastAt || 0, segs: cr.segs.filter(s => s.length > 1).map(encode) });
+    const body = JSON.stringify({ v: 2, since: cr.since, at: cr.lastAt || 0, segs: cr.segs.filter(s => s.length > 1).map(s => encode(s, true)) });
     try { localStorage.setItem(TRAIL_KEY, body); cr.dirty = false; }
     catch {   // storage full: drop the oldest quarter and try once more
       const drop = Math.ceil(cr.segs.length / 4); cr.segs.splice(0, drop);
-      try { localStorage.setItem(TRAIL_KEY, JSON.stringify({ v: 1, since: cr.since, at: cr.lastAt || 0, segs: cr.segs.filter(s => s.length > 1).map(encode) })); cr.dirty = false; toast('Phone storage is full, so the oldest part of your trail was dropped', 4000); } catch { }
+      try { localStorage.setItem(TRAIL_KEY, JSON.stringify({ v: 2, since: cr.since, at: cr.lastAt || 0, segs: cr.segs.filter(s => s.length > 1).map(s => encode(s, true)) })); cr.dirty = false; toast('Phone storage is full, so the oldest part of your trail was dropped', 4000); } catch { }
     }
   }
 
@@ -84,8 +89,51 @@
   // MJ (Dec 21): the trail showed a shadow while pinch-zooming (its dark edge blurred as the picture scaled). The edge steps
   // out while a zoom is going on and comes back sharp when it ends.
   map.on('zoomstart', () => casing.setStyle({ opacity: 0 })); map.on('zoomend', () => casing.setStyle({ opacity: 0.35 }));
-  function redraw() {
+  // Build 138 (MJ's Build 8): Speed-Colored Tracks. The same trail, coloured by how fast you went: green slow, yellow
+  // medium, red fast. Parts of an older trail kept before speeds were saved stay the usual purple. One canvas line per
+  // colour, like the plain trail. Battery: the finished pieces are worked out once and kept; a new fix only redoes the
+  // piece you're on now, and the map redraws it at most every few seconds (no timer runs while nothing new comes in).
+  const SPD_KEY = 'myMapCrumbSpeed', SPD_COLORS = ['', '#00c853', '#ffd600', '#e53935'], SPD_EVERY = 3000;
+  cr.spd = store.get(SPD_KEY) === '1';
+  const spdLines = SPD_COLORS.map((c, i) => L.polyline([], { ...opts(false), color: i ? c : lineColor(), weight: 3.2 }).addTo(layer));
+  // slow and fast in metres a second: on foot, by bike and on the Land Nav & Trails Map under 3 mph and over 10 mph;
+  // driving under 30 mph and over 55 mph
+  const bands = () => slow() ? [3 * 0.44704, 10 * 0.44704] : [30 * 0.44704, 55 * 0.44704];
+  const bucket = (v, b) => !(v >= 0) ? 0 : v < b[0] ? 1 : v < b[1] ? 2 : 3;
+  function spdParts(seg, b, out) {   // splits one piece into runs of one colour each; each run carries on from the last point
+    let run = null, k = -1;
+    for (let i = 1; i < seg.length; i++) {
+      const kk = bucket(seg[i][2], b);
+      if (kk !== k) { if (run && run.length > 1) out[k].push(roundCorners(run)); run = [seg[i - 1]]; k = kk; }
+      run.push(seg[i]);
+    }
+    if (run && run.length > 1) out[k].push(roundCorners(run));
+  }
+  const spdCache = { key: '', first: null, parts: null };
+  function spdDraw() {
+    const segs = cr.segs.filter(s => s.length > 1), b = bands(), lastI = segs.length - 1;
+    const key = `${segs.length}|${segs[0] ? segs[0].length : 0}|${b[0]}`;
+    if (spdCache.key !== key || spdCache.first !== segs[0]) {   // something besides the piece you're on changed: work the rest out again
+      spdCache.parts = [[], [], [], []];
+      for (let i = 0; i < lastI; i++) spdParts(segs[i], b, spdCache.parts);
+      spdCache.key = key; spdCache.first = segs[0];
+    }
+    spdCache.draws = (spdCache.draws || 0) + 1;
+    const now = [[], [], [], []]; if (lastI >= 0) spdParts(segs[lastI], b, now);
+    const all = spdCache.parts.map((p, i) => p.concat(now[i]));
+    casing.setLatLngs(all.flat()); line.setLatLngs([]);
+    spdLines.forEach((l, i) => l.setLatLngs(all[i]));
+    spdLines[0].setStyle({ color: lineColor() });
+  }
+  let spdT = null, spdAt = 0;
+  function redraw(force) {
     if (!cr.show) return;   // hidden: nothing to draw (the trail still grows)
+    if (cr.spd) {
+      if (force) { clearTimeout(spdT); spdT = null; spdCache.key = ''; }
+      else if (Date.now() - spdAt < SPD_EVERY) { if (!spdT) spdT = setTimeout(() => { spdT = null; redraw(); }, SPD_EVERY - (Date.now() - spdAt)); return; }
+      spdAt = Date.now(); spdDraw(); return;
+    }
+    spdLines.forEach(l => { if (l.getLatLngs().length) l.setLatLngs([]); });
     const segs = cr.segs.filter(s => s.length > 1);
     const drawn = segs.map(roundCorners);
     casing.setLatLngs(drawn); line.setLatLngs(drawn); line.setStyle({ color: lineColor() });
@@ -109,13 +157,14 @@
     out.push(seg[seg.length - 1]);
     return out;
   }
-  new MutationObserver(() => { if (cr.show) line.setStyle({ color: lineColor() }); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { if (cr.show) { line.setStyle({ color: lineColor() }); spdLines[0].setStyle({ color: lineColor() }); } if (cr.spd) keyText(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   // ---------- adding points ----------
   const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return (Math.atan2(y, x) / r + 360) % 360; };
   const angDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
   // the last point of a piece "floats" with you until the road bends or you've gone STRAIGHT_STEP, then it's kept
-  const P = ll => [+ll.lat.toFixed(5), +ll.lng.toFixed(5)];
+  // a kept point: [lat, lng] and, since Build 138, your speed there in metres a second (from the move since the last fix)
+  const P = (ll, v) => v != null && v >= 0 && isFinite(v) ? [+ll.lat.toFixed(5), +ll.lng.toFixed(5), Math.round(Math.min(v, MAX_SPEED) * 10) / 10] : [+ll.lat.toFixed(5), +ll.lng.toFixed(5)];
   function newPiece(ll, at) { cr.segs.push([P(ll)]); cr.anchor = ll; cr.float = null; cr.last = ll; cr.lastAt = at; cr.run = []; }
   // how far (metres) the fixes since the last kept point lie from a straight line drawn from that point to here
   function stray(a, b, pts) {
@@ -141,14 +190,14 @@
     const moved = cr.last.distanceTo(ll), dt = Math.max(1, (at - cr.lastAt) / 1000);
     if (moved / dt > MAX_SPEED && at - cr.lastAt <= GAP_MS) return false;   // a bad fix
     if (at - cr.lastAt > GAP_MS || moved > JUMP) { newPiece(ll, at); cr.dirty = true; return true; }
-    const d = cr.anchor.distanceTo(ll);
+    const d = cr.anchor.distanceTo(ll), v = moved / dt;   // your speed since the last fix
     if (d < MIN_STEP) { if (moved >= 5) { (cr.run = cr.run || []).push(ll); if (cr.run.length > 400) cr.run.shift(); } return false; }
     const b = bearing(cr.anchor, ll), run = cr.run || [];
     const bend = cr.float && cr.anchor.distanceTo(cr.float) >= MIN_STEP && (angDiff(b, bearing(cr.anchor, cr.float)) >= TURN || stray(cr.anchor, ll, run) > STRAY);
     if (bend) {
-      cr.anchor = cr.float; seg.push(P(ll)); cr.float = ll; cr.run = [];  // the bend: keep where you were, float on
+      cr.anchor = cr.float; seg.push(P(ll, v)); cr.float = ll; cr.run = [];  // the bend: keep where you were, float on
     } else {
-      if (cr.float) seg[seg.length - 1] = P(ll); else seg.push(P(ll));
+      if (cr.float) seg[seg.length - 1] = P(ll, v); else seg.push(P(ll, v));
       if (d >= STRAIGHT_STEP) { cr.anchor = ll; cr.float = null; cr.run = []; } else { cr.float = ll; run.push(ll); if (run.length > 400) run.shift(); cr.run = run; }
     }
     cr.last = ll; cr.lastAt = at; cr.dirty = true;
@@ -191,7 +240,7 @@
   }
   function setShow(on, fromTap) {   // Show Breadcrumb Trail
     cr.show = on; store.set(SHOW_KEY, on ? '1' : '0');
-    if (on) { redraw(); if (!map.hasLayer(layer)) layer.addTo(map); } else map.removeLayer(layer);
+    if (on) { redraw(true); if (!map.hasLayer(layer)) layer.addTo(map); } else { clearTimeout(spdT); spdT = null; map.removeLayer(layer); }
     updBtn();
     if (fromTap) toast(on ? 'Breadcrumb trail showing' : 'Breadcrumb trail hidden. It still records.', 2600);
   }
@@ -212,7 +261,7 @@
     if (r === 'show') { fitTrail(); return; }
     if (r !== 'clear') return;
     if (typeof confirmBox === 'function' && !(await confirmBox('Clear your whole breadcrumb trail? This can\u2019t be undone unless you have a backup.', 'Clear Trail'))) return;
-    cr.segs = []; cr.since = null; cr.last = null; cr.anchor = null; cr.float = null; cr.path = null; cr.dirty = true; save(); redraw();
+    cr.segs = []; cr.since = null; cr.last = null; cr.anchor = null; cr.float = null; cr.path = null; cr.dirty = true; save(); redraw(true);
     toast('Breadcrumb trail cleared', 2500);
   }
 
@@ -230,7 +279,37 @@
   set.type = 'button'; set.id = 'crumbsSetBtn'; set.className = 'shset';
   set.innerHTML = '<span class="aa" aria-hidden="true">\u2699</span><span>Breadcrumb Trail Options</span>';
   set.addEventListener('click', e => { e.stopPropagation(); options(); });
+  // Speed-Colored Tracks (Build 138): its explanation comes from switch-notes.js; the small key under it shows while it's on
+  const spd = document.createElement('button');
+  spd.type = 'button'; spd.id = 'crumbsSpdBtn'; spd.setAttribute('aria-pressed', 'false');
+  spd.innerHTML = '<span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 19c2-1 3-3 5-4" fill="none" stroke="#00c853" stroke-width="2.8" stroke-linecap="round"/><path d="M8 15c2-1 3-4 6-5" fill="none" stroke="#ffd600" stroke-width="2.8" stroke-linecap="round"/><path d="M14 10c2-1 4-3 7-5" fill="none" stroke="#e53935" stroke-width="2.8" stroke-linecap="round"/></svg></span><span class="crl">Speed-Colored Tracks</span>';
+  spd.addEventListener('click', e => { e.stopPropagation(); setSpd(!cr.spd, true); });
+  const spdKey = document.createElement('div');
+  spdKey.id = 'crumbsSpdKey'; spdKey.className = 'spd-key'; spdKey.dataset.lgAfter = 'crumbsSpdBtn'; spdKey.hidden = true;
+  spdKey.innerHTML = '<span class="sk-i"><i style="background:#00c853"></i><b></b></span><span class="sk-i"><i style="background:#ffd600"></i><b></b></span><span class="sk-i"><i style="background:#e53935"></i><b></b></span><span class="sk-i sk-old"><i></i><b>No Speed Kept (Older Trail)</b></span>';
+  function keyText() {
+    const b = bands(), su = (U && U.su) || 'mph', n = ms => U ? U.speedMs(ms) : Math.round(ms * 2.236936), t = spdKey.querySelectorAll('.sk-i b');
+    const w = [`Slow: Under ${n(b[0])} ${su}`, `Medium: ${n(b[0])} to ${n(b[1])} ${su}`, `Fast: Over ${n(b[1])} ${su}`];
+    w.forEach((x, i) => { if (t[i].textContent !== x) t[i].textContent = x; });
+    spdKey.querySelector('.sk-old i').style.background = lineColor();
+  }
+  function setSpd(on, fromTap) {   // Speed-Colored Tracks: off at first
+    cr.spd = on; store.set(SPD_KEY, on ? '1' : '0');
+    if (on && !cr.show) setShow(true, false);   // the colours need the line on the map
+    else redraw(true);
+    updBtn();
+    if (fromTap) toast(on ? 'Speed-Colored Tracks on: green slow, yellow medium, red fast' : 'Speed-Colored Tracks off', 2800);
+  }
+  const css = document.createElement('style');
+  css.textContent = `.layers .lmenu .spd-key { display:flex; flex-wrap:wrap; gap:4px 10px; padding:4px 10px 8px 44px; font-size:12px; line-height:1.3; color:var(--muted, #5f6368); }
+  .layers .lmenu .spd-key[hidden] { display:none; }
+  .spd-key .sk-i { display:inline-flex; align-items:center; gap:5px; } .spd-key .sk-i i { display:inline-block; width:18px; height:5px; border-radius:3px; }
+  .spd-key .sk-i b { font-weight:500; }`;
+  document.head.appendChild(css);
   function updBtn() {
+    spd.setAttribute('aria-pressed', cr.spd);
+    if (spdKey.hidden !== !cr.spd) spdKey.hidden = !cr.spd;
+    if (cr.spd) keyText();
     btn.setAttribute('aria-pressed', cr.show);
     rec.setAttribute('aria-pressed', cr.on);
     const mh = rec.querySelector('.mh'), t = !cr.on ? 'Off: nothing new is added. Your trail so far is kept.'
@@ -245,12 +324,16 @@
     const a = menu.querySelector('#pinGroupsBtn') || menu.querySelector('#ctrBtn');
     // Build I-1 (MJ, Dec 24): Record, Show and the options sit in one Breadcrumb Trail Options drop-down in My Travels;
     // Layers' sorter (menu-groups.js) puts them there, A to Z
-    a ? a.after(btn) : menu.appendChild(btn); btn.after(rec); rec.after(set);
+    a ? a.after(btn) : menu.appendChild(btn); btn.after(rec); rec.after(set); set.after(spd); spd.after(spdKey);
   }
   document.addEventListener('mapthis316:follow', updBtn);   // location turned on or off
+  // the slow and fast speeds follow the map and mode (on foot or driving) and the units
+  const respd = () => { if (cr.spd) { updBtn(); redraw(true); } };
+  document.addEventListener('mapthis316:map', () => setTimeout(respd, 0)); document.addEventListener('mapthis316:units', respd);
+  document.addEventListener('mapthis316:mode', () => setTimeout(respd, 0));
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#ghostBtn')) setTimeout(updBtn, 0); });
 
   if (cr.show) setShow(true, false); else updBtn();
   setTimeout(updBtn, 1500);
-  app.crumbs = { cr, setOn, setShow, addFix, gated, onPos, save, load: loadTrail, encode, decode, count, trailMiles, fitTrail, options, MAX_POINTS, roundCorners, _line: line };
+  app.crumbs = { cr, setOn, setShow, setSpd, bands, bucket, redraw, _spd: spdLines, _spdCache: spdCache, addFix, gated, onPos, save, load: loadTrail, encode, decode, count, trailMiles, fitTrail, options, MAX_POINTS, roundCorners, _line: line };
 })();
