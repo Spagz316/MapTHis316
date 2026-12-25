@@ -1562,7 +1562,8 @@ function queueGeo(text) {
       const j = await r.json();
       geoHits = (j.features || []).filter(f => f.geometry && f.geometry.type === 'Point')
         .map(f => { const p = f.properties || {}; return { ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]], ...geoLabel(p),
-          area: p.osm_type === 'W' || p.osm_type === 'R', ext: Array.isArray(p.extent) && p.extent.length === 4 ? p.extent : null, street: p.housenumber && p.street ? p.street : '', pc: String(p.postcode || ''), typ: String(p.type || '') }; });
+          area: p.osm_type === 'W' || p.osm_type === 'R', ext: Array.isArray(p.extent) && p.extent.length === 4 ? p.extent : null, street: p.housenumber && p.street ? p.street : '', pc: String(p.postcode || ''), typ: String(p.type || ''),
+          osm: /^[NWR]$/.test(p.osm_type) && /^\d+$/.test(String(p.osm_id)) ? p.osm_type + p.osm_id : '', key: String(p.osm_key || ''), val: String(p.osm_value || '') }; });   // Build 140: which OpenStreetMap place it is, for its border outline (search-outline.js)
       geoHits.forEach(h => { h.m = map.distance(c, h.ll); });
       geoHits.sort((a, b) => a.m - b.m);
       geoErr = false; geoBy = 'photon';
@@ -1594,7 +1595,9 @@ async function backupGeo(text) {
       const title = x.name || (a.house_number && a.road ? `${a.house_number} ${a.road}` : parts[0] || text);
       const sub = parts.filter(p => p !== title).slice(0, 3).join(', ');
       const bb = Array.isArray(x.boundingbox) && x.boundingbox.length === 4 ? x.boundingbox.map(Number) : null;   // [south, north, west, east]
-      return { ll: [+x.lat, +x.lon], title, sub, area: x.osm_type === 'way' || x.osm_type === 'relation', ext: bb ? [bb[2], bb[1], bb[3], bb[0]] : null, street: a.house_number && a.road ? a.road : '' };
+      const ot = { node: 'N', way: 'W', relation: 'R' }[x.osm_type] || '';
+      return { ll: [+x.lat, +x.lon], title, sub, area: x.osm_type === 'way' || x.osm_type === 'relation', ext: bb ? [bb[2], bb[1], bb[3], bb[0]] : null, street: a.house_number && a.road ? a.road : '',
+        osm: ot && /^\d+$/.test(String(x.osm_id)) ? ot + x.osm_id : '', typ: String(x.addresstype || ''), key: String(x.category || x.class || ''), val: String(x.type || '') };   // Build 140: for its border outline
     }).filter(h => isFinite(h.ll[0]) && isFinite(h.ll[1]));
     geoHits.forEach(h => { h.m = map.distance(c, h.ll); }); geoHits.sort((a, b) => a.m - b.m);
     geoErr = false; geoBy = 'nominatim';
@@ -1624,7 +1627,12 @@ async function frontDoor(h) {
     return [lat + best.y * t / ky, lon + best.x * t / kx];
   } catch { return h.ll; }
 }
-async function pickGeo(h) { hideResults(); q.blur(); const ll = await frontDoor(h); if (h.street) geoStreet = { ll: L.latLng(ll), street: h.street }; addRecent(ll, h.title, h.sub); tempPin(ll, h.title, h.sub, 16, h.sub); }
+async function pickGeo(h) {
+  hideResults(); q.blur(); const ll = await frontDoor(h); if (h.street) geoStreet = { ll: L.latLng(ll), street: h.street }; addRecent(ll, h.title, h.sub);
+  const mk = tempPin(ll, h.title, h.sub, 16, h.sub);
+  // Build 140 (MJ's Build 10): a town, city, county, state, ZIP code or park gets its border drawn and the map fits it
+  const so = window.mapthis316 && window.mapthis316.searchOutline; if (so && mk) so.show(h, mk);
+}
 let geoStreet = null;   // the street in the address you just picked, so directions end on it (Friday build)
 // folding headings in the search panel, remembered on this phone
 const SP_FOLD = 'myMapSearchFold';
@@ -3485,7 +3493,8 @@ $('dirSave').onclick = async () => {
   const l = L.polyline(r.coords, pathStyle(current));
   l.feature = { type: 'Feature', properties: Object.assign({ name, desc: `${fmtMi(r.dist)}, about ${fmtMin(r.time)}`, color: current, route: 1 }, group ? { group } : {} ) };
   drawn.addLayer(l); setup(l); save();
-  toast(group ? `Route saved in ${pg.nameOf(group) || 'your group'}` : 'Route saved in Saved Routes');
+  const srOff = window.mapthis316 && window.mapthis316.savedRoutes && !window.mapthis316.savedRoutes.on;   // Build 140: Show Saved Routes is off
+  toast((group ? `Route saved in ${pg.nameOf(group) || 'your group'}` : 'Route saved in Saved Routes') + (srOff ? '. Turn on Show Saved Routes in My Places to keep it on the map.' : ''), srOff ? 4000 : undefined);
 };
 window.addEventListener('hashchange', openShared);
 
@@ -6237,7 +6246,7 @@ document.addEventListener('mapthis316:units', () => {
 });
 window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   // Build 139 (Range Finder): the Nearby kinds, dropped pins, your blue dot and the last search result for range-finder.js
-  nearCats: CATS, nearKinds, tempPin, get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },
+  nearCats: CATS, nearKinds, tempPin, fitCard: p => fitCard(p),   // Build 140: search-outline.js re-centers a picked place's card after fitting its border get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },
   openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; },
   bases, setBase, get baseName() { return baseName; }, setTrucks, get trucksOn() { return hgv.on; }, setExtra, lowb, notr, updLegend, veh, htParse, wtParse, rchk: { run: o => rchkRun(o), get hits() { return rchk.hits; }, get lookups() { return rchk.lookups; } } };   // Build 130: map styles and the trucking overlays for map-bases.js and truck-style.js
 }
@@ -6295,6 +6304,9 @@ window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResult
 <script src="talk.js"></script>
 <script src="fun.js"></script>
 <script src="lat-lines.js"></script>
+<script src="search-outline.js"></script>
+<script src="county-lines.js"></script>
+<script src="saved-routes.js"></script>
 <script src="help.js"></script>
 <script src="info-menu.js"></script>
 <script>window.mapthis316 && window.mapthis316.trkOnly && window.mapthis316.trkOnly();</script>

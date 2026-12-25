@@ -73,6 +73,7 @@
     ['liveLLBtn', 'Land Nav & Trails', 'Live Coordinates', 'Your own coordinates, updating as you move.', 'Your phone\u2019s GPS.', '', M_LN],
 
     ['bndBtn', 'Lines & Areas', 'Boundary Lines', 'State lines in purple with each part of the country lightly tinted, and county and city lines up close.', 'US Census outlines (us-atlas) for states; ' + OSM + ' for county and city lines.'],
+    ['cntyBtn', 'Lines & Areas', 'County Lines', 'Every US county border in orange dots, with county names when you zoom in.', 'US Census Bureau county outlines (public domain), loaded only when switched on.'],
     ['latBtn', 'Lines & Areas', 'Equator, Tropics and Polar Circles', 'Thin gold dashed lines for the Equator, the two Tropics and the polar circles.', 'Fixed lines drawn on this phone.', '', 'On My Map and the ' + LN + '.'],
     ['powerBtn', 'Lines & Areas', 'Power Lines', 'Big power lines and towers. Zoom in close.', OSM + '.'],
     ['railBtn', 'Lines & Areas', 'Railroad Tracks', 'Railroad tracks. Zoom in close.', OSM + ' (main lines built into the map).'],
@@ -91,6 +92,7 @@
     ['truckStyleBtn', 'Map Style', 'Truck', 'Bold blue interstates, orange truck routes and faded side streets, light by day and dark at night.', 'Esri gray canvas map, with truck routes from ' + OSM + '.', '', M_TRK],
 
     ['savedPinsBtn', 'My Places', 'Saved Pins', 'Shows or hides the places you saved on this map.', YOURS],
+    ['savedRoutesBtn', 'My Places', 'Show Saved Routes', 'Shows or hides the routes you saved on this map. Tap a route to open its card.', YOURS],
     ['catsBtn', 'My Places', 'My Categories', 'Your own categories for saved places: make, rename or delete them. Deleting one keeps its places in No Group.', YOURS],
     ['groupByBtn', 'My Places', 'Group By', 'Sorts My Places inside each category by state, or by state then town, from each place\u2019s address.', 'Each place\u2019s address; with no address, the state it sits in (outlines kept in the app). ' + YOURS],
 
