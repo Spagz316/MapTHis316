@@ -1,4 +1,4 @@
-// MapTHis316 add-on (Build 135, MJ Dec 24-25, from the Magic Earth drive he recorded): how the route looks, before and
+// MapTHis316 add-on (Build 135, MJ Dec 24-25, from the Magic Earth drive they recorded): how the route looks, before and
 // while driving.
 //   Stop Lights  - small stop-light tiles at the traffic signals on the picked route (car and truck), MJ's approved look:
 //                  a light grey tile with a dark signal (red, yellow, green), blue trim and a thin white edge, the same
@@ -218,7 +218,8 @@
   function paintDone(nv) {
     if (!nvx.done) return;
     const cur = nv.lastD || 0;
-    if (nvx.lastC === nv.c && Math.abs(cur - nvx.lastD) < 3) return;
+    if (nvx.lastC === nv.c && Math.abs(cur - nvx.lastD) < 25 && Date.now() - (nvx.lastT || 0) < 2000) return;
+    nvx.lastT = Date.now();
     nvx.lastC = nv.c; nvx.lastD = cur;
     const c = nv.c, cum = nv.cum, pts = [];
     if (cur > 1 && c && c.length > 1) {
@@ -361,7 +362,7 @@
   #navRoad { position:absolute; z-index:1002; transform:translateX(-50%); max-width:min(60vw, 320px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:none;
     background:#fff; color:#202124; border:2px solid #1a73e8; border-radius:16px; padding:3px 14px 4px; font:700 15px/1.25 system-ui, sans-serif; box-shadow:0 2px 6px rgba(0,0,0,.3); }
   #navRoad[hidden], body:not(.navigating) #navRoad { display:none !important; }
-  body.dark #navRoad { background:#202124; color:#ff0000; border-color:#8ab4f8; text-shadow:-.6px -.6px 0 #fff, .6px -.6px 0 #fff, -.6px .6px 0 #fff, .6px .6px 0 #fff, 0 0 1px #fff; }`;
+  body.dark #navRoad { background:#202124; color:#e8eaed; border-color:#8ab4f8; }`;
   document.head.appendChild(css);
 
   window.MT_ROUTE_LOOK = { drawn, lightsOn, wantLights, paintLights, get lights() { return lights; }, bubbleSpots, roadNow, pill };
