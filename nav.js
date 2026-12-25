@@ -552,6 +552,7 @@
     speak(`You have arrived at ${app.dir.name}`);
     { const na = top.querySelector('.na'); na.innerHTML = arrow({ arrive: true }); delete na.dataset.svg; }
     top.querySelector('.nd').textContent = 'Arrived'; top.querySelector('.nt').textContent = app.dir.name || ''; top.querySelector('.nthen').textContent = '';
+    hook('arrive', { to: app.dir && app.dir.to, name: app.dir && app.dir.name });   // Build 136: Parking Position offers to save the spot (truck routes)
     const s = nv.seq; setTimeout(() => { if (nv.seq === s) stop(false); }, 12000);
   }
   // off the route: one new route from where you are, the way you're heading, through the stops still ahead. The old line

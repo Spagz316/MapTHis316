@@ -94,6 +94,7 @@ A feed works only when it's listed in `FEEDS` in `keys/wrangler.toml` **and** it
 | 511 Connecticut (CTroads) | `ct511` | `CT511_KEY` | Site terms forbid passing its content on without CTDOT's written consent. Also limited to 10 calls a minute. |
 | 511 NH, VT, ME (New England 511) | `ne511` | `NE511_KEY` | The keyed feed has no terms of its own that we could find. |
 | Work Zones (MassDOT, Build 133) | `wz` | `WZ_KEY` | Free key from api-app.massdot-swzm.com (My Account). MassDOT publishes the same work zones as an open, public-domain (CC0) file, so passing them on should be fine; check MassDOT's API terms when you sign up. Each phone's request is passed through, kept 60 seconds. |
+| Live Truck Parking (TPIMS, Build 136) | `tpims` | none | No key: the states' public truck parking files (Illinois, Kentucky, Minnesota, Ohio). Ohio's is on a plain http address a web page can't read, so Ohio needs this; the others are a fallback when their server doesn't let a web page read them. Counts are shared 2 minutes, site lists a day. |
 
 ## Set it up from your phone (about 10 minutes, no computer, no pasting code)
 

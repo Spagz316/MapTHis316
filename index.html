@@ -1262,6 +1262,7 @@ const LayerCtl = L.Control.extend({
         <button type="button" id="lowbBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 20V11a9 7 0 0 1 18 0v9" fill="none" stroke="#c62828" stroke-width="2.4"/><path d="M12 9v9M9.5 11.5 12 9l2.5 2.5M9.5 15.5 12 18l2.5-2.5" fill="none" stroke="#c62828" stroke-width="1.8" stroke-linecap="round"/></svg></span>Low Bridges</button>
         <button type="button" id="notrBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9" fill="none" stroke="#ff6d00" stroke-width="2.6"/><path d="M5.6 5.6l12.8 12.8" stroke="#ff6d00" stroke-width="2.6"/></svg></span>No-truck Roads</button>
         <button type="button" id="tparkBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="4" y="4" width="16" height="16" rx="4" fill="#00838f"/><path d="M10 17V7h3a3 3 0 0 1 0 6h-3" fill="none" stroke="#fff" stroke-width="2.2"/></svg></span>Truck Parking</button>
+        <button type="button" id="dslStnBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><rect x="4" y="4" width="16" height="16" rx="4" fill="#455a64"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="800" font-family="system-ui,sans-serif" fill="#fff">D</text></svg></span>Diesel Stations<small class="mh">Plain fuel stations that sell diesel, as grey D pins. Real truck stops keep the orange T.</small></button>
         <button type="button" id="trafBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 7h18" stroke="#188038" stroke-width="3.2" stroke-linecap="round"/><path d="M3 12h18" stroke="#f9ab00" stroke-width="3.2" stroke-linecap="round"/><path d="M3 17h18" stroke="#c5221f" stroke-width="3.2" stroke-linecap="round"/></svg></span>Live Traffic</button>
         <button type="button" id="trafKeyBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="8" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12h9m-3 0v3m-3-3v2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Traffic Key</button>
         <button type="button" id="dieselBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 20V5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v15M3 20h13M7 8h5" fill="none" stroke="#37474f" stroke-width="2" stroke-linecap="round"/><path d="M14 10h2a2 2 0 0 1 2 2v4a1.5 1.5 0 0 0 3 0V9l-3-3" fill="none" stroke="#37474f" stroke-width="2" stroke-linecap="round"/></svg></span>Diesel Price</button>
@@ -1302,6 +1303,7 @@ const LayerCtl = L.Control.extend({
       if (e.target.closest('#lowbBtn')) { setExtra(lowb, !lowb.on); if (lowb.on) toast(`Red tags are lower than your vehicle (${ftIn(veh().h)}) plus ${MT_UNITS.metric() ? '8 cm' : '3 inches'}`, 3400); return; }
       if (e.target.closest('#notrBtn')) { setExtra(notr, !notr.on); return; }
       if (e.target.closest('#tparkBtn')) { setExtra(tpark, !tpark.on); return; }
+      if (e.target.closest('#dslStnBtn')) { setDieselStations(!tkm.dslOn, true); return; }   // Build 136
       if (e.target.closest('#trafBtn')) { trafToggle(); return; }
       if (e.target.closest('#trafKeyBtn')) { menu.hidden = true; btn.setAttribute('aria-expanded', false); trafSettings(false); return; }
       if (e.target.closest('#dieselBtn')) { menu.hidden = true; btn.setAttribute('aria-expanded', false); dieselBox(); return; }
@@ -1640,8 +1642,8 @@ function spNearHtml(text) {
   return h;
 }
 function spCatsHtml(text) {
-  const t = text.toLowerCase(), allowed = curMap === 'at' ? nearKinds() : Object.keys(CATS), where = nearFrom(spNearAt).where;
-  const groups = [[curMap === 'at' ? 'Travel' : 'Everyday Stops', allowed.filter(k => !CATS[k].out)], ['Outdoors', allowed.filter(k => CATS[k].out)]]
+  const t = text.toLowerCase(), allowed = curMap === 'at' ? nearKinds() : Object.keys(CATS).filter(k => !CATS[k].trk || curMap === 'trk'), where = nearFrom(spNearAt).where;
+  const groups = [[curMap === 'at' ? 'Travel' : 'Everyday Stops', allowed.filter(k => !CATS[k].out && !CATS[k].trk)], ['Outdoors', allowed.filter(k => CATS[k].out)], ['Trucking', allowed.filter(k => CATS[k].trk)]]
     .map(([n, ks]) => [n, ks.filter(k => !t || CATS[k].label.toLowerCase().includes(t) || n.toLowerCase().includes(t)).sort((a, b) => CATS[a].label.localeCompare(CATS[b].label))])
     .filter(g => g[1].length).sort((a, b) => a[0].localeCompare(b[0]));
   let h = groups.map(([n, ks]) => `<li class="hd">${esc(n)}</li>` + ks.map(k => `<li><button type="button" class="sp-cat" data-cat="${k}"><span class="aa">${nearIcon(k)}</span><span class="nm">${esc(CATS[k].label)}<small>Within ${esc(fmtMi(CATS[k].r || 2500))} of ${where}</small></span></button></li>`).join('')).join('');
@@ -1917,7 +1919,7 @@ function buildGpx(opt = {}) {
     t += trk('Appalachian Trail', 'From OpenStreetMap. Miles along the trail are approximate.', [at.chain.map(c => [c[1], c[0]]), ...at.extra.map(ln => ln.map(c => [c[1], c[0]]))]);
     at.pois.forEach(po => { w += '\n  ' + pt('wpt', po.lat, po.lng, nd(po.name, `${AT_KINDS[po.kind].label}${po.mi != null ? ` \u00b7 trail mile ${po.mi.toFixed(1)}` : ''}`)); });
   }
-  if (curMap === 'trk' && typeof tkm !== 'undefined') tkm.pois.forEach(po => { w += '\n  ' + pt('wpt', po.lat, po.lng, nd(po.name, [TRK_KINDS[po.kind].label, po.addr, po.info].filter(Boolean).join(' \u00b7 '))); });
+  if (curMap === 'trk' && typeof tkm !== 'undefined') tkm.pois.filter(trkShown).forEach(po => { w += '\n  ' + pt('wpt', po.lat, po.lng, nd(po.name, [TRK_KINDS[po.kind].label, po.addr, po.info].filter(Boolean).join(' \u00b7 '))); });
   if (curMap === 'sup' && typeof sup !== 'undefined') supList().forEach(po => { w += '\n  ' + pt('wpt', po.lat, po.lng, nd(po.name, [SUP_KINDS[po.kind].label, po.addr, po.phone].filter(Boolean).join(' \u00b7 '))); });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="MapTHis316" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>MapTHis316 ${esc(MAP_NAMES[curMap])}</name></metadata>${w}${t}\n</gpx>\n`;
 }
@@ -1929,7 +1931,7 @@ function geoJsonData(opt = {}) {
     gj.features.push({ type: 'Feature', properties: { name: 'Appalachian Trail', desc: 'From OpenStreetMap. Miles along the trail are approximate.', color: AT_COLOR }, geometry: { type: 'MultiLineString', coordinates: [at.chain.map(c => [c[1], c[0]]), ...at.extra.map(ln => ln.map(c => [c[1], c[0]]))] } });
     at.pois.forEach(po => gj.features.push({ type: 'Feature', properties: { name: po.name, desc: AT_KINDS[po.kind].label, color: AT_KINDS[po.kind].color, trail_mile: po.mi != null ? +po.mi.toFixed(1) : null }, geometry: { type: 'Point', coordinates: [po.lng, po.lat] } }));
   }
-  if (curMap === 'trk' && typeof tkm !== 'undefined') tkm.pois.forEach(po => gj.features.push({ type: 'Feature', properties: { name: po.name, desc: [TRK_KINDS[po.kind].label, po.addr, po.info].filter(Boolean).join(' \u00b7 '), type: TRK_KINDS[po.kind].label, color: TRK_KINDS[po.kind].color }, geometry: { type: 'Point', coordinates: [po.lng, po.lat] } }));
+  if (curMap === 'trk' && typeof tkm !== 'undefined') tkm.pois.filter(trkShown).forEach(po => gj.features.push({ type: 'Feature', properties: { name: po.name, desc: [TRK_KINDS[po.kind].label, po.addr, po.info].filter(Boolean).join(' \u00b7 '), type: TRK_KINDS[po.kind].label, color: TRK_KINDS[po.kind].color }, geometry: { type: 'Point', coordinates: [po.lng, po.lat] } }));
   if (curMap === 'sup' && typeof sup !== 'undefined') supList().forEach(po => gj.features.push({ type: 'Feature', properties: { name: po.name, desc: [SUP_KINDS[po.kind].label, po.addr, po.phone].filter(Boolean).join(' \u00b7 '), type: SUP_KINDS[po.kind].label, color: SUP_KINDS[po.kind].color }, geometry: { type: 'Point', coordinates: [po.lng, po.lat] } }));
   exportTracks(opt).forEach(t => gj.features.push({ type: 'Feature', properties: { name: t.name, desc: t.desc, color: t.color, kind: t.kind, ...(t.kind === 'trip' ? { start: t.start, end: t.end, miles: t.miles, tag: t.tag } : {}) },
     geometry: t.lines.length > 1 ? { type: 'MultiLineString', coordinates: t.lines } : { type: 'LineString', coordinates: t.lines[0] } }));
@@ -3736,7 +3738,7 @@ function legendHtml() {
   if (rail.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2 5h30" stroke="#000" stroke-width="6" stroke-dasharray="1.5 4"/><path d="M2 5h30" stroke="#000" stroke-width="2"/></svg>Railroad Tracks</div>`;
   if (curMap === 'at' && typeof AT_KINDS !== 'undefined') h += (atSw('atLineBtn').on ? row('#fff', '', 4, 'Appalachian Trail', AT_COLOR) : '') + Object.entries(AT_KINDS).filter(([kk]) => (typeof AT_SW !== 'undefined' && AT_SW || []).some(sw => sw.on && sw.kinds && sw.kinds.includes(kk))).map(([, k]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
   if (curMap === 'sup' && typeof SUP_KINDS !== 'undefined') h += Object.values(SUP_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}</div>`).join('');
-  if (curMap === 'trk' && typeof TRK_KINDS !== 'undefined') h += Object.values(TRK_KINDS).map(k => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
+  if (curMap === 'trk' && typeof TRK_KINDS !== 'undefined') h += Object.entries(TRK_KINDS).filter(([id]) => id !== 'diesel' || tkm.dslOn).map(([, k]) => `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="${k.color}" stroke="#fff" stroke-width="1.2"/></svg>${k.label}s</div>`).join('');
   if (typeof wt !== 'undefined' && wt.on) h += row('#d50000', '', 5, 'Weight-limited road or bridge', '#fff') + row('#4a148c', '6 4', 4, 'No trucks', '#fff');
   if (typeof lowb !== 'undefined' && lowb.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#c62828"/></svg>Lower than your vehicle (${ftIn(veh().h)}) plus ${MT_UNITS.inches(3)}</div><div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="5" y="0.5" width="24" height="9" rx="2" fill="#546e7a"/></svg>Other Posted Clearances</div>`;
   if (typeof notr !== 'undefined' && notr.on) h += row('#ff6d00', '', 5, 'No trucks', '#fff') + row('#ff6d00', '7 5', 4, 'Trucks for local delivery only', '#fff') + row('#ff6d00', '1 5', 4, 'Trucks banned at some times', '#fff');
@@ -3745,6 +3747,7 @@ function legendHtml() {
   if (typeof tpark !== 'undefined' && tpark.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="#00838f"/></svg>Truck parking (number = spaces)</div>`;
   if (typeof traf !== 'undefined' && traf.on) h += row('#188038', '', 4, 'Traffic moving') + row('#f9ab00', '', 4, 'Traffic slow') + row('#c5221f', '', 4, 'Traffic stopped or very slow');
   if (window.mapthis316?.workZones?.shown) h += row('#ef6c00', '', 5, 'Work Zones Now', '#fff') + row('#ef6c00', '8 7', 5, 'Work Zones Planned This Week', '#fff');   // Build 133
+  if (window.mapthis316?.liveParking?.shown) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="1" y="0.5" width="9" height="9" rx="2" fill="#2e7d32"/><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="#f9a825"/><rect x="24" y="0.5" width="9" height="9" rx="2" fill="#c62828"/></svg>Live Truck Parking: Plenty, Few, Full</div><div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="#78909c"/></svg>Truck Parking, No Live Count Here</div>`;   // Build 136
   if (window.mapthis316?.mbta?.shown) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#da291c"/><circle cx="13" cy="5" r="4" fill="#ed8b00"/><circle cx="21" cy="5" r="4" fill="#003da5"/><circle cx="29" cy="5" r="4" fill="#00843d"/></svg>MBTA Red, Orange, Blue and Green Lines</div>` + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="#80276c" stroke="#fff" stroke-width="1"/></svg>MBTA Commuter Rail</div>` + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2.5" fill="#ffc72c" stroke="#fff" stroke-width="1"/></svg>MBTA Buses (Zoomed In)</div>` + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="#008eaa" stroke="#fff" stroke-width="1"/></svg>MBTA Ferries</div>`;   // Build 134
   if (typeof radio !== 'undefined' && radio.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="11" cy="5" r="4.5" fill="#00695c"/><circle cx="23" cy="5" r="4.5" fill="#c2185b"/></svg>Ham (H) and GMRS (G) Repeaters</div>`;
   if (water.on) h += row(SEA, '', 4.5, 'Rivers and coastline', '#fff') + row(SEA, '', 2.2, 'Streams and brooks', '#fff')
@@ -3773,6 +3776,7 @@ function legendHtml() {
   if (typeof wiki !== 'undefined' && wiki.on) notes.push((z < 12 ? 'Zoom in a bit for Wikipedia places. ' : '') + 'Wikipedia places need a connection. Text from Wikipedia, CC BY-SA 4.0.');
   if (typeof traf !== 'undefined' && traf.on) notes.push(!trafReady() ? 'Live traffic needs your own TomTom or HERE key, or a Key Server Address. Tap Traffic key in this menu.' : traf.failed ? (traf.via ? 'Live traffic couldn\u2019t load through the key server. Check your connection.' : 'Live traffic couldn\u2019t load. Check the key and your connection.') : `Live traffic from ${(traf.prov || traf.cfg.prov) === 'here' ? 'HERE' : 'TomTom'}. It needs a connection.`);
   if (window.mapthis316?.workZones?.shown && window.mapthis316.workZones.msg) notes.push(window.mapthis316.workZones.msg);   // Build 133
+  if (window.mapthis316?.liveParking?.shown && window.mapthis316.liveParking.msg) notes.push(window.mapthis316.liveParking.msg);   // Build 136
   if (window.mapthis316?.mbta?.shown && window.mapthis316.mbta.msg) notes.push(window.mapthis316.mbta.msg);   // Build 134
   if (hgv.on) { notes.push('Truck routes show once zoomed in. Coverage varies, and a road that isn\u2019t highlighted isn\u2019t necessarily closed to trucks.'); }
   if (bnd.failed || hgv.failed || extras.some(o => o.failed)) notes.push(inClaude ? 'These lines load at your GitHub Pages address.' : 'Some lines couldn\u2019t load just now.');
@@ -3788,7 +3792,7 @@ function bndKeyHtml() {
 function updLegend() {
   { const bk = document.querySelector('.layers .bnd-key'); if (bk) { if (bk.hidden === bnd.on) bk.hidden = !bnd.on; if (bnd.on && !bk.childElementCount) bk.innerHTML = bndKeyHtml(); } }
   const el = $('legend'); if (!el) return;
-  el.hidden = !(bnd.on || hgv.on || extras.some(o => o.on) || (typeof traf !== 'undefined' && traf.on) || (typeof radar !== 'undefined' && radar.on) || (typeof l511 !== 'undefined' && l511.on) || !!window.mapthis316?.workZones?.shown || !!window.mapthis316?.mbta?.shown); if (!el.hidden) el.innerHTML = legendHtml();
+  el.hidden = !(bnd.on || hgv.on || extras.some(o => o.on) || (typeof traf !== 'undefined' && traf.on) || (typeof radar !== 'undefined' && radar.on) || (typeof l511 !== 'undefined' && l511.on) || !!window.mapthis316?.workZones?.shown || !!window.mapthis316?.liveParking?.shown || !!window.mapthis316?.mbta?.shown); if (!el.hidden) el.innerHTML = legendHtml();
   $('bndBtn')?.setAttribute('aria-pressed', bnd.on); $('hgvBtn')?.setAttribute('aria-pressed', hgv.on);
   extras.forEach(o => $(o.btn)?.setAttribute('aria-pressed', o.on));
 }
@@ -4308,9 +4312,13 @@ function enterSup() {
 function leaveSup() { supPois.on = false; map.removeLayer(supPois.layer); }
 
 // ---------- New England Trucking Map ----------
-var TRK_COLOR = '#e65100', TRK_KEY = 'myMapTrkData', TRK_DAYS = 30;
+// Build 136 (MJ, Build G): the places are sorted again (myMapTrkData2), so real truck stops keep the T, plain diesel pumps get
+// their own Diesel Stations switch, and fuel stations with no truck or diesel tags are dropped
+var TRK_COLOR = '#e65100', TRK_KEY = 'myMapTrkData2', TRK_DAYS = 30;
+try { localStorage.removeItem('myMapTrkData'); } catch { }   // the old sorting, replaced by myMapTrkData2
 var TRK_KINDS = {
   stop: { label: 'Truck Stop', letter: 'T', color: '#e65100' },
+  diesel: { label: 'Diesel Station', letter: 'D', color: '#455a64' },
   plaza: { label: 'Service Plaza', letter: 'P', color: '#1565c0' },
   rest: { label: 'Rest Area', letter: 'R', color: '#2e7d32' },
   weigh: { label: 'Weigh Station', letter: 'W', color: '#b71c1c' },
@@ -4323,7 +4331,20 @@ function trkKind(t) {
   if (t.amenity === 'weighbridge' || /scale/.test(n)) return 'scale';
   if (t.highway === 'rest_area' || /rest area|welcome center/.test(n)) return 'rest';
   if (t.highway === 'services' || /service plaza|travel plaza/.test(n) && t.amenity !== 'fuel') return 'plaza';
-  if (t.amenity === 'fuel') return 'stop';
+  if (t.amenity === 'fuel') return trkFuelKind(t, n);
+  return null;
+}
+// Build 136: a fuel station is a truck stop only when it plainly is one (a truck stop chain or name, marked for trucks, or
+// truck diesel with truck parking or showers); one that only sells diesel is a Diesel Station; one with no truck or diesel
+// tags at all is a wrong pin and is left off
+var TRK_CHAINS = /\b(truck ?stop|truckstop|travel ?cent(er|re)s?|travel plaza|truck plaza|flying j|pilot( travel| flying)?|love'?s( travel)?|petro stopping|ta (express|travel|petro)|travelcenters of america|big stop|sapp bros|roady'?s|ambest|road ranger|bosselman|iowa 80)\b/;
+function trkFuelKind(t, n) {
+  const yes = v => /^(yes|designated|only)$/.test(v || '');
+  const brand = String(t.brand || t.name || '').trim().toLowerCase();
+  if (TRK_CHAINS.test(n) || /^(ta|ta express|ta petro|petro|pilot|flying j|love'?s)$/.test(brand) || t.hgv === 'designated' || t.hgv === 'only') return 'stop';
+  const truckDiesel = t['fuel:HGV_diesel'] === 'yes', parks = !!(t['parking:hgv'] || t['capacity:hgv']) || /^(yes|hot)$/.test(t.shower || t.showers || '');
+  if ((truckDiesel || yes(t.hgv)) && parks) return 'stop';
+  if (truckDiesel || t['fuel:diesel'] === 'yes' || yes(t.hgv)) return 'diesel';
   return null;
 }
 function trkBuild(els) {
@@ -4351,12 +4372,32 @@ async function trkData(force) {
   try { store.set(TRK_KEY, JSON.stringify(d)); } catch { }
   return d;
 }
+// Build 136: crowded pins group into numbered count circles when zoomed out (the app's clustering, as Work Zones and the
+// store pins do), and the Diesel Stations switch (off to start) adds the D pins to the same groups
+const trkShown = po => po.kind !== 'diesel' || tkm.dslOn;
+function trkCluster() {
+  if (tkm.clustered || !L.markerClusterGroup) return;
+  const g = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 46, chunkedLoading: true, disableClusteringAtZoom: 13,
+    iconCreateFunction: c => L.divIcon({ html: `<div style="background:${TRK_COLOR}"><span>${c.getChildCount()}</span></div>`, className: 'marker-cluster bc trk-bubble', iconSize: [40, 40] }) });
+  const was = map.hasLayer(tkm.layer); map.removeLayer(tkm.layer); tkm.layer = g; tkm.clustered = true; if (was) g.addTo(map);
+}
+function setDieselStations(on, say) {
+  tkm.dslOn = !!on; store.set('myMapDslStations', tkm.dslOn ? '1' : '0');
+  const b = $('dslStnBtn'); if (b) b.setAttribute('aria-pressed', String(tkm.dslOn));
+  if (curMap === 'trk' && tkm.pois.length) drawTrk();
+  updLegend();
+  if (say) toast(tkm.dslOn ? 'Diesel Stations on: plain fuel stations that sell diesel show as grey D pins.' : 'Diesel Stations off', 3000);
+}
+tkm.dslOn = store.get('myMapDslStations') === '1';
+{ const b = $('dslStnBtn'); if (b) b.setAttribute('aria-pressed', String(tkm.dslOn)); }
 function drawTrk() {
+  if (!tkm.clustered) { if (L.markerClusterGroup) trkCluster(); else if (!tkm.clusterAsked) { tkm.clusterAsked = true; ensureCluster().then(() => { trkCluster(); if (curMap === 'trk') drawTrk(); }).catch(() => { }); } }
   tkm.layer.clearLayers();
+  const mks = [];
   tkm.pois.forEach(po => {
-    if (!ohOk(po.hours)) return;
+    if (!ohOk(po.hours) || !trkShown(po)) return;
     const k = TRK_KINDS[po.kind], ll = L.latLng(po.lat, po.lng);
-    ohMark(L.marker(ll, { icon: L.divIcon({ className: '', iconSize: [24, 24], html: `<span class="atpin trkpin" style="background:${k.color}">${k.letter}</span>` }), pmIgnore: true, title: po.name, keyboard: false })
+    mks.push(ohMark(L.marker(ll, { icon: L.divIcon({ className: '', iconSize: [24, 24], html: `<span class="atpin trkpin${po.kind === 'diesel' ? ' dslpin' : ''}" style="background:${k.color}">${k.letter}</span>` }), pmIgnore: true, title: po.name, keyboard: false })
       .bindPopup(() => {
         const d = document.createElement('div'); d.className = 'pop';
         d.innerHTML = `<b></b><p class="k"></p>${po.addr ? '<p class="a"></p>' : ''}${po.info ? '<p class="i"></p>' : ''}${po.phone ? '<p class="c"><a></a></p>' : ''}<div class="acts"><button type="button" data-a="dir">Directions</button></div>`;
@@ -4369,13 +4410,14 @@ function drawTrk() {
         d.insertBefore(coordRow(ll), d.querySelector('.acts'));
         d.querySelector('[data-a=dir]').onclick = () => { map.closePopup(); openDirections(ll, po.name); };
         return d;
-      }), po.hours).addTo(tkm.layer);
+      }), po.hours));
   });
+  if (tkm.layer.addLayers) tkm.layer.addLayers(mks); else mks.forEach(m => m.addTo(tkm.layer));
 }
 function trkKml() {
   if (curMap !== 'trk' || !tkm.pois.length) return '';
   return `
-  <Folder><name>New England Trucking Map</name><description>From OpenStreetMap. Coverage varies; check posted signs and state lists.</description>${tkm.pois.map(po => `
+  <Folder><name>New England Trucking Map</name><description>From OpenStreetMap. Coverage varies; check posted signs and state lists.</description>${tkm.pois.filter(trkShown).map(po => `
     <Placemark><name>${esc(po.name)}</name><description>${esc([TRK_KINDS[po.kind].label, po.addr, po.info, po.phone].filter(Boolean).join(' \u00b7 '))}</description><Style><IconStyle><color>${toKml(TRK_KINDS[po.kind].color)}</color></IconStyle></Style><Point><coordinates>${po.lng},${po.lat},0</coordinates></Point></Placemark>`).join('')}
   </Folder>`;
 }
@@ -5401,7 +5443,7 @@ hosUi();
 // no warnings, and truck parking comes off the map. Your truck parking switch is remembered for the trucking map.
 // MJ (Dec 18): truck routes, weight limits, low bridges, no truck roads, diesel, vehicle size and Truck directions
 // also live on the New England Trucking Map only. Each switch is remembered and comes back on that map.
-const TRK_ONLY_BTNS = ['hosBtn', 'tparkBtn', 'hgvBtn', 'wtBtn', 'lowbBtn', 'notrBtn', 'dieselBtn', 'vehLyrBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'lcbBtn'];
+const TRK_ONLY_BTNS = ['hosBtn', 'tparkBtn', 'dslStnBtn', 'hgvBtn', 'wtBtn', 'lowbBtn', 'notrBtn', 'dieselBtn', 'vehLyrBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'lcbBtn'];
 function trkOnly() {
   const trk = curMap === 'trk';
   TRK_ONLY_BTNS.forEach(id => { const b = $(id); if (b) b.hidden = !trk; });
@@ -5469,7 +5511,7 @@ function corrActive() {
 }
 function corrCands() {
   const out = new Map(), on = corrActive(), add = (src, c, id) => { const k = id ? `${src}:${id}` : corrKey(src, c.lat, c.lng); if (!out.has(k)) out.set(k, { src, ...c }); };
-  if (on.trk) tkm.pois.forEach(po => { const k = TRK_KINDS[po.kind]; add('trk', { lat: po.lat, lng: po.lng, name: po.name, type: k.label, color: k.color, letter: k.letter, info: [po.addr, po.info].filter(Boolean).join(' \u00b7 ') }); });
+  if (on.trk) tkm.pois.filter(trkShown).forEach(po => { const k = TRK_KINDS[po.kind]; add('trk', { lat: po.lat, lng: po.lng, name: po.name, type: k.label, color: k.color, letter: k.letter, info: [po.addr, po.info].filter(Boolean).join(' \u00b7 ') }); });
   if (on.sup) sup.pois.forEach((po, id) => { const k = SUP_KINDS[po.kind]; add('sup', { lat: po.lat, lng: po.lng, name: po.name, type: k.label, color: k.color, letter: k.letter, info: po.addr || '' }, id); });
   if (on.at) at.pois.forEach(po => { const k = AT_KINDS[po.kind]; add('at', { lat: po.lat, lng: po.lng, name: po.name, type: k.label, color: k.color, letter: k.letter, info: po.mi != null ? `Trail mile ${po.mi.toFixed(1)}` : '' }); });
   if (on.radio) radio.items?.forEach((po, id) => add('radio', { lat: po.lat, lng: po.lng, name: po.name, type: po.gmrs ? 'GMRS repeater' : 'Ham repeater', color: po.gmrs ? '#c2185b' : '#00695c', letter: po.gmrs ? 'G' : 'H', info: [po.call && po.call !== po.name ? po.call : '', po.mhz ? po.mhz.toFixed(4) + ' MHz' : '', po.off && 'offset ' + po.off, po.tone && 'tone ' + po.tone].filter(Boolean).join(' \u00b7 ') }, id));
@@ -5698,11 +5740,19 @@ const CATS = {
   water: { label: 'Drinking Water', q: 'nwr["amenity"="drinking_water"]', ph: ['amenity:drinking_water'], color: '#0277bd', r: 8000, out: 1 },
   picnic: { label: 'Picnic Sites', q: 'nwr["tourism"="picnic_site"]', ph: ['tourism:picnic_site'], color: '#8d6e63', r: 8000, out: 1 },
   trailhead: { label: 'Trailheads', q: 'nwr["highway"="trailhead"]', ph: ['highway:trailhead'], color: '#2e7d32', r: 8000, out: 1 },
-  view: { label: 'Viewpoints', q: 'nwr["tourism"="viewpoint"]', ph: ['tourism:viewpoint'], color: '#00897b', r: 8000, out: 1 }
+  view: { label: 'Viewpoints', q: 'nwr["tourism"="viewpoint"]', ph: ['tourism:viewpoint'], color: '#00897b', r: 8000, out: 1 },
+  // Build 136 (MJ, Build G): the New England Trucking Map's Nearby boxes, in place of the car ones (trk: 1). They look 16 km
+  // out, since truck places are spread out; qs is several questions asked together
+  truckstop: { label: 'Truck Stops', qs: ['nwr["amenity"="fuel"]["hgv"~"^(designated|only)$"]', 'nwr["amenity"="fuel"]["name"~"truck ?stop|travel cent|travel plaza|truck plaza|flying j|pilot|love\'s|roady",i]', 'nwr["amenity"="fuel"]["brand"~"^(TA|Petro|Pilot|Flying J|Love\'s)",i]', 'nwr["highway"="services"]'], ph: ['amenity:fuel'], color: '#e65100', r: 16000, trk: 1 },
+  diesel: { label: 'Diesel', qs: ['nwr["amenity"="fuel"]["fuel:diesel"="yes"]', 'nwr["amenity"="fuel"]["fuel:HGV_diesel"="yes"]'], ph: ['amenity:fuel'], color: '#455a64', r: 16000, trk: 1 },
+  showers: { label: 'Showers', qs: ['nwr["amenity"="shower"]', 'nwr["amenity"~"^(fuel|parking)$"]["shower"~"^(yes|hot)$"]', 'nwr["highway"~"^(services|rest_area)$"]["shower"~"^(yes|hot)$"]'], ph: ['amenity:shower'], color: '#0277bd', r: 16000, trk: 1 },
+  scales: { label: 'Scales', qs: ['nwr["amenity"="weighbridge"]', 'nwr["highway"="weigh_station"]', 'nwr["name"~"cat scale|truck scale",i]'], ph: ['amenity:weighbridge', 'highway:weigh_station'], color: '#6a1b9a', r: 16000, trk: 1 },
+  truckpark: { label: 'Truck Parking', qs: ['nwr["amenity"="parking"]["hgv"~"^(yes|designated|only)$"]', 'nwr["amenity"="parking"]["capacity:hgv"]', 'nwr["highway"~"^(rest_area|services)$"]["hgv"~"^(yes|designated|only)$"]'], ph: ['amenity:parking'], color: '#d96a00', r: 16000, trk: 1 }
 };
 // which Nearby boxes each map shows: the Land Nav & Trails Map holds only outdoors and travel kinds (no stores)
 const NEAR_MAIN = ['charging', 'coffee', 'food', 'gas', 'groceries', 'parking'];
-const nearKinds = () => curMap === 'at' ? ['camp', 'gas', 'parking', 'picnic', 'trailhead', 'view', 'water'] : NEAR_MAIN;
+const NEAR_TRK = ['diesel', 'scales', 'showers', 'truckpark', 'truckstop'];   // Build 136: Truck Stops, Diesel, Showers, Scales, Truck Parking
+const nearKinds = () => curMap === 'at' ? ['camp', 'gas', 'parking', 'picnic', 'trailhead', 'view', 'water'] : curMap === 'trk' ? NEAR_TRK : NEAR_MAIN;
 // the outdoors icons: the same rounded square with a map-pin point, white symbol with a black trim
 const nearBadge = (fill, d) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 116 116" width="28" height="28" aria-hidden="true"><path transform="translate(62 8)" d="M-44 0h88a12 12 0 0 1 12 12v68a12 12 0 0 1-12 12h-32l-12 16l-12-16h-32a12 12 0 0 1-12-12v-68a12 12 0 0 1 12-12z" fill="${fill}" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(62 54)"><path stroke="#000000" stroke-width="10" d="${d}"/><path stroke="#ffffff" stroke-width="4.5" d="${d}"/></g></svg>`;
 // MJ (Dec 24): each Nearby box has its own icon, built like the official parking icons (a rounded square ending in a small
@@ -5724,7 +5774,13 @@ Object.assign(NEAR_SVG, {
   trailhead: nearBadge('#2e7d32', 'M-4 30V-28M-4-22h24l8 7-8 7h-24M-4 4h-20l-8 7 8 7h20'),
   view: nearBadge('#00897b', 'M-26 14a10 10 0 1 0 20 0a10 10 0 1 0-20 0M6 14a10 10 0 1 0 20 0a10 10 0 1 0-20 0M-20 6l5-26h8l2 20M20 6l-5-26h-8l-2 20M-6 6h12')
 });
-function nearIcon(k) { if (k === 'parking') return curMap === 'trk' ? NEAR_PARK_TRUCK : NEAR_PARK_CAR; return NEAR_SVG[k] || ''; }
+Object.assign(NEAR_SVG, {   // Build 136: the trucking boxes, in truck orange (the scale purple and diesel grey match their map pins)
+  truckstop: nearBadge('#e65100', 'M-30 18V-10h30v28M0-2h14l12 12v8H0M-30 18h56'),
+  diesel: nearBadge('#455a64', 'M-22 29v-52a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v52M-27 29h38M-15-19h14v13h-14zM6-6h7a5 5 0 0 1 5 5v15a5 5 0 0 0 10 0v-24l-8-8'),
+  showers: nearBadge('#0277bd', 'M-20-24h22a14 14 0 0 1 14 14v4M-2-6h28M2 4v6M12 4v6M22 4v6M7 16v6M17 16v6'),
+  scales: nearBadge('#6a1b9a', 'M0-28v52M-24 24h48M-26-14h52M-26-14l-10 22h20zM26-14l-10 22h20z')
+});
+function nearIcon(k) { if (k === 'parking' || k === 'truckpark') return curMap === 'trk' || k === 'truckpark' ? NEAR_PARK_TRUCK : NEAR_PARK_CAR; return NEAR_SVG[k] || ''; }
 const chipsHtml = (kinds = nearKinds()) => kinds.filter(k => CATS[k]).map(k => [k, CATS[k]]).sort((a, b) => a[1].label.localeCompare(b[1].label)).map(([k, c]) => `<button type="button" data-cat="${k}" class="near-ic">${nearIcon(k)}<span>${c.label}</span></button>`).join('');
 $('nearChips').innerHTML = chipsHtml();
 document.addEventListener('mapthis316:map', () => { $('nearChips').innerHTML = chipsHtml(); });   // the truck parking icon on the trucking map
@@ -5764,7 +5820,7 @@ async function findNearby(cat, pick) {
   document.querySelectorAll('#nearChips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.cat === cat));
   $('nearList').innerHTML = ''; near.layer.clearLayers(); nearMsg('Looking nearby\u2026');
   const seq = ++near.seq, radius = c.r || 2500;
-  const query = `[out:json][timeout:20];${c.q}(around:${radius},${at.lat.toFixed(5)},${at.lng.toFixed(5)});out center 60;`;
+  const near0 = `(around:${radius},${at.lat.toFixed(5)},${at.lng.toFixed(5)});`, query = `[out:json][timeout:20];(${(c.qs || [c.q]).map(q => q + near0).join('')});out center 60;`;
   // MJ (Dec 21-23): Nearby kept failing with "servers are busy". Now: a short memory of recent answers (10 minutes, about
   // 100 m), four Overpass servers, and Photon (free OpenStreetMap search, no Google) as the backup when they're all busy
   // (an answer is reused for the same kind of place within 10 minutes and 400 m, since the map refits after each answer)
@@ -6039,10 +6095,13 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="cameras.js"></script>
 <script src="keyserver.js"></script>
 <script src="workzones.js"></script>
+<script src="truck-parking.js"></script>
 <script src="traffic-cams.js"></script>
 <script src="mbta.js"></script>
 <script src="headsup.js"></script>
 <script src="nav.js"></script>
+<script src="whats-ahead.js"></script>
+<script src="park-spot.js"></script>
 <script src="live-wx.js"></script>
 <script src="route-menu.js"></script>
 <script src="waypoints.js"></script>

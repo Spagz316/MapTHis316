@@ -137,6 +137,8 @@
     ['notrBtn', 'Trucking', 'No-Truck Roads', 'Roads trucks aren\u2019t allowed on, in orange.', OSM + '.', '', M_TRK],
     ['headsUpVoiceBtn', 'Trucking', 'Speak Heads-Up Alerts', 'Reads the heads-up alerts out loud.', 'The phone\u2019s own voice.', '', M_TRK],
     ['tparkBtn', 'Trucking', 'Truck Parking', 'Places where trucks can park.', OSM + '.', '', M_TRK],
+    ['lparkBtn', 'Trucking', 'Live Truck Parking', 'Open truck spaces right now where states count them; grey P pins have no live count.', 'State truck parking systems (TPIMS: Illinois, Kentucky, Minnesota; Ohio through a Key Server Address), and ' + OSM + ' where there\u2019s no live count.', 'addr:Key Server Address', M_TRK],
+    ['dslStnBtn', 'Trucking', 'Diesel Stations', 'Plain fuel stations that sell diesel, as grey D pins.', OSM + '.', '', M_TRK],
     ['hgvBtn', 'Trucking', 'Truck Routes', 'Roads marked as truck routes.', OSM + '.', '', M_TRK],
     ['vehLyrBtn', 'Trucking', 'Vehicle Size', 'Your truck\u2019s height, weight and length, so the truck layers fit it.', YOURS, '', M_TRK],
     ['wtBtn', 'Trucking', 'Weight Limits', 'Roads and bridges with a weight limit, in red. Zoom in close.', OSM + '.', '', M_TRK],

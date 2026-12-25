@@ -1,5 +1,5 @@
 // MapTHis316 key server (MJ, Dec 19): lets friends and beta testers use the keyed feeds (diesel price, live traffic,
-// 511, Work Zones) without keys of their own. The keys are Cloudflare secrets only (EIA_KEY, TOMTOM_KEY, HERE_KEY, CT511_KEY,
+// 511, Work Zones) without keys of their own, and passes on Live Truck Parking (public, no key) where a web page can't read it. The keys are Cloudflare secrets only (EIA_KEY, TOMTOM_KEY, HERE_KEY, CT511_KEY,
 // NE511_KEY, WZ_KEY); they never leave this Worker and are never sent back. Only the exact requests the map makes are passed
 // on, only for MJ's website and the Android app, with a per-phone rate limit. A feed works only when it's listed in
 // FEEDS (wrangler.toml) and its secret is set. GET /status says which feeds are on (no keys in it).
@@ -23,9 +23,18 @@ function originOf(req) {
   if (ref) { try { return new URL(ref).origin; } catch { return 'bad'; } }
   return '';
 }
+// Build 136: feeds that need no key (only the address is passed on, so a web page can read it); on once listed in FEEDS
+const NO_KEY = ['tpims'];
+// Live Truck Parking (TPIMS): each state's own public files, exactly as the states publish them (Ohio's is plain http,
+// which a web page can't read; the others are passed on when their server doesn't let a web page read them)
+const TPIMS = {
+  il: { dynamic: 'https://truckparking.travelmidwest.com/TPIMS_Dynamic.json', static: 'https://truckparking.travelmidwest.com/TPIMS_Static.json' },
+  ky: { dynamic: 'http://trimarc.org/dat/tpims/TPIMS_Dynamic.json', static: 'http://trimarc.org/dat/tpims/TPIMS_Static.json' },
+  mn: { dynamic: 'http://iris.dot.state.mn.us/iris/TPIMS_dynamic', static: 'http://iris.dot.state.mn.us/iris/TPIMS_static' },
+  oh: { dynamic: 'http://ipsens.webhop.biz/ODOT/MaastoDataFeeds/TPIMS/Dynamic', static: 'http://ipsens.webhop.biz/ODOT/MaastoDataFeeds/TPIMS/Static' } };
 function feedsOn(env) {
   const listed = String(env.FEEDS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-  return listed.filter(f => FEED_KEY[f] && env[FEED_KEY[f]]);
+  return listed.filter(f => NO_KEY.includes(f) || (FEED_KEY[f] && env[FEED_KEY[f]]));
 }
 // IPv6 phones get a whole block of addresses (/64), so the limit counts the block, not each address
 const ipKey = ip => {
@@ -137,6 +146,12 @@ export default {
     if (p === '/workzones') {   // Build 133: MassDOT Work Zones (Connected Work Zones feed); MassDOT itself caches it for a minute
       if (!need('wz')) return text('Work Zones isn\u2019t switched on in this key server.', 404, cors);
       return pass(`https://api.massdot-swzm.com/api/v1/cwz/work-zone-feed?apiKey=${encodeURIComponent(env.WZ_KEY)}`, cors, { keepFor: 60 });
+    }
+    if ((m = p.match(/^\/tpims\/(il|ky|mn|oh)\/(dynamic|static)$/))) {   // Build 136: Live Truck Parking, public data with no key
+      if (!need('tpims')) return text('Live Truck Parking isn\u2019t switched on in this key server.', 404, cors);
+      const [, st, kind] = m;
+      // the counts change every few minutes and are public, so one answer is shared for 2 minutes; the site lists for a day
+      return pass(TPIMS[st][kind], cors, { shareFor: kind === 'dynamic' ? 120 : 86400, ctx, cacheKey: new Request(`https://keys.cache/tpims/${st}/${kind}`) });
     }
     return text('Not a feed this key server passes on.', 404, cors);
   }
