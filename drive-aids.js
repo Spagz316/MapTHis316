@@ -42,7 +42,7 @@
     sp.lastFix = ll; sp.fixAt = pos.timestamp || Date.now(); sp.speed = v; sp.acc = c.accuracy;   // accuracy: the GPS label (speed-box.js)
     // rolling: the phone's own speed over about 6 mph, or a worked-out speed over about 9 mph from a good fix (parked drift stays under)
     if ((vDev != null && vDev > PARK_V) || (vDev == null && v != null && v > PARK_V * 1.6 && (c.accuracy == null || c.accuracy <= 20))) sp.movedAt = Date.now();
-    odoAdd(ll, c.accuracy, sp.fixAt, vDev); renderSpeed(); limitFor(ll); checkAhead(ll);
+    odoAdd(ll, c.accuracy, sp.fixAt, vDev); limitFor(ll, c); renderSpeed(); checkAhead(ll);
   }
   function startGps() {
     if (!navigator.geolocation || sp.watch != null) return;
@@ -229,39 +229,162 @@
   });
   function parseMax(v) {
     if (!v) return null;
-    v = String(v).trim().toLowerCase().split(';')[0];
+    v = String(v).trim().toLowerCase().split(';')[0].trim();
     let m = v.match(/^(\d+(?:\.\d+)?)\s*mph$/); if (m) return Math.round(+m[1]);
     m = v.match(/^(\d+(?:\.\d+)?)\s*(km\/h|kmh|kph)?$/); if (m) return Math.round(+m[1] / 1.609344 / 5) * 5;   // km/h, rounded to the nearest 5 mph
-    return null;
+    return null;   // "none", "signals", "US:urban" and the like: no number to show
   }
-  async function limitFor(ll) {
-    if ((!sp.on && !gr.route) || sp.busy) return;
-    if (sp.qLL && Date.now() - sp.qAt < 10000) return;                         // at most every 10 seconds
-    if (sp.qLL && map.distance(sp.qLL, ll) < 120 && Date.now() - sp.qAt < 60000) return;   // and only after moving
-    sp.busy = true; sp.qAt = Date.now(); sp.qLL = ll;
-    try {
-      const q = `[out:json][timeout:10];way(around:30,${ll.lat.toFixed(6)},${ll.lng.toFixed(6)})["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|living_street|service)$"];out tags geom;`;
-      let j;
-      if (app.overpassJSON) j = await app.overpassJSON(q);   // the map's own helper, which tries backup servers when the main one is busy
-      else {
-        const r = await fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-        if (!r.ok) throw new Error('overpass ' + r.status);
-        j = await r.json();
+  // ---------- Build 143 (MJ's drive, Dec 25): the speed limit sign showed "--" all the time ----------
+  // Why: each look-up took the single nearest piece of road within 30 m, whatever its direction. A driveway, parking
+  // aisle or side street meets the road you're on at its centre line, so it was often as near as your own road, and
+  // those have no limit listed, so the sign read "--". It also read only the plain maxspeed tag (not the one for your
+  // direction of travel), and a failed or slow look-up (the free servers are shared with the map's other layers) left it
+  // at "--" too. Now the roads nearby are kept for a while and matched on every fix: the road going your way (heading),
+  // main roads before driveways, and the road your route says you're on. While you follow a route, the roads along the
+  // next 3 km of it come in one look-up, so a turn or a new road needs no wait, and far fewer look-ups go out than the
+  // old one every 10 seconds. Where no limit is truly known the sign hides instead of showing "--".
+  const ROADS = '^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|living_street|service)$';
+  const wc = { ways: [], areas: [], fail: 0, nextAt: 0, roadKey: '' };
+  const brg = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return ((Math.atan2(y, x) / r) + 360) % 360; };
+  const angDiff = (a, b) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+  // metres from p to the piece a-b, and where along it (flat-earth: fine over a few hundred metres)
+  function segNear(p, a, b) {
+    const kx = 111320 * Math.cos(p.lat * Math.PI / 180), ky = 110540;
+    const ax = (a.lng - p.lng) * kx, ay = (a.lat - p.lat) * ky, bx = (b.lng - p.lng) * kx, by = (b.lat - p.lat) * ky, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+    return Math.hypot(ax + t * dx, ay + t * dy);
+  }
+  const navNow = () => { const n = app.nav; return n && n.on && n.state && n.state.c && n.state.route ? n.state : null; };
+  const onRoute = nv => nv && !nv.off && !nv.rerouting && !nv.uturn && !nv.arrived && !nv.lost;
+  // the road the route says you're on: the step you've turned onto (its name, or the road in its words)
+  function stepRoad(nv) {
+    if (!onRoute(nv)) return '';
+    const steps = nv.route.steps || [];
+    for (let i = Math.max(0, Math.min(steps.length - 1, (nv.k || 0) - 1)); i >= 0; i--) {
+      const st = steps[i]; if (!st || st.waypoint) continue;
+      const r = st.ref || st.name || (st.roads || [])[0] || ((/\b(?:onto|on)\s+(.+?)(?:\.|,|\s+toward\b|\s+for\b|\s+and\b|$)/i.exec(st.text || '') || [])[1]) || '';
+      return String(r).trim();
+    }
+    return '';
+  }
+  const sameRoad = (t, road) => { if (!road || !t) return false; const r = road.split(';')[0].trim().toLowerCase(); return [t.name, t.ref].some(x => x && String(x).split(';').some(y => y.trim().toLowerCase() === r)); };
+  function headNow(c) {
+    const nv = navNow();
+    if (nv && nv.last && nv.last.head != null && Date.now() - nv.last.at < 5000) return nv.last.head;
+    return c && typeof c.heading === 'number' && !isNaN(c.heading) && (c.speed || 0) > 2.2 ? c.heading : null;
+  }
+  // the kept road that fits where you are and the way you're going
+  function matchWay(ll, head, acc, road) {
+    const near = 20 + Math.min(15, (acc || 0) / 2);
+    let best = null, bs = Infinity;
+    for (const w of wc.ways) {
+      if (ll.lat < w.s - 0.0006 || ll.lat > w.n + 0.0006 || ll.lng < w.w - 0.0008 || ll.lng > w.e + 0.0008) continue;
+      for (let i = 0; i < w.g.length - 1; i++) {
+        const d = segNear(ll, w.g[i], w.g[i + 1]); if (d > near) continue;
+        const sb = brg(w.g[i], w.g[i + 1]), ad = head == null ? 0 : angDiff(head, sb), along = Math.min(ad, 180 - ad);
+        const t = w.tags, minor = /^(service|living_street)$/.test(t.highway || '') || t.service ? 12 : 0;
+        const score = d + (head != null && along > 35 ? 30 : along * 0.15) + minor - (sameRoad(t, road) ? 8 : 0);
+        if (score < bs) { bs = score; best = { w, fwd: head == null ? null : ad < 90 }; }
       }
-      let best = null, bd = Infinity;
-      (j.elements || []).forEach(w => {
-        if (!w.geometry) return;
-        for (let k = 0; k < w.geometry.length - 1; k++) {
-          const a = map.latLngToLayerPoint([w.geometry[k].lat, w.geometry[k].lon]), b = map.latLngToLayerPoint([w.geometry[k + 1].lat, w.geometry[k + 1].lon]);
-          const d = L.LineUtil.pointToSegmentDistance(map.latLngToLayerPoint(ll), a, b);
-          if (d < bd) { bd = d; best = w; }
-        }
-      });
-      const t = (best && best.tags) || {};
-      sp.limit = parseMax(t.maxspeed); sp.hgv = parseMax(t['maxspeed:hgv']); sp.road = t.ref || t.name || '';
-    } catch { /* keep the last limit; try again after moving */ }
-    sp.busy = false; renderSpeed();
+    }
+    return best;
   }
+  // the limit for your direction: maxspeed, or maxspeed:forward / :backward by which way you're going along the road
+  function limitOf(t, fwd, key) {
+    const k = key ? 'maxspeed:' + key : 'maxspeed', all = parseMax(t[k]);
+    if (all != null) return all;
+    const f = parseMax(t[k + ':forward']), b = parseMax(t[k + ':backward']);
+    if (fwd === true) return f; if (fwd === false) return b;
+    return f != null && f === b ? f : null;
+  }
+  function covered(ll) {
+    const now = Date.now();
+    wc.areas = wc.areas.filter(a => now - a.at < 30 * 60000);
+    return wc.areas.some(a => a.pts ? a.pts.some((p, i) => i < a.pts.length - 1 && segNear(ll, p, a.pts[i + 1]) <= a.r - 6) : map.distance(a.ll, ll) <= a.r - 25);
+  }
+  // the next 3 km of the route from where you are, a point every 40 m
+  function routeAhead(nv) {
+    const c = nv.c, cum = nv.cum, from = nv.lastD || 0, to = Math.min(cum[cum.length - 1], from + 3000), pts = [];
+    let i = 0; while (i < c.length - 2 && cum[i + 1] < from) i++;
+    for (let d = from; ; d += 40) {
+      const x = Math.min(d, to); while (i < c.length - 2 && cum[i + 1] < x) i++;
+      const seg = cum[i + 1] - cum[i] || 1, t = Math.max(0, Math.min(1, (x - cum[i]) / seg));
+      pts.push(L.latLng(c[i].lat + (c[i + 1].lat - c[i].lat) * t, c[i].lng + (c[i + 1].lng - c[i].lng) * t));
+      if (x >= to) break;
+    }
+    return { pts, until: to, c };
+  }
+  async function askRoads(ll, head) {
+    const nv = navNow(), now = Date.now();
+    if (sp.busy || now < wc.nextAt || navigator.onLine === false) return;
+    let area, where;
+    if (onRoute(nv) && nv.c.length > 1) {
+      const ah = routeAhead(nv); if (ah.pts.length < 2) return;
+      area = { pts: ah.pts, r: 25, at: now, c: ah.c, until: ah.until };
+      where = `around:25,${ah.pts.map(p => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',')}`;
+    } else {
+      // around you, reaching further the way you're going
+      let cen = ll; if (head != null && (sp.speed || 0) > 4) { const r = Math.PI / 180, dm = 90; cen = L.latLng(ll.lat + dm * Math.cos(head * r) / 110540, ll.lng + dm * Math.sin(head * r) / (111320 * Math.cos(ll.lat * r))); }
+      area = { ll: cen, r: 150, at: now };
+      where = `around:150,${cen.lat.toFixed(6)},${cen.lng.toFixed(6)}`;
+    }
+    sp.busy = true; sp.qAt = now; sp.qLL = ll; wc.nextAt = now + 4000;   // never more than one ask every 4 seconds
+    try {
+      const q = `[out:json][timeout:15];way(${where})["highway"~"${ROADS}"];out tags geom;`;
+      let j;
+      const ask = app.overpassJSON ? app.overpassJSON(q) : fetch(OVERPASS, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }).then(r => { if (!r.ok) throw new Error('overpass ' + r.status); return r.json(); });
+      j = await Promise.race([ask, new Promise((_, no) => setTimeout(() => no(new Error('slow')), 40000))]);
+      const seen = new Set(wc.ways.map(w => w.id));
+      (j.elements || []).forEach(w => {
+        if (!w.geometry || w.geometry.length < 2 || seen.has(w.id)) return;
+        const g = w.geometry.map(p => L.latLng(p.lat, p.lon));
+        let s = 90, n = -90, ww = 180, e = -180; g.forEach(p => { s = Math.min(s, p.lat); n = Math.max(n, p.lat); ww = Math.min(ww, p.lng); e = Math.max(e, p.lng); });
+        wc.ways.push({ id: w.id, tags: w.tags || {}, g, s, n, w: ww, e });
+      });
+      wc.areas.push(area); wc.fail = 0;
+      // keep it small: drop roads more than 5 km away once there are many
+      if (wc.ways.length > 1500) { const far = w => map.distance(ll, w.g[0]) > 5000; wc.ways = wc.ways.filter(w => !far(w)); wc.areas = wc.areas.filter(a => map.distance(ll, a.ll || a.pts[0]) < 5000); }
+    } catch {
+      wc.fail++; wc.nextAt = Date.now() + Math.min(60000, 10000 * 2 ** (wc.fail - 1));   // busy or offline: wait longer each time
+    }
+    sp.busy = false;
+    if (sp.lastFix) pickLimit(sp.lastFix, headNow(null), sp.acc);
+    renderSpeed();
+  }
+  // on every fix: the limit and road from the kept roads, and a look-up only when they don't cover where you are
+  function pickLimit(ll, head, acc) {
+    const nv = navNow(), road = stepRoad(nv);
+    if (covered(ll)) {
+      const m = matchWay(ll, head, acc, road), t = m ? m.w.tags : null;
+      sp.limit = t ? limitOf(t, m.fwd) : null; sp.hgv = t ? limitOf(t, m.fwd, 'hgv') : null;
+      sp.road = road || (t ? t.ref || t.name || '' : '');
+      wc.roadKey = road; wc.limAt = Date.now(); wc.limLL = ll;
+      return true;
+    }
+    // not looked up here yet: on a new road (a turn, a new route), or long after the last match (look-ups failing), the
+    // last limit may be for another road, so it goes
+    if ((road && road !== wc.roadKey) || (wc.limLL && (Date.now() - wc.limAt > 90000 || map.distance(wc.limLL, ll) > 1500))) { sp.limit = null; sp.hgv = null; }
+    if (road) { sp.road = road; wc.roadKey = road; }
+    return false;
+  }
+  function limitFor(ll, c) {
+    if (!sp.on && !gr.route) return;
+    const head = headNow(c), nv = navNow();
+    const has = pickLimit(ll, head, c ? c.accuracy : sp.acc);
+    // while on a route, the next stretch is asked for before you reach the end of what's kept
+    const area = wc.areas.find(a => a.pts && nv && a.c === nv.c && (a.until > (nv.lastD || 0) + 800 || a.until >= nv.cum[nv.cum.length - 1] - 1));
+    if (!has || (onRoute(nv) && !area)) askRoads(ll, head);
+  }
+  // Build 143: on a turn or a new route, the road name and limit change straight away (the road name pill and the GPS
+  // Readout Panel read sp.road), instead of waiting for the next look-up
+  (window.MT_NAV_HOOKS = window.MT_NAV_HOOKS || []).push((t, x, nv) => {
+    if (t !== 'step' && t !== 'start') return;
+    if (wc.navK === nv.k && wc.navC === nv.c) return;
+    wc.navK = nv.k; wc.navC = nv.c;
+    if (sp.lastFix && sp.fixAt && Date.now() - sp.fixAt < 30000) limitFor(sp.lastFix, null);
+    else { const r = stepRoad(nv); if (r) sp.road = r; }
+    renderSpeed();
+  });
   // ---------- weekly and monthly odometer ----------
   // Counts GPS miles while the map is open. Week starts Monday 00:00, month on the 1st (phone's own time). Kept on this
   // phone (myMapOdometer), so Back up / Restore includes it. Parked GPS drift and bad jumps aren't counted.
@@ -511,10 +634,12 @@
   // Friday batch: your own top speed (my-limit.js) warns too; the lower of it and the posted limit counts
   const topOf = l => { let c = null; try { c = window.MT_MYLIMIT ? window.MT_MYLIMIT.mph(app.mode) : null; } catch { } return c != null && (l == null || c < l) ? c : l; };
   function renderNavLim() {
-    const show = !!gr.route && sp.watch != null;
+    // Build 143: the sign shows only when a limit is known for the road you're on (or your truck's); no more "--"
+    const known = sp.fixAt && Date.now() - sp.fixAt < 15000 && (sp.limit != null || (app.mode === 'truck' && sp.hgv != null));
+    const show = !!gr.route && sp.watch != null && !!known;
     // a new route while navigating (a reroute) clears the old one for a moment: wait 1.5 s before hiding, so the sign doesn't blink;
     // closing directions or ending navigation hides it at once
-    if (!show && !navLim.hidden && app.nav && app.nav.on) { if (!renderNavLim.t) renderNavLim.t = setTimeout(() => { renderNavLim.t = 0; if (!(gr.route && sp.watch != null)) { setH(navLim, true); document.body.classList.remove('navlim'); } }, 1500); return; }
+    if (!show && !navLim.hidden && app.nav && app.nav.on && !(gr.route && sp.watch != null)) { if (!renderNavLim.t) renderNavLim.t = setTimeout(() => { renderNavLim.t = 0; if (!(gr.route && sp.watch != null)) { setH(navLim, true); document.body.classList.remove('navlim'); } }, 1500); return; }
     if (renderNavLim.t) { clearTimeout(renderNavLim.t); renderNavLim.t = 0; }
     setH(navLim, !show); document.body.classList.toggle('navlim', show);
     if (!show) return;
