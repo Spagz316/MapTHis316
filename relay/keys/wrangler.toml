@@ -8,7 +8,8 @@ compatibility_date = "2025-09-01"
 workers_dev = true
 
 [vars]
-# Which feeds friends can use through this server, comma separated: eia, here, tomtom, ct511, ne511, wz.
+# Which feeds friends can use through this server, comma separated: eia, here, tomtom, ct511, ne511, wz, tpims.
+# tpims (Build 136, Live Truck Parking) needs no secret: the states' truck parking files are public. Off until MJ adds it.
 # MJ picked Diesel and HERE traffic (Dec 20). TomTom and both 511 feeds stay off: their terms limit sharing a key (relay/README.md).
 FEEDS = "eia,here"
 # Most HERE traffic tiles fetched from HERE in one day (UTC), for everyone together (security review, Dec 20). Then

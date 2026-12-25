@@ -19,6 +19,11 @@ r = await go('/workzones'); ok(r.status === 404, 'Work Zones off until MJ lists 
 r = await go('/workzones', { Origin: 'https://spagz316.github.io' }, { ...env, FEEDS: 'eia,here,wz', WZ_KEY: 'WZK' }); const wzb = await r.text();
 ok(r.status === 200 && calls.some(u => u.startsWith('https://api.massdot-swzm.com/api/v1/cwz/work-zone-feed?apiKey=WZK')) && !wzb.includes('WZK') && r.headers.get('cache-control') === 'private, max-age=60', 'Work Zones passes through once listed with WZ_KEY set, key never in the answer');
 r = await go('/status', {}, { ...env, FEEDS: 'eia,here,wz', WZ_KEY: 'WZK' }); ok(JSON.stringify((await r.json()).feeds) === '["eia","here","wz"]', 'status lists wz when switched on');
+r = await go('/tpims/oh/dynamic'); ok(r.status === 404, 'Live Truck Parking off until MJ lists it');
+r = await go('/tpims/oh/dynamic', { Origin: 'https://spagz316.github.io' }, { ...env, FEEDS: 'eia,here,tpims' });
+ok(r.status === 200 && calls.includes('http://ipsens.webhop.biz/ODOT/MaastoDataFeeds/TPIMS/Dynamic') && r.headers.get('cache-control') === 'public, max-age=120', 'Live Truck Parking passes on Ohio\u2019s public http file once listed (no secret needed), shared 2 minutes');
+r = await go('/status', {}, { ...env, FEEDS: 'eia,here,tpims' }); ok(JSON.stringify((await r.json()).feeds) === '["eia","here","tpims"]', 'status lists tpims when switched on, with no secret');
+r = await go('/tpims/zz/dynamic', { Origin: 'https://spagz316.github.io' }, { ...env, FEEDS: 'eia,here,tpims' }); ok(r.status === 404, 'only the listed states are passed on');
 r = await go('/eia/diesel', { Origin: 'https://evil.example' }); ok(r.status === 403, 'other websites turned away');
 r = await go('/eia/diesel', {}); ok(r.status === 403, 'no website at all (a script) turned away for feeds');
 r = await go('/eia/diesel', { Origin: 'https://localhost' }); ok(r.status === 200, 'Android app (https://localhost) allowed');
