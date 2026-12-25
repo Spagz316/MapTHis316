@@ -2392,7 +2392,9 @@ async function truckRoutes(from, to, pts, opt) {
   if (opt.head != null && isFinite(opt.head)) Object.assign(locs[0], { heading: Math.round(((opt.head % 360) + 360) % 360), heading_tolerance: 60 });   // start the way you're heading
   if (opt.street) Object.assign(locs[locs.length - 1], { street: opt.street });   // end on the street in the address, not the road behind
   const body = { locations: locs, costing: 'truck', costing_options: { truck: tk }, units: 'kilometers', alternates: locs.length === 2 && !opt.one ? 4 : 0, language: 'en-US' };
-  if (!opt.free && window.MT_LIVE) { const lv = await window.MT_LIVE.routes(pts || [from, to], { mode: 'truck', avoid: avoidList(), dirt: dirtOn(), head: opt.head, one: opt.one || locs.length > 2, veh: v }); if (lv && lv.length) return lv; }
+  const av = window.MT_AVOID && window.MT_AVOID.count() ? window.MT_AVOID : null;   // Avoid This Road (avoid-road.js)
+  if (av) body.exclude_polygons = av.polys();
+  if (!opt.free && window.MT_LIVE) { let lv = await window.MT_LIVE.routes(pts || [from, to], { mode: 'truck', avoid: avoidList(), dirt: dirtOn(), head: opt.head, one: opt.one || locs.length > 2, veh: v, areas: av ? av.boxes() : null }); if (lv && av) lv = lv.filter(av.ok); if (lv && lv.length) return lv; }
   try { return await valhallaReq(body); }
   catch (e) {
     if (tk.exclude_unpaved && e.answered && [442, 171].includes(e.code)) { dirtFailed = true; return truckRoutes(from, to, pts, { ...opt, dirtOff: true, free: true }); }   // no way avoids every dirt road
@@ -2476,7 +2478,12 @@ async function osrmAt(base, coords, avoid, opt) {
 // Build I-1: live-traffic routes first when a HERE or Mapbox key is on this phone (live-routes.js), then the free routes
 async function osrm(coords, opt) {
   opt = opt || {};
-  if (mode === 'car' && !opt.free && window.MT_LIVE) { const lv = await window.MT_LIVE.routes(coords, { mode, avoid: avoidList(), dirt: dirtOn(), head: opt.head, one: opt.one }); if (lv && lv.length) return lv; }
+  const av = mode === 'car' && window.MT_AVOID && window.MT_AVOID.count() ? window.MT_AVOID : null;   // Avoid This Road (avoid-road.js)
+  if (mode === 'car' && !opt.free && window.MT_LIVE) { let lv = await window.MT_LIVE.routes(coords, { mode, avoid: avoidList(), dirt: dirtOn(), head: opt.head, one: opt.one, areas: av ? av.boxes() : null }); if (lv && av) lv = lv.filter(av.ok); if (lv && lv.length) return lv; }
+  if (av) {   // while a road is avoided, car routes come from Valhalla, which takes small areas to keep out of
+    const co = {}; if ($('avTolls').checked) co.use_tolls = 0; if ($('avHwy').checked) co.use_highways = 0; if ($('avFerry').checked) co.use_ferry = 0; if (dirtOn()) co.exclude_unpaved = true;
+    return valRoutes(coords, { costing: 'auto', costing_options: { auto: co }, exclude_polygons: av.polys() }, opt);
+  }
   if ((mode === 'bike' || mode === 'foot') && window.MT_MODESET && window.MT_MODESET.valhalla(mode)) {   // your own bike or walk settings: Valhalla takes them
     try { return await valRoutes(coords, window.MT_MODESET.valhalla(mode), opt); } catch { }
   }
@@ -2985,7 +2992,21 @@ async function quickRoute(ll, head) {
   drawRoutes(false);
   return r;
 }
-window.MT_ROUTING = { quickRoute, doublesBack };   // nav.js reroutes through this
+// Friday batch (Avoid This Road, Faster Route): routes asked again without touching what's showing, then put on the map
+// only if they're wanted. from: where you are now (while driving), or null for the trip's own start.
+async function tryRoutes(from, head) {
+  if (!dir.to || mode === 'transit') throw new Error('no trip');
+  const seq = ++dir.seq, f = L.latLng(from || dir.from), to = await streetEnd(), o = from ? { one: true, head, street: dir.street || '' } : routeOpt();
+  const rs = dir.vias.length ? [await viaRoute([f, ...dir.vias.map(w => L.latLng(w.ll)), to], o)] : await toPlace(f, to, o, !!from);
+  if (seq !== dir.seq) { const e = new Error('stale'); e.stale = true; throw e; }
+  return (rs || []).filter(Boolean);
+}
+function useRoutes(rs, from) {
+  if (from) { dir.from = L.latLng(from); dir.fromLabel = 'your location'; $('dirFromLabel').textContent = 'your location'; if (dir.startMk) dir.startMk.setLatLng(dir.from); }
+  dir.seq++; dir.routes = rs.slice().sort((a, b) => a.time - b.time).slice(0, 5); dir.pick = 0; dirMsg('');
+  drawRoutes(!from);
+}
+window.MT_ROUTING = { quickRoute, doublesBack, tryRoutes, useRoutes };   // nav.js reroutes through this
 function dirRefit() {
   if (!dir.routes.length) return;
   // MJ (Dec 23): a reroute while driving jumped out to the whole trip. While navigating, the camera stays on you at the
@@ -5853,6 +5874,11 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="mode-settings.js"></script>
 <script src="speed-box.js"></script>
 <script src="pill-top.js"></script>
+<script src="lanes.js"></script>
+<script src="avoid-road.js"></script>
+<script src="faster-route.js"></script>
+<script src="dead-reckon.js"></script>
+<script src="my-limit.js"></script>
 <script src="truck-style.js"></script>
 <script src="map-bases.js"></script>
 <script src="indoor.js"></script>

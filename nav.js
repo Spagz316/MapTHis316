@@ -14,6 +14,8 @@
   const nv = { on: false, watch: null, route: null, cum: null, stepAt: [], said: new Set(), off: 0, rerouting: false, last: null, wake: null, used3d: false, arrived: false, seq: 0, over: false, overWas3d: false, autoZ: true, zWant: null, zSeen: 0, selfZoom: false,
     fixAt: 0, lost: false, wrong: 0, grow: 0, lastLeft: null, uturn: false, band: null, toNext: null, k: 0, viaOff: 0, rrT: null, gpsT: null, rrSaid: 0, prevFix: null };
   let muted = store.get(MUTE_KEY) === '1';
+  // Friday batch: the add-ons that ride along with navigation (lanes.js, faster-route.js, dead-reckon.js) hear about it here
+  const hook = (t, x) => { const hs = window.MT_NAV_HOOKS; if (hs) hs.forEach(f => { try { f(t, x, nv); } catch { } }); };
 
   // ---------- which way you're heading (Friday build) ----------
   // Every GPS fix the map already gets passes through here (no GPS of its own), so new directions can start the way
@@ -405,6 +407,7 @@
     setHead(routeHead(hit0.dist < 80 ? hit0.d : 0, 0));
     render(hit0.dist < 80 ? hit0.d : 0);
     setTimeout(() => { if (nv.on && !nv.over) zoomTo(posNow() || (nv.c && nv.c[0]), zoomFor(null, nv.toNext)); }, 350);   // zoom in on where you are once the drive view has settled
+    hook('start');
     const first = nv.route.steps[0];
     speak(first ? `Starting route to ${app.dir.name}. ${text(first)}` : `Starting route to ${app.dir.name}`);
   }
@@ -417,7 +420,7 @@
     setHead(null);
     if (nv.used3d && app.view) { try { app.view.setMode('2d'); } catch { } } nv.used3d = false;
     try { nv.wake && nv.wake.release(); } catch { } nv.wake = null;
-    hush();
+    hush(); hook('stop');
     if (say) toast('Navigation ended', 1800);
   }
   function render(cur) {
@@ -440,6 +443,7 @@
     setT(bot.querySelector('.nb-arr b'), clock(Date.now() + secLeft * 1000));
     setT(bot.querySelector('.nb-left b'), tc(fmtMin(secLeft)));
     setT(bot.querySelector('.nb-left span'), tc(fmtDist(left)));
+    hook('step', { k, st, toNext, left, route: r });
     return { k, st, toNext, left };
   }
   function callouts(k, st, toNext, speedMs) {
@@ -451,7 +455,9 @@
       if (j < marks.length - 1 && toNext < marks[j + 1]) { nv.said.add(key); return; }
       nv.said.add(key);
       const t = text(st);
-      speak(j === marks.length - 1 ? t : `In ${fmtDist(toNext, true)}, ${t.replace(/^./, c => c.toLowerCase())}`, k);
+      // Lane Guidance (Friday batch): the closer calls add the lanes to use, unless the lane words are muted (lanes.js)
+      let lw = ''; try { lw = j > 0 && window.MT_LANES ? MT_LANES.words(st) : ''; } catch { }
+      speak((j === marks.length - 1 ? t : `In ${fmtDist(toNext, true)}, ${t.replace(/^./, c => c.toLowerCase())}`) + (lw ? `, ${lw}` : ''), k);
     });
   }
   // the way you're actually moving: the phone's heading when it's moving at a decent clip, or from your last good fix
@@ -582,6 +588,16 @@
     };
     go();
   }
+  // a route picked for you while driving (Faster Route, Avoid This Road): follow it from where you are, like a new route
+  function reload() {
+    if (!nv.on) return false;
+    const done = nv.wpDone || 0; clearTimeout(nv.rrT); nv.rrT = null; nv.rerouting = false;
+    if (!load()) return false; nv.wpBase = done;
+    const p = (nv.last && nv.last.p) || posNow(), hit = p ? along(nv.c, nv.cum, L.latLng(p), 0) : { d: 0, dist: 0 }, at = hit.dist < 80 ? hit.d : 0;
+    nv.seg = hit.dist < 80 ? hit.i || 0 : 0;
+    render(at); setHead(routeHead(at, nv.last && nv.last.speed));
+    return true;
+  }
   // an older page without the quick reroute: the directions search, watched until its routes change
   function legacy(from) {
     return new Promise((ok, no) => {
@@ -604,5 +620,5 @@
   // closing directions ends navigation
   new MutationObserver(() => { if (bar.hidden && nv.on) stop(false); }).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
 
-  app.nav = { start, stop, onPos, overview, resume, get on() { return nv.on; }, get muted() { return muted; }, speak, fmtDist, headingNow, zoomFor, state: nv };
+  app.nav = { start, stop, onPos, overview, resume, reload, get on() { return nv.on; }, get muted() { return muted; }, speak, fmtDist, headingNow, zoomFor, state: nv };
 })();
