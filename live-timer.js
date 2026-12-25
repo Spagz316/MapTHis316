@@ -21,7 +21,8 @@
     { name: 'Live Traffic', get: () => G('traf'), off: () => window.setTraf(false), at: 'myMapTrafficOnAt' },
     { name: '511 Traffic', get: () => G('l511'), off: () => window.set511(false), at: 'myMap511OnAt' },
     { name: 'Weather Radar', get: () => G('radar'), off: () => window.setRadar(false), at: 'myMapRadarOnAt' },
-    { name: 'Work Zones', get: () => app.workZones || null, off: () => app.workZones.setOn(false, false), at: 'myMapWorkZonesOnAt' }];
+    { name: 'Work Zones', get: () => app.workZones || null, off: () => app.workZones.setOn(false, false), at: 'myMapWorkZonesOnAt' },
+    { name: 'Traffic Cameras', get: () => app.trafficCams || null, off: () => app.trafficCams.setOn(false, false), at: 'myMapTrafficCamsOnAt' }];
   const was = {};
   const btn = document.createElement('button');
   btn.type = 'button'; btn.id = 'liveTimerBtn';
