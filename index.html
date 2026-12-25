@@ -3042,7 +3042,7 @@ function drawRoutes(fit) {
   drawRoutesList();
   renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset();
   $('wxBox').hidden = !sel;
-  if (sel && wx.on) loadWeather();
+  if (sel && wx.on && !(window.mapthis316 && window.mapthis316.nav && window.mapthis316.nav.on && !$('wxBox').offsetParent)) loadWeather();   // review fix: no weather asks on each reroute unless the list is showing
 }
 $('routes').onclick = e => { const b = e.target.closest('[data-r]'); if (b) { dir.pick = +b.dataset.r; drawRoutes(false); } };
 function setStart(ll, label) {
@@ -3198,8 +3198,8 @@ function clearWx() { wx.seq++; wx.layer.clearLayers(); $('wxList').innerHTML = '
 function routeSamples(r) {
   const c = r.coords.map(x => L.latLng(x)), cum = [0];
   for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + c[i - 1].distanceTo(c[i]));
-  // Build 131 (MJ): a forecast spot about every 10 miles (up to 100 spots on a very long trip)
-  const total = cum[cum.length - 1] || 1, n = Math.max(2, Math.min(101, Math.ceil(total / 16093.44) + 1)), out = [];
+  // Build 131 (MJ): a forecast spot about every 10 miles (up to 40 spots; a very long trip spreads them out, to stay within the free weather service's limits)
+  const total = cum[cum.length - 1] || 1, n = Math.max(2, Math.min(40, Math.ceil(total / 16093.44) + 1)), out = [];
   for (let k = 0; k < n; k++) {
     const target = total * k / (n - 1); let i = cum.findIndex(d => d >= target); if (i < 1) i = Math.max(1, i === -1 ? c.length - 1 : 1);
     const seg = cum[i] - cum[i - 1] || 1, f = Math.min(1, Math.max(0, (target - cum[i - 1]) / seg));

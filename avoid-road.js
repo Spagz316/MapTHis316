@@ -128,6 +128,7 @@
     const d = app.dir, r = d && d.routes && d.routes[d.pick], oe = e.originalEvent;
     if (!r || r.transit || !carOrTruck() || document.body.classList.contains('mt3d') || !document.body.classList.contains('directions')) return;
     if (oe && oe.target && oe.target.closest && oe.target.closest('.mt-rt-alt, .leaflet-marker-icon, .leaflet-popup')) return;   // picking another route, or a pin
+    if (oe && oe.target && oe.target.classList && oe.target.classList.contains('leaflet-interactive') && !oe.target.classList.contains('mt-rt-sel')) return;   // review fix: a tap on another layer opens only that layer
     if (document.querySelector('dialog[open]')) return;
     const cp = e.containerPoint, pts = r.coords.map(p => map.latLngToContainerPoint(p));
     let best = { d: Infinity, i: 0, t: 0 };

@@ -1,5 +1,5 @@
 // MapTHis316 add-on (Friday batch tweak): the blue dot keeps moving through tunnels.
-// While navigating on the route, when GPS stops (no good fix for about 3 seconds, or the accuracy goes Lost, over 65 m), the
+// While navigating on the route, when GPS stops (no good fix for about 5 seconds, while moving faster than about 11 mph, or the accuracy goes Lost, over 65 m), the
 // dot moves on along the route line at the last known speed, for up to 3 minutes, and the line under the turn says it's
 // estimating. The turn banner and turn calls carry on from the estimate. As soon as a real fix comes back the dot snaps
 // to it. It never estimates off the route, while stopped, or past the last 60 m before the destination.
@@ -8,7 +8,7 @@
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
   const { map } = app;
-  const GAP = 3000, MAX = 180000, TICK = 1000, LOST = 65, MAXV = 45;   // ms, ms, ms, m accuracy, m/s (about 100 mph)
+  const GAP = 5000, MAX = 180000, TICK = 1000, LOST = 65, MAXV = 45;   // ms, ms, ms, m accuracy, m/s (about 100 mph)
   const st = { realAt: 0, prev: null, v: null, est: null, t: null, note: false };
 
   // every real fix (the watches started after this file loads, navigation's own included) passes through here first
@@ -29,7 +29,7 @@
   }
   try {
     const g = navigator.geolocation, wp = g && g.watchPosition && g.watchPosition.bind(g);
-    if (wp) g.watchPosition = (ok, err, o) => wp(typeof ok === 'function' ? function (pos) { try { real(pos); } catch { } return ok.apply(this, arguments); } : ok, err, o);
+    if (wp) g.watchPosition = (ok, err, o) => wp(typeof ok === 'function' ? function (pos) { try { real(pos); } catch { } if (st.est && pos && !pos.mtEst && pos.coords && (pos.coords.accuracy || 0) > LOST) return; return ok.apply(this, arguments); } : ok, err, o);
   } catch { }
 
   // ---------- a point along the route ----------
@@ -53,9 +53,10 @@
     if (!st.est) {
       if (st.realAt < (nv.startAt || 0) || gap > MAX) return;
       // only from a good fix on the route, while moving
-      if (!st.v || st.v < 2 || nv.off || nv.rerouting || nv.uturn || nv.lastD == null) return;
-      st.est = { d: nv.lastD, at: st.realAt, v: st.v, seg: nv.seg };
+      if (!st.v || st.v < 5 || nv.off || nv.rerouting || nv.uturn || nv.lastD == null) return;
+      st.est = { d: nv.lastD, at: st.realAt, v: st.v, seg: nv.seg, c: nv.c };
     }
+    if (st.est.c !== nv.c) { st.est = null; note(false); return; }   // review fix: a new route (Take It, Avoid, reroute): start again from real GPS
     if (now - st.est.at > MAX) { st.est = null; note(false); return; }   // 3 minutes: stop guessing; navigation says it's searching for GPS
     const total = nv.cum[nv.cum.length - 1], d = Math.min(total - 60, st.est.d + st.est.v * (now - st.est.at) / 1000);
     if (!(d > st.est.d)) return;

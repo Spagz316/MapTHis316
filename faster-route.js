@@ -3,7 +3,7 @@
 // from where you are to the stops still ahead about every 5 minutes while you're moving, and compares them with the time
 // left on your route from the same supplier. If one saves at least 3 minutes and 5%, a card offers it: Take It or
 // No Thanks. The card goes by itself after 15 seconds, and is spoken once when the turn calls are on. After No Thanks it
-// doesn't ask again for 10 minutes. The Faster Route Offers switch (Car Settings, on to start; myMapFasterOffers) turns it off.
+// doesn't ask again for 10 minutes. The Faster Route Offers switch (Car Settings, off to start like every live feed; myMapFasterOffers) turns it off.
 // Without a key nothing runs. Battery: one 30-second check while navigating only; the route asks are every 5 minutes at most.
 (() => {
   const app = window.mapthis316;
@@ -11,7 +11,7 @@
   const store = app.store, toast = app.toast || (() => { }), $ = id => document.getElementById(id);
   const KEY = 'myMapFasterOffers', EVERY = 5 * 60e3, QUIET = 10 * 60e3, SHOW = 15e3, MIN_S = 180, MIN_F = 0.05, TICK = 30e3;
   const st = { t: null, lastAsk: 0, quietUntil: 0, busy: false, card: null, hideT: null, seq: 0 };
-  const on = () => store.get(KEY) !== '0';
+  const on = () => store.get(KEY) === '1';   // live feeds start off (MJ's rule)
   const live = () => window.MT_LIVE && window.MT_LIVE.has && window.MT_LIVE.has();
   const nav = () => app.nav && app.nav.on ? app.nav : null;
 
@@ -93,7 +93,7 @@
     card.style.top = top + 'px';
     st.card = { r, from }; card.hidden = false;
     card.classList.remove('fc-run'); void card.offsetWidth; card.classList.add('fc-run');
-    clearTimeout(st.hideT); st.hideT = setTimeout(hide, SHOW);
+    clearTimeout(st.hideT); st.hideT = setTimeout(() => { st.quietUntil = Date.now() + QUIET; hide(); }, SHOW);   // review fix: no answer counts as No Thanks
     if (!n.muted) n.speak(`Faster route found. It saves ${min} ${min === 1 ? 'minute' : 'minutes'}.`);
   }
   card.querySelector('.fc-no').addEventListener('click', e => { e.stopPropagation(); st.quietUntil = Date.now() + QUIET; hide(); });

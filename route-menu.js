@@ -345,7 +345,7 @@
     const st = app.nav && app.nav.on && app.nav.state, cur = st && st.route === r && st.lastD != null ? st.lastD : 0;
     const t = all.find(x => x.b > cur + 20); if (!t) return '';
     const mi = m => esc(fmtMi(Math.max(0, m)));
-    const [lbl, big, sub] = t.a <= cur + 30 ? ['Tolls', cur > 0 ? 'On a Toll Road Now' : 'Toll Road From the Start', `${mi(t.b - Math.max(cur, t.a))} of tolls${cur > 0 ? ' left' : ''}`]
+    const [lbl, big, sub] = t.a <= cur + 30 ? ['Tolls', cur > 0 ? 'On a Toll Road Now' : 'Toll Road from the Start', `${mi(t.b - Math.max(cur, t.a))} of tolls${cur > 0 ? ' left' : ''}`]
       : ['Tolls Ahead', `In ${mi(t.a - cur)}`, `${mi(t.b - t.a)} of tolls`];
     return `<div class="rs-cards rs-c1"><div class="rs-card rs-toll"><small>${lbl}</small><b>${big}</b><span>${sub}${all.filter(x => x.b > cur + 20).length > 1 ? ` \u00b7 ${all.filter(x => x.b > cur + 20).length - 1} more later` : ''}</span></div></div>`;
   }
