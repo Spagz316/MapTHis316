@@ -13,7 +13,7 @@
   @media (min-width: 700px) { html body #dirbar.ds { left:12px; right:auto; width:400px; bottom:12px; border-radius:16px; padding-bottom:10px; } }
   html body.ds-min #dirbar.ds { overflow:hidden; }
   html body.ds-full #dirbar.ds { max-height:calc(100% - 76px - env(safe-area-inset-top)); }
-  body.ds-min #dirbar.ds > :not(.ds-grab):not(.dh):not(#dsSum):not(#dsApp):not(#dsRoutes):not(#dsFoot) { display:none !important; }
+  body.ds-min #dirbar.ds > :not(.ds-grab):not(.dh):not(#dsSum):not(#dsApp):not(#dsRoutes):not(#dsFoot):not(#rchkCard) { display:none !important; }   /* Build G: the truck Route Check line stays in the slim bar, above Start */
   #dirbar .ds-grab { display:block; width:100%; height:22px; margin:0; padding:0; border:0; background:none; cursor:grab; position:sticky; top:0; z-index:1; }
   #dirbar .ds-grab::before { content:""; display:block; width:42px; height:5px; border-radius:3px; margin:8px auto 9px; background:var(--muted, #888); opacity:.55; }
   #dirbar.ds .ds-grab { background:var(--bg); }

@@ -140,6 +140,7 @@
     ['hgvBtn', 'Trucking', 'Truck Routes', 'Roads marked as truck routes.', OSM + '.', '', M_TRK],
     ['vehLyrBtn', 'Trucking', 'Vehicle Size', 'Your truck\u2019s height, weight and length, so the truck layers fit it.', YOURS, '', M_TRK],
     ['wtBtn', 'Trucking', 'Weight Limits', 'Roads and bridges with a weight limit, in red. Zoom in close.', OSM + '.', '', M_TRK],
+    ['wlbBtn', 'Trucking', 'Weight Limits and Bridges', 'Signs with the posted weight, axle and height limits on roads and bridges; red when your truck is over.', OSM + ', checked against your Vehicle Size.', '', M_TRK],
 
     ['lakeBtn', 'Waterways', 'Lakes', 'Shades lakes in blue. Tap the shore for its name.', OSM + '.'],
     ['pondBtn', 'Waterways', 'Ponds', 'Shades ponds in teal. Zoom in close.', OSM + '.'],

@@ -21,7 +21,7 @@
     { id: 'landnav', name: 'Land Nav & Trails', only: 'at', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
     // Build I-1 (MJ, Dec 24): Activities moves here from More > Places, above the Breadcrumb Trail Options drop-down
     { id: 'travels', name: 'My Travels', ids: ['activitiesBtn', 'crumbsBtn', 'crumbsRecBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
-    { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
+    { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'wlbBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
     // Build I-1 (MJ, Dec 24): Key Server Address moves here, right below 511; Golden Hour gets its own Photography group
     { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'keySrvBtn', 'radarBtn', 'wzBtn', 'wzKeyBtn', 'tcamBtn'] },
     { id: 'photo', name: 'Photography', ids: ['goldBtn'] },
