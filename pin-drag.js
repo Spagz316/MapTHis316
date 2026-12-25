@@ -15,7 +15,7 @@
   const css = document.createElement('style');
   css.textContent = `
   .leaflet-marker-icon.pin-lift { z-index:100000 !important; cursor:grabbing; }
-  .leaflet-marker-icon > * { transition:transform .15s ease, filter .15s ease; }
+  .leaflet-marker-icon.pin-lift > *, .leaflet-marker-icon.pin-settle > * { transition:transform .15s ease, filter .15s ease; }   /* only the pin being held animates; other marker labels (grid, 3D) turn at once */
   .leaflet-marker-icon.pin-lift > * { transform:translateY(-10px) scale(1.18); transform-origin:50% 100%; filter:drop-shadow(0 9px 6px rgba(0,0,0,.38)); }
   #pinUndo { position:absolute; z-index:1004; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translateX(-50%); display:flex; align-items:center; gap:10px;
     max-width:calc(100% - 32px); padding:8px 8px 8px 14px; border:2px solid #1a73e8; border-radius:14px; background:var(--bg, #fff); color:var(--ink, #202124); box-shadow:var(--shadow, 0 2px 8px rgba(0,0,0,.3)); font:14px/1.3 system-ui, sans-serif; }
@@ -108,6 +108,8 @@
   const lift = () => { pointers = Math.max(0, pointers - 1); };
   document.addEventListener('pointerup', lift, true); document.addEventListener('pointercancel', lift, true);
   // the tap that ends a drag doesn't open the pin's card, and a long hold doesn't drop a new pin
+  // a click means the press is over: a hold still waiting to arm is dropped, so it can't close the card that tap just opened
+  document.addEventListener('click', () => { if (st && !st.armed) end(); pointers = 0; }, true);
   document.addEventListener('click', e => { if (Date.now() < swallowUntil && ctr.contains(e.target)) { e.preventDefault(); e.stopPropagation(); swallowUntil = 0; } }, true);
   ctr.addEventListener('contextmenu', e => { if ((st && st.armed) || Date.now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
 
