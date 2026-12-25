@@ -27,6 +27,9 @@
     { id: 'corridor', el: () => $('corrbar'), close: () => clickX('corrClose') },
     // Build 139: the Range Finder panel (range-finder.js); while you're tapping the map to pick its start, that tap doesn't close it
     { id: 'range', el: () => $('rangebar'), close: () => { if (app.rangeFinder) app.rangeFinder.closeFromMenu(); } },
+    // Build 141: the Places Hub (places-hub.js) and the Wikipedia article sheet (wiki-guide.js)
+    { id: 'placesHub', el: () => $('placesHub'), close: () => clickX('phClose') },
+    { id: 'wikiSheet', el: () => $('wikiSheet'), close: () => clickX('wikiSheetX') },
     { id: 'hours', el: () => $('hosbar'), close: () => clickX('hosClose') },
     { id: 'gold', el: () => $('goldbar'), close: () => clickX('goldClose') },
     { id: 'walkie', el: () => $('tkBox'), open: () => { const b = $('tkBox'); return !!(b && b.classList.contains('open')); }, close: () => clickX('tkChip') },

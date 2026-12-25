@@ -303,5 +303,5 @@
   body.dark #rpHist .rp-pl, body.dark #rpHist .rp-rl li, body.dark #rpHist .rp-srch { outline-color:#8ab4f8; }
   body.dark #rpHist .rp-rev { background:#202124; color:#8ab4f8; } body.dark #rpHist .rp-sec { color:#8ab4f8; }`;
   document.head.appendChild(css);
-  app.routePlaces = { route, reverse, recent, record, setPlace, goPlace, showHist, offerResume, resume };
+  app.routePlaces = { route, reverse, recent, record, setPlace, goPlace, showHist, offerResume, resume, place, fav, setFav, goFav };   // Build 141: Home, Work and the favorites for the Places Hub's Favorites tab
 })();

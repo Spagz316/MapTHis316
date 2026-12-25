@@ -279,7 +279,7 @@
     { id: 'privacy', name: 'Privacy', ids: ['appLockBtn', 'autoWipeBtn', 'ghostBtn', 'homeZonesBtn', 'panicBtn'] },
     // Build 135 (MJ): Places is gone from More: Store Pins by State moved to the search panel (its picker is a drop-down there);
     // Nearby Places and Radius Circle stay hidden (Build I-1), so they sit in More unseen
-    { id: 'places', name: 'Places', ids: ['rangeBtn'] },   // Build 139 (MJ's Build 9): Range Finder takes Nearby Places' spot   // Build I-1: Nearby Places and Radius Circle are hidden (the search pull-up's Nearby and a place's Radius button do the same); Activities moved to Layers > My Travels
+    { id: 'places', name: 'Places', ids: ['placesHubBtn', 'rangeBtn'] },   // Build 141 (MJ's Build 11): Places Hub, A to Z before Range Finder   // Build 139 (MJ's Build 9): Range Finder takes Nearby Places' spot   // Build I-1: Nearby Places and Radius Circle are hidden (the search pull-up's Nearby and a place's Radius button do the same); Activities moved to Layers > My Travels
     { id: 'settings', name: 'Settings', ids: ['unitsBtn', 'helpBtn', 'suggestBtn', 'feedsBtn', 'zoomBtnsBtn', 'autoSwBtn'] },
     { id: 'share', name: 'Share', ids: ['shareMe', 'shareView'] },
     { id: 'truck', name: 'Trucking', ids: [] },

@@ -46,7 +46,9 @@
     ['funBtn', 'Discover', 'Fun Spots', 'Cartoon pins at famous fun places, like Area 51, plus old Route 66 with its landmarks.', 'The app\u2019s own list, built into the map, so it works with no signal.'],
     ['openBtn', 'Discover', 'Open Now', 'Search results and Nearby show only places open right now.', 'Opening hours listed in ' + OSM + '. ' + PHONE],
     ['pinGroupsBtn', 'Discover', 'POI Groups', 'Pick which groups of your saved places show on the map.', YOURS],
-    ['wikiBtn', 'Discover', 'Wikipedia Nearby', 'Black W dots for Wikipedia articles about places near you. Tap one for its summary.', 'Wikipedia (free, no key).'],
+    ['wikiPicsBtn', 'Wikipedia', 'Article Pictures', 'Shows each article\u2019s small picture on its Wikipedia card. Off saves data.', 'Wikimedia\u2019s own picture server (free, no key).'],
+    ['wikiGuideBtn', 'Wikipedia', 'Travel Guides', 'A Travel Guide tab from Wikivoyage on towns and cities: things to see, eat and do.', 'Wikivoyage and Wikidata (free, no key). Kept for the visit once opened.'],
+    ['wikiBtn', 'Wikipedia', 'Wikipedia Nearby', 'Black W dots for Wikipedia articles about places near you. Tap one for its article card, with Read More for the whole article.', 'Wikipedia (free, no key). Kept for the visit once opened.'],
 
     ['mmBtn', 'Driving', 'Interstate Mile Markers', 'Green mile marker signs on the interstates, for the area you\u2019re looking at.', 'Built into the map from OpenStreetMap roads and posted markers; in Massachusetts, MassDOT\u2019s own milepost list (every 0.2 mile).', '', M_MT],
     ['speedoBtn', 'Driving', 'Speedometer', 'Your speed, with the posted limit of the road where it\u2019s known.', 'Your phone\u2019s GPS; speed limits from ' + OSM + '.'],
@@ -206,7 +208,7 @@
   const az = (a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' });
 
   // ---------- the switches really in the page, each with its entry ----------
-  const SEARCH_GROUPS = { myplaces: 'My Places', discover: 'Discover', stores: 'Store Pins by State' };
+  const SEARCH_GROUPS = { myplaces: 'My Places', discover: 'Discover', stores: 'Store Pins by State', wikipedia: 'Wikipedia' };
   const findEl = id => id.startsWith('base:') ? document.querySelector(`.lmenu button[data-base="${id.slice(5)}"]`)
     : id === 'mbta' ? (bs => bs.find(b => !/key|set/i.test(b.id)) || bs[0] || null)([...document.querySelectorAll('.lgrp button[id*="mbta" i], .lmenu button[id*="mbta" i]')]) : document.getElementById(id);
   const lab = el => [...el.childNodes].filter(n => !(n.classList && (n.classList.contains('aa') || n.classList.contains('mh') || n.classList.contains('lg-n'))) && n.nodeName !== 'svg').map(n => n.textContent).join('').replace(/\s+/g, ' ').trim();
