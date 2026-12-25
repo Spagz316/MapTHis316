@@ -54,6 +54,9 @@
     tpStopsBtn: 'Shipper and receiver notes for each stop.',
     trafBtn: 'Colors the roads by how fast traffic is moving.',
     trailsBtn: 'Marked hiking and walking routes.',
+    // Build 141: the Wikipedia section in the search pull-up
+    wikiGuideBtn: 'Adds a Travel Guide tab from Wikivoyage on towns and cities: things to see, eat and do.',
+    wikiPicsBtn: 'Shows the article\u2019s small picture on Wikipedia cards. Off saves data.',
     wzBtn: 'Massachusetts road work now (solid orange) and planned this week (dashed). Tap one for the road, lanes and times.',
     wzKeyBtn: 'Your own free MassDOT key, typed on this phone only.',
     wtBtn: 'Roads and bridges with a weight limit, in red. Zoom in close to see them.',
@@ -62,6 +65,7 @@
     // Build 140: the Corridor panel's Corridor/Radius switch and its radius slider
     corrMode: 'Corridor finds places along a route or line. Radius finds them inside a circle around a spot you tap.',
     corrRad: 'Slide to make the circle bigger or smaller. Move Center picks a new spot.',
+    placesHubBtn: 'Your categories, favorites, tracks, notes and map edits in one window, in tabs.',
     rangeBtn: 'Shades how far you can get on real roads in a set time or distance, then finds places inside that area.',
     // Screen & Battery
     bigText: 'Larger words on the map, easier to read while driving.',

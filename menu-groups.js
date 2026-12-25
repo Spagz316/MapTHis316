@@ -43,7 +43,9 @@
     // under their own headings: Saved Pins at the top of My Places, then Discover (the old Places group), then Store Pins by State
     // Build 139 (MJ's Build 9): My Categories and Group By sit under Saved Pins
     { id: 'myplaces', name: 'My Places', host: 'search', ids: ['savedPinsBtn', 'catsBtn', 'groupByBtn', 'savedRoutesBtn'] },
-    { id: 'discover', name: 'Discover', host: 'search', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'wikiBtn', 'funBtn'] },
+    { id: 'discover', name: 'Discover', host: 'search', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'funBtn'] },
+    // Build 141 (MJ's Build 11): one Wikipedia section, A to Z: Article Pictures, Travel Guides and Wikipedia Nearby (wiki-guide.js)
+    { id: 'wikipedia', name: 'Wikipedia', host: 'search', ids: ['wikiPicsBtn', 'wikiGuideBtn', 'wikiBtn'] },
     { id: 'stores', name: 'Store Pins by State', host: 'search', ids: ['storeDunkinBtn', 'storeHomeDepotBtn', 'storePinsBtn'] },   // Build 139: Store Pins, one switch for every store list you added
     { id: 'more', name: 'More', ids: [] }];
   // a few rows that don't go A to Z: Open Now sits beside 24-Hour Only at the top of Discover (MJ, Dec 24),
@@ -71,6 +73,7 @@
     land: '<path d="M2 19 8 9l4 5 3-3 7 8Z" fill="#8d6e63"/><path d="M5.5 6.5h5v4h-5Z" fill="#b71c1c"/><path d="M5.5 6.5V3" stroke="#455a64" stroke-width="1.4"/><circle cx="18" cy="6" r="2.2" fill="#7cb342"/>',
     waterways: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0" fill="none" stroke="#0091ea" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="12" cy="16" rx="8.5" ry="4.5" fill="#00b0ff" stroke="#0277bd" stroke-width="1.4"/>',
     discover: '<circle cx="12" cy="12" r="9.5" fill="#00897b"/><path d="m15.8 8.2-2.3 5.3-5.3 2.3 2.3-5.3Z" fill="#fff"/><circle cx="12" cy="12" r="1.3" fill="#00897b"/>',
+    wikipedia: '<circle cx="12" cy="12" r="9.5" fill="#202124"/><text x="12" y="16.5" text-anchor="middle" font-size="12" font-weight="700" fill="#fff" font-family="Georgia,serif">W</text>',
     myplaces: '<path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" fill="#1a73e8"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>' };
   // MJ's rule: labels in Title Case (small joining words and units stay small)
   // standard title case (MJ, Dec 19): first and last words capitalised, small joining words in between lowercase

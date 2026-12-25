@@ -1649,7 +1649,7 @@ async function frontDoor(h) {
 }
 async function pickGeo(h) {
   hideResults(); q.blur(); const ll = await frontDoor(h); if (h.street) geoStreet = { ll: L.latLng(ll), street: h.street }; addRecent(ll, h.title, h.sub);
-  const mk = tempPin(ll, h.title, h.sub, 16, h.sub);
+  const mk = tempPin(ll, h.title, h.sub, 16, h.sub, false, h.key ? { place: { key: h.key, val: h.val } } : null);   // Build 141: a town or city gets a Wikipedia button (wiki-guide.js)
   // Build 140 (MJ's Build 10): a town, city, county, state, ZIP code or park gets its border drawn and the map fits it
   const so = window.mapthis316 && window.mapthis316.searchOutline; if (so && mk) so.show(h, mk);
 }
@@ -1766,7 +1766,7 @@ function showResults() {
       + s.towns.map(t => (gbm === 'town' ? `<li class="hd sub3 gb-tn">${esc(t.town)}</li>` : '') + t.ls.map(prow).join('')).join('')).join('');
     html += keys.map(k => `<li class="hd${text ? '' : ' sub'}">${gic(k)}${text ? (k ? 'My Places \u00b7 ' + esc(k) : (keys.length > 1 ? 'My Places \u00b7 No Group' : 'My Places')) : (k ? esc(k) : keys.length > 1 ? 'No Group' : '')}</li>` + inner(byGroup.get(k))).join('');
   } else html += '<li class="empty">No saved places match.</li>';
-  if (!text) html += spHostSec('discover', 'Discover') + spHostSec('stores', 'Store Pins by State');
+  if (!text) html += spHostSec('discover', 'Discover') + spHostSec('wikipedia', 'Wikipedia') + spHostSec('stores', 'Store Pins by State');   // Build 141: the Wikipedia section (wiki-guide.js)
   if (!text) { const rec = recentList(); if (rec.length) html += spHead('recent', 'Recent Searches') + (!spOpen('recent') ? '' : rec.map((r, i) => `<li><button type="button" data-rec="${i}"><span class="dot geo"></span><span class="nm">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span></button></li>`).join('')); }
   if (text.length >= 3 && !cc) {
     html += '<li class="hd">Addresses and Places</li>';
@@ -2454,12 +2454,12 @@ map.on('popupopen', e => {
 // MJ (Dec 24): dropped, picked and shared pins use the red pin built like the Nearby icons; its point sits on the exact spot
 const DROP_PIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 10 96 133" width="29" height="40" aria-hidden="true"><path d="M60 140C52 122 16 94 16 58a44 44 0 0 1 88 0c0 36-36 64-44 82z" fill="#d32f2f" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/><circle cx="60" cy="58" r="24" fill="#ffffff" stroke="#000000" stroke-width="5"/><path d="M60 38l5 15 15 5-15 5-5 15-5-15-15-5 15-5z" fill="#000000"/><path d="M60 38l5 15-5 5-5-5z" fill="#d32f2f"/></svg>`;
 const dropPinIcon = () => L.divIcon({ className: 'drop-pin', html: DROP_PIN_SVG, iconSize: [29, 40], iconAnchor: [14.5, 39], popupAnchor: [0, -36] });
-function tempPin(ll, name, sub, zoom, saveDesc = '', keepView = false) {   // keepView (Build 140): a dragged pin stays where you dropped it, no camera move
+function tempPin(ll, name, sub, zoom, saveDesc = '', keepView = false, extra = null) {   // extra (Build 141): what the place's data says (wikipedia/wikidata tags, a town from search) for wiki-guide.js   // keepView (Build 140): a dragged pin stays where you dropped it, no camera move
   if (tempMarker) map.removeLayer(tempMarker);
   ll = L.latLng(ll);
   tempMarker = L.marker(ll, { icon: dropPinIcon(), pmIgnore: true, zIndexOffset: 500 }).addTo(map);
   tempMarker.getElement()?.classList.add('shared-pin');
-  tempMarker._mt = { name, sub, saveDesc };   // Build 140: kept so a dragged dropped pin can be put back with Undo
+  tempMarker._mt = Object.assign({ name, sub, saveDesc }, extra || {});   // Build 140: kept so a dragged dropped pin can be put back with Undo
   // the tools bar Delete mode skips pmIgnore layers, so a dropped pin removes itself when tapped in that mode
   { const m = tempMarker; m.on('click', () => { if (!map.pm.globalRemovalModeEnabled() || tempMarker !== m) return; map.removeLayer(m); tempMarker = null; toast('Pin deleted', 1800); }); }
   const el = document.createElement('div'); el.className = 'pop';
@@ -5148,6 +5148,8 @@ var wiki = { key: 'myMapWiki', btn: 'wikiBtn', on: false, layer: L.layerGroup(),
     const ll = L.latLng(el.lat, el.lon);
     L.marker(ll, { icon: L.divIcon({ className: '', iconSize: [24, 24], html: '<span class="atpin" style="background:#202124;font:700 13px/1 Georgia,serif">W</span>' }), pmIgnore: true, keyboard: false, title: el.title })
       .bindPopup(() => {
+        // Build 141 (MJ's Build 11): the readable article card, with Read More and a Travel Guide tab (wiki-guide.js)
+        const wc = window.mapthis316 && window.mapthis316.wikiCard; if (wc) return wc.popup(el.title, ll);
         const d = document.createElement('div'); d.className = 'pop wikipop';
         d.innerHTML = '<b></b><p class="i">Loading the summary\u2026</p><p class="w"><a target="_blank" rel="noopener">Read on Wikipedia</a></p><p class="n">From Wikipedia, CC BY-SA 4.0.</p>';
         d.querySelector('b').textContent = el.title;
@@ -6127,7 +6129,7 @@ async function findNearby(cat, pick) {
       raw = ((await overpassJSON(query)).elements || []).map(e => {
         const lat = e.lat ?? e.center?.lat, lng = e.lon ?? e.center?.lon; if (lat == null) return null;
         const t = e.tags || {};
-        return { lat, lng, name: t.name || t.brand || t.operator || '', addr: [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', ') };
+        return { lat, lng, name: t.name || t.brand || t.operator || '', addr: [[t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' '), t['addr:city']].filter(Boolean).join(', '), wp: t.wikipedia || '', wd: t.wikidata || '' };   // Build 141: its Wikipedia tags, for the card's Wikipedia button
       }).filter(Boolean);
     } catch {
       if (seq !== near.seq) return;
@@ -6140,7 +6142,7 @@ async function findNearby(cat, pick) {
     nearCache.set(`${cat}|${Date.now()}`, { cat, at, t: Date.now(), raw });
   }
   if (seq !== near.seq) return;
-  near.items = raw.map(p => { const ll = L.latLng(p.lat, p.lng); return { ll, name: p.name || c.label, addr: p.addr, d: at.distanceTo(ll) }; })
+  near.items = raw.map(p => { const ll = L.latLng(p.lat, p.lng); return { ll, name: p.name || c.label, addr: p.addr, d: at.distanceTo(ll), wp: p.wp || '', wd: p.wd || '' }; })
     .filter(it => it.d <= radius * 1.2).sort((a, b) => a.d - b.d).slice(0, 40);
   if (!near.items.length) { nearMsg(`No ${c.label.toLowerCase()} places found within ${fmtMi(radius)}.`); return; }
   nearMsg('');
@@ -6149,7 +6151,7 @@ async function findNearby(cat, pick) {
   $('nearList').innerHTML = near.items.map((it, i) => `<li><button type="button" data-n="${i}"><span class="dot" style="width:12px;height:12px;border-radius:50%;background:${okColor(c.color)};flex:none"></span><span class="nm">${esc(it.name)}</span><span class="ds">${fmtMi(it.d)}</span></button></li>`).join('');
   map.fitBounds(L.latLngBounds([at, ...near.items.slice(0, 10).map(i => i.ll)]), { paddingTopLeft: [20, 260], paddingBottomRight: [20, 120], maxZoom: 16 });
 }
-function pickNear(i) { const it = near.items[i]; if (it) tempPin(it.ll, it.name, it.addr, Math.max(map.getZoom(), 16), it.addr); }
+function pickNear(i) { const it = near.items[i]; if (it) tempPin(it.ll, it.name, it.addr, Math.max(map.getZoom(), 16), it.addr, false, it.wp || it.wd ? { wiki: { wp: it.wp, wd: it.wd } } : null); }
 $('nearChips').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) findNearby(b.dataset.cat); };
 $('nearList').onclick = e => { const b = e.target.closest('[data-n]'); if (b) pickNear(+b.dataset.n); };
 $('nearClose').onclick = closeNearby;
@@ -6353,7 +6355,7 @@ window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResult
   // Build 139 (Range Finder): the Nearby kinds, dropped pins, your blue dot and the last search result for range-finder.js
   nearCats: CATS, nearKinds, tempPin, fitCard: p => fitCard(p),   // Build 140: search-outline.js re-centers a picked place's card after fitting its border
   get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },
-  openDialog, confirmBox, editLayer, lookupAddr, fmtLL, get tempMarker() { return tempMarker; }, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; },
+  openDialog, confirmBox, editLayer, focusLayer, lookupAddr, fmtLL, get tempMarker() { return tempMarker; }, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; },
   bases, setBase, get baseName() { return baseName; }, setTrucks, get trucksOn() { return hgv.on; }, setExtra, lowb, notr, updLegend, veh, htParse, wtParse, rchk: { run: o => rchkRun(o), get hits() { return rchk.hits; }, get lookups() { return rchk.lookups; } } };   // Build 130: map styles and the trucking overlays for map-bases.js and truck-style.js
 }
 </script>
@@ -6418,6 +6420,8 @@ window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResult
 <script>window.mapthis316 && window.mapthis316.trkOnly && window.mapthis316.trkOnly();</script>
 <script src="trk-photo.js"></script>
 <script src="privacy.js"></script>
+<script src="wiki-guide.js"></script>
+<script src="places-hub.js"></script>
 <script src="menu-groups.js"></script>
 <script src="activities.js"></script>
 <script src="measure.js"></script>
