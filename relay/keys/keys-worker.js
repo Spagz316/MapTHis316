@@ -1,13 +1,13 @@
 // MapTHis316 key server (MJ, Dec 19): lets friends and beta testers use the keyed feeds (diesel price, live traffic,
-// 511) without keys of their own. The keys are Cloudflare secrets only (EIA_KEY, TOMTOM_KEY, HERE_KEY, CT511_KEY,
-// NE511_KEY); they never leave this Worker and are never sent back. Only the exact requests the map makes are passed
+// 511, Work Zones) without keys of their own. The keys are Cloudflare secrets only (EIA_KEY, TOMTOM_KEY, HERE_KEY, CT511_KEY,
+// NE511_KEY, WZ_KEY); they never leave this Worker and are never sent back. Only the exact requests the map makes are passed
 // on, only for MJ's website and the Android app, with a per-phone rate limit. A feed works only when it's listed in
 // FEEDS (wrangler.toml) and its secret is set. GET /status says which feeds are on (no keys in it).
 // Caching follows each provider's terms: the weekly diesel price is shared for 12 hours (EIA allows it); traffic tiles
 // and 511 events are passed straight through and only the phone that asked may keep them (TomTom and HERE don't allow
 // one answer to be shared between users).
 const ALLOW_ORIGINS = ['https://spagz316.github.io', 'https://localhost', 'capacitor://localhost'];
-const FEED_KEY = { eia: 'EIA_KEY', here: 'HERE_KEY', tomtom: 'TOMTOM_KEY', ct511: 'CT511_KEY', ne511: 'NE511_KEY' };
+const FEED_KEY = { eia: 'EIA_KEY', here: 'HERE_KEY', tomtom: 'TOMTOM_KEY', ct511: 'CT511_KEY', ne511: 'NE511_KEY', wz: 'WZ_KEY' };
 const EIA_SERIES = 'PET.EMD_EPD2D_PTE_R1X_DPG.W';   // weekly New England on-highway diesel
 const GAS_SERIES = 'PET.EMM_EPMR_PTE_R1X_DPG.W';   // weekly New England regular gasoline (MJ, Dec 20); the only two series the map uses
 const TT_STYLES = { flow: ['relative0', 'relative0-dark'], incidents: ['s3', 'night'] };
@@ -133,6 +133,10 @@ export default {
       const f = m[1] + '511'; if (!need(f)) return text('This 511 feed isn\u2019t switched on in this key server.', 404, cors);
       const host = m[1] === 'ct' ? 'ctroads.org' : 'newengland511.org';
       return pass(`https://${host}/api/getevents?key=${encodeURIComponent(env[FEED_KEY[f]])}&format=json`, cors, { keepFor: 120 });
+    }
+    if (p === '/workzones') {   // Build 133: MassDOT Work Zones (Connected Work Zones feed); MassDOT itself caches it for a minute
+      if (!need('wz')) return text('Work Zones isn\u2019t switched on in this key server.', 404, cors);
+      return pass(`https://api.massdot-swzm.com/api/v1/cwz/work-zone-feed?apiKey=${encodeURIComponent(env.WZ_KEY)}`, cors, { keepFor: 60 });
     }
     return text('Not a feed this key server passes on.', 404, cors);
   }

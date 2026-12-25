@@ -298,7 +298,7 @@
   // MJ (Dec 20): Screen & Battery (Bigger Map Text, Night Mode, High Visibility, Battery Saver, Clean Screen While Driving,
   // and in the app Keep Screen On and Background Tracking) moved out of Layers into More \u203a Settings, as one folded block.
   // Build I-1 (MJ, Dec 22-23): Zoom Buttons and Remember Live Feeds join them, A to Z
-  const SCREEN = ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn', 'zoomBtnsBtn', 'feedsBtn'];
+  const SCREEN = ['bigText', 'nightBtn', 'hivisBtn', 'saverBtn', 'cleanDriveBtn', 'screenOnBtn', 'bgTrackBtn', 'zoomBtnsBtn', 'feedsBtn', 'liveTimerBtn'];   // Build 133: Auto-Off After 30 Minutes joins them
   const scr = document.createElement('div'); scr.className = 'mf-sub'; scr.id = 'screenSub';
   scr.innerHTML = `<button type="button" class="mf-sh" aria-expanded="false"><svg class="mf-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2" fill="#2e7d32"/><rect x="9" y="6" width="6" height="11" fill="#fff"/></svg><span class="mf-st">Screen &amp; Battery</span>${chev}</button><div class="mf-sb mt-trim" hidden></div>`;
   const scrBody = scr.querySelector('.mf-sb'), scrHead = scr.querySelector('.mf-sh');

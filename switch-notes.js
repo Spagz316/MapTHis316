@@ -25,7 +25,7 @@
     hillBtn: 'Shaded hills and valleys over any map style.',
     lcbBtn: 'About 9,700 low bridges across the US, colored by clearance.',
     liveLLBtn: 'Your own coordinates, updating as you move.',
-    liveTimerBtn: 'Turns live feeds off by themselves after 30 minutes, to save battery and data.',
+    liveTimerBtn: 'Planes, ships, traffic, 511, radar and work zones turn themselves off after 30 minutes on, to save battery and data.',
     lowbBtn: 'Bridges lower than your vehicle show in red. Zoom in to see them.',
     mmBtn: 'Green mile marker signs on the interstates, for the area you\u2019re looking at.',
     notrBtn: 'Roads trucks aren\u2019t allowed on, in orange.',
@@ -42,6 +42,8 @@
     tpStopsBtn: 'Shipper and receiver notes for each stop.',
     trafBtn: 'Colors the roads by how fast traffic is moving.',
     trailsBtn: 'Marked hiking and walking routes.',
+    wzBtn: 'Massachusetts road work now (solid orange) and planned this week (dashed). Tap one for the road, lanes and times.',
+    wzKeyBtn: 'Your own free MassDOT key, typed on this phone only.',
     wtBtn: 'Roads and bridges with a weight limit, in red. Zoom in close to see them.',
     // Screen & Battery
     bigText: 'Larger words on the map, easier to read while driving.',

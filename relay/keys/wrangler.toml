@@ -1,14 +1,14 @@
 # MapTHis316 key server, deployed by Cloudflare Workers Builds from this folder (root directory relay/keys).
 # The name has to match the Worker on Cloudflare ("keys"). No keys live here: each one is a Cloudflare secret that
 # MJ types into the Cloudflare dashboard (Settings > Variables and Secrets): EIA_KEY, TOMTOM_KEY, HERE_KEY,
-# CT511_KEY, NE511_KEY. A feed only works when it is listed in FEEDS below AND its secret is set.
+# CT511_KEY, NE511_KEY, WZ_KEY (MassDOT Work Zones, Build 133). A feed only works when it is listed in FEEDS below AND its secret is set.
 name = "keys"
 main = "keys-worker.js"
 compatibility_date = "2025-09-01"
 workers_dev = true
 
 [vars]
-# Which feeds friends can use through this server, comma separated: eia, here, tomtom, ct511, ne511.
+# Which feeds friends can use through this server, comma separated: eia, here, tomtom, ct511, ne511, wz.
 # MJ picked Diesel and HERE traffic (Dec 20). TomTom and both 511 feeds stay off: their terms limit sharing a key (relay/README.md).
 FEEDS = "eia,here"
 # Most HERE traffic tiles fetched from HERE in one day (UTC), for everyone together (security review, Dec 20). Then

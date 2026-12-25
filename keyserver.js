@@ -8,7 +8,7 @@
   const menu = document.querySelector('.layers .lmenu');
   if (!app || !KS || !menu) return;
   const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
-  const NAMES = { eia: 'Diesel Price', here: 'Live Traffic (HERE)', tomtom: 'Live Traffic (TomTom)', ct511: '511 Connecticut', ne511: '511 New Hampshire, Vermont and Maine' };
+  const NAMES = { eia: 'Diesel Price', here: 'Live Traffic (HERE)', tomtom: 'Live Traffic (TomTom)', ct511: '511 Connecticut', ne511: '511 New Hampshire, Vermont and Maine', wz: 'Work Zones (Massachusetts)' };
   const norm = raw => { let v = String(raw || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v; try { const u = new URL(v); return u.protocol === 'https:' ? u.origin : ''; } catch { return ''; } };
   async function check(url) {
     const r = await fetch(url + '/status', { cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status));
@@ -20,6 +20,7 @@
     try { if (typeof traf !== 'undefined' && traf.on) trafBuild(); } catch { }
     try { if (typeof dieselChip === 'function') dieselChip(); } catch { }
     try { if (typeof l511 !== 'undefined' && l511.on && typeof load511 === 'function') load511(); } catch { }
+    try { const w = app.workZones; if (w && w.on) w.load(true); } catch { }   // Build 133
     try { if (typeof updLegend === 'function') updLegend(); } catch { }
   }
   const row = document.createElement('button');

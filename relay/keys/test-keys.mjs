@@ -15,6 +15,10 @@ r = await go('/traffic/here/10/300/380.png', { Referer: 'https://spagz316.github
 ok(r.status === 200 && r.headers.get('cache-control') === 'private, max-age=240', 'HERE tile works from the website (Referer), kept only by the phone that asked');
 r = await go('/traffic/tomtom/flow/relative0/10/300/380.png'); ok(r.status === 404, 'TomTom off until MJ lists it');
 r = await go('/511/ct/events'); ok(r.status === 404, 'Connecticut 511 off until MJ lists it');
+r = await go('/workzones'); ok(r.status === 404, 'Work Zones off until MJ lists it');
+r = await go('/workzones', { Origin: 'https://spagz316.github.io' }, { ...env, FEEDS: 'eia,here,wz', WZ_KEY: 'WZK' }); const wzb = await r.text();
+ok(r.status === 200 && calls.some(u => u.startsWith('https://api.massdot-swzm.com/api/v1/cwz/work-zone-feed?apiKey=WZK')) && !wzb.includes('WZK') && r.headers.get('cache-control') === 'private, max-age=60', 'Work Zones passes through once listed with WZ_KEY set, key never in the answer');
+r = await go('/status', {}, { ...env, FEEDS: 'eia,here,wz', WZ_KEY: 'WZK' }); ok(JSON.stringify((await r.json()).feeds) === '["eia","here","wz"]', 'status lists wz when switched on');
 r = await go('/eia/diesel', { Origin: 'https://evil.example' }); ok(r.status === 403, 'other websites turned away');
 r = await go('/eia/diesel', {}); ok(r.status === 403, 'no website at all (a script) turned away for feeds');
 r = await go('/eia/diesel', { Origin: 'https://localhost' }); ok(r.status === 200, 'Android app (https://localhost) allowed');

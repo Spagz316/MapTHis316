@@ -23,7 +23,7 @@
     { id: 'travels', name: 'My Travels', ids: ['activitiesBtn', 'crumbsBtn', 'crumbsRecBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
     // Build I-1 (MJ, Dec 24): Key Server Address moves here, right below 511; Golden Hour gets its own Photography group
-    { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'keySrvBtn', 'radarBtn'] },
+    { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'keySrvBtn', 'radarBtn', 'wzBtn', 'wzKeyBtn'] },
     { id: 'photo', name: 'Photography', ids: ['goldBtn'] },
     // Build I-1 (MJ, Dec 24): Radios and Repeaters on every map: the Walkie-Talkie, its relay address and radio repeaters
     { id: 'radios', name: 'Radios and Repeaters', ids: ['radioBtn', 'talkBtn', 'talkRelayBtn'] },
@@ -33,7 +33,7 @@
     { id: 'land', name: 'Land Areas', ids: ['cemBtn', 'golfBtn', 'indoorBtn', 'indBtn', 'milBtn'] },   // Build 130: Indoor Maps with the other place layers
     { id: 'waterways', name: 'Waterways', ids: ['lakeBtn', 'pondBtn', 'resBtn', 'waterBtn'] },
     { id: 'lines', name: 'Lines & Areas', ids: ['bndBtn', 'latBtn', 'railBtn', 'powerBtn'] },
-    { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn', 'liveTimerBtn'] },
+    { id: 'live', name: 'Live Planes & Ships', ids: ['planesBtn', 'planesSetBtn', 'shipsBtn', 'shipsSetBtn'] },   // Build 133: the auto-off switch moved to Screen & Battery
     // Build I-1 (MJ, Dec 24): these sit in the search pull-up instead of Layers (host: 'search'); index.html shows them
     // under their own headings: Saved Pins at the top of My Places, then Discover (the old Places group), then Store Pins by State
     { id: 'myplaces', name: 'My Places', host: 'search', ids: ['savedPinsBtn'] },

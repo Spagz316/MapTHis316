@@ -78,7 +78,7 @@ answers the MapTHis316 website and the Android app.
 
 # Key server (Cloudflare Worker)
 
-`keys/keys-worker.js` lets friends and beta testers use the keyed feeds (Diesel Price, Live Traffic, 511) through your
+`keys/keys-worker.js` lets friends and beta testers use the keyed feeds (Diesel Price, Live Traffic, 511, Work Zones) through your
 keys without having their own. Your keys live only in Cloudflare as secrets. They are never in this repo, in the map's
 files, in backups or on anyone's phone. The server only passes on the exact requests the map makes, only for your
 website and the Android app, with a limit of 240 requests a minute for each phone.
@@ -93,6 +93,7 @@ A feed works only when it's listed in `FEEDS` in `keys/wrangler.toml` **and** it
 | Live Traffic (TomTom) | `tomtom` | `TOMTOM_KEY` | The free licence may cover only your own testing, and sharing results between users isn't allowed. |
 | 511 Connecticut (CTroads) | `ct511` | `CT511_KEY` | Site terms forbid passing its content on without CTDOT's written consent. Also limited to 10 calls a minute. |
 | 511 NH, VT, ME (New England 511) | `ne511` | `NE511_KEY` | The keyed feed has no terms of its own that we could find. |
+| Work Zones (MassDOT, Build 133) | `wz` | `WZ_KEY` | Free key from api-app.massdot-swzm.com (My Account). MassDOT publishes the same work zones as an open, public-domain (CC0) file, so passing them on should be fine; check MassDOT's API terms when you sign up. Each phone's request is passed through, kept 60 seconds. |
 
 ## Set it up from your phone (about 10 minutes, no computer, no pasting code)
 
