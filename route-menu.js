@@ -282,7 +282,7 @@
   }
   order();
   new MutationObserver(m => { if (m.some(x => [...x.addedNodes].some(n => n.id === 'gradeBox'))) order(); }).observe(bar, { childList: true });
-  R.rr.addEventListener('toggle', () => { if (!R.rr.open) return; const b = $('rchkBtn'), l = $('rchkList'); if (b && !b.disabled && !(l && l.children.length)) b.click(); });
+  R.rr.addEventListener('toggle', () => { if (!R.rr.open) return; const b = $('rchkBtn'), l = $('rchkList'), bx = $('rchkBox'); if (b && !b.disabled && !(l && l.children.length) && !(bx && bx.dataset.done === '1')) b.click(); });   // Build G: a route already checked (even all clear) isn't asked again
   R.wx.addEventListener('toggle', () => { if (!R.wx.open) return; const b = $('wxBtn'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });
   R.desc.addEventListener('toggle', () => { if (R.desc.open) paintDesc(); });
   R.wiki.addEventListener('toggle', () => { if (R.wiki.open) loadWiki(); });

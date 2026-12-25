@@ -47,6 +47,7 @@
     wzBtn: 'Massachusetts road work now (solid orange) and planned this week (dashed). Tap one for the road, lanes and times.',
     wzKeyBtn: 'Your own free MassDOT key, typed on this phone only.',
     wtBtn: 'Roads and bridges with a weight limit, in red. Zoom in close to see them.',
+    wlbBtn: 'Signs with the posted weight, axle and height limits on roads and bridges; red when your truck is over. Zoom in close to load them.',
     // Screen & Battery
     bigText: 'Larger words on the map, easier to read while driving.',
     cleanDriveBtn: 'Hides the buttons while you\u2019re moving. Tap the screen to peek.',

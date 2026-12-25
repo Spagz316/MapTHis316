@@ -358,6 +358,25 @@
   .rchk { display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:#c62828; color:#fff; border:2px solid #fff; font:900 14px/1 system-ui, sans-serif; box-shadow:0 1px 4px rgba(0,0,0,.55); }
   .rchk.amber { background:#e37400; }
   #rchkBox[hidden] { display:none; }
+  #rchkCard[hidden] { display:none; }
+  #rchkCard { margin:8px 0 4px; padding:8px 12px; border:2px solid var(--blue); border-left-width:7px; border-radius:14px; background:#fff; color:var(--ink); }
+  #rchkCard .rcc-h { display:flex; align-items:center; gap:8px; font-size:15.5px; }
+  #rchkCard .rcc-ic { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; color:#fff; font:900 13px/1 system-ui, sans-serif; background:#5f6368; }
+  #rchkCard.ok { border-left-color:#188038; background:#e6f4ea; } #rchkCard.ok .rcc-ic { background:#188038; } #rchkCard.ok b { color:#0d652d; }
+  #rchkCard.bad { border-left-color:#c62828; background:#fdecea; } #rchkCard.bad .rcc-ic { background:#c62828; } #rchkCard.bad .rcc-h b { color:#8e1b1b; }
+  #rchkCard.warn { border-left-color:#e37400; background:#fff3e0; } #rchkCard.warn .rcc-ic { background:#e37400; } #rchkCard.warn .rcc-h b { color:#7a3e00; }
+  #rchkCard .rcc-s { display:block; margin-top:4px; color:var(--muted); font-size:12.5px; }
+  #rchkCard .rcc-l { list-style:none; margin:6px 0 0; padding:0; }
+  #rchkCard .rcc-l button { display:flex; align-items:flex-start; gap:8px; width:100%; padding:5px 0; border:0; border-top:1px solid rgba(0,0,0,.1); background:none; color:inherit; text-align:left; font-size:14px; }
+  #rchkCard .rcc-mi { flex:none; min-width:58px; font-weight:700; font-variant-numeric:tabular-nums; color:#c62828; }
+  #rchkCard .rcc-l button.amber .rcc-mi { color:#b35c00; }
+  #rchkCard .rcc-l small { display:block; color:var(--muted); font-size:12.5px; }
+  body.ds-min #rchkCard { margin:2px 0 6px; padding:5px 10px; } body.ds-min #rchkCard .rcc-l, body.ds-min #rchkCard .rcc-s { display:none; } body.ds-min #rchkCard .rcc-h { font-size:14.5px; cursor:pointer; }
+  body.dark #rchkCard { background:#202124; color:#e8eaed; border-color:#8ab4f8; }
+  body.dark #rchkCard.ok { background:#16301f; border-left-color:#81c995; } body.dark #rchkCard.ok b { color:#a8dab5; }
+  body.dark #rchkCard.bad { background:#3b1616; border-left-color:#f28b82; } body.dark #rchkCard.bad .rcc-h b { color:#f6c6c2; }
+  body.dark #rchkCard.warn { background:#3d2a12; border-left-color:#fcad70; } body.dark #rchkCard.warn .rcc-h b { color:#ffe0b2; }
+  body.dark #rchkCard .rcc-l button { border-top-color:rgba(255,255,255,.12); } body.dark #rchkCard .rcc-mi { color:#f28b82; } body.dark #rchkCard .rcc-l button.amber .rcc-mi { color:#fcad70; }
   #rchkBox .rr { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:6px 0 2px; }
   #rchkBtn { min-height:38px; padding:0 14px; border:1px solid #c62828; border-radius:19px; background:#fff; color:#c62828; font-size:14px; font-weight:600; }
   #rchkVeh { border:0; background:none; padding:4px 2px; color:var(--blue); text-decoration:underline; font-size:14px; }
@@ -701,6 +720,7 @@
   <p class="msg" id="dirMsg" hidden></p>
   <ul id="routes" aria-label="Driving routes"></ul>
   <p id="arrive" hidden aria-live="polite"></p>
+  <div id="rchkCard" hidden aria-live="polite"></div>
   <div id="rchkBox" hidden><div class="rr"><button type="button" id="rchkBtn">Check This Route for Trucks</button><button type="button" id="rchkVeh">Vehicle Size</button></div><p class="msg" id="rchkMsg" hidden></p><ol id="rchkList"></ol></div>
   <details id="stepsBox" hidden><summary id="stepsSum">Turn-by-Turn</summary><ol id="steps"></ol></details>
   <div id="wxBox" hidden>
@@ -2578,7 +2598,8 @@ async function vehicleBox() {
   const x = read(unit);
   if (!x) { toast('Some of those sizes weren\u2019t numbers, so nothing changed', 3500); return; }
   store.set(VEH_KEY, JSON.stringify({ ...x, hz: !!form.querySelector('#vHz')?.checked, metric: unit === 'metric' }));
-  modeUi(); toast('Vehicle size saved'); lowbRedraw(); rchkReset();
+  modeUi(); toast('Vehicle size saved'); lowbRedraw(); rchkReset(); document.dispatchEvent(new CustomEvent('mapthis316:vehicle'));
+  if (!(mode === 'truck' && dir.from && dir.to)) rchkSoon();
   if (mode === 'truck' && dir.from && dir.to) findRoutes();
 }
 const ROUTE_COLORS = ['#1a73e8', '#188038', '#e8710a', '#9334e6', '#d01884'];
@@ -3177,7 +3198,7 @@ function drawRoutes(fit) {
   // Build 135 (route-look.js): route bubbles, stop lights, and while driving the grey driven part and the turn arrow
   try { if (window.MT_ROUTE_LOOK) window.MT_ROUTE_LOOK.drawn({ colors: ROUTE_COLORS, pick: i => { dir.pick = i; drawRoutes(false); } }); } catch { }
   drawRoutesList();
-  renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset();
+  renderSteps(); arriveUpd(); $('rchkBox').hidden = !sel || curMap !== 'trk'; rchkReset(); rchkSoon();
   $('wxBox').hidden = !sel;
   if (sel && wx.on && !(window.mapthis316 && window.mapthis316.nav && window.mapthis316.nav.on && !$('wxBox').offsetParent)) loadWeather();   // review fix: no weather asks on each reroute unless the list is showing
 }
@@ -3381,6 +3402,7 @@ async function loadWeather() {
   wx.rows = rows; wx.extrasFor = null;
   wx.bad = { r, list: rows.map(x => { const b = badWx(x); return b && { d: x.p.d, ...b }; }).filter(Boolean) };
   if (dir.routes[dir.pick] === r) renderSteps();
+  if (typeof rchk !== 'undefined' && rchk && $('rchkBox').dataset.done === '1') rchkSoon();   // Build G: forecast high wind joins the route check
   wxExtras();
 }
 $('wxBtn').onclick = () => {
@@ -4702,10 +4724,16 @@ l511.st = store.get(ST511) || '';
 if (store.get(ON511) === '1' && l511.st && MT_UNITS.keepFeeds && MT_UNITS.keepFeeds()) set511(true);   // review fix: live feeds start off unless Remember Live Feeds is on
 
 // ---------- pre-trip route check ----------
-var rchk = { layer: L.layerGroup().addTo(map), seq: 0, hits: [] };
+// Build G (MJ, truck safety): on a truck route the check runs by itself when the route is drawn, and again (from the same
+// answer) before Start, so the driver sees "Route Check: Clear" or the problems with their mile and the posted limit beside
+// the truck's own size. One map-data lookup per route line, kept for the visit; picking another route, saving a new
+// vehicle size or Start only re-reads the kept answer. It never holds up Start: it only warns.
+var rchk = { layer: L.layerGroup().addTo(map), seq: 0, hits: [], cache: new Map(), timer: null, lookups: 0 };
+const RCHK_KEEP = 12;   // route answers kept at once
 function rchkReset() {
-  if (!rchk) return; rchk.seq++; rchk.layer.clearLayers(); rchk.hits = [];
-  if ($('rchkList')) { $('rchkList').innerHTML = ''; $('rchkMsg').hidden = true; $('rchkBtn').disabled = false; $('rchkBtn').textContent = 'Check This Route for Trucks'; }
+  if (!rchk) return; rchk.seq++; rchk.layer.clearLayers(); rchk.hits = []; clearTimeout(rchk.timer);
+  if ($('rchkList')) { $('rchkList').innerHTML = ''; $('rchkMsg').hidden = true; $('rchkBtn').disabled = false; $('rchkBtn').textContent = 'Check This Route for Trucks'; delete $('rchkBox').dataset.done; }
+  rchkCard(null);
 }
 function dpSimplify(pts, tolM) {   // Douglas-Peucker on L.LatLng, tolerance in meters
   if (pts.length < 3) return pts.slice();
@@ -4720,30 +4748,86 @@ function dpSimplify(pts, tolM) {   // Douglas-Peucker on L.LatLng, tolerance in 
   }
   return pts.filter((_, i) => keep[i]);
 }
+// each problem says what the sign says (lim) and what the truck is (mine), so the card can put them side by side
 function rchkClassify(t) {
   const v = veh(), out = [], lb = v.wt * T_LB, axl = v.ax * T_LB;
   const h = clearOf(t);
-  if (h != null && h < v.h + LOWB_MARGIN) out.push({ kind: 'height', sev: h < v.h ? 'red' : 'amber', text: `Clearance ${ftIn(h)}. ` + lowbVerdict(h).text });
+  if (h != null && h < v.h + LOWB_MARGIN) out.push({ kind: 'height', sev: h < v.h ? 'red' : 'amber', lim: ftIn(h), mine: ftIn(v.h), text: `Clearance ${ftIn(h)}. ` + lowbVerdict(h).text });
   const nk = notrKind(t);
   if (nk === 'no') out.push({ kind: 'notruck', sev: 'red', text: 'No trucks' });
   if (nk === 'local') out.push({ kind: 'notruck', sev: 'amber', text: 'Trucks for local delivery only' });
-  if (t['hgv:conditional']) out.push({ kind: 'notruck', sev: 'amber', text: 'Trucks banned at some times: ' + t['hgv:conditional'] });
+  if (t['hgv:conditional']) out.push({ kind: 'notruck', sev: 'amber', text: 'Trucks banned at some times: ' + String(t['hgv:conditional']).slice(0, 120) });
   const lim = wtParse(t['maxweight:hgv']) ?? wtParse(t.maxweight) ?? wtParse(t.maxweightrating);
-  if (lim != null && lim < lb) out.push({ kind: 'weight', sev: 'red', text: `Weight limit ${fmtLb(lim)}, your vehicle is ${fmtLb(lb)}` });
+  if (lim != null && lim < lb) out.push({ kind: 'weight', sev: 'red', lim: fmtLb(lim), mine: fmtLb(lb), text: `Weight limit ${fmtLb(lim)}, your vehicle is ${fmtLb(lb)}` });
   const ax = wtParse(t.maxaxleload);
-  if (ax != null && ax < axl) out.push({ kind: 'weight', sev: 'red', text: `Axle limit ${fmtLb(ax)}, your axles are ${fmtLb(axl)}` });
-  if (t['maxweight:conditional']) out.push({ kind: 'weight', sev: 'amber', text: 'Seasonal or conditional weight limit: ' + t['maxweight:conditional'] });
+  if (ax != null && ax < axl) out.push({ kind: 'axle', sev: 'red', lim: fmtLb(ax), mine: fmtLb(axl), text: `Axle limit ${fmtLb(ax)}, your axles are ${fmtLb(axl)}` });
+  if (t['maxweight:conditional']) out.push({ kind: 'weight', sev: 'amber', text: 'Seasonal or conditional weight limit: ' + String(t['maxweight:conditional']).slice(0, 120) });
+  if (v.hz && /^(no|destination|delivery)$/.test(t.hazmat || '')) out.push({ kind: 'hazmat', sev: t.hazmat === 'no' ? 'red' : 'amber', text: t.hazmat === 'no' ? 'No hazmat loads' : 'Hazmat for local delivery only' });
   return out;
 }
-const RCHK_LABEL = { height: 'Low clearance', notruck: 'Truck restriction', weight: 'Weight limit', e511: '511 event' };
-async function rchkRun() {
+const RCHK_LABEL = { height: 'Low Clearance', notruck: 'Truck Restriction', weight: 'Weight Limit', axle: 'Axle Limit', hazmat: 'Hazmat Restriction', e511: '511 Event', closed: 'Road Closed', chain: 'Chain Law', winter: 'Winter Roads', wind: 'High Wind', wxalert: 'Weather Alert' };
+const rchkOn = () => curMap === 'trk' && mode === 'truck';   // a truck route
+const rchkNav = () => !!(window.mapthis316 && window.mapthis316.nav && window.mapthis316.nav.on);
+// a route line's own key: where it starts, bends and ends, and how many points it has
+function rchkKey(r) {
+  const c = r.coords || [], f = p => { const q = L.latLng(p); return q.lat.toFixed(5) + ',' + q.lng.toFixed(5); };
+  return c.length < 2 ? '' : [c.length, f(c[0]), f(c[c.length >> 2]), f(c[c.length >> 1]), f(c[(3 * c.length) >> 2]), f(c[c.length - 1])].join('|');
+}
+// the map data along one route line, asked once and kept (a failed ask is forgotten so the next check can try again)
+function rchkEls(r, D, force, prog) {
+  const key = rchkKey(r); let e = rchk.cache.get(key);
+  if (e && !force) return e;
+  let tol = 5, S = dpSimplify(D.pts, tol); while (S.length > 2500 && tol < 200) { tol *= 2; S = dpSimplify(D.pts, tol); }
+  const R = Math.round(25 + tol);
+  e = (async () => {
+    rchk.lookups++;
+    const CH = 400, all = [];
+    for (let i = 0; i < S.length - 1; i += CH - 1) {
+      const part = S.slice(i, i + CH), poly = part.map(p => p.lat.toFixed(5) + ',' + p.lng.toFixed(5)).join(','), a = `(around:${R},${poly})`;
+      if (S.length > CH && prog) prog(Math.min(100, Math.round((i + CH) / S.length * 100)));
+      const els = await overpass(`[out:json][timeout:60];(node${a}["maxheight"];node${a}["maxheight:physical"];way${a}["highway"]["maxheight"];way${a}["highway"]["maxheight:physical"];way${a}["highway"]["hgv"~"^(no|destination|delivery|local)$"];way${a}["highway"]["goods"="no"];way${a}["highway"]["hgv:conditional"];way${a}["highway"]["maxweight"];way${a}["highway"]["maxweight:hgv"];way${a}["highway"]["maxweightrating"];way${a}["highway"]["maxaxleload"];way${a}["highway"]["maxweight:conditional"];way${a}["highway"]["hazmat"~"^(no|destination|delivery)$"];);out geom;`);
+      all.push(...els);
+    }
+    return all;
+  })();
+  e.catch(() => { if (rchk.cache.get(key) === e) rchk.cache.delete(key); });
+  rchk.cache.set(key, e); while (rchk.cache.size > RCHK_KEEP) rchk.cache.delete(rchk.cache.keys().next().value);
+  return e;
+}
+// National Weather Service wind and winter alerts at a few spots along the route (the same free, keyless asks Weather
+// Along the Way makes, kept 10 minutes), asked once per route line with the map data
+const RCHK_NWS = /wind|blizzard|winter storm|ice storm|dust storm|freezing/i;
+function rchkNwsFor(r) {
+  const key = 'nws|' + rchkKey(r); let e = rchk.cache.get(key);
+  if (e && Date.now() - e.at < NWS_KEEP) return e.p;
+  const pts = routeSamples(r), every = Math.max(1, Math.ceil(pts.length / 6)), pick = pts.filter((x, i) => i % every === 0 || i === pts.length - 1);
+  const p = (async () => {
+    const out = [];
+    for (const x of pick) {
+      if (navigator.onLine === false) break;
+      let list; try { list = await nwsAt(x.ll); } catch { continue; }
+      const eta = Date.now() + (r.time || 0) * x.frac * 1000;
+      list.forEach(a => {
+        const ev = String(a.event || '').slice(0, 80); if (!RCHK_NWS.test(ev)) return;
+        const from = Date.parse(a.onset || a.effective || '') || 0, to = Date.parse(a.ends || a.expires || '') || Infinity;
+        if (eta < from || eta > to || out.some(o => o.ev === ev)) return;
+        out.push({ ev, d: x.d, lat: x.ll.lat, lng: x.ll.lng, sev: /extreme|severe/i.test(a.severity || '') || /warning/i.test(ev) ? 'red' : 'amber', area: String(a.areaDesc || '').slice(0, 120) });
+      });
+    }
+    return out;
+  })();
+  rchk.cache.set(key, { at: Date.now(), p });
+  return p;
+}
+async function rchkRun(opt) {
+  opt = opt || {};
   const r = dir.routes[dir.pick]; if (!r) return;
   const seq = ++rchk.seq; rchk.layer.clearLayers(); rchk.hits = [];
   const btn = $('rchkBtn'), msg = $('rchkMsg'), list = $('rchkList'); list.innerHTML = ''; btn.disabled = true; btn.textContent = 'Checking\u2026';
   msg.hidden = false; msg.textContent = 'Checking clearances, truck bans and weight limits along the route\u2026';
+  rchkCard({ busy: true });
   const D = corrPrep(r.coords); if (D.pts.length < 2) { rchkReset(); return; }
-  let tol = 5, S = dpSimplify(D.pts, tol); while (S.length > 2500 && tol < 200) { tol *= 2; S = dpSimplify(D.pts, tol); }
-  const R = Math.round(25 + tol), hits = []; let offline = false;
+  const hits = []; let offline = false;
   const consider = (t, lat, lng, geom) => {
     const cls = rchkClassify(t); if (!cls.length) return;
     let along;
@@ -4755,41 +4839,111 @@ async function rchkRun() {
       if (Math.abs(b.n.along - a.n.along) < 0.7 * straight) return;
       along = Math.min(...near.map(x => x.n.along)); lat = near.reduce((m, x) => x.n.along < m.n.along ? x : m).g[0]; lng = near.reduce((m, x) => x.n.along < m.n.along ? x : m).g[1];
     }
-    cls.forEach(c => hits.push({ ...c, along, lat, lng, name: t.name || t.ref || RCHK_LABEL[c.kind] }));
+    cls.forEach(c => hits.push({ ...c, along, lat, lng, name: String(t.name || t.ref || '').slice(0, 80) }));
   };
   try {
-    const CH = 400;
-    for (let i = 0; i < S.length - 1; i += CH - 1) {
-      const part = S.slice(i, i + CH), poly = part.map(p => p.lat.toFixed(5) + ',' + p.lng.toFixed(5)).join(','), a = `(around:${R},${poly})`;
-      if (S.length > CH) msg.textContent = `Checking the route\u2026 ${Math.min(100, Math.round((i + CH) / S.length * 100))}%`;
-      const els = await overpass(`[out:json][timeout:60];(node${a}["maxheight"];node${a}["maxheight:physical"];way${a}["highway"]["maxheight"];way${a}["highway"]["maxheight:physical"];way${a}["highway"]["hgv"~"^(no|destination|delivery|local)$"];way${a}["highway"]["goods"="no"];way${a}["highway"]["hgv:conditional"];way${a}["highway"]["maxweight"];way${a}["highway"]["maxweight:hgv"];way${a}["highway"]["maxweightrating"];way${a}["highway"]["maxaxleload"];way${a}["highway"]["maxweight:conditional"];);out geom;`);
-      if (seq !== rchk.seq) return;
-      els.forEach(el => { const t = el.tags || {}; if (el.type === 'node') consider(t, el.lat, el.lon); else if (el.geometry) consider(t, 0, 0, el.geometry.map(g => [g.lat, g.lon])); });
-    }
+    const els = await rchkEls(r, D, !!opt.force, pct => { if (seq === rchk.seq) msg.textContent = `Checking the route\u2026 ${pct}%`; });
+    if (seq !== rchk.seq) return;
+    els.forEach(el => { const t = el.tags || {}; if (el.type === 'node') consider(t, el.lat, el.lon); else if (el.geometry) consider(t, 0, 0, el.geometry.map(g => [g.lat, g.lon])); });
   } catch {
     if (seq !== rchk.seq) return; offline = true;
     lowb?.items.forEach(it => consider({ maxheight: String(it.h), name: it.name }, it.lat, it.lng));
     notr?.items.forEach(it => consider({ hgv: it.kind === 'no' ? 'no' : it.kind === 'local' ? 'destination' : undefined, 'hgv:conditional': it.cond || undefined, name: it.name }, 0, 0, it.pts));
   }
-  if (l511?.on) l511.items.forEach(it => { const n = corrNear(D, it.lat, it.lng); if (n.off <= 0.1 && /closures|accidents|winter/.test(it.kind || '')) hits.push({ kind: 'e511', sev: it.kind === 'closures' ? 'red' : 'amber', text: it.text || it.title, along: n.along, lat: it.lat, lng: it.lng, name: it.title }); });
-  hits.sort((a, b) => a.along - b.along);
+  // what the map already has: 511 closures, chain laws, winter roads and crashes on the route (while 511 is on), and high
+  // wind in the forecast Weather Along the Way already got (no new asks for either)
+  const ptAt = mi => { const k = Math.max(1, D.cum.findIndex(c => c >= mi)), a = D.pts[k - 1], b = D.pts[k] || a, s = (D.cum[k] - D.cum[k - 1]) || 1, f = Math.max(0, Math.min(1, (mi - D.cum[k - 1]) / s)); return [a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f]; };
+  try {
+    routeDelays(r).events.forEach(e => {
+      const chain = /\bchains?\b|chain law|chain control/i.test(e.title + ' ' + e.text), kind = e.type === 'closures' ? 'closed' : chain ? 'chain' : e.type === 'winterDrivingIndex' ? 'winter' : e.type === 'accidentsAndIncidents' ? 'e511' : '';
+      if (!kind) return;
+      const mi = e.d / MI_M, [lat, lng] = ptAt(mi);
+      hits.push({ kind, sev: kind === 'closed' ? 'red' : 'amber', text: String(e.text || e.kind || '').slice(0, 160), along: mi, lat, lng, name: String(e.title || '').slice(0, 80), src: '511' });
+    });
+  } catch { }
+  try { if (wx.bad && wx.bad.r === r) wx.bad.list.filter(x => /High Wind/.test(x.text)).forEach(x => { const mi = x.d / MI_M, [lat, lng] = ptAt(mi); hits.push({ kind: 'wind', sev: 'amber', text: 'Forecast: ' + x.text, along: mi, lat, lng, name: '' }); }); } catch { }
+  rchkPaint(r, hits, offline, seq);
+  if (navigator.onLine === false) return;
+  // Weather Service wind and winter alerts come in after, without holding up the card
+  let nws = []; try { nws = await rchkNwsFor(r); } catch { }
+  if (seq !== rchk.seq || !nws.length) return;
+  nws.forEach(a => hits.push({ kind: /wind|dust/i.test(a.ev) ? 'wind' : 'wxalert', sev: a.sev, text: a.ev + (a.area ? ' for ' + a.area : ''), along: a.d / MI_M, lat: a.lat, lng: a.lng, name: '', src: 'nws' }));
+  rchkPaint(r, hits, offline, seq);
+}
+function rchkPaint(r, hits0, offline, seq) {
+  const msg = $('rchkMsg'), list = $('rchkList'), btn = $('rchkBtn');
+  const hits = hits0.slice().sort((a, b) => a.along - b.along);
   const merged = []; hits.forEach(h => { const p = merged.find(m => m.kind === h.kind && m.name === h.name && m.text === h.text && Math.abs(m.along - h.along) < 1); if (!p) merged.push(h); });
-  rchk.hits = merged;
-  merged.forEach((h, i) => {
+  rchk.layer.clearLayers(); rchk.hits = merged;
+  const mile = h => `${MT_UNITS.du} ${MT_UNITS.fromMi(h.along).toFixed(1)}`;
+  const label = h => RCHK_LABEL[h.kind] || 'Check';
+  const detail = h => h.lim ? `Posted ${h.lim} \u00b7 Your Truck ${h.mine}` : h.text;
+  merged.forEach(h => {
     h.mk = L.marker([h.lat, h.lng], { icon: L.divIcon({ className: '', iconSize: [24, 24], html: `<span class="rchk${h.sev === 'amber' ? ' amber' : ''}">!</span>` }), pmIgnore: true, keyboard: false, zIndexOffset: 800 })
-      .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = '<b></b><p class="k"></p><p class="n">The data has gaps, so posted signs always win.</p>'; d.querySelector('b').textContent = `${h.name} (${MT_UNITS.duOne.toLowerCase()} ${MT_UNITS.fromMi(h.along).toFixed(1)})`; d.querySelector('.k').textContent = h.text; return d; })
+      .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = '<b></b><p class="k"></p><p class="n">The data has gaps, so posted signs always win.</p>'; d.querySelector('b').textContent = `${label(h)}${h.name ? ': ' + h.name : ''} (${MT_UNITS.duOne.toLowerCase()} ${MT_UNITS.fromMi(h.along).toFixed(1)})`; d.querySelector('.k').textContent = h.lim ? detail(h) + '. ' + h.text : h.text; return d; })
       .addTo(rchk.layer);
   });
-  list.innerHTML = merged.map((h, i) => `<li><button type="button" data-h="${i}"><span class="rk${h.sev === 'amber' ? ' amber' : ''}"></span><span class="mi">${MT_UNITS.du} ${MT_UNITS.fromMi(h.along).toFixed(1)}</span><span><b>${esc(h.name)}</b><small>${esc(h.text)}</small></span></button></li>`).join('');
+  // the Road Restrictions list: every item, built from plain text (nothing fetched goes in as markup)
+  list.textContent = '';
+  merged.forEach((h, i) => {
+    const li = document.createElement('li'), b = document.createElement('button'), dot = document.createElement('span'), mi = document.createElement('span'), tx = document.createElement('span'), bb = document.createElement('b'), sm = document.createElement('small');
+    b.type = 'button'; b.dataset.h = i; dot.className = 'rk' + (h.sev === 'amber' ? ' amber' : ''); mi.className = 'mi'; mi.textContent = mile(h);
+    bb.textContent = label(h) + (h.name ? ': ' + h.name : ''); sm.textContent = detail(h);
+    tx.append(bb, sm); b.append(dot, mi, tx); li.appendChild(b); list.appendChild(li);
+  });
   const v = veh(), red = merged.filter(h => h.sev === 'red').length;
   msg.textContent = (offline ? 'I couldn\u2019t reach the map data, so this only checks what\u2019s already loaded on screen. ' : '') +
     (merged.length ? `${merged.length} thing${merged.length > 1 ? 's' : ''} to check on this route${red ? `, ${red} that may stop your vehicle` : ''} (${ftIn(v.h)}, ${fmtLb(v.wt * T_LB)}).` : `Nothing found that\u2019s too low, too heavy or closed to trucks for your vehicle (${ftIn(v.h)}, ${fmtLb(v.wt * T_LB)}).`) +
     ' The data has gaps, so posted signs always win.';
-  btn.disabled = false; btn.textContent = 'Check Again';
+  btn.disabled = false; btn.textContent = 'Check Again'; $('rchkBox').dataset.done = '1';
+  rchkCard({ hits: merged, offline, mile, label, detail });
 }
-$('rchkBtn').onclick = rchkRun;
+// the short card in the directions panel: "Route Check: Clear" in green, or the problems with their mile
+function rchkCard(o) {
+  const c = $('rchkCard'); if (!c) return;
+  if (!o) { c.hidden = true; c.textContent = ''; c.className = ''; return; }
+  c.hidden = false; c.textContent = '';
+  const h = document.createElement('div'); h.className = 'rcc-h';
+  const ic = document.createElement('span'); ic.className = 'rcc-ic'; ic.setAttribute('aria-hidden', 'true');
+  const t = document.createElement('b'); h.append(ic, t); c.appendChild(h);
+  if (o.busy) { c.className = 'rcc busy'; ic.textContent = '\u2026'; t.textContent = 'Route Check: Checking'; return; }
+  const hits = o.hits, red = hits.filter(x => x.sev === 'red').length;
+  c.className = 'rcc ' + (!hits.length ? 'ok' : red ? 'bad' : 'warn');
+  ic.textContent = !hits.length ? '\u2713' : '!';
+  t.textContent = !hits.length ? 'Route Check: Clear' : `Route Check: ${hits.length} ${red ? (hits.length === 1 ? 'Problem' : 'Problems') : (hits.length === 1 ? 'Warning' : 'Warnings')}`;
+  const v = veh(), sub = document.createElement('small'); sub.className = 'rcc-s';
+  sub.textContent = (o.offline ? 'Only what\u2019s already on screen was checked. ' : '') + `For your truck: ${ftIn(v.h)}, ${fmtLb(v.wt * T_LB)}${v.hz ? ', hazmat' : ''}. Posted signs always win.`;
+  if (hits.length) {
+    const ul = document.createElement('ul'); ul.className = 'rcc-l';
+    hits.slice(0, 4).forEach((x, i) => {
+      const li = document.createElement('li'), b = document.createElement('button'), m = document.createElement('span'), w = document.createElement('span'), k = document.createElement('b'), d = document.createElement('small');
+      b.type = 'button'; b.dataset.h = i; b.className = x.sev === 'amber' ? 'amber' : '';
+      m.className = 'rcc-mi'; m.textContent = o.mile(x); k.textContent = o.label(x) + (x.name ? ': ' + x.name : ''); d.textContent = o.detail(x);
+      w.append(k, d); b.append(m, w); li.appendChild(b); ul.appendChild(li);
+    });
+    c.appendChild(ul);
+    if (hits.length > 4) { const more = document.createElement('small'); more.className = 'rcc-s'; more.textContent = `${hits.length - 4} more under Road Restrictions.`; c.appendChild(more); }
+  }
+  c.appendChild(sub);
+}
+// runs by itself on a truck route (not while already driving one), a moment after the route is drawn
+function rchkSoon(now) {
+  if (!rchk) return; clearTimeout(rchk.timer);
+  if (!rchkOn() || !dir.routes[dir.pick] || rchkNav()) return;
+  rchk.timer = setTimeout(() => { if (rchkOn() && dir.routes[dir.pick] && !rchkNav() && !$('dirbar').hidden) rchkRun({ auto: true }); }, now ? 0 : 450);
+}
+// Start: if the check for this route hasn't run yet, it starts now (from the kept answer when there is one); Start goes ahead
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('#navStart') || !rchkOn()) return;
+  const r = dir.routes[dir.pick]; if (!r || $('rchkBox').dataset.done === '1') return;
+  clearTimeout(rchk.timer); rchkRun({ auto: true });
+}, true);
+document.addEventListener('mapthis316:511', () => { if (!$('rchkCard').hidden) rchkSoon(); });
+$('rchkBtn').onclick = () => rchkRun({ force: $('rchkBox').dataset.done === '1' });
 $('rchkVeh').onclick = () => vehicleBox();
-$('rchkList').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; const h = rchk.hits[+b.dataset.h]; if (!h) return; map.flyTo([h.lat, h.lng], Math.max(map.getZoom(), 15)); map.once('moveend', () => h.mk.openPopup()); };
+const rchkGo = e => { const b = e.target.closest('[data-h]'); if (!b) return; const h = rchk.hits[+b.dataset.h]; if (!h) return; map.flyTo([h.lat, h.lng], Math.max(map.getZoom(), 15)); map.once('moveend', () => h.mk.openPopup()); };
+$('rchkList').onclick = rchkGo;
+$('rchkCard').onclick = e => { if (e.target.closest('.rcc-h') && document.body.classList.contains('ds-min') && window.mapthis316 && window.mapthis316.dirSheet) { window.mapthis316.dirSheet.set('half'); return; } rchkGo(e); };   // in the slim bar a tap opens the sheet to the list
 
 // ---------- live traffic (your own TomTom or HERE key, kept on this phone) ----------
 const TRAF_KEY = 'myMapTraffic', TRAF_ON = 'myMapTrafficOn';
@@ -5401,7 +5555,7 @@ hosUi();
 // no warnings, and truck parking comes off the map. Your truck parking switch is remembered for the trucking map.
 // MJ (Dec 18): truck routes, weight limits, low bridges, no truck roads, diesel, vehicle size and Truck directions
 // also live on the New England Trucking Map only. Each switch is remembered and comes back on that map.
-const TRK_ONLY_BTNS = ['hosBtn', 'tparkBtn', 'hgvBtn', 'wtBtn', 'lowbBtn', 'notrBtn', 'dieselBtn', 'vehLyrBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'lcbBtn'];
+const TRK_ONLY_BTNS = ['hosBtn', 'tparkBtn', 'hgvBtn', 'wtBtn', 'lowbBtn', 'notrBtn', 'dieselBtn', 'vehLyrBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'lcbBtn', 'wlbBtn'];
 function trkOnly() {
   const trk = curMap === 'trk';
   TRK_ONLY_BTNS.forEach(id => { const b = $(id); if (b) b.hidden = !trk; });
@@ -5999,11 +6153,12 @@ document.addEventListener('mapthis316:units', () => {
 });
 window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   openDialog, confirmBox, editLayer, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; },
-  bases, setBase, get baseName() { return baseName; }, setTrucks, get trucksOn() { return hgv.on; }, setExtra, lowb, notr, updLegend };   // Build 130: map styles and the trucking overlays for map-bases.js and truck-style.js
+  bases, setBase, get baseName() { return baseName; }, setTrucks, get trucksOn() { return hgv.on; }, setExtra, lowb, notr, updLegend, veh, htParse, wtParse, rchk: { run: o => rchkRun(o), get hits() { return rchk.hits; }, get lookups() { return rchk.lookups; } } };   // Build 130: map styles and the trucking overlays for map-bases.js and truck-style.js
 }
 </script>
 <script src="saver.js"></script>
 <script src="bridges.js"></script>
+<script src="weight-bridges.js"></script>
 <script src="view-tools.js"></script>
 <script src="coords.js"></script>
 <script src="drive-aids.js"></script>
