@@ -447,6 +447,13 @@
   dialog .row .bad, .row .bad, .foot .bad { background:#c5221f; border-color:#c5221f; color:#fff; }   /* MJ (Dec 23): Remove, Reset and Clear buttons are red too */
 
   .pop b { display:block; font-size:16px; }
+  /* 511 Traffic box (Build 133): which states have a live feed */
+  .s511-marks { margin:8px 0 4px; padding:8px 10px; border:1.5px solid #1a73e8; border-radius:10px; }
+  .s511-marks p { margin:2px 0; font-size:14px; } .s511-marks .s5-ic { display:inline-block; width:18px; font-weight:900; }
+  .s511-marks .s5-on .s5-ic { color:#188038; } .s511-marks .s5-off .s5-ic { color:#c5221f; }
+  .s511-marks .mh { display:block; margin-top:6px; } dialog .s511-marks a, dialog #k511Note a { color:#1a73e8; font-weight:600; }
+  body.dark .s511-marks { border-color:#8ab4f8; } body.dark .s511-marks .s5-on .s5-ic { color:#81c995; } body.dark .s511-marks .s5-off .s5-ic { color:#f28b82; }
+  body.dark dialog .s511-marks a, body.dark dialog #k511Note a { color:#8ab4f8; }
   .pop p { margin:4px 0 8px; white-space:pre-wrap; color:var(--muted); font-size:14px; }
   /* Build I-1 (MJ, Dec 24): a card with a paragraph was measured at its longest word (its text keeps line breaks), so long
      ones came out tall and thin and ran off the top; such cards are now a readable width */
@@ -4548,16 +4555,21 @@ const KS = {
   traf: pref => KS.has(pref) ? pref : ['here', 'tomtom'].find(f => KS.has(f)) || '' };
 window.mapthis316KS = KS;
 // ---------- 511 traveler info (CT, NH, VT, ME feeds; MA and RI open their own sites) ----------
+// cams: the state's 511 feed has a camera list on the same free key (traffic-cams.js); camSite: its own camera page
+// Build 133 (Dec 25): CTroads' public developer docs list Message Signs, Events and Advisories only, no cameras, so
+// Connecticut, Massachusetts and Rhode Island link to their own sites for cameras.
 const S511 = {
   CT: { name: 'Connecticut', site: 'https://ctroads.org', siteName: 'CTroads', api: 'ct', src: 'CTroads (CTDOT)' },
   MA: { name: 'Massachusetts', site: 'https://mass511.com', siteName: 'Mass511' },
   RI: { name: 'Rhode Island', site: 'https://www.dot.ri.gov/travel/', siteName: 'RIDOT travel info' },
-  NH: { name: 'New Hampshire', site: 'https://newengland511.org', siteName: 'New England 511', api: 'ne', src: 'New England 511' },
-  VT: { name: 'Vermont', site: 'https://newengland511.org', siteName: 'New England 511', api: 'ne', src: 'New England 511' },
-  ME: { name: 'Maine', site: 'https://newengland511.org', siteName: 'New England 511', api: 'ne', src: 'New England 511' } };
+  NH: { name: 'New Hampshire', site: 'https://newengland511.org', siteName: 'New England 511', api: 'ne', src: 'New England 511', cams: true, camSite: 'https://newengland511.org/cctv' },
+  VT: { name: 'Vermont', site: 'https://newengland511.org', siteName: 'New England 511', api: 'ne', src: 'New England 511', cams: true, camSite: 'https://newengland511.org/cctv' },
+  ME: { name: 'Maine', site: 'https://newengland511.org', siteName: 'New England 511', api: 'ne', src: 'New England 511', cams: true, camSite: 'https://newengland511.org/cctv' } };
 const API511 = { ct: k => `https://ctroads.org/api/getevents?key=${encodeURIComponent(k)}&format=json`, ne: k => `https://newengland511.org/api/getevents?key=${encodeURIComponent(k)}&format=json` };
+const CAM511 = { ne: k => `https://newengland511.org/api/getcameras?key=${encodeURIComponent(k)}&format=json` };   // Traffic Cameras (Build 133)
 const K511 = 'myMap511Keys', ST511 = 'myMap511State', ON511 = 'myMap511On';
 const keys511 = () => { try { return { ct: '', ne: '', ...JSON.parse(store.get(K511) || '{}') }; } catch { return { ct: '', ne: '' }; } };
+window.MT511 = { S511, CAM511, keys511, stateAt: (a, b) => stateAt(a, b) };   // for Traffic Cameras (traffic-cams.js)
 function stateAt(lat, lng) {   // rough borders, good enough to pick a default
   const lerp = (pts, x) => { for (let i = 0; i < pts.length - 1; i++) if (x <= pts[i + 1][0]) return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * (x - pts[i][0]) / (pts[i + 1][0] - pts[i][0]); return pts[pts.length - 1][1]; };
   if (lat > 43.08 && lng > (lat < 43.6 ? -70.98 : -71.08)) return 'ME';
@@ -4628,17 +4640,28 @@ function set511(on) {
 }
 async function box511() {
   const c = map.getCenter(), cur = store.get(ST511) || stateAt(c.lat, c.lng), k = keys511();
+  // Build 133 tweak: each state is marked Live Feed or No Live Feed; the ones without link to their own 511 site, and the
+  // key box says every person needs their own free key, with a link to that state's 511 site
+  const byName = Object.entries(S511).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  const siteA = S => `<a href="${esc(S.site)}" target="_blank" rel="noopener noreferrer">${esc(S.siteName)}</a>`;
   const r = await openDialog(`<h2>511 Traffic</h2>
-    <label for="s511">State</label><select id="s511">${Object.entries(S511).map(([id, S]) => `<option value="${id}"${id === cur ? ' selected' : ''}>${S.name}</option>`).join('')}</select>
+    <label for="s511">State</label><select id="s511">${byName.map(([id, S]) => `<option value="${id}"${id === cur ? ' selected' : ''}>${S.name} (${S.api ? 'Live Feed' : 'No Live Feed'})</option>`).join('')}</select>
+    <div class="s511-marks" id="s511Marks">
+      <p class="s5-on"><span class="s5-ic" aria-hidden="true">\u2713</span><b>Live Feed:</b> ${byName.filter(([, S]) => S.api).map(([, S]) => esc(S.name)).join(', ')}</p>
+      <p class="s5-off"><span class="s5-ic" aria-hidden="true">\u2715</span><b>No Live Feed:</b> ${byName.filter(([, S]) => !S.api).map(([, S]) => `${esc(S.name)} (${siteA(S)})`).join(', ')}</p>
+      <small class="mh">Live Feed: that state\u2019s 511 reports show on this map. No Live Feed: tap its link to open the state\u2019s own 511 site.</small>
+    </div>
     <p class="hint" id="s511Note"></p>
-    <div id="s511Key"><label for="k511">Developer Key</label><input type="text" id="k511" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key"></div>
-    <label class="ck"><input type="checkbox" id="o511"${l511.on || !l511.st ? ' checked' : ''}> Show events on the map</label>
+    <div id="s511Key"><label for="k511">Developer Key</label><input type="text" id="k511" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your key">
+      <p class="hint" id="k511Note"></p></div>
+    <label class="ck"><input type="checkbox" id="o511"${l511.on || !l511.st ? ' checked' : ''}> Show Events on the Map</label>
     <p class="hint">Keys stay only on this phone, in this browser. They aren\u2019t part of the map\u2019s files.</p>
     <div class="row"><button value="site" type="submit">Open State Site</button><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
     () => {
       const upd = () => {
         const S = S511[$('s511').value]; $('s511Key').hidden = !S.api; $('k511').value = S.api ? k[S.api] || '' : '';
         $('s511Note').textContent = S.api ? `Events come from ${S.siteName}, which needs a free developer key from its Developers page. If the feed won\u2019t load in your browser, the state site button still works.` : `${S.name} doesn\u2019t offer a feed this map can read, so this opens ${S.siteName}.`;
+        $('k511Note').innerHTML = S.api ? `Each person needs their own free key; a key can\u2019t be shared. Sign up on ${siteA(S)} and ask for a key on its Developers page.${S.cams ? ' The same key shows Traffic Cameras.' : ''}` : '';
       };
       $('s511').onchange = upd; upd();
     });
@@ -5987,6 +6010,7 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="stores.js"></script>
 <script src="cameras.js"></script>
 <script src="keyserver.js"></script>
+<script src="traffic-cams.js"></script>
 <script src="headsup.js"></script>
 <script src="nav.js"></script>
 <script src="live-wx.js"></script>

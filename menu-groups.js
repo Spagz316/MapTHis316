@@ -23,7 +23,7 @@
     { id: 'travels', name: 'My Travels', ids: ['activitiesBtn', 'crumbsBtn', 'crumbsRecBtn', 'crumbsSetBtn', 'exploredBtn', 'exploredSetBtn', 'heatBtn'] },
     { id: 'truck', name: 'Trucking', ids: ['hgvBtn', 'wtBtn', 'lowbBtn', 'lcbBtn', 'headsUpBtn', 'headsUpVoiceBtn', 'notrBtn', 'tparkBtn', 'dieselBtn', 'vehLyrBtn'] },
     // Build I-1 (MJ, Dec 24): Key Server Address moves here, right below 511; Golden Hour gets its own Photography group
-    { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'keySrvBtn', 'radarBtn'] },
+    { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'keySrvBtn', 'radarBtn', 'tcamBtn'] },   // Build 133: Traffic Cameras in the Traffic drop-down
     { id: 'photo', name: 'Photography', ids: ['goldBtn'] },
     // Build I-1 (MJ, Dec 24): Radios and Repeaters on every map: the Walkie-Talkie, its relay address and radio repeaters
     { id: 'radios', name: 'Radios and Repeaters', ids: ['radioBtn', 'talkBtn', 'talkRelayBtn'] },
@@ -93,7 +93,7 @@
     { g: 'landnav', n: 'coordinates', name: 'Coordinates', ids: ['ctrBtn', 'gridBtn', 'liveLLBtn'] }, { g: 'landnav', n: 'terrain', name: 'Terrain', ids: ['elevBtn', 'grnBtn'] },
     { g: 'travels', n: 'explored map', name: 'Explored Map', ids: ['exploredBtn', 'exploredSetBtn'] },
     // Build I-1 (MJ, Dec 24): the breadcrumb trail's options, Record and Show in one drop-down, A to Z inside
-    { g: 'travels', n: 'breadcrumb trail options', name: 'Breadcrumb Trail Options', ids: ['crumbsSetBtn', 'crumbsRecBtn', 'crumbsBtn'] }, { g: 'traffic', n: 'traffic', name: 'Traffic', ids: ['b511Btn', 'keySrvBtn', 'trafBtn', 'trafKeyBtn'] }];
+    { g: 'travels', n: 'breadcrumb trail options', name: 'Breadcrumb Trail Options', ids: ['crumbsSetBtn', 'crumbsRecBtn', 'crumbsBtn'] }, { g: 'traffic', n: 'traffic', name: 'Traffic', ids: ['b511Btn', 'keySrvBtn', 'trafBtn', 'tcamBtn', 'trafKeyBtn'] }];
   const lsubOf = (g, id) => LSUB.find(t => t.g === g && t.ids.includes(id));
   const SUB_KEY = 'myMapSubOpen'; let subOpen = []; try { subOpen = JSON.parse(ls.get(SUB_KEY) || '[]'); } catch { }
   const legend = menu.querySelector('#legend');
