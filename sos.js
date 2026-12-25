@@ -270,6 +270,9 @@
   #sosCard .sos-row { display:flex; gap:8px; }
   #sosCard .sos-row button { flex:1; min-height:48px; border-radius:24px; border:2px solid #1a73e8; background:#fff; color:#202124; font:700 17px/1 system-ui, sans-serif; }
   #sosCard .sos-note { margin:0; font-size:12.5px; line-height:1.35; color:#5f6368; text-align:center; }
+  /* Build 142: the Share Location note stays on one line: it scales with the footer's width (iPhone SE to Pro Max, landscape too) */
+  #sosCard .sos-f { container-type:inline-size; }
+  #sosCard .sos-share-note { white-space:nowrap; font-size:min(12.5px, 3.15cqi); margin-top:-2px; }
   body.dark #sosCard { background:#202124; color:#fff; }
   body.dark #sosCard .sos-r small, body.dark #sosCard .sos-note { color:#bdc1c6; } body.dark #sosCard .sos-sub { color:#e8eaed; }
   body.dark #sosCard .sos-r { border-bottom-color:#ff5252; } body.dark #sosCard .sos-f { border-top-color:#3c4043; }
