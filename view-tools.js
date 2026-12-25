@@ -166,12 +166,12 @@
   // The map element is made into a big square, turned under a leaned-back frame. Map controls are lifted into a
   // flat layer on top so the buttons stay square and tappable.
   function geom() {
-    const W = innerWidth, H = innerHeight, px = W / 2, py = H * PIVOT_Y;
+    const W = innerWidth, H = innerHeight, px = app.landscape && app.landscape.pivotX ? app.landscape.pivotX(W) : W / 2, py = H * PIVOT_Y;   // Build 132: sideways while navigating, the middle of the map part
     const c = Math.cos(TILT * Math.PI / 180), s = Math.sin(TILT * Math.PI / 180);
     const upScr = py, downScr = H - py;
     const up = Math.min(2400, upScr * PERSP / Math.max(80, PERSP * c - upScr * s) * 1.12);   // how far ahead the frame reaches, in map pixels
     const down = downScr * PERSP / (PERSP * c + downScr * s) * 1.25;
-    const half = (W / 2) * (PERSP + up * s) / PERSP * 1.1;
+    const half = Math.max(px, W - px) * (PERSP + up * s) / PERSP * 1.1;
     const side = Math.min(3200, Math.ceil(2 * Math.hypot(half, Math.max(up, down))));
     return { W, H, px, py, up, down, half, side };
   }
@@ -529,5 +529,5 @@
   map.on('locationfound', e => { st.lastFix = e.latlng; });
   draw();
 
-  app.view = { setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, state: st };
+  app.view = { relayout: () => { if (st.mode === '3d') { layout3d(); schedule(); } }, setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, state: st };
 })();

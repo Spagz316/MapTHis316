@@ -248,7 +248,7 @@
     if (!vis(row)) {
       // while navigating: above the driving bar; with directions open: above the directions sheet
       let low = innerHeight;
-      ['navBot', 'dirbar'].forEach(id => { const e = $(id); if (vis(e)) { const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 40) low = Math.min(low, r.top); } });
+      ['navBot', 'dirbar'].forEach(id => { const e = $(id); if (vis(e)) { const r = e.getBoundingClientRect(); if (r.bottom > innerHeight - 40 && r.right > innerWidth - 72) low = Math.min(low, r.top); } });   // Build 132: held sideways those sheets sit in the left column, so Recenter stays put
       if (low < innerHeight) want = Math.round(innerHeight - low + 10) + 'px';
       const roomy = low > 220;   // a sheet pulled right up leaves no room: Recenter waits
       if (locate.classList.contains('mt-rc-full') === roomy) locate.classList.toggle('mt-rc-full', !roomy);

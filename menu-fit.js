@@ -470,8 +470,10 @@
     els.forEach(e => { if (e.dataset.stk) { e.style.top = ''; delete e.dataset.stk; } });   // back to their own spots, then measure
     const on = els.filter(vis); if (!on.length) return;
     let floor = 0;
-    for (const sel of ['#navTop', '.top', '#dirbar:not(.ds)']) { const e = document.querySelector(sel); if (vis(e)) { const r = e.getBoundingClientRect(); if (r.top < innerHeight * 0.4) floor = Math.max(floor, r.bottom + 6); } }
     const rs = on.map(e => e.getBoundingClientRect());
+    // Build 132: only what sits above the banners counts (held sideways the turn banner is in the left column, beside them)
+    const bl = Math.min(...rs.map(r => r.left)), br = Math.max(...rs.map(r => r.right));
+    for (const sel of ['#navTop', '.top', '#dirbar:not(.ds)', '#mapPill']) { const e = document.querySelector(sel); if (vis(e)) { const r = e.getBoundingClientRect(); if (r.top < innerHeight * 0.4 && r.left < br && r.right > bl) floor = Math.max(floor, r.bottom + 6); } }
     const clash = rs.some((r, i) => r.top < floor || rs.some((q, j) => j !== i && r.top < q.bottom && q.top < r.bottom && r.left < q.right && q.left < r.right));
     if (!clash) return;
     let y = Math.max(floor, Math.min(...rs.map(r => r.top)));
