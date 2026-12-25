@@ -37,6 +37,7 @@
     powerBtn: 'Big power lines and towers. Zoom in close to see them.',
     radarBtn: 'Rain and snow over the map. Tap the radar chip at the top to play the last hour.',
     railBtn: 'Railroad tracks. Zoom in close to see them.',
+    rangerBtn: 'Park and forest ranger stations, as green ranger-hat badges. Tap one for its address and directions.',
     shipsBtn: 'Ships near the coast. Zoom in near the water.',
     speedoBtn: 'Your speed, with the posted limit of the road where it\u2019s known.',
     stateAlertBtn: 'Tells you when you cross into a new state. Works with no signal.',
