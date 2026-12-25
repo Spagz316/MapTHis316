@@ -77,7 +77,7 @@
 
   /* toasts and notes: over the map part, clear of the column and the right-hand buttons */
   html body #toast { left:var(--ls-mid); max-width:var(--ls-free); box-sizing:border-box; }
-  html body #note { left:calc(var(--ls-cr) + 12px); max-width:calc(100vw - var(--ls-cr) - 96px - var(--ls-r)); }
+  html body #note { left:calc(var(--ls-cr) + 12px); max-width:calc(100vw - var(--ls-cr) - 96px - var(--ls-r)) !important; }
   html body:has(#mapPill:not([hidden])):not(.recording) #note { top:calc(70px + 48px * var(--ls-sc) + var(--ls-t)); }
 
   /* warning banners (heads-up, cameras, grades, state lines, exits, Walkie-Talkie): centered over the map part, under the pill */
