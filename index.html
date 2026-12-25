@@ -3148,8 +3148,27 @@ async function findRoutes() {
     dirMsg(`${dirtFailed ? 'No route avoids every dirt road for this trip, so these routes may use some. ' : ''}${n === 1 ? 'Only one truck route came back' : n + ' truck routes came back'} for this trip.${avoidList().length ? ' Avoiding tolls or highways is a preference for trucks, so a route may still use them where there\u2019s no other way.' : ''}`);
     drawRoutes(true); return;
   }
+  const freeOsrm = !(routes[0] && routes[0].src); let valK = null;   // the free OSRM server answered (no live-traffic key in use, nothing avoided)
+  // Build 143 (MJ, Dec 25: our first choice cut across on local roads where Magic Earth stayed on the highway, 10 minutes
+  // faster): the free OSRM server's times run fast on local roads with lights and slow on highways, so it can rank a
+  // cut-through first. Valhalla (the free server already used for trucks) is asked too, and every route is timed on
+  // Valhalla's scale: a route both found takes Valhalla's time, an OSRM-only route is scaled by how the two compared.
+  if (freeOsrm && mode === 'car' && routes.length && !avoidList().length && !(window.MT_AVOID && window.MT_AVOID.count()) && !dirtOn()) {
+    let val = [];
+    try { val = await Promise.race([valRoutes([from, to], { costing: 'auto' }, { head: ro.head }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000))]); } catch { }
+    if (seq !== dir.seq) return;
+    val = (val || []).filter(v => v && v.coords && v.coords.length > 1 && !doublesBack(v));
+    if (val.length) {
+      const twin = r => val.find(v => sameAs(r, v) && sameAs(v, r));
+      const ratios = routes.map(r => { const v = twin(r); return v && r.time > 0 ? v.time / r.time : null; }).filter(x => x != null).sort((a, b) => a - b);
+      const k = ratios.length ? ratios[Math.floor(ratios.length / 2)] : null;
+      valK = k;
+      if (k != null) routes.forEach(r => { const v = twin(r); r.osrmTime = r.time; r.time = v ? v.time : r.time * k; if (r.legs && r.legs.length === 1) r.legs[0].time = r.time; });
+      for (const v of val) if (!routes.some(r => sameAs(r, v) && sameAs(v, r))) routes.push(v);
+    }
+  }
   // the service gives up to three; ask for detours through points either side of the straight line for more
-  if (routes.length < 5 && !(routes[0] && routes[0].src)) {   // live-traffic or Valhalla routes come with their own choices
+  if (routes.length < 5 && freeOsrm) {   // live-traffic routes come with their own choices
     const mid = L.latLng((from.lat + to.lat) / 2, (from.lng + to.lng) / 2);
     const dLat = to.lat - from.lat, dLng = (to.lng - from.lng) * Math.cos(mid.lat * Math.PI / 180);
     const len = Math.hypot(dLat, dLng) || 1e-9;
@@ -3161,7 +3180,8 @@ async function findRoutes() {
     const fastest = Math.min(...routes.map(r => r.time));
     for (const r of extra) {
       if (!r || routes.length >= 5) continue;
-      if (r.time > fastest * 1.6) continue;                       // a big detour isn't a sensible option
+      if (valK != null) { r.osrmTime = r.time; r.time *= valK; if (r.legs && r.legs.length > 1) r.legs.forEach(l => { l.time *= valK; }); }   // Build 143: same time scale as the others
+      if (r.time > fastest * 1.6) continue;                       // a big detour isn't a sensible option (tighter check below)
       if (doublesBack(r)) continue;                               // out to the side point and back the same way
       if (routes.some(x => sameAs(r, x) || Math.abs(x.time - r.time) < 20 && Math.abs(x.dist - r.dist) < 150)) continue;
       routes.push(r);
@@ -3169,6 +3189,9 @@ async function findRoutes() {
   }
   routes.sort((a, b) => a.time - b.time);
   { const fine = routes.filter(r => !doublesBack(r)); if (fine.length) routes = fine; }   // keep a route that doubles back only when it's the only one
+  // Build 143 (MJ, Dec 25): a choice shows only when it's a real alternative: within 10 minutes or 20% of the best,
+  // whichever is more, and not over 25% more miles. Fewer choices rather than detours out to the side and back.
+  if (routes.length > 1) { const b = routes[0], tMax = b.time + Math.max(600, b.time * 0.2), dMax = b.dist * 1.25; routes = [b, ...routes.slice(1).filter(r => r.time <= tMax && r.dist <= dMax)]; }
   dir.routes = routes.slice(0, 5); dir.pick = 0;
   const note = dir.routes.length < 5 ? `${dir.routes.length === 1 ? 'Only one sensible route' : dir.routes.length + ' different routes'} for this trip.` : '';
   dirMsg((dirtFailed ? 'No route avoids every dirt road for this trip, so these routes may use some. ' : '') + (avoidFailed ? 'The free route service couldn\u2019t avoid everything you picked for this trip, so these routes may use some tolls, highways or ferries. ' : '') + note);
