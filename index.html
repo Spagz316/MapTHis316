@@ -4006,7 +4006,9 @@ const brandLayers = new Map();   // set id -> cluster or layer group
 // Build 139 (MJ's Build 9): one Store Pins switch shows or hides every store list you added, all at once, without
 // deleting anything; each list keeps its own Show/Hide. Zoomed out, each list groups into its brand-colored badges.
 const SPINS_KEY = 'myMapStorePins';
-let storePinsOn = store.get(SPINS_KEY) !== '0';
+// Build 141 (plan row: "off until turned on"): a phone with no store lists starts with Store Pins off; store lists you already have keep showing
+let storePinsOn = store.get(SPINS_KEY) != null ? store.get(SPINS_KEY) === '1' : brands.sets.length > 0;
+if (store.get(SPINS_KEY) == null) store.set(SPINS_KEY, storePinsOn ? '1' : '0');
 let mcP = null;
 const ensureCluster = () => mcP || (mcP = (L.markerClusterGroup ? Promise.resolve() : loadScript(MC_JS)).catch(e => { mcP = null; throw e; }));
 const brandPin = c => L.divIcon({ className: 'bpin', iconSize: [22, 32], iconAnchor: [11, 31], popupAnchor: [0, -27],
@@ -4131,6 +4133,7 @@ async function runBrand(brand, state, color, existing) {
   const set = existing || { id: 's' + Date.now().toString(36), brand, state, color, edits: {} };
   set.stores = stores; set.at = Date.now();
   if (!existing) brands.sets.push(set);
+  if (!storePinsOn) setStorePins(true, false);   // Build 141: adding a store list turns Store Pins on so the new pins show
   if (!storePinsOn) setStorePins(true);   // Build 139: pins you just asked for show, so the Store Pins switch comes on
   brandSave(); await renderSet(set); renderBrandSets();
   const n = storesOf(set).length;
