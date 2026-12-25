@@ -3198,7 +3198,7 @@ async function findRoutes() {
     let val = [];
     try { val = await Promise.race([valRoutes([from, to], { costing: 'auto' }, { head: ro.head }), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 6000))]); } catch { }
     if (seq !== dir.seq) return;
-    val = (val || []).filter(v => v && v.coords && v.coords.length > 1 && !doublesBack(v));
+    val = (val || []).filter(v => v && v.coords && v.coords.length > 1 && L.latLng(v.coords[v.coords.length - 1]).distanceTo(to) < 200 && !doublesBack(v));   // ends where the trip ends
     if (val.length) {
       const twin = r => val.find(v => sameAs(r, v) && sameAs(v, r));
       const ratios = routes.map(r => { const v = twin(r); return v && r.time > 0 ? v.time / r.time : null; }).filter(x => x != null).sort((a, b) => a - b);
@@ -3231,8 +3231,8 @@ async function findRoutes() {
   routes.sort((a, b) => a.time - b.time);
   { const fine = routes.filter(r => !doublesBack(r)); if (fine.length) routes = fine; }   // keep a route that doubles back only when it's the only one
   // Build 143 (MJ, Dec 25): a choice shows only when it's a real alternative: within 10 minutes or 20% of the best,
-  // whichever is more, and not over 25% more miles. Fewer choices rather than detours out to the side and back.
-  if (routes.length > 1) { const b = routes[0], tMax = b.time + Math.max(600, b.time * 0.2), dMax = b.dist * 1.25; routes = [b, ...routes.slice(1).filter(r => r.time <= tMax && r.dist <= dMax)]; }
+  // whichever is more, and not over 30% more miles (or 6 km more on a short trip). Fewer choices rather than detours out to the side and back.
+  if (routes.length > 1) { const b = routes[0], tMax = b.time + Math.max(600, b.time * 0.2), dMax = Math.max(b.dist * 1.3, b.dist + 6000); routes = [b, ...routes.slice(1).filter(r => r.time <= tMax && r.dist <= dMax)]; }
   dir.routes = routes.slice(0, 5); dir.pick = 0;
   const note = dir.routes.length < 5 ? `${dir.routes.length === 1 ? 'Only one sensible route' : dir.routes.length + ' different routes'} for this trip.` : '';
   dirMsg((dirtFailed ? 'No route avoids every dirt road for this trip, so these routes may use some. ' : '') + (avoidFailed ? 'The free route service couldn\u2019t avoid everything you picked for this trip, so these routes may use some tolls, highways or ferries. ' : '') + note);
