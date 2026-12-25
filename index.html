@@ -1502,7 +1502,8 @@ try { const s = store.get(mapKey(curMap)); if (s) { load(JSON.parse(s)); fitAll(
 const toolBtns = { Marker: $('tPoint'), Line: $('tLine'), Polygon: $('tArea') };
 const drawMsgs = { Marker: 'Tap the map to drop a point', Line: 'Tap to add points', Polygon: 'Tap to add corners' };
 function closePopups() { $('palette').hidden = $('menu').hidden = true; $('colorBtn').setAttribute('aria-expanded', false); $('moreBtn').setAttribute('aria-expanded', false); }
-function stopModes() { map.pm.disableDraw(); if (map.pm.globalEditModeEnabled()) map.pm.disableGlobalEditMode(); if (map.pm.globalRemovalModeEnabled()) map.pm.disableGlobalRemovalMode(); }
+function stopModes() { try { corrPickOff(); } catch { }   // review: a waiting Radius tap ends with any other mode or a map switch
+  map.pm.disableDraw(); if (map.pm.globalEditModeEnabled()) map.pm.disableGlobalEditMode(); if (map.pm.globalRemovalModeEnabled()) map.pm.disableGlobalRemovalMode(); }
 Object.entries(toolBtns).forEach(([shape, b]) => b.onclick = () => {
   closePopups();
   const on = b.getAttribute('aria-pressed') === 'true'; stopModes();
