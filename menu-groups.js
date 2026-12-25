@@ -25,6 +25,8 @@
     // Build I-1 (MJ, Dec 24): Key Server Address moves here, right below 511; Golden Hour gets its own Photography group
     { id: 'traffic', name: 'Traffic & Weather', ids: ['trafBtn', 'trafKeyBtn', 'b511Btn', 'keySrvBtn', 'radarBtn', 'wzBtn', 'wzKeyBtn', 'tcamBtn'] },
     { id: 'photo', name: 'Photography', ids: ['goldBtn'] },
+    // Build 134 (MJ): MBTA Transit and its key row in their own Transit section (My Map only)
+    { id: 'transit', name: 'Transit', ids: ['mbtaBtn', 'mbtaKeyBtn'] },
     // Build I-1 (MJ, Dec 24): Radios and Repeaters on every map: the Walkie-Talkie, its relay address and radio repeaters
     { id: 'radios', name: 'Radios and Repeaters', ids: ['radioBtn', 'talkBtn', 'talkRelayBtn'] },
     // Build I-1 (MJ, Dec 24): Public Safety: Fire Departments, Hospitals and Police Stations
@@ -40,9 +42,9 @@
     { id: 'discover', name: 'Discover', host: 'search', ids: ['openBtn', 'open24Btn', 'pinGroupsBtn', 'wikiBtn', 'funBtn'] },
     { id: 'stores', name: 'Store Pins by State', host: 'search', ids: ['storeDunkinBtn', 'storeHomeDepotBtn'] },
     { id: 'more', name: 'More', ids: [] }];
-  // a few rows that don't go A to Z: Open Now sits beside 24-Hour Only at the top of Discover (MJ, Dec 24), and
-  // Key Server Address sits right below 511 Traffic
-  const PIN_RANK = { openBtn: '\u0001a', open24Btn: '\u0001b' }, PIN_AFTER = { keySrvBtn: 'b511Btn' };
+  // a few rows that don't go A to Z: Open Now sits beside 24-Hour Only at the top of Discover (MJ, Dec 24),
+  // Key Server Address sits right below 511 Traffic, and MBTA Key right below MBTA Transit (Build 134)
+  const PIN_RANK = { openBtn: '\u0001a', open24Btn: '\u0001b' }, PIN_AFTER = { keySrvBtn: 'b511Btn', mbtaKeyBtn: 'mbtaBtn' };
   // a small picture for each section heading
   const SICON = {
     style: '<rect x="3" y="3" width="8" height="8" rx="2" fill="#43a047"/><rect x="13" y="3" width="8" height="8" rx="2" fill="#1e88e5"/><rect x="3" y="13" width="8" height="8" rx="2" fill="#fdd835"/><rect x="13" y="13" width="8" height="8" rx="2" fill="#8d6e63"/>',
@@ -54,6 +56,7 @@
     places: '<path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7Z" fill="#d93025"/><circle cx="12" cy="9.5" r="2.6" fill="#fff"/>',
     screen: '<rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="#37474f"/><rect x="8" y="5" width="8" height="12" rx="1" fill="#80cbc4"/>',
     stores: '<path d="M4 9h16l-1 11H5Z" fill="#f57c00"/><path d="M8 9V7a4 4 0 0 1 8 0v2" fill="none" stroke="#f57c00" stroke-width="2"/>',
+    transit: '<rect x="5" y="2.5" width="14" height="16" rx="3.5" fill="#da291c"/><rect x="7.5" y="5" width="9" height="5.5" rx="1" fill="#fff"/><circle cx="8.8" cy="14.6" r="1.4" fill="#fff"/><circle cx="15.2" cy="14.6" r="1.4" fill="#fff"/><path d="m8 18.5-2.5 3M16 18.5l2.5 3" stroke="#263238" stroke-width="1.8" stroke-linecap="round"/>',
     traffic: '<rect x="8" y="2.5" width="8" height="19" rx="3" fill="#263238"/><circle cx="12" cy="7" r="1.8" fill="#e53935"/><circle cx="12" cy="12" r="1.8" fill="#fdd835"/><circle cx="12" cy="17" r="1.8" fill="#43a047"/>',
     travels: '<path d="M5 19c3-1 3-5 6-6s4-4 3-7" fill="none" stroke="#00897b" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2.5 3"/><circle cx="17.5" cy="5" r="2.5" fill="#00897b"/>',
     trip: '<rect x="4" y="3" width="16" height="18" rx="2" fill="#5e35b1"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>',

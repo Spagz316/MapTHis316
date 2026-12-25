@@ -3728,6 +3728,7 @@ function legendHtml() {
   if (typeof tpark !== 'undefined' && tpark.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2" fill="#00838f"/></svg>Truck parking (number = spaces)</div>`;
   if (typeof traf !== 'undefined' && traf.on) h += row('#188038', '', 4, 'Traffic moving') + row('#f9ab00', '', 4, 'Traffic slow') + row('#c5221f', '', 4, 'Traffic stopped or very slow');
   if (window.mapthis316?.workZones?.shown) h += row('#ef6c00', '', 5, 'Work Zones Now', '#fff') + row('#ef6c00', '8 7', 5, 'Work Zones Planned This Week', '#fff');   // Build 133
+  if (window.mapthis316?.mbta?.shown) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="5" cy="5" r="4" fill="#da291c"/><circle cx="13" cy="5" r="4" fill="#ed8b00"/><circle cx="21" cy="5" r="4" fill="#003da5"/><circle cx="29" cy="5" r="4" fill="#00843d"/></svg>MBTA Red, Orange, Blue and Green Lines</div>` + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="#80276c" stroke="#fff" stroke-width="1"/></svg>MBTA Commuter Rail</div>` + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="12.5" y="0.5" width="9" height="9" rx="2.5" fill="#ffc72c" stroke="#fff" stroke-width="1"/></svg>MBTA Buses (Zoomed In)</div>` + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="17" cy="5" r="4.5" fill="#008eaa" stroke="#fff" stroke-width="1"/></svg>MBTA Ferries</div>`;   // Build 134
   if (typeof radio !== 'undefined' && radio.on) h += `<div><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="11" cy="5" r="4.5" fill="#00695c"/><circle cx="23" cy="5" r="4.5" fill="#c2185b"/></svg>Ham (H) and GMRS (G) Repeaters</div>`;
   if (water.on) h += row(SEA, '', 4.5, 'Rivers and coastline', '#fff') + row(SEA, '', 2.2, 'Streams and brooks', '#fff')
     + `<div><svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="1.5" width="30" height="7" rx="1.5" fill="${SEA_FILL}" fill-opacity=".5" stroke="${SEA}" stroke-width="2"/></svg>Oceans, Lakes and Ponds</div>`;
@@ -3755,6 +3756,7 @@ function legendHtml() {
   if (typeof wiki !== 'undefined' && wiki.on) notes.push((z < 12 ? 'Zoom in a bit for Wikipedia places. ' : '') + 'Wikipedia places need a connection. Text from Wikipedia, CC BY-SA 4.0.');
   if (typeof traf !== 'undefined' && traf.on) notes.push(!trafReady() ? 'Live traffic needs your own TomTom or HERE key, or a Key Server Address. Tap Traffic key in this menu.' : traf.failed ? (traf.via ? 'Live traffic couldn\u2019t load through the key server. Check your connection.' : 'Live traffic couldn\u2019t load. Check the key and your connection.') : `Live traffic from ${(traf.prov || traf.cfg.prov) === 'here' ? 'HERE' : 'TomTom'}. It needs a connection.`);
   if (window.mapthis316?.workZones?.shown && window.mapthis316.workZones.msg) notes.push(window.mapthis316.workZones.msg);   // Build 133
+  if (window.mapthis316?.mbta?.shown && window.mapthis316.mbta.msg) notes.push(window.mapthis316.mbta.msg);   // Build 134
   if (hgv.on) { notes.push('Truck routes show once zoomed in. Coverage varies, and a road that isn\u2019t highlighted isn\u2019t necessarily closed to trucks.'); }
   if (bnd.failed || hgv.failed || extras.some(o => o.failed)) notes.push(inClaude ? 'These lines load at your GitHub Pages address.' : 'Some lines couldn\u2019t load just now.');
   return h + (notes.length ? `<p>${notes.join(' ')}</p>` : '');
@@ -3769,7 +3771,7 @@ function bndKeyHtml() {
 function updLegend() {
   { const bk = document.querySelector('.layers .bnd-key'); if (bk) { if (bk.hidden === bnd.on) bk.hidden = !bnd.on; if (bnd.on && !bk.childElementCount) bk.innerHTML = bndKeyHtml(); } }
   const el = $('legend'); if (!el) return;
-  el.hidden = !(bnd.on || hgv.on || extras.some(o => o.on) || (typeof traf !== 'undefined' && traf.on) || (typeof radar !== 'undefined' && radar.on) || (typeof l511 !== 'undefined' && l511.on) || !!window.mapthis316?.workZones?.shown); if (!el.hidden) el.innerHTML = legendHtml();
+  el.hidden = !(bnd.on || hgv.on || extras.some(o => o.on) || (typeof traf !== 'undefined' && traf.on) || (typeof radar !== 'undefined' && radar.on) || (typeof l511 !== 'undefined' && l511.on) || !!window.mapthis316?.workZones?.shown || !!window.mapthis316?.mbta?.shown); if (!el.hidden) el.innerHTML = legendHtml();
   $('bndBtn')?.setAttribute('aria-pressed', bnd.on); $('hgvBtn')?.setAttribute('aria-pressed', hgv.on);
   extras.forEach(o => $(o.btn)?.setAttribute('aria-pressed', o.on));
 }
@@ -6014,6 +6016,7 @@ window.mapthis316 = { map, store, toast, esc, freeRouteNow, tzAt, coordRow, open
 <script src="keyserver.js"></script>
 <script src="workzones.js"></script>
 <script src="traffic-cams.js"></script>
+<script src="mbta.js"></script>
 <script src="headsup.js"></script>
 <script src="nav.js"></script>
 <script src="live-wx.js"></script>
