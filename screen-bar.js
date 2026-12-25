@@ -254,11 +254,16 @@
       if (locate.classList.contains('mt-rc-full') === roomy) locate.classList.toggle('mt-rc-full', !roomy);
     } else if (locate.classList.contains('mt-rc-full')) locate.classList.remove('mt-rc-full');
     if (locate.style.bottom !== want) locate.style.bottom = want;
-    // keep clear of the speed box if it sits in the way (directions and driving move it)
-    const sp = $('spWrap');
-    if (vis(sp) && vis(locate)) {
-      const a = locate.getBoundingClientRect(), b = sp.getBoundingClientRect();
-      if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) locate.style.bottom = Math.round(innerHeight - b.top + 8) + 'px';
+    // keep clear of the speed box and the speed limit sign if they sit in the way (directions and driving move them):
+    // Recenter goes above whichever it would cover (Build 143, MJ Dec 25: it sat on top of the limit sign)
+    if (vis(locate)) {
+      const ins = ['spWrap', 'navLim'].map($).filter(vis);
+      for (let k = 0; k < 3 && ins.length; k++) {
+        const a = locate.getBoundingClientRect();
+        const b = ins.map(e => e.getBoundingClientRect()).find(b => a.left < b.right + 2 && b.left < a.right + 2 && a.top < b.bottom + 4 && b.top < a.bottom + 4);
+        if (!b) break;
+        locate.style.bottom = Math.round(innerHeight - b.top + 8) + 'px';
+      }
     }
   }
   function onMap() { body.classList.toggle('mt-onat', (app.curMap || 'main') === 'at'); }
@@ -267,7 +272,7 @@
   addEventListener('resize', place);
   map.on('moveend zoomend dragend', () => { if (body.classList.contains('navigating')) place(); });
   document.addEventListener('mapthis316:follow', place);
-  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(place); ['spWrap', 'navBot', 'dirbar'].forEach(id => { const e = $(id); if (e) ro.observe(e); }); }
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(place); ['spWrap', 'navBot', 'dirbar', 'navLim'].forEach(id => { const e = $(id); if (e) ro.observe(e); }); }
   place();
 
   // ---------- look ----------

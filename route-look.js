@@ -16,7 +16,7 @@
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
   const { map } = app;
-  const store = app.store, $ = id => document.getElementById(id);
+  const store = app.store, $ = id => document.getElementById(id), body = document.body;
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const KEY = 'myMapStopLights';
   const lightsOn = () => store.get(KEY) !== '0';
@@ -190,6 +190,7 @@
       }
       return best || pointAt(g, g.total * 0.5);
     });
+    s.f = s.map((p, i) => { const g = lines[i]; return p && g.total ? nearest(g.c, g.cum, p, 1, g.c.length - 1).d / g.total : 0.5; });   // where along its line each one sits
     spots.set(rs, s); return s;
   }
   const tollOf = r => !!(r && (r.toll || (r.steps || []).some(st => st && (st.toll || (st.intersections || []).some(x => (x.classes || []).includes('toll'))))));
@@ -204,8 +205,62 @@
         title: `${sel ? 'Picked route' : 'Pick this route'}: ${fmtMin(r.time)}, ${fmtMi(r.dist)}${toll ? ', toll road' : ''}` });
       m.on('click', e => { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); if (i !== d.pick && ctx.pick) ctx.pick(i); });
       m.addTo(d.layers);
+      bubs.push({ m, g: lineOf(r), f0: where.f ? where.f[i] : 0.5, sel });
+    });
+    fitBubbles();
+  }
+  // Build 143 (MJ, Dec 25): a bubble never hangs off the screen or hides under the top chips or the directions panel.
+  // Each one takes the spot along its own line nearest its usual one where it fits whole on the visible map, flipping to
+  // the left of, or below, its point near an edge. A route that's off the screen shows no bubble (pick it in the panel).
+  let bubs = [];
+  const BLOCK = ['sosChip', 'mapPill', 'note', 'dirbar', 'spWrap', 'navLim', 'locate', 'zoomPill', 'navTop', 'navBot', 'fastCard'];
+  const shown = e => !!(e && !e.hidden && e.offsetParent !== null && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden');
+  function fitBubbles() {
+    bubs = bubs.filter(b => app.dir && app.dir.layers && app.dir.layers.hasLayer(b.m));
+    if (!bubs.length || body.classList.contains('navigating')) return;
+    const mc = map.getContainer(), box = mc.getBoundingClientRect(), M = 6;
+    const k = box.width / (mc.offsetWidth || box.width) || 1;   // Bigger Map Text draws the map at 120%
+    const lim = { l: Math.max(0, box.left) + M, t: Math.max(0, box.top) + M, r: Math.min(innerWidth, box.right) - M, b: Math.min(innerHeight, box.bottom) - M };
+    const obs = [];
+    BLOCK.concat(['.mt-pill', '.top:not(.mt-sbar)', '.leaflet-control-scale']).forEach(k => {
+      const e = k[0] === '.' ? document.querySelector(k) : $(k); if (!shown(e)) return;
+      const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1) obs.push(r);
+    });
+    const clear = (q, list) => q.l >= lim.l && q.t >= lim.t && q.r <= lim.r && q.b <= lim.b && !list.some(o => q.l < o.right + 3 && o.left < q.r + 3 && q.t < o.bottom + 3 && o.top < q.b + 3);
+    const FL = [[0, 0], [1, 0], [0, 1], [1, 1]];   // [left of the point, below it]
+    const placed = [];
+    [...bubs].sort((a, c) => c.sel - a.sel).forEach(b => {
+      const el = b.m.getElement(), rb = el && el.querySelector('.mt-rb'); if (!rb) return;
+      el.classList.remove('mt-rb-off');
+      const w = rb.offsetWidth * k + 4, h = rb.offsetHeight * k + 4;
+      const fs = []; for (let f = 0.04; f <= 0.961; f += 0.02) fs.push(f);
+      fs.sort((x, y) => Math.abs(x - b.f0) - Math.abs(y - b.f0));
+      fs.unshift(b.f0);
+      let got = null;
+      for (const list of [obs.concat(placed), obs]) {   // apart from the other bubbles if it can, else just on screen
+        for (const f of fs) {
+          const ll = pointAt(b.g, b.g.total * f); if (!ll) continue;
+          const p = map.latLngToContainerPoint(ll), x = p.x * k + box.left, y = p.y * k + box.top;
+          for (const [lf, dn] of FL) {
+            const l = lf ? x + 16 * k + 2 - w : x - 16 * k - 2, t = dn ? y + 12 * k - 2 : y - 12 * k + 2 - h;
+            const q = { l, t, r: l + w, b: t + h };
+            if (clear(q, list)) { got = { ll, lf, dn, q }; break; }
+          }
+          if (got) break;
+        }
+        if (got) break;
+      }
+      if (!got) { el.classList.add('mt-rb-off'); return; }
+      placed.push({ left: got.q.l, top: got.q.t, right: got.q.r, bottom: got.q.b });
+      if (!b.m.getLatLng().equals(got.ll)) b.m.setLatLng(got.ll);
+      rb.classList.toggle('rb-l', !!got.lf); rb.classList.toggle('rb-d', !!got.dn);
     });
   }
+  let fitT = 0; const fitSoon = () => { clearTimeout(fitT); fitT = setTimeout(fitBubbles, 60); };
+  map.on('moveend zoomend resize', fitSoon);
+  addEventListener('resize', fitSoon);
+  new MutationObserver(fitSoon).observe(body, { attributes: true, attributeFilter: ['class'] });
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(fitSoon); ['dirbar', 'spWrap', 'navLim'].forEach(id => { const e = $(id); if (e) ro.observe(e); }); }
 
   // ---------- while driving: grey driven part, white turn arrow, road name pill ----------
   const nvx = { done: null, arrow: [], lastD: -1, lastC: null, k: -1, z: -1 };
@@ -321,6 +376,7 @@
     const d = app.dir; if (!d) return;
     ctx = ctx || {};
     slLayer = L.layerGroup().addTo(d.layers);
+    bubs = [];
     bubbles(ctx);
     const r = d.routes && d.routes[d.pick];
     paintLights(); wantLights(r, navOn() ? app.nav.state.lastD : 0);
@@ -358,12 +414,14 @@
   .mt-rb-toll { flex:none; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; background:#f9ab00; color:#fff; font-size:14px; font-weight:900; }
   body.dark .mt-rb:not(.sel) { background:#202124; color:#e8eaed; }
   body.dark .mt-rb:not(.sel) .mt-rb-t b { color:var(--rc); filter:brightness(1.45); }
-  body.navigating .mt-rb-wrap { display:none; }
+  body.navigating .mt-rb-wrap, .mt-rb-wrap.mt-rb-off { display:none; }
+  .mt-rb.rb-l { left:auto; right:-16px; } .mt-rb.rb-l::after { left:auto; right:10px; }   /* near the right edge: the bubble sits left of its point */
+  .mt-rb.rb-d { bottom:auto; top:12px; } .mt-rb.rb-d::after { bottom:auto; top:-10px; border-top:0; border-bottom:10px solid var(--rc); }   /* near the top: below it */
   #navRoad { position:absolute; z-index:1002; transform:translateX(-50%); max-width:min(60vw, 320px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; pointer-events:none;
     background:#fff; color:#202124; border:2px solid #1a73e8; border-radius:16px; padding:3px 14px 4px; font:700 15px/1.25 system-ui, sans-serif; box-shadow:0 2px 6px rgba(0,0,0,.3); }
   #navRoad[hidden], body:not(.navigating) #navRoad { display:none !important; }
   body.dark #navRoad { background:#202124; color:#e8eaed; border-color:#8ab4f8; }`;
   document.head.appendChild(css);
 
-  window.MT_ROUTE_LOOK = { drawn, lightsOn, wantLights, paintLights, get lights() { return lights; }, bubbleSpots, roadNow, pill };
+  window.MT_ROUTE_LOOK = { drawn, lightsOn, wantLights, paintLights, get lights() { return lights; }, bubbleSpots, fitBubbles, roadNow, pill };
 })();

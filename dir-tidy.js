@@ -55,10 +55,53 @@
   body.sp-folded #speedo .sp-lim { display:none !important; }
   body.directions #spWrap { bottom:calc(150px + env(safe-area-inset-bottom)); }
   body.directions #navLim { bottom:calc(150px + 92px + env(safe-area-inset-bottom)); }
+  body.dir-sp-off.directions #spWrap, body.dir-sp-off.directions #navLim { visibility:hidden !important; pointer-events:none; }
   body.hivis #spFold { background:#fff; color:#000; border-right-color:#000; }
   body.dark #spFold { background:var(--bg, #202124); color:#9aa0a6; }`;
   document.head.appendChild(css);
   if (window.mapthis316) window.mapthis316.spFold = { toggle, folded, paint };
+
+  // Build 143 (MJ, Dec 25): with directions open on a phone held upright, the speed box rides just above the panel's top
+  // edge (following it as the panel grows or shrinks), the speed limit sign sits above the box, and Recenter above the sign
+  // (screen-bar.js), so none of them is half hidden or covers another. When the panel is pulled up too far for all of them
+  // to fit, the speed box and the sign step aside until it comes back down. Held sideways the panel is a side column and
+  // the old spots stand.
+  const $ = id => document.getElementById(id);
+  const seen = e => !!(e && !e.hidden && e.offsetParent !== null && getComputedStyle(e).display !== 'none');
+  let liftQ = 0; const mine = { sp: false, nl: false };
+  function lift() {
+    liftQ = 0;
+    const bar = $('dirbar'), nl = $('navLim');
+    let spB = '', nlB = '', off = false;
+    if (body.classList.contains('directions') && !body.classList.contains('navigating') && bar && !bar.hidden) {
+      const r = bar.getBoundingClientRect();
+      if (r.height && r.bottom > innerHeight - 40 && r.right > innerWidth - 72) {   // the panel runs under the right-hand buttons
+        let y = r.top - 8;                                    // stack up from the panel's top edge
+        const spOn = seen(wrap) && !wrap.classList.contains('sp-h'), nlOn = !!nl && !nl.hidden;
+        const spH = spOn ? wrap.offsetHeight * 0.81 : 0, nlH = nlOn ? nl.offsetHeight + 4 : 0;   // the box is drawn at 81% (screen-bar.js)
+        const sat = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--mt-sat')) || 0;
+        const need = (spOn ? spH + 8 : 0) + (nlOn ? nlH + 8 : 0) + (r.top > 220 ? 56 : 0);   // Recenter on top, while it shows
+        off = (spOn || nlOn) && r.top - need < 70 + sat;    // below the SOS chip, or not at all
+        if (!off) {
+          if (spOn) { spB = Math.round(innerHeight - y) + 'px'; y -= spH + 8; }
+          if (nlOn) nlB = Math.round(innerHeight - y + 4) + 'px';
+        }
+      }
+    }
+    // only ever undo what this set (a dragged speed box keeps its own spot)
+    if (spB || mine.sp) { if (wrap.style.bottom !== spB) wrap.style.bottom = spB; mine.sp = !!spB; }
+    if (nl && (nlB || mine.nl)) { if (nl.style.bottom !== nlB) nl.style.bottom = nlB; mine.nl = !!nlB; }
+    if (body.classList.contains('dir-sp-off') !== off) body.classList.toggle('dir-sp-off', off);
+    const sb = window.mapthis316 && window.mapthis316.screenBar; if (sb && sb.place) sb.place();
+  }
+  const liftSoon = () => { if (!liftQ) liftQ = requestAnimationFrame(lift); };
+  new MutationObserver(liftSoon).observe(body, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('resize', liftSoon);
+  if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(liftSoon); ro.observe(wrap); const b = $('dirbar'); if (b) ro.observe(b); }
+  { const b = $('dirbar'); if (b) new MutationObserver(liftSoon).observe(b, { attributes: true, attributeFilter: ['hidden'] }); }
+  { const watchNl = () => { const nl = $('navLim'); if (!nl) return false; new MutationObserver(liftSoon).observe(nl, { attributes: true, attributeFilter: ['hidden'] }); if (typeof ResizeObserver === 'function') new ResizeObserver(liftSoon).observe(nl); return true; };
+    if (!watchNl()) setTimeout(watchNl, 0); }
+  liftSoon();
 
   // MJ (Dec 19): the travel modes sit in columns under the header buttons: Bike under Start, Car under Save, Walk under
   // Share, and the next one under Route. When the counts don't line up (no Start yet), they're simply centered.
