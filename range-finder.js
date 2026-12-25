@@ -114,11 +114,13 @@
   }
 
   // ---------- where to start ----------
+  // review: a map-center start is read once and kept, so fitting the view doesn't move it on the next pick
+  const ctr = () => st.ctr || (st.ctr = map.getCenter());
   function startPoint() {
-    if (st.from === 'me') { const ll = app.meLL; if (ll) return { at: L.latLng(ll), where: 'your location' }; return { at: map.getCenter(), where: 'the map center', noMe: true }; }
-    if (st.from === 'pin') { const ll = app.tempLL; if (ll) return { at: L.latLng(ll), where: 'the search result' }; return { at: map.getCenter(), where: 'the map center' }; }
+    if (st.from === 'me') { const ll = app.meLL; if (ll) return { at: L.latLng(ll), where: 'your location' }; return { at: ctr(), where: 'the map center', noMe: true }; }
+    if (st.from === 'pin') { const ll = app.tempLL; if (ll) return { at: L.latLng(ll), where: 'the search result' }; return { at: ctr(), where: 'the map center' }; }
     if (st.from === 'tap' && st.at) return { at: st.at, where: 'the spot you tapped' };
-    return { at: map.getCenter(), where: 'the map center' };
+    return { at: ctr(), where: 'the map center' };
   }
 
   // ---------- drawing ----------
@@ -271,6 +273,7 @@
   $('rangeBtn').addEventListener('click', open);
   $('rngClose').onclick = close;
   $('rngClear').onclick = () => {
+    st.ctr = null;
     stopPick(); if (st.ctl) { try { st.ctl.abort(); } catch { } st.ctl = null; }
     st.seq++; clearNear(); clearShape(); $('rngNear').hidden = true;
     $('rngTitle').textContent = 'Range Finder'; msg('Cleared. Pick a time or distance to shade a new area.'); paint();
@@ -282,7 +285,7 @@
       setTimeout(() => { if (st.picking) map.on('click', onPick); }, 0);
       msg('Tap the map where you want to start.'); return;
     }
-    stopPick(); st.from = b.dataset.f; paint(); run();
+    stopPick(); st.from = b.dataset.f; st.ctr = null; paint(); run();
   };
   $('rngBy').onclick = e => { const b = e.target.closest('[data-b]'); if (!b || b.dataset.b === st.by) return; st.by = b.dataset.b; remember(); paint(); run(); };
   $('rngAmt').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; const v = +b.dataset.v; if (st.by === 'time') st.min = v; else st.dist = v; remember(); paint(); run(); };
