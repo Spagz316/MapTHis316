@@ -490,6 +490,35 @@
   #dirbar .mode { display:flex; align-items:center; justify-content:center; gap:6px; margin:4px 0 8px; flex-wrap:wrap; }   /* MJ (Dec 19): centered under Start, Save, Share and Route */
   #routes .tag-slow { color:#d93025; font-weight:700; }   /* MJ (Dec 19): anything that adds time shows in red */
   #steps .sdl { display:block; color:#d93025; font-weight:700; font-size:13px; } body.dark #steps .sdl { color:#f28b82; }
+  /* Build 131 (MJ's v8 step list mock-up): a turn arrow in a blue circle with the miles so far under it, a bigger Next
+     step, a green exit sign, a toll mark, the arrival line at each stop, and coloured tags for truck, weather and 511 */
+  #steps li.stp { list-style:none; margin-left:-22px; display:grid; grid-template-columns:52px 1fr auto; column-gap:8px; align-items:start; padding:7px 0; }
+  #steps li.stp > .sa { grid-row:1 / span 9; display:flex; flex-direction:column; align-items:center; gap:3px; }
+  #steps li.stp > .sm { grid-column:2; min-width:0; } #steps li.stp > .sc { grid-column:3; grid-row:1; float:none; margin:0; }
+  #steps li.stp > :not(.sa):not(.sc):not(.sm) { grid-column:2 / span 2; }
+  #steps .si { width:30px; height:30px; border-radius:50%; background:#1a73e8; display:grid; place-items:center; flex:none; }
+  #steps .si svg { width:20px; height:20px; }
+  #steps .smi { font-size:12px; font-weight:700; color:var(--ink, #202124); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  #steps .stx { font-weight:600; overflow-wrap:anywhere; } #steps .sd { display:block; }
+  #steps li.snext { border:2px solid #1a73e8; border-radius:12px; padding:8px 8px 8px 0; margin:4px 0; background:var(--bg, #fff); }
+  #steps li.snext .si { width:40px; height:40px; } #steps li.snext .si svg { width:26px; height:26px; }
+  #steps li.snext .stx { font-size:18px; line-height:1.25; } #steps .snl { display:block; color:#1a73e8; font-size:12px; font-weight:800; letter-spacing:.4px; }
+  body.dark #steps li.snext { background:#202124; border-color:#8ab4f8; } body.dark #steps .snl { color:#8ab4f8; } body.dark #steps .smi { color:#e8eaed; }
+  #steps .sexit { display:inline-block; background:#0b6e3d; color:#fff; border:1.5px solid #fff; box-shadow:0 0 0 1px #0b6e3d; border-radius:5px; padding:0 6px; margin-right:6px; font-size:12.5px; font-weight:800; letter-spacing:.3px; vertical-align:1px; }
+  #steps .stoll { display:inline-block; margin-left:6px; padding:0 6px; border-radius:9px; border:1.5px solid #b06000; color:#b06000; font-size:11.5px; font-weight:800; vertical-align:1px; }
+  body.dark #steps .stoll { border-color:#fdd663; color:#fdd663; }
+  #steps .stag { display:block; width:fit-content; max-width:100%; margin-top:4px; padding:2px 8px; border-radius:6px; font-size:12.5px; font-weight:800; text-transform:uppercase; letter-spacing:.2px; color:#fff; }
+  #steps .stag.swx { background:#1a3a6b; } body.dark #steps .stag.swx { background:#8ab4f8; color:#202124; }
+  #steps li.sarr { list-style:none; margin-left:-22px; padding:7px 0 7px 60px; font-weight:700; color:#0b6e3d; }
+  #steps li.sarr .sc { color:inherit; } body.dark #steps li.sarr { color:#81c995; }
+  #steps .sdl.s511 { background:var(--c); color:var(--tc, #fff); } body.dark #steps .sdl.s511 { background:var(--lt); color:var(--tl, #202124); }
+  /* Weather Along the Way (Build 131): a spot about every 10 miles with its town and coordinates, and Weather Service alert cards */
+  #wxList .wpl { display:block; color:var(--muted); font-size:12.5px; overflow-wrap:anywhere; }
+  #wxAlerts:empty { display:none; } #wxAlerts { display:flex; flex-direction:column; gap:6px; margin:8px 0 2px; }
+  #wxAlerts .wxac { border:1px solid var(--line); outline:2px solid #e65100; outline-offset:-2px; border-radius:14px; padding:8px 12px; background:#fff3e0; color:#4e2600; }
+  #wxAlerts .wxac.sev { outline-color:#c62828; background:#fdecea; color:#5f1212; }
+  #wxAlerts .wxac b { display:block; font-size:15px; } #wxAlerts .wxac small { display:block; font-size:13px; margin-top:2px; }
+  body.dark #wxAlerts .wxac { background:#3d2a12; color:#ffe0b2; outline-color:#fcad70; } body.dark #wxAlerts .wxac.sev { background:#3b1616; color:#f6c6c2; outline-color:#f28b82; }
   body.dark #routes .tag-slow { color:#f28b82; }
   #dirbar .mode button { min-height:34px; padding:0 14px; border:1px solid var(--line); border-radius:17px; background:#fff; font-size:14px; }
   #dirbar .mode button[aria-checked="true"] { border-color:var(--blue); color:var(--blue); background:#e8f0fe; font-weight:600; }
@@ -640,8 +669,9 @@
     <div class="wxh"><button type="button" id="wxBtn" aria-pressed="false">Weather Along the Way</button>
       <label>Leaving <select id="wxLeave"><option value="0">Now</option><option value="1">In 1 Hour</option><option value="2">In 2 Hours</option><option value="3">In 3 Hours</option><option value="6">In 6 Hours</option><option value="12">In 12 Hours</option><option value="24">Tomorrow, Same Time</option></select></label></div>
     <p class="msg" id="wxMsg" hidden></p>
+    <div id="wxAlerts" aria-live="polite"></div>
     <ol id="wxList"></ol>
-    <p class="attr" id="wxAttr" hidden>Weather forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. Alerts from the National Weather Service.</p>
+    <p class="attr" id="wxAttr" hidden>Weather forecast by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>. Alerts from the National Weather Service. Town names by Photon &middot; &copy; OpenStreetMap contributors.</p>
   </div>
   <div class="da"><button type="button" id="dirSave">Save This Route</button><span id="dirOpen">Open In <span id="dirMWrap"><a id="dirM" rel="noopener">Magic Earth</a> &middot; </span><a id="dirA" target="_blank" rel="noopener">Apple Maps</a></span></div>
   <p class="attr" id="dirAttr">Driving routes by OSRM on FOSSGIS servers &middot; &copy; OpenStreetMap contributors</p>
@@ -2342,7 +2372,9 @@ async function valhallaReq(body) {
         if (li > 0 && [1, 2, 3].includes(m.type)) return;                     // a start maneuver after a waypoint
         const end = [4, 5, 6].includes(m.type);
         if (end && li < legs.length - 1) return;                              // arriving at a waypoint: the waypoint line takes its place
-        steps.push({ text: m.instruction, distance: (m.length || 0) * 1000, duration: isFinite(m.time) ? m.time : undefined, arrive: end, roads: m.street_names || [], _leg: li, _depart: [1, 2, 3].includes(m.type) });
+        // Build 131: the toll flag and the exit number on the sign, for the step list
+        const exits = ((m.sign && m.sign.exit_number_elements) || []).map(x => x && x.text).filter(Boolean).join(';');
+        steps.push({ text: m.instruction, distance: (m.length || 0) * 1000, duration: isFinite(m.time) ? m.time : undefined, arrive: end, roads: m.street_names || [], _leg: li, _depart: [1, 2, 3].includes(m.type), toll: !!m.toll, exits });
       });
     });
     return { dist: t.summary.length * 1000, time: t.summary.time, coords, toll: !!t.summary.has_toll, ferry: !!t.summary.has_ferry, steps,
@@ -2488,6 +2520,121 @@ function stepText(st) {
     default: return cap(`${m.type || 'continue'}${mod ? ' ' + mod : ''}${onto}`);
   }
 }
+// ---------- Build 131: the step list in MJ's v8 mock-up ----------
+// Each step: the turn banner's own arrow, white in a blue circle, with the miles so far under it; a green exit sign; a
+// toll mark; and tags for low bridges (truck mode or the trucking map), bad weather from Weather Along the Way, and 511
+// events in the 511 layer's colours. Each stop gets an arrival line, and the step you're coming up to is the big Next.
+// Everything is worked out from data the map already has; nothing new is asked for, and the results are kept per route.
+const STEP_ARROWS = { straight: 'M12 21V5M6 11l6-6 6 6', left: 'M17 21v-8a4 4 0 0 0-4-4H5m5-5L5 9l5 5', right: 'M7 21v-8a4 4 0 0 1 4-4h8m-5-5 5 5-5 5',
+  uturn: 'M7 21V9a5 5 0 0 1 10 0v6m-4-3 4 4 4-4', round: 'M12 21v-6m0-6a3 3 0 1 1 0 6 3 3 0 0 1 0-6Zm0 0V3m-3 3 3-3 3 3', arrive: 'M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12Zm0-9a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z' };   // the same shapes as the turn banner (nav.js)
+function stepArrowKey(st) {   // picked the way the turn banner picks its arrow
+  const m = (st && st.maneuver) || {}, mod = (m.modifier || '').toLowerCase(), t = (st && st.text || '').toLowerCase();
+  return m.type === 'arrive' || (st && (st.arrive || st.waypoint)) ? 'arrive' : /uturn/.test(mod) || /u-turn/.test(t) ? 'uturn'
+    : /sharp left|slight left|left/.test(mod) || /\bleft\b/.test(t) ? 'left' : /sharp right|slight right|right/.test(mod) || /\bright\b/.test(t) ? 'right'
+    : m.type === 'roundabout' || m.type === 'rotary' || /roundabout/.test(t) ? 'round' : 'straight';
+}
+const stepArrow = st => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${STEP_ARROWS[stepArrowKey(st)]}"/></svg>`;
+// a toll road on this step: OSRM and Mapbox mark it on the step's crossings, Valhalla on the step itself
+const stepToll = st => !!(st && (st.toll || (st.intersections || []).some(x => (x.classes || []).includes('toll'))));
+const stepExit = st => String((st && st.exits) || '').split(';')[0].trim().slice(0, 8);
+// the route line with its running length, a box around it and the map squares it passes through (kept per route)
+const geoMemo = new WeakMap();
+function routeGeo(r) {
+  let g = geoMemo.get(r); if (g) return g;
+  const c = r.coords || [], cum = [0], cells = new Set(), CELL = 0.01;
+  for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + L.latLng(c[i - 1]).distanceTo(c[i]));
+  let s = 0, w = 0, n = 0, e = 0; if (c.length) { s = n = c[0][0]; w = e = c[0][1]; }
+  for (let i = 0; i < c.length; i++) {
+    const [la, ln] = c[i]; if (la < s) s = la; if (la > n) n = la; if (ln < w) w = ln; if (ln > e) e = ln;
+    // squares along each piece (long straight pieces too), and the ones around them, so a spot 60 m off still counts
+    const b = c[i + 1] || c[i], k = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - la), Math.abs(b[1] - ln)) / CELL));
+    for (let j = 0; j <= k; j++) { const y = Math.floor((la + (b[0] - la) * j / k) / CELL), x = Math.floor((ln + (b[1] - ln) * j / k) / CELL);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cells.add((y + dy) + ':' + (x + dx)); }
+  }
+  g = { c, cum, total: cum[cum.length - 1] || 0, box: [s - 0.002, n + 0.002, w - 0.002, e + 0.002], cells, has: (la, ln) => cells.has(Math.floor(la / CELL) + ':' + Math.floor(ln / CELL)) };
+  geoMemo.set(r, g); return g;
+}
+// how far a spot is from the route, and how far along the route it sits (metres)
+function routeNear(g, lat, lng) {
+  const c = g.c, kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110540; let best = { off: Infinity, d: 0 };
+  for (let i = 1; i < c.length; i++) {
+    const ax = (c[i - 1][1] - lng) * kx, ay = (c[i - 1][0] - lat) * ky, bx = (c[i][1] - lng) * kx, by = (c[i][0] - lat) * ky, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, off = Math.hypot(ax + t * dx, ay + t * dy);
+    if (off < best.off) best = { off, d: g.cum[i - 1] + t * (g.cum[i] - g.cum[i - 1]) };
+  }
+  return best;
+}
+// where each step starts along the route line: the step lengths added up, stretched to the line's own length
+function stepAlong(r) {
+  const g = routeGeo(r), sum = r.steps.reduce((a, s) => a + (s.distance || 0), 0) || 1, k = g.total / sum; let run = 0;
+  return r.steps.map(s => { const a = run; run += (s.distance || 0) * k; return a; });
+}
+// low clearance bridges within about 60 m of the route, from the app's own list (bridges.js loads it once)
+const LOWB_BANDS = [{ max: 162, c: '#d50000' }, { max: 174, c: '#ff6d00' }, { max: Infinity, c: '#ffc400' }];   // the Low Clearance Bridges layer's colours
+// white or near-black words on a coloured tag, whichever reads better on that colour
+function txtOn(hex) {
+  const v = String(hex).replace('#', ''), ch = i => { const x = parseInt(v.substr(i, 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+  const Lm = 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4);
+  return 1.05 / (Lm + 0.05) >= (Lm + 0.05) / 0.0644 ? '#fff' : '#202124';
+}
+const lowbMemo = new WeakMap(); let lowbRows = null, lowbAsk = null;
+function routeLowBridges(r) {
+  if (lowbMemo.has(r)) return lowbMemo.get(r);
+  const B = window.mapthis316 && window.mapthis316.bridges; if (!B || !r.coords || r.coords.length < 2) return [];
+  if (!lowbRows) {
+    if (!lowbAsk) lowbAsk = B.load().then(rows => { lowbRows = rows; if (dir.routes[dir.pick]) renderSteps(); }).catch(() => { lowbAsk = null; });
+    return [];
+  }
+  const g = routeGeo(r), [s, n, w, e] = g.box, out = [];
+  for (const row of lowbRows) {
+    const [la, ln, inch] = row;
+    if (inch == null || la < s || la > n || ln < w || ln > e || !g.has(la, ln)) continue;
+    const hit = routeNear(g, la, ln); if (hit.off <= 60) out.push({ d: hit.d, inch, name: row[3] || '' });
+  }
+  out.sort((a, b) => a.d - b.d); lowbMemo.set(r, out); return out;
+}
+// the toll stretches along a route, in metres along the route line (for the toll card in the route info)
+const tollMemo = new WeakMap();
+function routeTolls(r) {
+  if (!r || !r.steps || r.transit) return [];
+  if (tollMemo.has(r)) return tollMemo.get(r);
+  const at = stepAlong(r), g = routeGeo(r), out = [];
+  r.steps.forEach((st, i) => {
+    if (!stepToll(st) || !(st.distance > 0)) return;
+    const a = at[i], b = i + 1 < at.length ? at[i + 1] : g.total, last = out[out.length - 1];
+    if (last && a - last.b < 50) last.b = b; else out.push({ a, b });
+  });
+  tollMemo.set(r, out); return out;
+}
+window.MT_TOLLS = routeTolls;
+// the step you're coming up to while driving this route, otherwise the first step
+function nextStepIdx(r) {
+  const nv = window.mapthis316 && window.mapthis316.nav;
+  return nv && nv.on && nv.state && nv.state.route === r && nv.state.k != null ? nv.state.k : 0;
+}
+let navStepWas = -1, navStepObs = null;
+function navStepCheck() {
+  const r = dir.routes[dir.pick]; if (!r) return;
+  const k = nextStepIdx(r); if (k === navStepWas) return;
+  renderSteps(); document.dispatchEvent(new CustomEvent('mapthis316:navstep', { detail: k }));
+}
+function watchNavStep() {   // the turn banner changing is the sign that the next step may have changed (no timers)
+  if (navStepObs) return; const t = $('navTop'); if (!t) return;
+  navStepObs = new MutationObserver(navStepCheck);
+  navStepObs.observe(t, { subtree: true, childList: true, characterData: true });
+  navStepObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+}
+// a tag for each bad-weather spot, from the forecast Weather Along the Way already has (no new asks)
+function badWx(x) {
+  if (!x || x.none) return null;
+  const c = x.code, t = MT_UNITS.temp(x.t);
+  const k = c >= 95 ? ['Thunderstorms', '\u26a1\ufe0e', 7] : [56, 57, 66, 67].includes(c) ? ['Freezing Rain', '\u2744\ufe0e', 6]
+    : c === 75 || c === 86 ? ['Heavy Snow', '\u2744\ufe0e', 5] : (c >= 71 && c <= 77) || c === 85 ? ['Snow', '\u2744\ufe0e', 4]
+    : c === 65 || c === 82 ? ['Heavy Rain', '\u2602\ufe0e', 3] : c === 48 ? ['Freezing Fog', '\u2248', 3] : c === 45 ? ['Fog', '\u2248', 2] : null;
+  const wind = x.wind >= 35 ? `High Wind ${MT_UNITS.speed(x.wind)} ${MT_UNITS.su}` : '';
+  if (!k && !wind) return null;
+  return { text: k ? `${k[0]}, ${t}${wind ? ', ' + wind : ''}` : `${wind}, ${t}`, icon: k ? k[1] : '\u224b', sev: k ? k[2] : 1 };
+}
 function renderSteps() {
   const r = dir.routes[dir.pick];
   $('stepsBox').hidden = !r || !r.steps.length;
@@ -2500,11 +2647,51 @@ function renderSteps() {
   const dl = routeDelays(r), total = r.steps.reduce((a, s) => a + (s.distance || 0), 0) || 1, scale = (dl.events.length && r.coords.length > 1 ? r.dist : total) / total;
   let from = 0;
   const starts = r.steps.map(s => { const a = from; from += (s.distance || 0) * scale; return a; });
+  const xtra = (st, i) => (window.MT_STEP_EXTRAS || []).map(f => { try { return f(st, i, r) || ''; } catch { return ''; } }).join('');   // the other add-ons' bits on each step
+  if (r.transit) {   // transit keeps its plain list: its steps are rides and walks, not turns
+    $('steps').innerHTML = r.steps.map((st, i) => {
+      const c = k.steps[i];
+      let h = `<li value="${i + 1}"><span class="sc">${esc(clock(c.when, c.z))}</span>${esc(stepText(st))}${st.distance > 30 && !(st.arrive || st.maneuver?.type === 'arrive') ? ` <span class="sd">then ${fmtMi(st.distance)}</span>` : ''}${xtra(st, i)}</li>`;
+      for (const x of k.cross) if (x.after === i) h += `<li class="tzx"><span class="sc">${esc(tzClock(x.when, x.z) + ' ' + tzAbbr(x.z, x.when))}</span>Entering ${esc(x.name)} (${esc(tzShift(x.shift))})</li>`;
+      return h;
+    }).join('');
+    return;
+  }
+  watchNavStep();
+  const nextI = nextStepIdx(r); navStepWas = nextI;
+  let run = 0; const soFar = r.steps.map(s => { const a = run; run += s.distance || 0; return a; });   // miles so far, from the start
+  const at = stepAlong(r), lineEnd = routeGeo(r).total, inStep = (d, i) => d >= at[i] && (i + 1 >= at.length ? d <= lineEnd + 1 : d < at[i + 1]);
+  const truck = mode === 'truck' || curMap === 'trk', lowb = truck ? routeLowBridges(r) : [];
+  let wxBad = []; try { if (wx.bad && wx.bad.r === r) wxBad = wx.bad.list; } catch { }   // wx is set up further down the page
+  const tag = (cls, style, icon, text) => `<span class="stag ${cls}"${style ? ` style="${style}"` : ''}>${icon ? `<span aria-hidden="true">${icon}</span> ` : ''}${esc(text)}</span>`;
   $('steps').innerHTML = r.steps.map((st, i) => {
-    const c = k.steps[i], a = starts[i], b = i + 1 < starts.length ? starts[i + 1] : Infinity;
-    const notes = [/ferry/i.test(st.mode || '') || /\bferry\b/i.test(st.text || '') ? 'Ferry: allow time to wait and board' : '']
-      .concat(dl.events.filter(e => e.d >= a && e.d < b).map(e => `${e.kind}${e.title ? ' on ' + e.title : ''}`)).filter(Boolean);
-    let h = `<li value="${i + 1}"><span class="sc">${esc(clock(c.when, c.z))}</span>${esc(stepText(st))}${st.distance > 30 && !(st.arrive || st.maneuver?.type === 'arrive') ? ` <span class="sd">then ${fmtMi(st.distance)}</span>` : ''}${notes.map(t => `<span class="sdl">\u26a0 ${esc(t)}</span>`).join('')}</li>`;
+    const c = k.steps[i], a = starts[i], b = i + 1 < starts.length ? starts[i + 1] : Infinity, when = esc(clock(c.when, c.z));
+    let h;
+    if (st.waypoint) {   // each stop: "Arrive at Stop N: name" with its clock time
+      const w = dir.vias[st.waypoint - 1];
+      h = `<li class="sarr" value="${i + 1}"><span class="sc">${when}</span>Arrive at Stop ${st.waypoint}${w && w.name ? ': ' + esc(w.name) : ''}${xtra(st, i)}</li>`;
+    } else {
+      const ex = stepExit(st), end = st.arrive || st.maneuver?.type === 'arrive', nx = i === nextI;
+      let txt = stepText(st);
+      if (ex) { txt = txt.replace(/^Take exit \S+(?: on the (left|right))?\s*/i, (m0, side) => side ? `Exit on the ${side} ` : ''); txt = txt ? cap(txt) : 'Take the exit'; }   // the sign says the number
+      const notes = [/ferry/i.test(st.mode || '') || /\bferry\b/i.test(st.text || '') ? '<span class="sdl">\u26a0 Ferry: allow time to wait and board</span>' : ''];
+      // 511 events on this stretch, in the colour the 511 layer gives that kind of event; closures read "Road Closed on ..."
+      dl.events.filter(e => e.d >= a && e.d < b).forEach(e => {
+        const T = E511[e.type] || E511.generalInfo, closed = e.type === 'closures';
+        notes.push(`<span class="sdl stag s511" style="--c:${T.c};--lt:${T.lt};--tc:${txtOn(T.c)};--tl:${txtOn(T.lt)}"><span aria-hidden="true">${closed ? '\u26d4' : '\u26a0'}</span> ${esc(closed ? (e.title ? `Road Closed on ${e.title}` : 'Road Closed Ahead') : `${e.kind}${e.title ? ' on ' + e.title : ''}`)}</span>`);
+      });
+      // low bridges on this stretch (truck mode or the trucking map), lowest first, coloured like the layer
+      lowb.filter(x => inStep(x.d, i)).sort((p, q) => p.inch - q.inch).slice(0, 2).forEach(x => {
+        const band = LOWB_BANDS.find(z => x.inch < z.max);
+        notes.push(tag('slowb', `background:${band.c};color:${txtOn(band.c)}`, '\u26a0', `Low Bridge ${MT_UNITS.height(x.inch * 0.0254)} Ahead`));
+      });
+      // the worst bad weather on this stretch
+      const wb = wxBad.filter(x => inStep(x.d, i)).sort((p, q) => q.sev - p.sev)[0];
+      if (wb) notes.push(tag('swx', '', wb.icon, wb.text));
+      h = `<li class="stp${nx ? ' snext' : ''}" value="${i + 1}"><span class="sa"><span class="si">${stepArrow(st)}</span><span class="smi">${esc(fmtMi(soFar[i]))}</span></span>`
+        + `<span class="sm">${nx ? '<span class="snl">Next</span>' : ''}<span class="stx">${ex ? `<span class="sexit">Exit ${esc(ex)}</span>` : ''}${esc(txt)}${stepToll(st) ? '<span class="stoll" title="Toll road">Toll</span>' : ''}</span>`
+        + `${st.distance > 30 && !end ? `<span class="sd">Follow for ${fmtMi(st.distance)}</span>` : ''}</span><span class="sc">${when}</span>${notes.join('')}${xtra(st, i)}</li>`;
+    }
     for (const x of k.cross) if (x.after === i) h += `<li class="tzx"><span class="sc">${esc(tzClock(x.when, x.z) + ' ' + tzAbbr(x.z, x.when))}</span>Entering ${esc(x.name)} (${esc(tzShift(x.shift))})</li>`;
     return h;
   }).join('');
@@ -2530,7 +2717,7 @@ function routeDelays(r) {
         const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, off = Math.hypot(ax + t * dx, ay + t * dy);
         if (off < best.off) best = { off, d: cum[i - 1] + t * (cum[i] - cum[i - 1]) };
       }
-      if (best.off <= 150) out.events.push({ d: best.d, kind: (E511[it.kind] || E511.generalInfo).l, title: it.title || '', text: it.text || '' });
+      if (best.off <= 150) out.events.push({ d: best.d, kind: (E511[it.kind] || E511.generalInfo).l, type: E511[it.kind] ? it.kind : 'generalInfo', title: it.title || '', text: it.text || '' });
     });
     out.events.sort((a, b) => a.d - b.d);
   }
@@ -2898,35 +3085,100 @@ $('wxBtn').setAttribute('aria-pressed', wx.on);
 const WMO = c => c === 0 ? ['\u2600\ufe0f', 'Clear'] : c <= 2 ? ['\u26c5', 'Partly cloudy'] : c === 3 ? ['\u2601\ufe0f', 'Cloudy'] : c <= 48 ? ['\ud83c\udf2b\ufe0f', 'Fog']
   : c <= 57 ? ['\ud83c\udf26\ufe0f', 'Drizzle'] : c <= 67 ? ['\ud83c\udf27\ufe0f', 'Rain'] : c <= 77 ? ['\ud83c\udf28\ufe0f', 'Snow'] : c <= 82 ? ['\ud83c\udf26\ufe0f', 'Showers']
   : c <= 86 ? ['\ud83c\udf28\ufe0f', 'Snow showers'] : ['\u26c8\ufe0f', 'Thunderstorms'];
-// active National Weather Service alerts at each point that are in force when you get there (US only, free, no key)
-async function wxAlerts(rows, seq) {
-  const fmt = (t, z) => { const d = new Date(t); return isNaN(d) ? '' : wxWhen(d, z); };
-  await Promise.all(rows.map(async x => {
-    try {
-      const res = await fetch(`https://api.weather.gov/alerts/active?point=${x.p.ll.lat.toFixed(4)},${x.p.ll.lng.toFixed(4)}`, { headers: { Accept: 'application/geo+json' } });
-      if (!res.ok) return;
-      const j = await res.json(); if (seq !== wx.seq) return;
-      x.alerts = (j.features || []).map(f => f.properties || {}).filter(a => {
-        const from = Date.parse(a.onset || a.effective || '') || 0, to = Date.parse(a.ends || a.expires || '') || Infinity;
-        return x.p.eta >= from && x.p.eta <= to;
-      }).map(a => ({ event: String(a.event || 'Weather alert').slice(0, 80), until: a.ends || a.expires ? fmt(a.ends || a.expires, x.p.z) : '' }))
-        .filter((a, i, arr) => arr.findIndex(b => b.event === a.event) === i).slice(0, 4);
-      x.alertsChecked = true;
-      if (x.alerts.length) { const li = document.querySelector(`#wxList li[data-wx="${x.row}"] .w`); if (li) li.insertAdjacentHTML('beforeend', x.alerts.map(a => `<span class="wxal" role="note">\u26a0\ufe0f ${esc(a.event)}${a.until ? ` until ${esc(a.until)}` : ''}</span>`).join('')); }
-    } catch { }
-  }));
+// Build 131 (MJ): active National Weather Service alerts along the route, as cards at the top of Weather Along the Way:
+// the alert's name, its area and until when. US only, free, no key. Asked only while the section is open, a few spots
+// along the route one at a time, and each spot's answer is kept 10 minutes.
+const NWS_KEEP = 10 * 60e3, nwsMemo = new Map();
+async function nwsAt(ll) {
+  const key = `${ll.lat.toFixed(2)},${ll.lng.toFixed(2)}`, m = nwsMemo.get(key);
+  if (m && Date.now() - m.at < NWS_KEEP) return m.list;
+  // a web page can't set its own User-Agent (the browser sends its own, which the Weather Service accepts from web pages)
+  const res = await fetch(`https://api.weather.gov/alerts/active?point=${ll.lat.toFixed(4)},${ll.lng.toFixed(4)}`, { headers: { Accept: 'application/geo+json' } });
+  if (!res.ok) throw new Error('nws');
+  const j = await res.json(), list = (j.features || []).map(f => ({ id: (f.properties && f.properties.id) || f.id || '', ...(f.properties || {}) }));
+  nwsMemo.set(key, { at: Date.now(), list }); if (nwsMemo.size > 200) nwsMemo.delete(nwsMemo.keys().next().value);
+  return list;
 }
+async function wxAlerts(rows, seq) {
+  const box = $('wxAlerts'); if (!box) return;
+  const fmt = (t, z) => { const d = new Date(t); return isNaN(d) ? '' : wxWhen(d, z); };
+  const every = Math.max(3, Math.ceil(rows.length / 12)), pick = rows.filter((x, i) => i % every === 0 || i === rows.length - 1);
+  const seen = new Map(), paint = () => {
+    const h = [...seen.values()].map(a => `<div class="wxac${/extreme|severe/i.test(a.severity || '') ? ' sev' : ''}" role="note"><b>\u26a0\ufe0f ${esc(a.event)}</b>${a.area ? `<small>${esc(a.area)}</small>` : ''}${a.until ? `<small>Until ${esc(a.until)}</small>` : ''}</div>`).join('');
+    if (box.dataset.h !== h) { box.dataset.h = h; box.innerHTML = h; }
+  };
+  for (const x of pick) {
+    if (seq !== wx.seq || !wxShown()) return;
+    let list; try { list = await nwsAt(x.p.ll); } catch { continue; }
+    if (seq !== wx.seq) return;
+    list.filter(a => {
+      const from = Date.parse(a.onset || a.effective || '') || 0, to = Date.parse(a.ends || a.expires || '') || Infinity;
+      return x.p.eta >= from && x.p.eta <= to;
+    }).forEach(a => {
+      const event = String(a.event || 'Weather Alert').slice(0, 80), k = a.id || event + '|' + (a.areaDesc || '');
+      if (!seen.has(k) && ![...seen.values()].some(v => v.event === event && v.area === String(a.areaDesc || '').slice(0, 160)))
+        seen.set(k, { event, area: String(a.areaDesc || '').slice(0, 160), until: a.ends || a.expires ? fmt(a.ends || a.expires, x.p.z) : '', severity: a.severity });
+    });
+    x.alertsChecked = true; paint();
+  }
+}
+// the Weather Along the Way list is open (inside the route sheet's row, or shown on its own)
+function wxShown() { const b = $('wxBox'); if (!b || b.hidden) return false; const d = b.closest('details'); return d ? d.open : true; }
+// the town at each forecast spot, from the map's own address search (Photon, OpenStreetMap; not Google), one at a time,
+// kept on this phone so a route you drive again asks nothing
+const TOWN_KEY = 'myMapWxTowns'; let townMemo = null;
+function townsLoad() { if (townMemo) return; townMemo = new Map(); try { Object.entries(JSON.parse(store.get(TOWN_KEY) || '{}')).forEach(([k, v]) => townMemo.set(k, v)); } catch { } }
+function townsSave() { try { const e = [...townMemo].slice(-400); store.set(TOWN_KEY, JSON.stringify(Object.fromEntries(e))); } catch { } }
+const townKey = ll => `${ll.lat.toFixed(2)},${ll.lng.toFixed(2)}`;
+async function townAt(ll) {
+  townsLoad(); const k = townKey(ll); if (townMemo.has(k)) return townMemo.get(k);
+  const r = await fetch(`${GEO_URL.replace(/api\/?$/, 'reverse')}?lat=${ll.lat.toFixed(5)}&lon=${ll.lng.toFixed(5)}&lang=en&limit=1`);
+  if (!r.ok) throw new Error('town');
+  const j = await r.json(), p = (j && j.features && j.features[0] && j.features[0].properties) || {};
+  const place = ['city', 'town', 'village', 'hamlet', 'locality'].includes(p.type || p.osm_value) ? p.name : '';
+  const town = place || p.city || p.town || p.village || p.locality || p.district || p.county || '';
+  const out = [town, p.state].filter(Boolean).join(', ').slice(0, 80);
+  townMemo.set(k, out); townsSave(); return out;
+}
+async function wxTowns(rows, seq) {
+  townsLoad();
+  const put = (x, t) => { const e = document.querySelector(`#wxList li[data-wx="${x.row}"] .wtn`); if (e && t) e.textContent = t + ' \u00b7 '; };
+  rows.forEach(x => { const t = townMemo.get(townKey(x.p.ll)); if (t !== undefined) put(x, t); });
+  for (const x of rows) {
+    if (townMemo.has(townKey(x.p.ll))) continue;
+    if (seq !== wx.seq || !wxShown()) return;
+    let t = ''; try { t = await townAt(x.p.ll); } catch { return; }   // no signal: try again next time the list opens
+    if (seq !== wx.seq) return;
+    put(x, t);
+    await new Promise(ok => setTimeout(ok, 400));   // gentle on the free address search
+  }
+}
+// coordinates in the format picked for the coordinates box (Decimal Degrees, MGRS, UTM...)
+function llInFmt(ll) {
+  try { const lc = window.mapthis316 && window.mapthis316.liveCoords, f = store.get('myMapLiveLLFmt') || 'dec';
+    if (lc && lc.fmt && f !== 'dec') { const v = lc.fmt(ll, f).filter(Boolean).join(' '); if (v) return v; } } catch { }
+  return `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)}`;
+}
+// the alert cards and the town names wait until the section is open
+function wxExtras() {
+  const rows = wx.rows; if (!rows || !wxShown()) return;
+  const seq = wx.seq, live = rows.filter(x => !x.none);
+  if (!wx.extrasFor || wx.extrasFor.seq !== seq || Date.now() - wx.extrasFor.at > NWS_KEEP) { wx.extrasFor = { seq, at: Date.now() }; wxAlerts(live, seq); }
+  wxTowns(rows, seq);
+}
+document.addEventListener('toggle', e => { const b = $('wxBox'); if (b && e.target && e.target.open && e.target.contains && e.target.contains(b)) wxExtras(); }, true);
 // "Sat 3:40 PM CDT": a time at a spot on the route, in that spot's zone (zone shown when it isn't the phone's clock)
 function wxWhen(d, z) {
   const me = devZone(), now = nowTime(); z = z || me;
   return `${tzDayKey(d, z) === tzDayKey(now, z) ? '' : d.toLocaleDateString([], { weekday: 'short', timeZone: z }) + ' '}${tzClock(d, z)}${tzOffset(z, d) !== tzOffset(me, d) ? ' ' + tzAbbr(z, d) : ''}`;
 }
 function wxMsg(t) { $('wxMsg').hidden = !t; $('wxMsg').textContent = t || ''; }
-function clearWx() { wx.seq++; wx.layer.clearLayers(); $('wxList').innerHTML = ''; wxMsg(''); $('wxAttr').hidden = true; }
+function clearWx() { wx.seq++; wx.layer.clearLayers(); $('wxList').innerHTML = ''; wxMsg(''); $('wxAttr').hidden = true; wx.rows = null; wx.bad = null; $('wxAlerts').innerHTML = ''; delete $('wxAlerts').dataset.h; if (dir.routes && dir.routes[dir.pick]) renderSteps(); }
 function routeSamples(r) {
   const c = r.coords.map(x => L.latLng(x)), cum = [0];
   for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + c[i - 1].distanceTo(c[i]));
-  const total = cum[cum.length - 1] || 1, n = Math.max(2, Math.min(8, Math.round(total / 48000) + 2)), out = [];
+  // Build 131 (MJ): a forecast spot about every 10 miles (up to 100 spots on a very long trip)
+  const total = cum[cum.length - 1] || 1, n = Math.max(2, Math.min(101, Math.ceil(total / 16093.44) + 1)), out = [];
   for (let k = 0; k < n; k++) {
     const target = total * k / (n - 1); let i = cum.findIndex(d => d >= target); if (i < 1) i = Math.max(1, i === -1 ? c.length - 1 : 1);
     const seg = cum[i] - cum[i - 1] || 1, f = Math.min(1, Math.max(0, (target - cum[i - 1]) / seg));
@@ -2936,7 +3188,7 @@ function routeSamples(r) {
 }
 async function loadWeather() {
   const r = dir.routes[dir.pick]; if (!r) return;
-  const seq = ++wx.seq; wx.layer.clearLayers(); $('wxList').innerHTML = ''; wxMsg('Getting the forecast\u2026');
+  const seq = ++wx.seq; wx.layer.clearLayers(); $('wxList').innerHTML = ''; $('wxAlerts').innerHTML = ''; delete $('wxAlerts').dataset.h; wx.rows = null; wxMsg('Getting the forecast\u2026');
   const leave = dep.mode !== 'now' ? departAt(r) : Date.now() + (+$('wxLeave').value || 0) * 3600e3, pts = routeSamples(r), tz = routeZones(r);
   pts.forEach(p => { p.eta = leave + r.time * p.frac * 1000; const g = tz.segs.find(s => p.d < s.d1) || tz.segs[tz.segs.length - 1]; p.z = (g && g.z) || tzAt(p.ll.lat, p.ll.lng); });
   const url = `${WX_URL}?latitude=${pts.map(p => p.ll.lat.toFixed(3)).join(',')}&longitude=${pts.map(p => p.ll.lng.toFixed(3)).join(',')}`
@@ -2957,15 +3209,21 @@ async function loadWeather() {
     // Friday build: the forecast's own day or night flag for that hour, the same one the speedometer box's weather uses
     const night = h.is_day && h.is_day[k] != null ? h.is_day[k] === 0 : isNight(new Date(p.eta), p.ll.lat, p.ll.lng);
     const icon = code <= 2 && night ? '\ud83c\udf19' : icon0;
-    return { p, when, where, icon, word, t: Math.round(h.temperature_2m[k]), pp: h.precipitation_probability ? h.precipitation_probability[k] : null, wind: Math.round(h.wind_speed_10m[k]), snow };
+    return { p, when, where, icon, word, code, t: Math.round(h.temperature_2m[k]), pp: h.precipitation_probability ? h.precipitation_probability[k] : null, wind: Math.round(h.wind_speed_10m[k]), snow };
   });
   // MJ (Dec 23): "declutter the screen and remove the weather points": no weather bubbles on the map any more; the forecast
   // and any Weather Service alert show in the Weather Along the Way list below (alerts added to their row as they come in)
   rows.forEach((x, i) => { x.row = i; });
-  wxAlerts(rows.filter(x => !x.none), seq);
+  // Build 131: each spot's town (filled in as it's found) and its coordinates in your chosen format; Weather Service
+  // alerts as cards above the list; and bad weather tagged on the step it falls on in the Turn-by-Turn list
+  const place = x => `<small class="wpl"><span class="wtn"></span>${esc(llInFmt(x.p.ll))}</small>`;
   $('wxList').innerHTML = rows.map((x, i) => `<li data-wx="${i}"><span class="t">${esc(x.when)}</span><span class="w">${x.none ? `${esc(x.where)}: no forecast yet for this time`
-    : `${x.icon} ${MT_UNITS.temp(x.t)}, ${esc(x.word.toLowerCase())}<small>${esc(x.where)} \u00b7 ${x.pp != null ? `${x.snow ? 'snow' : 'rain'} ${x.pp}% \u00b7 ` : ''}wind ${MT_UNITS.speed(x.wind)} ${MT_UNITS.su}</small>`}</span></li>`).join('');
+    : `<span class="wtp">${x.icon} ${MT_UNITS.temp(x.t)}</span>, ${esc(x.word.toLowerCase())}<small>${esc(x.where)} \u00b7 ${x.pp != null ? `${x.snow ? 'snow' : 'rain'} ${x.pp}% \u00b7 ` : ''}wind ${MT_UNITS.speed(x.wind)} ${MT_UNITS.su}</small>`}${place(x)}</span></li>`).join('');
   wxMsg(rows.every(x => x.none) ? 'No forecast is available yet for these times.' : ''); $('wxAttr').hidden = false;
+  wx.rows = rows; wx.extrasFor = null;
+  wx.bad = { r, list: rows.map(x => { const b = badWx(x); return b && { d: x.p.d, ...b }; }).filter(Boolean) };
+  if (dir.routes[dir.pick] === r) renderSteps();
+  wxExtras();
 }
 $('wxBtn').onclick = () => {
   wx.on = !wx.on; $('wxBtn').setAttribute('aria-pressed', wx.on); store.set(WX_ON_KEY, wx.on ? '1' : '0');
@@ -4176,10 +4434,11 @@ function stateAt(lat, lng) {   // rough borders, good enough to pick a default
   if (lng <= -71.79 && lng > -73.73) return 'CT';
   return 'MA';
 }
+// c: the map colour; lt: a lighter shade of it for the step list's tags at night (Build 131: tags match the map)
 const E511 = {
-  accidentsAndIncidents: { c: '#c62828', t: '!', l: 'Crash or incident' }, closures: { c: '#4a148c', t: 'X', l: 'Closure' },
-  roadwork: { c: '#ef6c00', t: 'W', l: 'Roadwork' }, winterDrivingIndex: { c: '#1565c0', t: '*', l: 'Winter road conditions' },
-  specialEvents: { c: '#6a1b9a', t: 'E', l: 'Special event' }, generalInfo: { c: '#546e7a', t: 'i', l: 'Travel info' } };
+  accidentsAndIncidents: { c: '#c62828', lt: '#f28b82', t: '!', l: 'Crash or incident' }, closures: { c: '#4a148c', lt: '#d7aefb', t: 'X', l: 'Closure' },
+  roadwork: { c: '#ef6c00', lt: '#fcad70', t: 'W', l: 'Roadwork' }, winterDrivingIndex: { c: '#1565c0', lt: '#8ab4f8', t: '*', l: 'Winter road conditions' },
+  specialEvents: { c: '#6a1b9a', lt: '#e1bee7', t: 'E', l: 'Special event' }, generalInfo: { c: '#546e7a', lt: '#cfd8dc', t: 'i', l: 'Travel info' } };
 function parse511Time(s) {   // dd/MM/yyyy HH:mm:ss, in Eastern time
   const m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/); if (!m) return null;
   const guess = Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]);

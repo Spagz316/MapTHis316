@@ -44,10 +44,7 @@
   const sum = document.createElement('div'); sum.id = 'dsSum'; sum.setAttribute('aria-live', 'polite');
   const dh = bar.querySelector('.dh'); dh.after(sum);
   bar.classList.add('ds');
-  // Save button up in the bar, so a route can be saved without opening the list
-  const sv = document.createElement('button'); sv.type = 'button'; sv.id = 'dsSave'; sv.className = 'ds-save'; sv.textContent = 'Save'; sv.hidden = true;
-  sv.setAttribute('aria-label', 'Save this route'); sv.onclick = () => document.getElementById('dirSave').click();
-  dh.insertBefore(sv, dh.querySelector('#dirClose'));
+  // Build 131 (MJ's v8 mock-up): no Save button up in the bar any more; Save sits in the two rows of two by the big Start
   const sh = document.createElement('button'); sh.type = 'button'; sh.id = 'dsShare'; sh.className = 'ds-save'; sh.textContent = 'Share'; sh.hidden = true;
   sh.setAttribute('aria-label', 'Share these directions'); sh.onclick = () => app.shareRoute && app.shareRoute();
   dh.insertBefore(sh, dh.querySelector('#dirClose'));
@@ -88,7 +85,6 @@
 
   function updSum() {
     const on = bar.querySelector('#routes [aria-pressed="true"]');
-    if (sv.hidden !== !on) sv.hidden = !on;
     if (sh.hidden !== !on) sh.hidden = !on;
     const all = [...bar.querySelectorAll('#routes [data-r]')];
     const ch = all.length > 1 ? all.map(b => { const sw = b.querySelector('.sw2'), col = sw ? sw.style.background : '#888';

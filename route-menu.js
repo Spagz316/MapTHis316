@@ -1,6 +1,6 @@
 // MapTHis316 add-on: the Route menu (MJ, Dec 19), laid out like the route sheet MJ liked, in our own style with the blue trim.
 // Friday build: it is no longer a separate sheet. It lives inside the directions panel (one sheet, see below).
-// Route button in the directions panel or the arrival panel while driving. Its items run A to Z:
+// A tap on the slim directions bar, or the Route button in the arrival panel while driving. Its items run A to Z:
 //   Offline Maps       - the Offline maps window, so the map you look over stays on the phone
 //   Road Restrictions  - the truck check along this route (trucking map only)
 //   Route Description  - one line: the main roads, distance, time, and tolls or ferries
@@ -338,18 +338,30 @@
     if (route() === r) box.innerHTML = c.html;
   }
 
+  // ----- Build 131 (MJ): the toll card: how far ahead the first toll stretch starts and how long it is; while driving,
+  // from where you are now. Only on routes whose data marks toll roads (the free routes and Mapbox; not HERE). -----
+  function tollCard(r) {
+    const all = window.MT_TOLLS ? window.MT_TOLLS(r) : []; if (!all.length) return '';
+    const st = app.nav && app.nav.on && app.nav.state, cur = st && st.route === r && st.lastD != null ? st.lastD : 0;
+    const t = all.find(x => x.b > cur + 20); if (!t) return '';
+    const mi = m => esc(fmtMi(Math.max(0, m)));
+    const [lbl, big, sub] = t.a <= cur + 30 ? ['Tolls', cur > 0 ? 'On a Toll Road Now' : 'Toll Road From the Start', `${mi(t.b - Math.max(cur, t.a))} of tolls${cur > 0 ? ' left' : ''}`]
+      : ['Tolls Ahead', `In ${mi(t.a - cur)}`, `${mi(t.b - t.a)} of tolls`];
+    return `<div class="rs-cards rs-c1"><div class="rs-card rs-toll"><small>${lbl}</small><b>${big}</b><span>${sub}${all.filter(x => x.b > cur + 20).length > 1 ? ` \u00b7 ${all.filter(x => x.b > cur + 20).length - 1} more later` : ''}</span></div></div>`;
+  }
   // ----- stat cards and your stops, at the top of Info -----
   function paintHead() {
     const r = route(); if (!r) { if (head.innerHTML) head.innerHTML = ''; return; }
     const dep = app.departAt ? app.departAt(r) : Date.now(), arr = dep + r.time * 1000;
     const wr = wxRows(), lastWx = wr.length ? wr[wr.length - 1] : null;
-    const arrWx = lastWx ? (/(\S+)\s*(-?\d+\u00b0[FC]?)/u.exec(lastWx.querySelector('.w') ? lastWx.querySelector('.w').textContent : lastWx.textContent) || []) : [];
+    const wtp = li => li.querySelector('.wtp') || li.querySelector('.w') || li;   // the icon and temperature (Build 131: not the coordinates)
+    const arrWx = lastWx ? (/(\S+)\s*(-?\d+\u00b0[FC]?)/u.exec(wtp(lastWx).textContent) || []) : [];
     const n = rrCount(), vias = (app.dir.vias || []), dl = delays(r);
     const h = `<div class="rs-cards">
         <div class="rs-card"><small>Distance</small><b>${esc(fmtMi(r.dist))}</b>${trk() && n ? `<span class="rs-warn">\u26a0 ${Number(n)}</span>` : ''}</div>
         <div class="rs-card"><small>Duration</small><b>${esc(fmtMin(r.time))}</b>${dl.events.length ? `<span class="ds-delay">\u26a0 ${dl.events.length === 1 ? '1 Delay' : dl.events.length + ' Delays'}</span>` : ''}</div>
         <div class="rs-card"><small>Arrive At</small><b>${esc(clockOf(arr))}</b>${arrWx[2] ? `<span>${esc(arrWx[1])} ${esc(arrWx[2])}</span>` : ''}</div>
-      </div>
+      </div>${tollCard(r)}
       <div class="rs-stop">${IC.start}<span>${esc(app.dir.fromLabel === 'your location' ? 'My Position' : (app.dir.fromLabel || 'Start').replace(/^./, c => c.toUpperCase()))}</span></div>
       <ol class="wp-l rs-wps"></ol>`;   /* Build I-1: the stops and the destination, in one list you can drag (waypoints.js) */
     const sig = h + vias.map(v => v.name).join('|') + '|' + (app.dir.name || '');
@@ -357,7 +369,7 @@
     // row notes
     const offOn = app.store && app.store.get('myMapOffline') === '1';
     offRow.innerHTML = `${IC.off}<span class="rs-rt"><b>Offline Maps</b><small>${offOn ? 'On: the map you look over stays on this phone.' : 'Off. Tap to keep the map you look over.'}</small></span><span class="rs-ch" aria-hidden="true">\u203a</span>`;
-    const temps = wr.map(li => { const m = /(-?\d+)\u00b0/.exec(li.textContent); return m ? +m[1] : null; }).filter(v => v != null), live = app.liveWx && app.liveWx.now;
+    const temps = wr.map(li => { const e = li.querySelector('.wtp'), m = e && /(-?\d+)\u00b0/.exec(e.textContent); return m ? +m[1] : null; }).filter(v => v != null), live = app.liveWx && app.liveWx.now;
     R.wx.querySelector('.ds-sub').textContent = temps.length ? `${Math.max(...temps)}\u00b0 / ${Math.min(...temps)}\u00b0 along the way` : live && U ? `${U.temp(live.f)} where you are` : 'Tap for the weather along the way.';
     R.rr.querySelector('.ds-sub').textContent = n == null ? 'Tap to check this route for your truck.' : n ? `${n} found for your truck` : 'Nothing found for your truck.';
     R.rr.classList.toggle('ds-warn', !!n);
@@ -367,6 +379,7 @@
   let hT = null; const soon = () => { clearTimeout(hT); hT = setTimeout(paintHead, 60); };
   ['routes', 'wxList', 'rchkList', 'steps'].forEach(id => { const e = $(id); if (e) new MutationObserver(soon).observe(e, { childList: true, subtree: true }); });
   document.addEventListener('mapthis316:511', soon); document.addEventListener('mapthis316:units', soon);
+  document.addEventListener('mapthis316:navstep', soon);   // Build 131: the toll card counts from where you are, step by step
 
   // ----- tabs: Info, Climb Details, Terrain Details, and Route Overview -----
   function paintTabs() {
@@ -466,15 +479,8 @@
   // while driving, the sheet's X closes the sheet, not the trip (End Navigation ends the trip)
   const dc = $('dirClose');
   if (dc) dc.addEventListener('click', e => { if (nav() && body.classList.contains('ds-navopen')) { e.stopImmediatePropagation(); e.preventDefault(); hide(); } }, true);
-  // the Route button in the header: the whole route in one tap
-  const sh = $('dsShare'), dh = bar.querySelector('.dh');
-  if (dh) {
-    const rb = document.createElement('button'); rb.type = 'button'; rb.id = 'dirRoute'; rb.className = 'ds-save'; rb.textContent = 'Route';
-    rb.setAttribute('aria-label', 'The whole route: overview, climb and terrain details, weather, Wikipedia, sharing and more');
-    rb.addEventListener('click', e => { e.stopPropagation(); toggleMenu(); });
-    if (sh && sh.parentNode === dh) { dh.insertBefore(rb, sh.nextSibling); rb.hidden = sh.hidden; new MutationObserver(() => { rb.hidden = sh.hidden; }).observe(sh, { attributes: true, attributeFilter: ['hidden'] }); }
-    else dh.insertBefore(rb, dh.querySelector('#dirClose'));
-  }
+  // Build 131 (MJ's v8 mock-up): no Route button in the header any more. The whole route still opens in one tap on the
+  // slim bar or its handle (dir-sheet.js), and while driving from the arrival panel's Route button (nav.js).
   new MutationObserver(() => { if (bar.hidden) { body.classList.remove('ds-navopen'); open.clear(); if (tab !== 'info') setTab('info'); [R.desc, R.wiki, R.wx, R.rr, R.grade, R.turns].forEach(d => { if (d) d.open = false; }); } }).observe(bar, { attributes: true, attributeFilter: ['hidden'] });
   let navWas = false;
   new MutationObserver(() => { const n = body.classList.contains('navigating'); if (n !== navWas) { navWas = n; if (!n) body.classList.remove('ds-navopen'); paintTabs(); paintHead(); } }).observe(body, { attributes: true, attributeFilter: ['class'] });
@@ -495,6 +501,7 @@
   body.ds-tabx #dirbar.ds > :not(.ds-grab):not(.dh):not(#dsTabs):not(#dsPane) { display:none !important; }
   #dirbar .rs-cards { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin:4px 0 10px; }
   #dirbar .rs-card { border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:16px; padding:8px 6px; text-align:center; display:flex; flex-direction:column; gap:2px; }
+  #dirbar .rs-cards.rs-c1 { grid-template-columns:1fr; margin-top:-2px; } #dirbar .rs-toll b { font-size:17px; }
   #dirbar .rs-card small { color:var(--muted, #5f6368); font-size:12.5px; } #dirbar .rs-card b { font-size:19px; } #dirbar .rs-card span { font-size:14px; font-weight:600; }
   #dirbar .rs-warn, #dirbar .ds-delay { color:#d93025; font-weight:700; } body.dark #dirbar .rs-warn, body.dark #dirbar .ds-delay { color:#f28b82; }
   #dirbar .rs-stop, #dirbar .rs-wps li { display:flex; align-items:center; gap:10px; min-height:48px; padding:0 12px; margin:0 0 8px; border:1px solid var(--line, #dadce0); outline:2px solid #1a73e8; outline-offset:-2px; border-radius:24px; font-size:16px; font-weight:600; }
