@@ -42,11 +42,30 @@
     const r = await fetch('mm/index.json'); if (!r.ok) throw new Error('index ' + r.status);
     st.index = await r.json(); return st.index;
   }
-  async function loadState(code) {
-    if (st.rows[code] || st.loading.has(code)) return;
+  const pending = {};   // Build 137: a second ask for a state that's loading waits for it (the SOS card needs the rows)
+  function loadState(code) {
+    if (st.rows[code]) return Promise.resolve();
+    if (pending[code]) return pending[code];
     st.loading.add(code);
-    try { const r = await fetch('mm/' + code + '.json'); if (!r.ok) throw new Error(code + ' ' + r.status); st.rows[code] = await r.json(); }
-    finally { st.loading.delete(code); }
+    return (pending[code] = (async () => {
+      try { const r = await fetch('mm/' + code + '.json'); if (!r.ok) throw new Error(code + ' ' + r.status); st.rows[code] = await r.json(); }
+      finally { st.loading.delete(code); delete pending[code]; }
+    })());
+  }
+  // Build 137 (SOS card): the nearest Interstate mile marker to a spot, within about a mile, whether or not the layer is on.
+  // Reads the same files kept with the map (so it works offline once they've been opened, or from the phone's copy).
+  async function nearest(lat, lng, maxM = 1600) {
+    const idx = await getIndex(), d = 0.03;
+    const codes = Object.keys(idx.states).filter(c => { const bb = idx.states[c].bbox; return idx.states[c].n && bb && lat >= bb[0] - d && lat <= bb[2] + d && lng >= bb[1] - d && lng <= bb[3] + d; });
+    await Promise.all(codes.map(c => loadState(c).catch(() => { })));
+    const here = L.latLng(lat, lng); let best = null;
+    for (const c of codes) for (const r of st.rows[c] || []) {
+      if (Math.abs(r[0] - lat) > 0.03 || Math.abs(r[1] - lng) > 0.04) continue;
+      const m = map.distance(here, [r[0], r[1]]); if (!best || m < best.m) best = { m, r, c };
+    }
+    if (!best || best.m > maxM) return null;
+    const U = window.MT_UNITS, name = (idx.states[best.c] && idx.states[best.c].name) || best.c;
+    return { road: String(best.r[3]), mile: milesText(best.r[2]), state: name, posted: !!best.r[4], m: best.m, far: best.m > 400 && U ? `${U.dist(best.m)}` : '' };
   }
   async function load() {
     if (!st.on || !allowed() || map.getZoom() < MIN_Z) return;
@@ -104,5 +123,5 @@
   .mm-long .mm-n { font-size:10.5px; }`;
   document.head.appendChild(css);
   apply();
-  app.mileMarkers = { setOn, load, layer, get on() { return st.on; }, get index() { return st.index; }, get rows() { return st.rows; } };
+  app.mileMarkers = { setOn, load, layer, nearest, get on() { return st.on; }, get index() { return st.index; }, get rows() { return st.rows; } };
 })();
