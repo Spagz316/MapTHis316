@@ -87,6 +87,9 @@
   /* the map credits stay in the column, clear of the pill */
   html body .leaflet-control-attribution.mt-attr { max-width:calc(var(--ls-w) / var(--ls-sc)); }
 
+  /* Build 144: the Land Nav tool cards (Azimuth, Pace Counter, As the Crow Flies, Off Trail Alert) sit at the top, just right of
+     the GPS badges and clear of the pill, above the search bar; they scroll inside when they're taller than the room */
+  html body #lnDock { left:calc(var(--ls-x, 12px) + 96px); top:calc(12px + var(--ls-t)); max-height:calc(var(--ls-vh) - 84px - var(--ls-t) - var(--ls-b)); overflow-y:auto; pointer-events:auto; }
   /* other panels and windows: never taller or wider than the screen; they scroll inside */
   html body :is(#nearbar, #corrbar, #rangebar, #wpbar, #trackbar, #hosbar, #goldbar, #talkPanel, #tkPanel, #tripTools, #helpBox) {
     max-height:calc(var(--ls-vh) - 24px - var(--ls-t) - var(--ls-b)); max-width:calc(100vw - 24px - var(--ls-l) - var(--ls-r)); overflow-y:auto; }
