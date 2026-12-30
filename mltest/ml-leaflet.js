@@ -1088,9 +1088,11 @@
     getAllChildMarkers(arr, ignoreDragged) { arr = arr || []; for (const m of this._markers) if (!(ignoreDragged && m.__dragStart)) arr.push(m); return arr; },
     getChildCount() { return this._childCount; },
     getBounds() { return new LatLngBounds(this._bounds.getSouthWest(), this._bounds.getNorthEast()); },
-    createIcon(old) { this._iconObj = this._group.options.iconCreateFunction(this); return this._iconObj.createIcon(old); },
+    // the bubble's icon is kept as _clIcon: L.Marker's _iconObj() is a method, and overwriting it made a bubble fail to come
+    // back (TypeError, nothing drawn) when the zoom returned to one already seen, since bubbles are kept per zoom
+    createIcon(old) { this._clIcon = this._group.options.iconCreateFunction(this); return this._clIcon.createIcon(old); },
     createShadow() { return null; },
-    _getPopupAnchor() { return (this._iconObj && this._iconObj.options.popupAnchor) || [0, 0]; },
+    _getPopupAnchor() { return (this._clIcon && this._clIcon.options.popupAnchor) || [0, 0]; },
     getConvexHull() { return this._markers.map(m => m.getLatLng()); },
     zoomToBounds(fitOpts) {
       const g = this._group, map = g._map; if (!map) return;
@@ -1653,9 +1655,17 @@
     const m = /^mlt:\/\/(\d+)\/(\d+)\/(\d+)\/(\d+)/.exec(params.url); if (!m) throw new Error('bad tile address');
     const layer = TILE_REG.get(m[1]); if (!layer) throw new Error('tile layer gone');
     const coords = new Point(+m[3], +m[4]); coords.z = +m[2] + (layer._mlTs === 512 ? 1 : 0);   // magnified: Leaflet's 512 px grid gave the zoom in view
-    let got;
-    if (layer instanceof L.TileLayer && layer.createTile === L.TileLayer.prototype.createTile) got = { url: layer.getTileUrl(coords) };
-    else got = await captureTile(layer, coords);
+    // Leaflet's getTileUrl reads the zoom from the layer (_getZoomForUrl() with no argument gives _tileZoom), and so does the
+    // Map Magnifier patch in configure-map.js. Leaflet only makes tiles at _tileZoom, but MapLibre also asks for tiles of
+    // other zooms (in-between zooms while a pinch or zoom-out runs, parent tiles): without this the Street map got tiles
+    // of the old zoom put in the new zoom's places, so the base map slid away from the pins and lines when zoomed out.
+    const keepZ = layer._tileZoom; layer._tileZoom = coords.z;
+    let got, pending;
+    try {
+      if (layer instanceof L.TileLayer && layer.createTile === L.TileLayer.prototype.createTile) got = { url: layer.getTileUrl(coords) };
+      else pending = captureTile(layer, coords);   // createTile runs now, inside the promise
+    } finally { layer._tileZoom = keepZ; }
+    if (pending) got = await pending;
     if (got.empty) return { data: EMPTY_PNG.slice(0) };
     const pix = layer._mlPix;
     if (got.canvas) { if (pix) return { data: await cssLook.pixels(got.canvas, pix) }; const b = await new Promise(r => got.canvas.toBlob(r, 'image/png')); if (!b) return { data: EMPTY_PNG.slice(0) }; return { data: await b.arrayBuffer() }; }
@@ -1825,6 +1835,84 @@
     getBounds() { return this._b; }
   });
   L.mlCanvasLayer = (c, o) => new L.MLCanvasLayer(c, o);
+
+  // ---------- the Explored fog as one MapLibre custom layer (phone fix, Dec 30) ----------
+  // A picture for a box round the view (the cleared paths cut out of the grey) and a plain grey everywhere else, both
+  // drawn by one WebGL draw on every frame. The picture, its box and the grey colour are swapped together inside that
+  // draw, so the picture and the grey round it can never sit in different places, not even for one frame of a pinch
+  // (before, the canvas moved at once while the grey sheet's hole followed a few frames later from MapLibre's worker:
+  // dark blocks where both were drawn and bare blocks where neither was, edges straight across the screen).
+  // update(canvas, [x0, y0, x1, y1] in MapLibre's 0..1 world units, [r, g, b, a] with a 0..1); off by removing the layer.
+  const FOG_K = 16384;   // the plain grey reaches this many boxes past the picture's box on every side
+  L.MLFogLayer = L.Layer.extend({
+    options: { pane: 'overlayPane' },
+    initialize(o) { setOptions(this, o); this._next = null; this._box = null; },
+    onAdd(map) { map._whenStyle(() => { if (this._map === map && !this._mlid) this._mk(map); }); },
+    onRemove(map) { const id = this._mlid; this._mlid = null; if (id) map._whenStyle(() => map._removeMlLayer(id)); },
+    update(canvas, box, color) { this._next = { canvas, box: box.slice(), color: color.slice() }; const m = this._map; if (m && m._ml) m._ml.triggerRepaint(); return this; },
+    getBox() { return this._next ? this._next.box : this._box; },
+    _mk(map) {
+      const self = this, id = this._mlid = 'mlfog-' + stamp(this);
+      map._addMlLayer({ id, type: 'custom', renderingMode: '2d',
+        onAdd(m, gl) { self._setup(gl); }, onRemove(m, gl) { self._free(gl); }, render(gl, args) { self._render(gl, args); } }, this.options.pane, 0, ++map._seq);
+      if (this._box && !this._next) this._next = { canvas: this._cv, box: this._box, color: this._col };   // added again (pane or map style): upload the picture again
+    },
+    _setup(gl) {
+      if (this._prog) return;
+      const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+      const vs = sh(gl.VERTEX_SHADER, 'precision highp float; uniform mat4 u_m; attribute vec3 a_p; varying vec2 v_uv; varying float v_in;' +
+        'void main() { v_uv = a_p.xy; v_in = a_p.z; gl_Position = u_m * vec4(a_p.xy, 0.0, 1.0); }');
+      const fs = sh(gl.FRAGMENT_SHADER, 'precision highp float; uniform sampler2D u_tex; uniform vec4 u_col; varying vec2 v_uv; varying float v_in;' +
+        'void main() { gl_FragColor = v_in > 0.5 ? texture2D(u_tex, v_uv) : u_col; }');
+      const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, fs); gl.bindAttribLocation(p, 0, 'a_p'); gl.linkProgram(p);
+      gl.deleteShader(vs); gl.deleteShader(fs);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.warn('MapLibre test: Explored fog shader', gl.getProgramInfoLog(p)); gl.deleteProgram(p); return; }
+      this._prog = p; this._uM = gl.getUniformLocation(p, 'u_m'); this._uTex = gl.getUniformLocation(p, 'u_tex'); this._uCol = gl.getUniformLocation(p, 'u_col');
+      // the box (two triangles, picture) and the ring round it out to FOG_K boxes (eight triangles, plain grey); the ring's inner
+      // corners are the box's own corners, so the two meet with no gap and no overlap
+      const K = FOG_K, A = [0, 0], B = [1, 0], C = [1, 1], D = [0, 1], oA = [-K, -K], oB = [1 + K, -K], oC = [1 + K, 1 + K], oD = [-K, 1 + K];
+      const tri = (inside, ...ps) => ps.flatMap(q => [q[0], q[1], inside]);
+      const v = [...tri(1, A, B, C, A, C, D),
+        ...tri(0, oA, oB, B, oA, B, A), ...tri(0, oB, oC, C, oB, C, B), ...tri(0, oC, oD, D, oC, D, C), ...tri(0, oD, oA, A, oD, A, D)];
+      this._n = v.length / 3; this._buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this._buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+      this._tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this._tex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    },
+    _free(gl) { if (this._prog) gl.deleteProgram(this._prog); if (this._buf) gl.deleteBuffer(this._buf); if (this._tex) gl.deleteTexture(this._tex); this._prog = this._buf = this._tex = null; },
+    _render(gl, args) {
+      if (!this._prog) { this._setup(gl); if (!this._prog) return; }
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this._tex);
+      const n = this._next;
+      if (n) {   // the new picture, its box and colour, all at once
+        this._next = null;
+        const pm = gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL), fy = gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, n.canvas); this._cv = n.canvas; this._box = n.box; this._col = n.color; }
+        catch (e) { console.warn('MapLibre test: Explored fog picture', e); }
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, pm); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, fy);
+      }
+      if (!this._box) return;
+      let [x0, y0, x1, y1] = this._box;
+      // the world copy nearest the middle of the view
+      const c = this._map && this._map._ml ? this._map._ml.getCenter() : null;
+      if (c) { const dx = Math.round((c.lng + 180) / 360 - (x0 + x1) / 2); x0 += dx; x1 += dx; }
+      // box units to clip space: the map's matrix times move-and-scale, worked out in full precision here (like MapLibre's per-tile matrices),
+      // so the corners sit exactly right at any zoom
+      // (MapLibre 5: defaultProjectionData.mainMatrix takes 0..1 world units; modelViewProjectionMatrix takes world pixels)
+      const pd = args.defaultProjectionData, ws = pd && pd.mainMatrix ? 1 : this._map._ml.transform.worldSize, M = pd && pd.mainMatrix ? pd.mainMatrix : args.modelViewProjectionMatrix;
+      x0 *= ws; x1 *= ws; y0 *= ws; y1 *= ws;
+      const sx = x1 - x0, sy = y1 - y0, P = new Float32Array(16);
+      for (let r = 0; r < 4; r++) { P[r] = M[r] * sx; P[4 + r] = M[4 + r] * sy; P[8 + r] = M[8 + r]; P[12 + r] = M[r] * x0 + M[4 + r] * y0 + M[12 + r]; }
+      const col = this._col, a = col[3];
+      gl.useProgram(this._prog);
+      gl.uniformMatrix4fv(this._uM, false, P); gl.uniform1i(this._uTex, 0); gl.uniform4f(this._uCol, col[0] * a, col[1] * a, col[2] * a, a);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this._buf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, this._n);
+      gl.disableVertexAttribArray(0);
+    }
+  });
+  L.mlFogLayer = o => new L.MLFogLayer(o);
 
   // ---------- vector base map from a local PMTiles file (Protomaps basemap layers) ----------
   let pmProto = null;
