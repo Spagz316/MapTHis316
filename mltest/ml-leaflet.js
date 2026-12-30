@@ -1318,7 +1318,7 @@
   });
   L.control.scale = o => new L.Control.Scale(o);
   L.Control.Attribution = L.Control.extend({
-    options: { position: 'bottomright', prefix: '<a href="https://maplibre.org/" title="Map drawn with MapLibre GL JS">MapLibre</a>' },
+    options: { position: 'bottomright', prefix: 'MapLibre' },
     initialize(o) { setOptions(this, o); this._attributions = {}; },
     onAdd(map) {
       map.attributionControl = this;
