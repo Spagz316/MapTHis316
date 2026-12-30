@@ -25,13 +25,15 @@
     attribution: 'Federal lands: Bureau of Land Management.' });
 
   // the main agencies, in the colours the Surface Management Agency map draws them (standard SMA colours)
-  const FED_KEY = [
-    ['#fee67a', 'Bureau of Land Management'],
+  const FED_KEY = [   // colours read from the BLM service's own legend (Dec 30)
+    ['#fee679', 'Bureau of Land Management'],
     ['#ffffb3', 'Bureau of Reclamation'],
-    ['#fbb4c9', 'Department of Defense'],
+    ['#fbb4ce', 'Department of Defense'],
     ['#7fcca7', 'Fish & Wildlife Service'],
     ['#ccebc5', 'Forest Service'],
-    ['#cabdde', 'National Park Service'],
+    ['#8fb5be', 'Local Land'],
+    ['#cabddc', 'National Park Service'],
+    ['#e4c49f', 'Other Federal Land'],
     ['#b3e3ee', 'State Land'],
     ['#fdb46c', 'Tribal Land']];
 
