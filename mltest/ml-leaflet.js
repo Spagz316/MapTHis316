@@ -344,7 +344,7 @@
       if (el._leaflet_id) throw new Error('Map container is already initialized.');
       stamp(el);
       this._layers = {}; this._panes = {}; this._paneRenderers = {}; this._vslots = {}; this._order = []; this._seq = 0; this._tilesById = {};
-      this._handlers = []; this._popup = null; this._styleQ = [];
+      this._handlers = []; this._popup = null; this._styleQ = []; this._mkSet = new Set(); this._zk = null;
       el.classList.add('leaflet-container', 'leaflet-touch', 'leaflet-grab', 'leaflet-touch-drag', 'leaflet-touch-zoom', 'mlt-map');
       if (L.Browser.retina) el.classList.add('leaflet-retina');
       const c = options.center ? toLatLng(options.center) : new LatLng(0, 0), z = options.zoom != null ? options.zoom : 1;
@@ -457,6 +457,7 @@
         m.on(t, e => { if (t === 'moveend' || t === 'zoomend') this._zReq = this._zReq && this._zReq.ml === m.getZoom() ? this._zReq : null; this.fire(t, { originalEvent: e.originalEvent, ml: true }); });
       }
       m.on('resize', () => this.fire('resize', { newSize: this.getSize() }));
+      let rq = 0; m.on('moveend', () => { if (rq) return; rq = raf(() => { rq = 0; this._restack(); }); });
       const mouse = type => m.on(type, e => {
         const oe = e.originalEvent;
         if (this._skipDom(oe)) return;
@@ -491,6 +492,16 @@
       }
       return null;
     },
+    // pin stacking: worked out at a whole zoom and a whole degree of turn, so a pan changes nothing; a zoom or turn redoes it
+    _stackK() {
+      if (!this._zk) { const z = Math.min(20, Math.max(0, Math.round(this._ml.getZoom() + ML_DPR_Z))), b = Math.round(this._ml.getBearing()) * D2R; this._zk = { z, bq: Math.round(this._ml.getBearing()), s: 256 * Math.pow(2, z), c: Math.cos(b), sn: Math.sin(b) }; }
+      return this._zk;
+    },
+    _restack() {
+      const z = Math.min(20, Math.max(0, Math.round(this._ml.getZoom() + ML_DPR_Z))), bq = Math.round(this._ml.getBearing());
+      if (this._zk && this._zk.z === z && this._zk.bq === bq) return;
+      this._zk = null; for (const m of this._mkSet) m._updZ();
+    },
     // ----- handlers (map.dragging, map.touchZoom...) -----
     _initHandlers() {
       const m = this._ml;
@@ -518,6 +529,14 @@
       const b = this._ml.getBounds(); return new LatLngBounds(new LatLng(b.getSouth(), b.getWest()), new LatLng(b.getNorth(), b.getEast()));
     },
     getSize() { return new Point(this._container.clientWidth, this._container.clientHeight); },
+    // is a spot on screen (with a margin in pixels)? Right while turned and tilted too
+    _visTest(m) {
+      const b = this._ml.getBounds(), s = this.getSize(), flat = !this._ml.getPitch() && !this._ml.getBearing();
+      const kx = (b.getEast() - b.getWest()) / Math.max(1, s.x), ky = (b.getNorth() - b.getSouth()) / Math.max(1, s.y);
+      const S = b.getSouth() - m * ky, N = b.getNorth() + m * ky, W = b.getWest() - m * kx, E = b.getEast() + m * kx;
+      return ll => { if (!ll || ll.lat < S || ll.lat > N || ll.lng < W || ll.lng > E) return false; if (flat) return true;
+        const p = this._ml.project([ll.lng, ll.lat]); return p.x > -m && p.x < s.x + m && p.y > -m && p.y < s.y + m; };
+    },
     getMinZoom() { return this._ml.getMinZoom() + ML_DPR_Z; },
     getMaxZoom() { return this._ml.getMaxZoom() + ML_DPR_Z; },
     setMinZoom(z) { this.options.minZoom = z; this._ml.setMinZoom(Math.max(-2, z - ML_DPR_Z)); return this; },
@@ -899,20 +918,6 @@
   });
   extend(L.GeoJSON, { geometryToLayer, coordsToLatLng, coordsToLatLngs, latLngToCoords, latLngsToCoords, getFeature: (l, g) => geoFeature(l, g), asFeature });
   L.geoJSON = (g, o) => new L.GeoJSON(g, o); L.geoJson = L.geoJSON;
-  // marker clusters: plain groups in stage 1 (count bubbles come in stage 2)
-  L.MarkerClusterGroup = L.FeatureGroup.extend({
-    options: { maxClusterRadius: 80, showCoverageOnHover: true, zoomToBoundsOnClick: true, spiderfyOnMaxZoom: true, removeOutsideVisibleBounds: true, chunkedLoading: false },
-    addLayers(ls) { for (const l of ls) this.addLayer(l); return this; },
-    removeLayers(ls) { for (const l of ls) this.removeLayer(l); return this; },
-    refreshClusters() { return this; },
-    getVisibleParent(l) { return l; },
-    hasLayer(l) { return L.LayerGroup.prototype.hasLayer.call(this, l); },
-    zoomToShowLayer(l, cb) { if (this._map && l.getLatLng) this._map.setView(l.getLatLng(), Math.max(this._map.getZoom(), 16)); if (cb) setTimeout(cb, 0); return this; },
-    spiderfy() { return this; }, unspiderfy() { return this; }
-  });
-  L.markerClusterGroup = o => new L.MarkerClusterGroup(null, o);
-  L.MarkerCluster = L.Marker;   // placeholder name for instanceof checks
-
   // ---------- markers and icons ----------
   L.Icon = L.Class.extend({
     options: { popupAnchor: [0, 0], tooltipAnchor: [0, 0], crossOrigin: false },
@@ -967,7 +972,6 @@
       if (this.options.title) icon.title = this.options.title;
       if (icon.tagName === 'IMG') icon.alt = this.options.alt || '';
       if (this.options.opacity < 1) icon.style.opacity = this.options.opacity;
-      if (this.options.zIndexOffset) icon.style.zIndex = String(this.options.zIndexOffset);
       if (icon !== old) { if (old) this._unbindDom(old); this._bindDom(icon); }
       this._icon = icon; this.addInteractiveTarget(icon);
     },
@@ -981,6 +985,7 @@
         if (type === 'contextmenu') { if (this.listens('contextmenu', true)) { e._mlHandled = true; e.preventDefault(); this.fire('contextmenu', data, true); } return; }
         if (type === 'dblclick') { if (this.listens('dblclick', true)) { e._mlHandled = true; e.stopPropagation(); this.fire('dblclick', data, true); } return; }
         if (type === 'keypress' || type === 'keydown') { if (e.key === 'Enter' && this.listens('click', true)) { this.fire('click', data, true); } return; }
+        if (type === 'mouseover' && this.options.riseOnHover) this._rise(true); else if (type === 'mouseout' && this.options.riseOnHover) this._rise(false);
         this.fire(type, data, true);
       };
       ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'mouseover', 'mouseout', 'keydown'].forEach(t => el.addEventListener(t, h));
@@ -992,14 +997,20 @@
       mk.setLngLat(ll2c(this._latlng)).addTo(map._ml);
       el.removeAttribute('aria-label');
       const pane = map.getPane(this.options.pane) || map.getPane('markerPane'); if (pane && el.parentNode !== pane) pane.appendChild(el);
+      map._mkSet.add(this); this._updZ();
       mk.on('dragstart', () => { this._moving = true; this._oldLL = this._latlng; this.fire('movestart').fire('dragstart'); });
       mk.on('drag', () => { const p = mk.getLngLat(), old = this._latlng; this._latlng = new LatLng(p.lat, p.lng); this.fire('move', { oldLatLng: old, latlng: this._latlng }).fire('drag', { oldLatLng: old, latlng: this._latlng }); });
-      mk.on('dragend', () => { this._moving = false; this._dragJustEnded = true; setTimeout(() => { this._dragJustEnded = false; }, 50); this.fire('moveend').fire('dragend', { distance: this._oldLL ? havers(this._oldLL, this._latlng) : 0 }); });
+      mk.on('dragend', () => { this._moving = false; this._updZ(); this._dragJustEnded = true; setTimeout(() => { this._dragJustEnded = false; }, 50); this.fire('moveend').fire('dragend', { distance: this._oldLL ? havers(this._oldLL, this._latlng) : 0 }); });
     },
-    _unplace() { if (this._mk) { this._mk.remove(); this._mk = null; } },
+    _unplace() { if (this._map) this._map._mkSet.delete(this); if (this._mk) { this._mk.remove(); this._mk = null; } },
+    // stacking as in Leaflet: lower pins on top (by height on the screen, also when the map is turned), plus zIndexOffset
+    _updZ() { const el = this._icon, map = this._map; if (!el || !map) return; if (this._mlLL !== this._latlng) { this._mlXY = mercXY(this._latlng); this._mlLL = this._latlng; }
+      const k = map._stackK(), z = Math.round(this._mlXY.y * k.s * k.c - this._mlXY.x * k.s * k.sn) + (+this.options.zIndexOffset || 0) + (this._risen ? (+this.options.riseOffset || 250) : 0);
+      const v = String(z); if (el.style.zIndex !== v) el.style.zIndex = v; },
+    _rise(on) { this._risen = on; this._updZ(); },
     getLatLng() { return this._latlng; },
-    setLatLng(ll) { const old = this._latlng; this._latlng = toLatLng(ll); if (this._mk) this._mk.setLngLat(ll2c(this._latlng)); return this.fire('move', { oldLatLng: old, latlng: this._latlng }); },
-    setZIndexOffset(o) { this.options.zIndexOffset = o; if (this._icon) this._icon.style.zIndex = o ? String(o) : ''; return this; },
+    setLatLng(ll) { const old = this._latlng; this._latlng = toLatLng(ll); if (this._mk) { this._mk.setLngLat(ll2c(this._latlng)); if (!this._moving) this._updZ(); } return this.fire('move', { oldLatLng: old, latlng: this._latlng }); },
+    setZIndexOffset(o) { this.options.zIndexOffset = o; this._updZ(); return this; },
     getIcon() { return this._iconObj(); },
     setIcon(icon) { this.options.icon = icon; if (this._map) { this._unplace(); const old = this._icon; this._icon = null; if (old) { this._unbindDom(old); old.remove(); } this._initIcon(); this._place(); } if (this._popup) this.bindPopup(this._popup, this._popup.options); return this; },
     getElement() { return this._icon; },
@@ -1011,6 +1022,213 @@
     _layerAdd() { }
   });
   L.marker = (ll, o) => new L.Marker(ll, o);
+
+  // ---------- marker clusters (stage 2): count bubbles like leaflet.markercluster 1.5.3 ----------
+  // Same options, events and look (the app's own iconCreateFunction and CSS). Clusters are worked out for the zoom in
+  // view only (greedy distance grid, as markercluster does it), kept per zoom until pins are added or removed, and only
+  // the bubbles and pins on screen are DOM elements. Work happens on moveend, at most once per frame.
+  const MC_CAP = 1500;   // most bubbles and pins one group puts on screen at once (a tilted view can reach far)
+  function mcCluster(pts, z, radius) {   // pts: [{l, x, y}] world 0..1; returns [{ms:[layer...], anchor}] and singles
+    const s = 256 * Math.pow(2, z), cell = Math.max(1, radius), sq = radius * radius;
+    const gC = new Map(), gU = new Map(), out = [];
+    const key = (cx, cy) => cx * 1e7 + cy;
+    const near = (g, px, py) => { const cx = Math.floor(px / cell), cy = Math.floor(py / cell); let best = null, bd = sq;
+      for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) { const a = g.get(key(i, j)); if (!a) continue;
+        for (const o of a) { const dx = o.px - px, dy = o.py - py, d = dx * dx + dy * dy; if (d < bd || (d <= bd && !best)) { bd = d; best = o; } } }
+      return best; };
+    const put = (g, o) => { const k = key(Math.floor(o.px / cell), Math.floor(o.py / cell)); const a = g.get(k); if (a) a.push(o); else g.set(k, [o]); };
+    const drop = (g, o) => { const k = key(Math.floor(o.px / cell), Math.floor(o.py / cell)); const a = g.get(k); if (!a) return; const i = a.indexOf(o); if (i >= 0) a.splice(i, 1); };
+    for (const p of pts) {
+      const px = p.x * s, py = p.y * s;
+      const c = near(gC, px, py); if (c) { c.ms.push(p.l); continue; }
+      const u = near(gU, px, py);
+      if (u) { drop(gU, u); u.done = true; const cl = { px: u.px, py: u.py, ms: [u.l, p.l] }; put(gC, cl); out.push(cl); continue; }
+      const o = { px, py, l: p.l, single: true }; put(gU, o); out.push(o);
+    }
+    return out.filter(o => !o.done);
+  }
+  const mercXY = ll => { const lat = Math.max(-MAX_LAT, Math.min(MAX_LAT, ll.lat)), sn = Math.sin(lat * D2R); return { x: (ll.lng + 180) / 360, y: 0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI) }; };
+  L.MarkerCluster = L.Marker.extend({
+    options: { popupAnchor: [0, 0], tooltipAnchor: [0, 0] },
+    initialize(group, zoom, markers) {
+      let la = 0, ln = 0; const b = new LatLngBounds();
+      for (const m of markers) { const ll = m.getLatLng(); la += ll.lat; ln += ll.lng; b.extend(ll); }
+      L.Marker.prototype.initialize.call(this, new LatLng(la / markers.length, ln / markers.length), { icon: this, pane: group.options.clusterPane || 'markerPane' });
+      this._group = group; this._zoom = zoom; this._markers = markers.slice(); this._childCount = markers.length; this._bounds = b; this._childClusters = [];
+      this._wLatLng = this._cLatLng = this._latlng;
+      this.addEventParent(group);
+      this.on('click', group._clusterTap, group);
+    },
+    getAllChildMarkers(arr, ignoreDragged) { arr = arr || []; for (const m of this._markers) if (!(ignoreDragged && m.__dragStart)) arr.push(m); return arr; },
+    getChildCount() { return this._childCount; },
+    getBounds() { return new LatLngBounds(this._bounds.getSouthWest(), this._bounds.getNorthEast()); },
+    createIcon(old) { this._iconObj = this._group.options.iconCreateFunction(this); return this._iconObj.createIcon(old); },
+    createShadow() { return null; },
+    _getPopupAnchor() { return (this._iconObj && this._iconObj.options.popupAnchor) || [0, 0]; },
+    getConvexHull() { return this._markers.map(m => m.getLatLng()); },
+    zoomToBounds(fitOpts) {
+      const g = this._group, map = g._map; if (!map) return;
+      const bz = map.getBoundsZoom(this._bounds), mz = map.getZoom();
+      let z = this._zoom + 1; while (z < bz && g._anyClusterAt(this._markers, z)) z++;
+      if (z < bz) map.setView(this._latlng, z); else if (bz <= mz) map.setView(this._latlng, mz + 1); else map.fitBounds(this._bounds, fitOpts);
+    },
+    spiderfy() {
+      const g = this._group, map = g._map; if (!map || g._spiderfied === this) return;
+      const ms = this.getAllChildMarkers(null, true), c = map.latLngToContainerPoint(this._latlng);
+      g._unspiderfy(); g._spiderfied = this;
+      const n = ms.length, TAU = 2 * Math.PI, mult = g.options.spiderfyDistanceMultiplier || 1; let pts = [];
+      if (g.options.spiderfyShapePositions) pts = g.options.spiderfyShapePositions(n, c);
+      else if (n >= 9) { let leg = mult * 11, ang = 0; const sep = mult * 28, fac = mult * 5 * TAU; pts.length = n;
+        for (let i = n; i >= 0; i--) { if (i < n) pts[i] = new Point(c.x + leg * Math.cos(ang), c.y + leg * Math.sin(ang)).round(); ang += sep / leg + i * 0.0005; leg += fac / ang; } }
+      else { const cy = c.y + 10, r = Math.max(35, mult * 25 * (2 + n) / TAU), step = TAU / n; for (let i = 0; i < n; i++) pts.push(new Point(c.x + r * Math.cos(i * step), cy + r * Math.sin(i * step)).round()); }
+      g._ignoreMove = true;
+      ms.forEach((m, i) => { const ll = map.containerPointToLatLng(pts[i]); const leg = new L.Polyline([this._latlng, ll], g.options.spiderLegPolylineOptions); map.addLayer(leg);
+        m._spiderLeg = leg; m._preSpiderfyLatlng = m._latlng; m.setLatLng(ll); if (m.setZIndexOffset) m.setZIndexOffset(1e6); g._show(m); });
+      this.setOpacity(0.3); g._ignoreMove = false;
+      g.fire('spiderfied', { cluster: this, markers: ms });
+    },
+    unspiderfy() { if (this._group._spiderfied === this) this._group._unspiderfy(); }
+  });
+  L.MarkerClusterGroup = L.FeatureGroup.extend({
+    options: { maxClusterRadius: 80, iconCreateFunction: null, clusterPane: 'markerPane', spiderfyOnMaxZoom: true, showCoverageOnHover: true, zoomToBoundsOnClick: true,
+      singleMarkerMode: false, disableClusteringAtZoom: null, removeOutsideVisibleBounds: true, animate: true, spiderfyDistanceMultiplier: 1,
+      spiderLegPolylineOptions: { weight: 1.5, color: '#222', opacity: 0.5, interactive: false }, chunkedLoading: false, polygonOptions: {} },
+    initialize(layers, options) {
+      setOptions(this, options); if (!this.options.iconCreateFunction) this.options.iconCreateFunction = this._defaultIcon;
+      this._layers = {}; this._pts = new Map(); this._non = new Map(); this._cache = new Map(); this._shown = new Map(); this._q = 0; this._ver = 0;
+      this._childH = { dragstart: this._childDragStart, move: this._childMoved, dragend: this._childDragEnd };
+      if (layers) this.addLayers(layers);
+    },
+    _defaultIcon(c) { const n = c.getChildCount(); return new L.DivIcon({ html: '<div><span>' + n + ' <span aria-label="markers"></span></span></div>', className: 'marker-cluster marker-cluster-' + (n < 10 ? 'small' : n < 100 ? 'medium' : 'large'), iconSize: new Point(40, 40) }); },
+    // ----- children -----
+    addLayer(layer) {
+      if (layer instanceof L.LayerGroup && !(layer instanceof L.MarkerClusterGroup)) return this.addLayers(layer.getLayers());
+      const id = stamp(layer); if (this._layers[id]) return this;
+      this._layers[id] = layer; layer.addEventParent(this);
+      if (!layer.getLatLng) { this._non.set(id, layer); if (this._map) this._map.addLayer(layer); }
+      else { this._pts.set(id, layer); layer.on(this._childH, this); if (this.options.singleMarkerMode) layer.options.icon = this.options.iconCreateFunction({ getChildCount: () => 1, getAllChildMarkers: () => [layer] }); this._dirty(); }
+      return this.fire('layeradd', { layer });
+    },
+    addLayers(ls, skipEvent) { for (const l of ls || []) { if (skipEvent && !(l instanceof L.LayerGroup)) { const f = this.fire; this.fire = function () { return this; }; this.addLayer(l); this.fire = f; } else this.addLayer(l); } return this; },
+    removeLayer(layer) {
+      if (layer == null) return this;
+      if ((typeof layer === 'number' || typeof layer === 'string') && layer in this._layers) layer = this._layers[layer];
+      if (layer instanceof L.LayerGroup && !(layer instanceof L.MarkerClusterGroup)) return this.removeLayers(layer.getLayers());
+      const id = stamp(layer); if (!this._layers[id]) return this;
+      if (this._spiderfied && this._spiderfied._markers.includes(layer)) this._unspiderfy();
+      delete this._layers[id]; layer.removeEventParent(this);
+      if (this._non.has(id)) { this._non.delete(id); if (this._map) this._map.removeLayer(layer); }
+      else { this._pts.delete(id); layer.off(this._childH, this); this._hide(layer); this._dirty(); }
+      return this.fire('layerremove', { layer });
+    },
+    removeLayers(ls) { for (const l of (ls || []).slice()) this.removeLayer(l); return this; },
+    clearLayers() {
+      this._unspiderfy();
+      for (const id in this._layers) { const l = this._layers[id]; l.removeEventParent(this); if (this._pts.has(+id)) l.off(this._childH, this); }
+      for (const l of this._shown.values()) if (this._map) this._map.removeLayer(l);
+      if (this._map) for (const l of this._non.values()) this._map.removeLayer(l);
+      this._layers = {}; this._pts.clear(); this._non.clear(); this._shown.clear(); this._dirty();
+      return this;
+    },
+    hasLayer(l) { if (!l) return false; const id = typeof l === 'number' ? l : stamp(l); return id in this._layers; },
+    eachLayer(fn, ctx) { for (const i in this._layers) fn.call(ctx, this._layers[i]); return this; },
+    getLayers() { return Object.values(this._layers); },
+    getLayer(id) { return this._layers[parseInt(id, 10)] || null; },
+    getBounds() { const b = new LatLngBounds(); this.eachLayer(l => b.extend(l.getBounds ? l.getBounds() : l.getLatLng())); return b; },
+    refreshClusters() { this._dirty(); return this; },
+    _childDragStart(e) { e.target.__dragStart = e.target._latlng; },
+    _childDragEnd(e) { delete e.target.__dragStart; this._dirty(); },
+    _childMoved(e) { if (this._ignoreMove || e.target.__dragStart || e.target._moving) return; this._dirty(); },
+    // ----- on the map -----
+    onAdd(map) {
+      this._map = map;
+      for (const l of this._non.values()) map.addLayer(l);
+      map.on('moveend', this._sched, this); map.on('zoomstart', this._unspiderfy, this); map.on('click', this._unspiderfy, this);
+      this._update();
+    },
+    onRemove(map) {
+      map.off('moveend', this._sched, this); map.off('zoomstart', this._unspiderfy, this); map.off('click', this._unspiderfy, this);
+      this._unspiderfy();
+      for (const l of this._shown.values()) map.removeLayer(l);
+      for (const l of this._non.values()) map.removeLayer(l);
+      this._shown.clear(); if (this._q) { cancelAnimationFrame(this._q); this._q = 0; }
+      this._map = null;
+    },
+    _dirty() { this._cache.clear(); this._ver++; this._sched(); },
+    _sched() { if (this._q || !this._map) return; this._q = raf(() => { this._q = 0; this._update(); }); },
+    _radius(z) { const r = this.options.maxClusterRadius; return typeof r === 'function' ? r(z) : r; },
+    _zoomRange() {
+      const map = this._map; let max = Math.ceil(map.getMaxZoom()); const min = Math.floor(map.getMinZoom());
+      if (this.options.disableClusteringAtZoom != null) max = this.options.disableClusteringAtZoom - 1;
+      return { min, max };
+    },
+    _ptsOf(list) { return list.map(l => { if (!l._mcXY || l._mcLL !== l._latlng) { l._mcXY = mercXY(l.getLatLng()); l._mcLL = l._latlng; } return { l, x: l._mcXY.x, y: l._mcXY.y }; }); },
+    _itemsAt(z) {
+      let it = this._cache.get(z); if (it) return it;
+      const { max } = this._zoomRange(), all = [...this._pts.values()];
+      if (z > max) it = all;
+      else it = mcCluster(this._ptsOf(all), z, this._radius(z)).map(o => o.single ? o.l : new L.MarkerCluster(this, z, o.ms));
+      this._cache.set(z, it);
+      return it;
+    },
+    _anyClusterAt(ms, z) { const { max } = this._zoomRange(); if (z > max) return false; return mcCluster(this._ptsOf(ms), z, this._radius(z)).some(o => !o.single); },
+    _oneClusterAt(ms, z) { const { max } = this._zoomRange(); if (z > max) return false; const r = mcCluster(this._ptsOf(ms), z, this._radius(z)); return r.length === 1 && !r[0].single; },
+    _show(l) { const id = stamp(l); if (this._shown.has(id)) return; this._shown.set(id, l); if (this._map && !this._map.hasLayer(l)) this._map.addLayer(l); },
+    _hide(l) { const id = stamp(l); if (!this._shown.has(id)) return; this._shown.delete(id); if (this._map) this._map.removeLayer(l); },
+    _update() {
+      const map = this._map; if (!map) return;
+      const t0 = performance.now(), { min } = this._zoomRange();
+      const z = Math.max(min, Math.round(map.getZoom()));
+      const items = this._itemsAt(z), vis = this.options.removeOutsideVisibleBounds ? map._visTest(80) : () => true;
+      const want = new Map(); let n = 0;
+      for (const l of items) { if (n >= MC_CAP) break; if (vis(l._latlng)) { want.set(stamp(l), l); n++; } }
+      const sp = this._spiderfied;
+      if (sp) { want.set(stamp(sp), sp); for (const m of sp._markers) want.set(stamp(m), m); }
+      for (const [id, l] of [...this._shown]) if (!want.has(id) && !l._moving && !l.__dragStart) this._hide(l);
+      for (const l of want.values()) this._show(l);
+      this._lastMs = performance.now() - t0;
+    },
+    // ----- taps on a bubble -----
+    _clusterTap(e) {
+      const c = e.target; if (!this._map) return;
+      const { max } = this._zoomRange();
+      if (this.options.spiderfyOnMaxZoom && (c._zoom >= max || this._oneClusterAt(c._markers, max))) c.spiderfy();
+      else if (this.options.zoomToBoundsOnClick) c.zoomToBounds();
+    },
+    _shownClusterOf(m) { for (const l of this._shown.values()) if (l instanceof L.MarkerCluster && l._markers.includes(m)) return l; return null; },
+    _unspiderfy() {
+      const c = this._spiderfied; if (!c) return; this._spiderfied = null;
+      const map = this._map, ms = c.getAllChildMarkers(null, true);
+      this._ignoreMove = true;
+      for (const m of ms) { this._hide(m); if (m._preSpiderfyLatlng) { m.setLatLng(m._preSpiderfyLatlng); delete m._preSpiderfyLatlng; } if (m.setZIndexOffset) m.setZIndexOffset(0); if (m._spiderLeg) { if (map) map.removeLayer(m._spiderLeg); delete m._spiderLeg; } }
+      c.setOpacity(1); this._ignoreMove = false;
+      this.fire('unspiderfied', { cluster: c, markers: ms });
+      this._sched();
+    },
+    getVisibleParent(m) { if (!m) return null; if (this._shown.has(stamp(m))) return m; return this._shownClusterOf(m); },
+    zoomToShowLayer(m, cb) {
+      const map = this._map; cb = typeof cb === 'function' ? cb : () => { };
+      if (!map || !m.getLatLng) { cb(); return this; }
+      const ll = m.getLatLng();
+      if (this._shown.has(stamp(m)) && map.getBounds().contains(ll)) { cb(); return this; }
+      const { max } = this._zoomRange(); let z = Math.max(Math.round(map.getZoom()), 0);
+      const hit = zz => { const it = this._itemsAt(zz); return it.includes(m); };
+      while (z <= max && !hit(z)) z++;
+      const done = () => setTimeout(() => { this._update(); if (this._shown.has(stamp(m))) cb(); else { const c = this._shownClusterOf(m); if (c) { this.once('spiderfied', cb); c.spiderfy(); } else cb(); } }, 30);
+      map.once('moveend', done); map.setView(ll, Math.min(z, map.getMaxZoom()));
+      return this;
+    },
+    spiderfy() { return this; }, unspiderfy() { this._unspiderfy(); return this; },
+    // events from bubbles go out as clusterclick, clustermouseover... as in markercluster
+    fire(type, data, propagate) {
+      if (data && data.layer instanceof L.MarkerCluster) { if (data.originalEvent && data.layer._icon && data.originalEvent.relatedTarget && data.layer._icon.contains(data.originalEvent.relatedTarget)) return this; type = 'cluster' + type; }
+      return L.FeatureGroup.prototype.fire.call(this, type, data, propagate);
+    },
+    listens(type, propagate) { return L.FeatureGroup.prototype.listens.call(this, type, propagate) || L.FeatureGroup.prototype.listens.call(this, 'cluster' + type, propagate); }
+  });
+  L.markerClusterGroup = o => new L.MarkerClusterGroup(null, o);
+  L.DistanceGrid = function (cell) { this._cellSize = cell; };   // name kept for code that checks for it
+
 
   // ---------- popups ----------
   L.DivOverlay = L.Layer.extend({});

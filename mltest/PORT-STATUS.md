@@ -43,13 +43,13 @@ Words used below:
 | Tile layer `className` CSS filters (sea-blue water, hybrid road filters, high-visibility) | Not started | WebGL tiles can't take CSS filters; needs raster paint or vector styling (stage 2). |
 | Map Magnifier (`getTileSize` / `_getZoomForUrl` patches in configure-map.js) | Not started | No effect yet; could become a 512 px tile trick (stage 2). |
 | `L.marker`, `L.divIcon`, `L.icon`, default icon | Working | Click, drag (`dragstart`, `drag`, `dragend`), `setLatLng`, `setIcon`, `getElement`. |
-| Marker stacking (lower pins on top), `riseOnHover` | Basic | Only `zIndexOffset` is used; no stacking by screen height yet. |
+| Marker stacking (lower pins on top), `zIndexOffset`, `riseOnHover`, `setZIndexOffset` | Working | Stage 2. Lower pins sit on top, also while the map is turned; worked out at whole zooms and degrees, so a pan costs nothing. Panes order pins by their z-index. |
 | `L.polyline`, `L.polygon`, `L.rectangle`, `L.circle`, `L.circleMarker`, `L.geoJSON` | Working | Colour, weight, opacity, fill, dash. Circles in metres are 64-point polygons. |
 | Path `className` CSS (animations, filters on SVG paths) | Not started | Lines are WebGL now. |
 | `getElement()` on lines and shapes | Stubbed | Returns null (no SVG element). |
 | `L.canvas`, `L.svg` renderers | Basic | Accepted; their pane is used, the rest is ignored. |
 | `L.layerGroup`, `L.featureGroup` | Working | Events pass up to the group as in Leaflet. |
-| `L.markerClusterGroup` | Basic | Plain group: every pin shows, no count bubbles yet (stage 2). |
+| `L.markerClusterGroup` | Working | Stage 2. Count bubbles like markercluster 1.5.3: the app's own `iconCreateFunction` and CSS, `maxClusterRadius` (number or function), `disableClusteringAtZoom`, tap to zoom in (`zoomToBounds`), spiderfy for pins on one spot (legs, faded bubble), `clusterclick` and other `cluster*` events, `getVisibleParent`, `zoomToShowLayer`, `refreshClusters`, `singleMarkerMode`. Only bubbles and pins on screen are on the page (cap 1,500 per group); worked out on moveend, once per frame. 3,000 pins: first pass under 40 ms, a move under 30 ms in the test browser. No zoom animation of bubbles (they swap at the end of a zoom); `showCoverageOnHover` outline not drawn. |
 | `bindPopup`, `L.popup`, `openPopup`, `closePopup`, `popupopen` / `popupclose` | Working | Leaflet's popup DOM (`.leaflet-popup-content`), tip, close button, closes on map tap, auto-pan. |
 | Tooltips (`bindTooltip`) | Stubbed | Not used by the app today. |
 | `L.control.zoom`, `L.control.scale`, attribution, `L.Control.extend` | Working | Leaflet corners and class names; every credit string kept (OpenStreetMap tested). |
