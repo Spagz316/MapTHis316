@@ -30,7 +30,7 @@
   const set = (() => { const s = { dist: 30, keep: false }; try { const o = JSON.parse(store.get(KEY) || 'null'); if (o && DISTS.includes(o.dist)) s.dist = o.dist; if (o && typeof o.keep === 'boolean') s.keep = o.keep; } catch { } return s; })();
   const saveSet = () => store.set(KEY, JSON.stringify({ dist: set.dist, keep: set.keep }));
   // trails: { at: [lat, lng] where they were loaded, lines: [[lat, lng, lat, lng, ...], ...] }
-  const st = { on: false, trails: null, loading: null, failed: false, me: null, off: null, state: '', armed: true, lastAlert: 0, alerting: false, startedLoc: false, wake: null, listening: false };
+  const st = { on: false, trails: null, loading: null, failed: false, me: null, off: null, state: '', armed: true, lastAlert: 0, alerting: false, startedLoc: false, wake: null, listening: false, retryAt: 0 };
 
   // ---------- the trails ----------
   const flat = g => { const a = []; g.forEach(p => { if (p && okNum(p.lat) && okNum(p.lon)) a.push(Math.round(p.lat * 1e5) / 1e5, Math.round(p.lon * 1e5) / 1e5); }); return a; };
@@ -40,18 +40,21 @@
   }
   async function toCache(d) { try { const c = await caches.open(CACHE); await c.put(CACHE_URL, new Response(JSON.stringify(d), { headers: { 'Content-Type': 'application/json' } })); } catch { } }
   const farFrom = (d, ll) => !d || L.latLng(d.at[0], d.at[1]).distanceTo(ll) > REFETCH;
+  // the kept trails only count where they're whole: within 3 km of where they were loaded, less the warning distance (a
+  // copy kept from somewhere else, or one you've walked past the edge of with no signal, would warn you're off a trail)
+  const covers = ll => !!(st.trails && ll && L.latLng(st.trails.at[0], st.trails.at[1]).distanceTo(ll) <= RADIUS - set.dist);
   function load(ll) {
     if (st.loading) return st.loading;
     st.loading = (async () => {
       if (!st.trails) { const c = await fromCache(); if (c) st.trails = c; }
       if (!farFrom(st.trails, ll)) return st.trails;
       if (typeof app.overpassJSON !== 'function') throw new Error('none');
-      const q = `[out:json][timeout:25];way["highway"~"^(path|footway|track|bridleway)$"](around:${RADIUS},${ll.lat.toFixed(5)},${ll.lng.toFixed(5)});out geom;`;
+      const q = `[out:json][timeout:25];way["highway"~"^(path|footway|track|bridleway)$"]["footway"!~"^(sidewalk|crossing)$"](around:${RADIUS},${ll.lat.toFixed(5)},${ll.lng.toFixed(5)});out geom;`;
       const j = await app.overpassJSON(q);
       const d = { at: [Math.round(ll.lat * 1e5) / 1e5, Math.round(ll.lng * 1e5) / 1e5], lines: (j.elements || []).filter(e => e.type === 'way' && Array.isArray(e.geometry) && e.geometry.length > 1).map(e => flat(e.geometry)).filter(a => a.length >= 4) };
-      st.trails = d; st.failed = false; toCache(d);
+      st.trails = d; st.failed = false; st.retryAt = 0; toCache(d);
       return d;
-    })().catch(() => { st.failed = true; return st.trails; }).finally(() => { st.loading = null; if (st.on) { check(); paint(); } });
+    })().catch(() => { st.failed = true; st.retryAt = Date.now() + NAG_MS; return st.trails; }).finally(() => { st.loading = null; if (st.on) { check(); paint(); } });
     return st.loading;
   }
 
@@ -66,16 +69,16 @@
     };
     // a piece with both ends well north (or both well south) of you, past the closest so far, can't be closer: skipped cheaply
     const away = (la, lb, pad) => { const lim = (best === Infinity ? 1e9 : Math.sqrt(best)) + pad, da = (la - y0) * M, db = (lb - y0) * M; return (da > lim && db > lim) || (da < -lim && db < -lim); };
-    const lines = (st.trails && st.trails.lines) || [];
+    const lines = covers(ll) ? st.trails.lines : [];
     for (const a of lines) for (let i = 2; i + 1 < a.length; i += 2) { if (away(a[i - 2], a[i], 200)) continue; seg(a[i - 2], a[i - 1], a[i], a[i + 1]); }
     const cf = app.crowFlies;
     if (cf && cf.on) { const p = cf.line(); for (let i = 1; i < p.length; i++) seg(p[i - 1].lat, p[i - 1].lng, p[i].lat, p[i].lng); }
     const atOn = (() => { try { return typeof atSw === 'function' && atSw('atLineBtn').on; } catch { return false; } })();
     const ch = atOn && window.at && window.at.chain;
     if (ch && ch.length > 1) for (let i = 1; i < ch.length; i++) { if (away(ch[i - 1][0], ch[i][0], 2000)) continue; seg(ch[i - 1][0], ch[i - 1][1], ch[i][0], ch[i][1]); }
-    return best === Infinity ? null : Math.sqrt(best);
+    return best > RADIUS * RADIUS ? null : Math.sqrt(best);   // nothing known within 3 km (the Appalachian Trail far away, say): nothing to warn about
   }
-  const hasLines = () => !!((st.trails && st.trails.lines.length) || (app.crowFlies && app.crowFlies.on && app.crowFlies.line().length > 1) || (window.at && window.at.chain && (() => { try { return atSw('atLineBtn').on; } catch { return false; } })()));
+  const hasLines = () => !!((covers(st.me) && st.trails.lines.length) || (app.crowFlies && app.crowFlies.on && app.crowFlies.line().length > 1) || (window.at && window.at.chain && (() => { try { return atSw('atLineBtn').on; } catch { return false; } })()));
 
   // ---------- the warning ----------
   let actx = null;
@@ -108,7 +111,7 @@
     const c = e.detail && e.detail.coords; if (!c || !okNum(c.latitude) || !okNum(c.longitude)) return;
     if (c.accuracy != null && c.accuracy > MAX_ACC) return;   // too rough to tell on from off
     st.me = L.latLng(c.latitude, c.longitude);
-    if (farFrom(st.trails, st.me) && !st.loading) load(st.me);
+    if (farFrom(st.trails, st.me) && !st.loading && Date.now() >= st.retryAt) load(st.me);   // after a failed load, waits a minute before asking again
     check(); paint();
   }
 
@@ -155,8 +158,8 @@
     q('.ot-big').dataset.s = st.state; if (card.dataset.s !== st.state) card.dataset.s = st.state;
     fill(q('[data-k="near"]'), st.off != null && st.me ? dTxt(st.off) : '--');
     fill(q('[data-k="lim"]'), lenTxt(set.dist));
-    fill(q('.ot-hint'), st.failed && !st.trails ? 'Trails couldn\u2019t load just now (no signal?). It tries again as you move.'
-      : st.me && st.state === 'none' ? 'No paths or tracks are mapped within about 3 km here, so there\u2019s nothing to warn about.' : '');
+    fill(q('.ot-hint'), st.failed && !covers(st.me) ? 'Trails couldn\u2019t load just now (no signal?). It tries again as you move.'
+      : st.me && st.state === 'none' && !st.loading ? 'No paths or tracks are mapped within about 3 km here, so there\u2019s nothing to warn about.' : '');
     q('[data-a="keep"]').checked = set.keep;
   }
 
