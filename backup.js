@@ -23,11 +23,11 @@
   const KEY_OK = /^myMap[^<>"'`\\\u0000-\u001f]{0,80}$/, MAX_ONE = 5 * 1048576, MAX_ALL = 20 * 1048576;
   // stored items that are always a JSON object or list: pins on every map, groups, logs, stop cards, places
   const JSON_KEYS = new Set(['myMap', 'myMapPinGroups', 'myMapIfta', 'myMapStops', 'myMapTrips', 'myMapBrands', 'myMapHos', 'myMapOdometer', 'myMapTruckMiles', 'myMapCarMiles', 'myMapMilesKept', 'myMapFuelLog', 'myMapCrumbTrail', 'myMapTripOdo', 'myMapAzimuth', 'myMapPaceCount', 'myMapExplored', 'myMapExploredPath', 'myMapPlaces', 'myMapPlaceVisits', 'myMapRecent', 'myMapDiesel', 'myMapGas', 'myMapMyLimit']);
-  JSON_KEYS.add('myMapOffAreas'); NAMES.myMapOffAreas = 'Offline Maps saved areas list (the maps and roads themselves stay on the phone; tap Update after a restore)';   // Build 145
   const mustJson = k => k.startsWith('myMap@') || JSON_KEYS.has(k);
   // addresses the map sends your location, voice or key requests to: a restore never changes these without asking
   const ADDR = { myMapPlanesRelay: 'Planes relay', myMapTalkRelay: 'Walkie-Talkie relay', myMapKeyServer: 'Key Server' };
   const isAddrKey = (k, v) => !!ADDR[k] || (typeof v === 'string' && v.length < 600 && /^\s*(https?|wss?):\/\//i.test(v));
+  JSON_KEYS.add('myMapOffAreas'); NAMES.myMapOffAreas = 'Offline Maps saved areas list (the maps and roads themselves stay on the phone; tap Update after a restore)';   // Build 145
   // MJ (Friday build): a plain (unlocked) backup leaves out every key, token, PIN and relay or server address, so a file
   // that's lost or shared can't be used to reach anyone's paid services or relays. A locked backup still carries them.
   // A restore keeps the phone's own ones whenever the backup doesn't have them.
