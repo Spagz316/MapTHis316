@@ -1,5 +1,5 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
-const SHELL = 'mapthis316-shell-v145', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v146', TILES = 'mapthis316-tiles';
 // Build 145 (Download an Area, offline-areas.js): U.S. government map tiles you downloaded for an area live in their own
 // storage, and are answered from it first (Topographic Map, Satellite Imagery and Federal Lands), so they show with no signal
 const AREAS = 'mapthis316-areas', AREA_HOSTS = /^(basemap\.nationalmap\.gov|gis\.blm\.gov)$/;
@@ -23,6 +23,7 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
+  if (new URL(e.request.url).pathname.includes('/mltest/')) return;   // MJ (Dec 30): the MapLibre test copy has its own offline helper and saved data; leave it alone
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
