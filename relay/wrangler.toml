@@ -1,0 +1,7 @@
+# Cloudflare Workers Builds deploys the planes relay from this folder on every push to main that touches relay/.
+# The name has to match the Worker on Cloudflare ("planes"), so the build updates it instead of making a new one.
+# No keys or secrets live here; the relay needs none.
+name = "planes"
+main = "planes-worker.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
