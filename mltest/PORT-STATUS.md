@@ -18,7 +18,7 @@ Words used below:
 | --- | --- |
 | Zoom numbers | App zoom = MapLibre zoom + 1, so every zoom number means the same scale as in Leaflet (tested at 15). |
 | Tile layers | Each `L.tileLayer` is a raster source and layer (256 px tiles, `{s}` expanded, `maxNativeZoom` = source max zoom). |
-| Custom tile layers | `createTile` / `getTileUrl` overrides go through the `mlt://` protocol: the layer's own code makes the image or canvas. |
+| Custom tile layers | `createTile` / `getTileUrl` overrides go through the `mlt://` protocol: the layer's own code makes the image or canvas. While it runs, the layer's `_tileZoom` is the zoom MapLibre asked for (Leaflet code reads the zoom from there). |
 | Lines, shapes, dots | One GeoJSON source per pane, with fill, line and circle layers styled from each shape's Leaflet options. |
 | Pins and cards | DOM elements (MapLibre markers) kept inside their pane, with Leaflet's class names, so the app's CSS still applies. |
 | Panes | Real DOM elements inside the map; a pane's z-index orders its MapLibre layers, and hiding a pane hides them. |
@@ -89,6 +89,22 @@ All files load and run with no page errors. Files with special Leaflet needs:
 | saver.js, offline-route.js, sw.js | Basic | sw.js keeps MapLibre, PMTiles and ml-leaflet.js; offline vector map file and glyph-free labels ready for stage 5. |
 | All other files | Basic | Load and run; their pins, lines and cards use the layers above. Not checked one by one yet. |
 
+## Phone Fixes (Dec 30, 2026)
+
+Found on the iPhone in the test copy; checked in `test-ml-bugs1.mjs` (phone-like browser: DPR 3, mobile, touch, 393x660).
+
+- **Pins and lines off the base map when zoomed out:** the Street map (and saved offline areas) build their tile
+  address with Leaflet's `_getZoomForUrl()`, which reads the layer's `_tileZoom` (also through the Map Magnifier patch in
+  configure-map.js). Leaflet only makes tiles at that zoom; MapLibre also asks for the in-between zooms while a pinch or
+  zoom-out runs, so those places got tiles of the old zoom and the base map slid north-west of the pins and lines (300 px
+  at a 1000 km scale) and stayed wrong in MapLibre's tile memory. Fixed in the `mlt://` protocol. The live app (Leaflet)
+  doesn't do this.
+- **Count bubbles gone after zooming back:** a bubble kept for a zoom failed to come back (TypeError) when that zoom was
+  shown again, because the bubble's icon was stored over L.Marker's `_iconObj()` method. Fixed (stored as `_clIcon`).
+- **High-Visibility at night:** no change. As in the live app, Night Mode (Auto / Always Dark / Always Light) makes the
+  map dark; High-Visibility Colors at Night only adds its stronger look while the map is dark.
+- **Search box X:** no change. As in the live app (MJ, Dec 23), the X closes the list and the keyboard and keeps the words.
+
 ## Stages Left
 
 1. **Stage 2, pins and layers:** done Dec 30, 2026 (see the tables above; test `test-ml-stage2.mjs`).
@@ -106,4 +122,5 @@ All files load and run with no page errors. Files with special Leaflet needs:
 - `node /home/claude/pw-q1/test-ml-stage1.mjs /tmp/wt-ml/mltest` (port 9480).
 - `node /home/claude/pw-q1/test-ml-stage2.mjs /tmp/wt-ml/mltest` (port 9482; about 15 minutes, most of it the switch checks; a section name such as `cluster`, `looks`, `fog` or a map id as a second argument runs one part).
 - `node /home/claude/pw-q1/test-mlt-isolate.mjs /tmp/wt-swg /tmp/wt-ml/mltest` (the test copy keeps its own saved data).
+- `node /home/claude/pw-q1/test-ml-bugs1.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9610 and 9611; the phone fixes above, plus "same as the live app" checks when the live folder is given).
 - The old Leaflet-based tests aren't expected to pass on this copy.

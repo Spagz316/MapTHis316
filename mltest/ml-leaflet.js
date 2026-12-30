@@ -1088,9 +1088,11 @@
     getAllChildMarkers(arr, ignoreDragged) { arr = arr || []; for (const m of this._markers) if (!(ignoreDragged && m.__dragStart)) arr.push(m); return arr; },
     getChildCount() { return this._childCount; },
     getBounds() { return new LatLngBounds(this._bounds.getSouthWest(), this._bounds.getNorthEast()); },
-    createIcon(old) { this._iconObj = this._group.options.iconCreateFunction(this); return this._iconObj.createIcon(old); },
+    // the bubble's icon is kept as _clIcon: L.Marker's _iconObj() is a method, and overwriting it made a bubble fail to come
+    // back (TypeError, nothing drawn) when the zoom returned to one already seen, since bubbles are kept per zoom
+    createIcon(old) { this._clIcon = this._group.options.iconCreateFunction(this); return this._clIcon.createIcon(old); },
     createShadow() { return null; },
-    _getPopupAnchor() { return (this._iconObj && this._iconObj.options.popupAnchor) || [0, 0]; },
+    _getPopupAnchor() { return (this._clIcon && this._clIcon.options.popupAnchor) || [0, 0]; },
     getConvexHull() { return this._markers.map(m => m.getLatLng()); },
     zoomToBounds(fitOpts) {
       const g = this._group, map = g._map; if (!map) return;
@@ -1653,9 +1655,17 @@
     const m = /^mlt:\/\/(\d+)\/(\d+)\/(\d+)\/(\d+)/.exec(params.url); if (!m) throw new Error('bad tile address');
     const layer = TILE_REG.get(m[1]); if (!layer) throw new Error('tile layer gone');
     const coords = new Point(+m[3], +m[4]); coords.z = +m[2] + (layer._mlTs === 512 ? 1 : 0);   // magnified: Leaflet's 512 px grid gave the zoom in view
-    let got;
-    if (layer instanceof L.TileLayer && layer.createTile === L.TileLayer.prototype.createTile) got = { url: layer.getTileUrl(coords) };
-    else got = await captureTile(layer, coords);
+    // Leaflet's getTileUrl reads the zoom from the layer (_getZoomForUrl() with no argument gives _tileZoom), and so does the
+    // Map Magnifier patch in configure-map.js. Leaflet only makes tiles at _tileZoom, but MapLibre also asks for tiles of
+    // other zooms (in-between zooms while a pinch or zoom-out runs, parent tiles): without this the Street map got tiles
+    // of the old zoom put in the new zoom's places, so the base map slid away from the pins and lines when zoomed out.
+    const keepZ = layer._tileZoom; layer._tileZoom = coords.z;
+    let got, pending;
+    try {
+      if (layer instanceof L.TileLayer && layer.createTile === L.TileLayer.prototype.createTile) got = { url: layer.getTileUrl(coords) };
+      else pending = captureTile(layer, coords);   // createTile runs now, inside the promise
+    } finally { layer._tileZoom = keepZ; }
+    if (pending) got = await pending;
     if (got.empty) return { data: EMPTY_PNG.slice(0) };
     const pix = layer._mlPix;
     if (got.canvas) { if (pix) return { data: await cssLook.pixels(got.canvas, pix) }; const b = await new Promise(r => got.canvas.toBlob(r, 'image/png')); if (!b) return { data: EMPTY_PNG.slice(0) }; return { data: await b.arrayBuffer() }; }
