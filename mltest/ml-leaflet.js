@@ -381,10 +381,11 @@
       const ent = { id: spec.id, pane, k, seq: seq || 0, sub: sub || 0, z: this._paneZ(pane) };
       let i = 0; while (i < this._order.length && this._cmpOrder(this._order[i], ent) <= 0) i++;
       this._order.splice(i, 0, ent);
-      const next = this._order[i + 1];
       const hidden = this._paneHidden(pane);
       if (hidden) spec.layout = extend({}, spec.layout, { visibility: 'none' });
-      this._ml.addLayer(spec, next ? next.id : undefined);
+      let before; for (let j = i + 1; j < this._order.length; j++) if (this._ml.getLayer(this._order[j].id)) { before = this._order[j].id; break; }
+      this._ml.addLayer(spec, before);
+      if (!this._ml.getLayer(spec.id)) { this._order.splice(this._order.indexOf(ent), 1); console.warn('MapLibre test: map layer not added', spec.id); }
     },
     _removeMlLayer(id) {
       const i = this._order.findIndex(e => e.id === id); if (i >= 0) this._order.splice(i, 1);
@@ -393,7 +394,10 @@
     _reorderMl() {
       this._order.forEach(e => { e.z = this._paneZ(e.pane); });
       this._order.sort((a, b) => this._cmpOrder(a, b));
-      for (let i = this._order.length - 1; i >= 0; i--) { const id = this._order[i].id, next = this._order[i + 1]; if (this._ml.getLayer(id)) this._ml.moveLayer(id, next ? next.id : undefined); }
+      const want = this._order.map(e => e.id).filter(id => this._ml.getLayer(id));
+      const have = this._ml.getLayersOrder ? this._ml.getLayersOrder().filter(id => want.includes(id)) : null;
+      if (have && have.join() === want.join()) return;
+      for (let i = want.length - 1; i >= 0; i--) this._ml.moveLayer(want[i], want[i + 1]);
     },
     _moveEnt(id, seq) { const e = this._order.find(x => x.id === id); if (!e) return; e.seq = seq; this._reorderMl(); },
     _paneHidden(name) { const p = this._panes[name]; if (!p) return false; for (let n = p; n && n !== this._container; n = n.parentNode) if (n.style && (n.style.display === 'none' || n.style.visibility === 'hidden')) return true; return false; },
@@ -1387,8 +1391,8 @@
       { id: 'roads-hwy', type: 'line', source: src, 'source-layer': 'roads', filter: kind('highway'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.hwy, 'line-width': w(1, 21) } },
       { id: 'label-water', type: 'symbol', source: src, 'source-layer': 'water', minzoom: 9, filter: ['has', 'name'], layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'symbol-placement': 'point' }, paint: { 'text-color': C.wtext, 'text-halo-color': C.halo, 'text-halo-width': 1.2 } },
       { id: 'label-roads', type: 'symbol', source: src, 'source-layer': 'roads', minzoom: 12, filter: ['has', 'name'], layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 17, 14], 'symbol-placement': 'line', 'text-max-angle': 30 }, paint: { 'text-color': C.text, 'text-halo-color': C.halo, 'text-halo-width': 1.5 } },
-      { id: 'label-places', type: 'symbol', source: src, 'source-layer': 'places', filter: ['has', 'name'], layout: { 'text-field': ['get', 'name'], 'text-font': ['match', ['get', 'kind'], ['region', 'country'], FONT_B, FONT],
-        'text-size': ['match', ['get', 'kind'], 'country', 15, 'region', 14, 'locality', ['interpolate', ['linear'], ['zoom'], 6, 11, 14, 16], 12], 'text-transform': ['match', ['get', 'kind'], ['region', 'country'], 'uppercase', 'none'], 'text-letter-spacing': ['match', ['get', 'kind'], ['region', 'country'], 0.1, 0], 'text-max-width': 8,
+      { id: 'label-places', type: 'symbol', source: src, 'source-layer': 'places', filter: ['has', 'name'], layout: { 'text-field': ['get', 'name'], 'text-font': ['match', ['get', 'kind'], ['region', 'country'], ['literal', FONT_B], ['literal', FONT]],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 6, ['match', ['get', 'kind'], 'country', 15, 'region', 14, 'locality', 11, 11], 14, ['match', ['get', 'kind'], 'country', 15, 'region', 14, 'locality', 16, 12]], 'text-transform': ['match', ['get', 'kind'], ['region', 'country'], 'uppercase', 'none'], 'text-letter-spacing': ['match', ['get', 'kind'], ['region', 'country'], 0.1, 0], 'text-max-width': 8,
         'symbol-sort-key': ['coalesce', ['get', 'min_zoom'], ['get', 'population_rank'], 99] }, paint: { 'text-color': C.text, 'text-halo-color': C.halo, 'text-halo-width': 1.6 } }
     ];
     return L0;
