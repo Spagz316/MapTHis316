@@ -22,7 +22,7 @@ Words used below:
 | Lines, shapes, dots | One GeoJSON source per pane, with fill, line and circle layers styled from each shape's Leaflet options. |
 | Pins and cards | DOM elements (MapLibre markers) kept inside their pane, with Leaflet's class names, so the app's CSS still applies. |
 | Panes | Real DOM elements inside the map; a pane's z-index orders its MapLibre layers, and hiding a pane hides them. |
-| Night mode | The tile pane's CSS darkening is turned into raster paint (invert, hue turn, less colour). |
+| Layer looks (stage 2) | The app's CSS for tiles, panes and SVG paths is measured on a hidden copy of the element in a copy of its pane (getComputedStyle), so every existing rule keeps working: CSS filter functions become raster paint (brightness range, contrast, saturation, hue) or colour changes on lines; stroke, width, dash, opacity, line ends and `display:none` become line and fill paint; SVG filters (`url(#...)`) run on each tile's pixels in `ml-pix-worker.js`, off the main thread. Re-measured when the page's classes, inline style (`--hv`) or style sheets change; only layers whose look changed are redrawn. |
 | Labels on vector maps | No glyph server: MapLibre draws the letters on the phone (TinySDF, system sans-serif). |
 
 ## Leaflet API
@@ -40,16 +40,16 @@ Words used below:
 | `L.tileLayer` | Working | Street, satellite, hybrid labels, terrain, topo, trails, Federal Lands. |
 | `L.TileLayer.extend` (street `SavingTiles`, `AreaTiles`, `RadarTiles`) | Working | Street tiles still kept for offline through the old cache code. |
 | `L.GridLayer.extend` (hillshade, heat map) | Working | Canvas tiles made by the app's own code. |
-| Tile layer `className` CSS filters (sea-blue water, hybrid road filters, high-visibility) | Not started | WebGL tiles can't take CSS filters; needs raster paint or vector styling (stage 2). |
-| Map Magnifier (`getTileSize` / `_getZoomForUrl` patches in configure-map.js) | Not started | No effect yet; could become a 512 px tile trick (stage 2). |
+| Tile layer `className` and pane CSS (night darkening, High-Visibility and its strength slider, sea-blue water, Truck style day and night, red street names, dimmed hillshade at night) | Working | Stage 2, through the layer looks above. Sea-blue water and red street names are SVG filters run on the tile pixels (day water about 18 ms a tile, night water about 40 ms, in a worker). Raster paint can't make brightness above 1, so `brightness(1.3)` stays at 1 (contrast and colour still apply); `sepia` is close, not exact; `mix-blend-mode: multiply` on the hillshade pane isn't possible on WebGL rasters (it draws normally at its opacity). |
+| Map Magnifier (`getTileSize` / `_getZoomForUrl` patches in configure-map.js) | Working | Stage 2. A layer that reports 512 px tiles becomes a 512 px MapLibre source: tiles from one zoom out, drawn twice as big; same switch, name and explanation. |
 | `L.marker`, `L.divIcon`, `L.icon`, default icon | Working | Click, drag (`dragstart`, `drag`, `dragend`), `setLatLng`, `setIcon`, `getElement`. |
-| Marker stacking (lower pins on top), `riseOnHover` | Basic | Only `zIndexOffset` is used; no stacking by screen height yet. |
+| Marker stacking (lower pins on top), `zIndexOffset`, `riseOnHover`, `setZIndexOffset` | Working | Stage 2. Lower pins sit on top, also while the map is turned; worked out at whole zooms and degrees, so a pan costs nothing. Panes order pins by their z-index. |
 | `L.polyline`, `L.polygon`, `L.rectangle`, `L.circle`, `L.circleMarker`, `L.geoJSON` | Working | Colour, weight, opacity, fill, dash. Circles in metres are 64-point polygons. |
-| Path `className` CSS (animations, filters on SVG paths) | Not started | Lines are WebGL now. |
-| `getElement()` on lines and shapes | Stubbed | Returns null (no SVG element). |
+| Path `className` CSS (colours, widths, dashes, line ends, opacity, `display:none`, attribute selectors like `path[stroke="#ffea00"]`) | Working | Stage 2, through the layer looks. CSS animations, `drop-shadow` and `filter: url()` on lines are not drawn. Canvas-renderer lines take only their pane's CSS, as in Leaflet. Flat line ends (`lineCap: 'butt'`) get their own map layer. |
+| `getElement()` on lines and shapes | Basic | Stage 2: a stand-in element; its `classList` (add, remove, toggle, contains) feeds the CSS look, so `pg-hidden`, `sr-route` / `sr-off`, `red-bold` work. Other DOM calls answer harmlessly. |
 | `L.canvas`, `L.svg` renderers | Basic | Accepted; their pane is used, the rest is ignored. |
 | `L.layerGroup`, `L.featureGroup` | Working | Events pass up to the group as in Leaflet. |
-| `L.markerClusterGroup` | Basic | Plain group: every pin shows, no count bubbles yet (stage 2). |
+| `L.markerClusterGroup` | Working | Stage 2. Count bubbles like markercluster 1.5.3: the app's own `iconCreateFunction` and CSS, `maxClusterRadius` (number or function), `disableClusteringAtZoom`, tap to zoom in (`zoomToBounds`), spiderfy for pins on one spot (legs, faded bubble), `clusterclick` and other `cluster*` events, `getVisibleParent`, `zoomToShowLayer`, `refreshClusters`, `singleMarkerMode`. Only bubbles and pins on screen are on the page (cap 1,500 per group); worked out on moveend, once per frame. 3,000 pins: first pass under 40 ms, a move under 30 ms in the test browser. No zoom animation of bubbles (they swap at the end of a zoom); `showCoverageOnHover` outline not drawn. |
 | `bindPopup`, `L.popup`, `openPopup`, `closePopup`, `popupopen` / `popupclose` | Working | Leaflet's popup DOM (`.leaflet-popup-content`), tip, close button, closes on map tap, auto-pan. |
 | Tooltips (`bindTooltip`) | Stubbed | Not used by the app today. |
 | `L.control.zoom`, `L.control.scale`, attribution, `L.Control.extend` | Working | Leaflet corners and class names; every credit string kept (OpenStreetMap tested). |
@@ -62,14 +62,14 @@ Words used below:
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| My Map, Land Nav & Trails Map, Materials map, Trucking Map | Working | All four open with zero page errors. On each map, 93 of the 99 Layers menu buttons were switched on and off with zero page errors (the six that open dialogs were left out; outside data blocked in the test). |
+| My Map, Land Nav & Trails Map, Materials map, Trucking Map | Working | All four open with zero page errors. Stage 2: every Layers switch shown on each map (My Map 34, Land Nav & Trails 25, Materials 24, Trucking 43, plus the ones that open a box) switched on and off with outside feeds mocked (Overpass, planes, work zones, MBTA, tiles): pins show, pin cards open on a tap, bubbles when zoomed out, no doubled pins or map layers after 10 moves, nothing left after off, zero page errors. Ships need their live stream, which the test can't give (stubbed: no ships drawn, no errors). |
 | Compass in the top pill | Working | Turns with the map; a tap puts north up (in 3D, a second tap goes back to heading up). |
 | 3D / 2D button | Working | 3D tilts to 60 and follows you; 2D flattens and turns north up. No CSS 3D stage any more. |
 | Heading-up turning in 3D | Basic | Turns with GPS heading on each fix; smooth turning between fixes is stage 4. |
 | Map styles: Street, Satellite, Satellite + Labels, Terrain | Working | |
-| Map style: Truck | Basic | Switches on without errors; its night colours came from CSS on SVG paths and aren't ported. |
+| Map style: Truck | Working | Stage 2: warm base and stronger names by day, its own dark base at night (no colour flip), orange truck routes, Red Street Names at Night. |
 | Protomaps (Test) | Working | Vector map from `tiles/new-england.pmtiles` (PMTiles 4.5.0). The file isn't in the repo yet: the choice says "Protomaps Test Map File Not Added Yet" and the map stays on Street. Tested with a tiny stand-in file: water, roads and place names draw. The host must answer byte-range requests (GitHub Pages does). |
-| `getBounds()` while tilted | Basic | Covers the far part of the view, so features that fetch "what's on screen" fetch more when tilted (cap it in stage 4). |
+| `getBounds()` while tilted | Working | Stage 2: capped at two screen half-diagonals round the middle while tilted, so features that fetch "what's on screen" ask for the near and middle distance, not the horizon. Count bubbles and pins use their own on-screen test, right to the far edge. |
 
 ## App add-on files
 
@@ -78,12 +78,12 @@ All files load and run with no page errors. Files with special Leaflet needs:
 | File | Status | What's left |
 | --- | --- | --- |
 | view-tools.js | Working | Ported for spin and tilt; old CSS swipe and twist handlers sit out on MapLibre. High-visibility CSS filters on tiles have no effect (see tile filters). |
-| explored.js | Basic | Its grey canvas draws north-up and redraws on `moveend`; it's wrong while turned or tilted, and it sits above route lines (they're WebGL now). |
+| explored.js | Working | Stage 2: the grey is a canvas laid on the map (MapLibre canvas source) for the area in view plus a margin (at most 2048 px), with a plain grey sheet beyond it, both in the explored pane: right while turned, tilted and moving, under labels, route lines and pins as in the live app. Redrawn once per frame after a move. |
 | heatmap.js, hillshade.js | Working | Through the `mlt://` protocol. |
 | offline-areas.js | Basic | Saved-area tiles come from Cache Storage through the protocol; download flow not re-checked. |
-| configure-map.js | Basic | Overlay and underlay work as tile layers; Map Magnifier not started. |
-| truck-style.js, county-lines.js, crumbs.js, index.html water and rail lines | Basic | Canvas renderers become shared vector sources; styling by SVG attribute CSS (e.g. truck road colours at night) not ported. |
-| bridges.js, hospitals.js, mbta.js, pin-groups.js, public-safety.js, stores.js, traffic-cams.js, truck-parking.js, weight-bridges.js, workzones.js | Basic | Marker clusters are plain groups: all pins show (stage 2). |
+| configure-map.js | Working | Overlay, underlay, route layers and Map Magnifier. |
+| truck-style.js, county-lines.js, crumbs.js, index.html water and rail lines | Working | Canvas renderers become shared vector sources; the Truck style's day and night colours, orange truck routes and red street names come through the layer looks. |
+| bridges.js, hospitals.js, mbta.js, pin-groups.js, public-safety.js, stores.js, traffic-cams.js, truck-parking.js, weight-bridges.js, workzones.js | Working | Count bubbles back (stage 2), with each file's own bubble colour. |
 | index.html drawing, measure.js, crow-flies.js, pin-drag.js, saved-routes.js | Stubbed | Need geoman's draw, edit and remove modes (stage 3). |
 | nav.js, route-*.js, live-routes.js, faster-route.js, dead-reckon.js, whats-ahead.js, lanes.js | Basic | Route lines draw; turn-by-turn camera (follow, heading-up, tilt) not tuned (stage 4). |
 | saver.js, offline-route.js, sw.js | Basic | sw.js keeps MapLibre, PMTiles and ml-leaflet.js; offline vector map file and glyph-free labels ready for stage 5. |
@@ -91,13 +91,19 @@ All files load and run with no page errors. Files with special Leaflet needs:
 
 ## Stages Left
 
-1. **Stage 2, pins and layers:** count bubbles for clusters, pin stacking, tile CSS filters as raster paint or vector styles, Map Magnifier, explored fog drawn in map space, per-file checks of every layer switch with live data.
+1. **Stage 2, pins and layers:** done Dec 30, 2026 (see the tables above; test `test-ml-stage2.mjs`).
 2. **Stage 3, toolbars and menus:** drawing, editing, deleting and dragging shapes (a geoman replacement), menus and panels that measure the map, landscape and bigger-text layouts with turn and tilt.
-3. **Stage 4, routing and navigation:** drive-view camera (heading-up turning between fixes, look-ahead, tilt), route line styling, `getBounds` cap while tilted.
+3. **Stage 4, routing and navigation:** drive-view camera (heading-up turning between fixes, look-ahead, tilt), route line styling.
+   Seen in stage 2 (test browser, OSRM answer mocked): a route is found and drawn with its time badge, and Start goes to the drive
+   view (tilt 53, zoom 16, `navigating`) with no page errors, so the phone problem is not in routing itself. Things to check there:
+   the page says "Directions work at your GitHub Pages address" when it runs inside Claude's preview (by design); dragging the
+   route or a stop, Avoid a Road taps on the line and waypoint pins need the geoman replacement (stage 3); heading-up turning
+   between fixes is still per fix.
 4. **Stage 5, offline:** the New England PMTiles file, keeping it and its tiles offline, offline labels.
 
 ## Tests
 
 - `node /home/claude/pw-q1/test-ml-stage1.mjs /tmp/wt-ml/mltest` (port 9480).
+- `node /home/claude/pw-q1/test-ml-stage2.mjs /tmp/wt-ml/mltest` (port 9482; about 15 minutes, most of it the switch checks; a section name such as `cluster`, `looks`, `fog` or a map id as a second argument runs one part).
 - `node /home/claude/pw-q1/test-mlt-isolate.mjs /tmp/wt-swg /tmp/wt-ml/mltest` (the test copy keeps its own saved data).
 - The old Leaflet-based tests aren't expected to pass on this copy.
