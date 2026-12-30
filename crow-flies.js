@@ -115,7 +115,12 @@
     try { const pm = map.pm; if (pm && ((pm.globalDrawModeEnabled && pm.globalDrawModeEnabled()) || pm.globalEditModeEnabled() || pm.globalRemovalModeEnabled())) return true; } catch { }
     return false; };
   const taking = () => st.on && onAt() && !card.hidden && !card.classList.contains('folded');
-  function onTap(e) { if (!taking() || busy() || !e || !e.latlng) return; addPoint(e.latlng); }
+  // a tap that closes a menu, panel or card (Layers, the tools column, a pin's card...) only closes it: one-menu.js and the
+  // map shut those on the same tap before this sees it, so what was open is noted when the finger goes down
+  const OPEN_SEL = '.layers .lmenu:not([hidden]), #menu:not([hidden]), #palette:not([hidden]), #helpBox:not([hidden]), #results:not([hidden]), #routeMenu:not([hidden]), #nearbar:not([hidden]), #corrbar:not([hidden]), #wpbar:not([hidden]), #rangebar:not([hidden]), #placesHub:not([hidden]), #wikiSheet:not([hidden]), #hosbar:not([hidden]), #goldbar:not([hidden])';
+  let downOpen = false;
+  const onDown = () => { const b = document.body; downOpen = !!(b.classList.contains('cs-open') || b.classList.contains('card-open') || (map._popup && map.hasLayer(map._popup)) || document.querySelector(OPEN_SEL)); };
+  function onTap(e) { const was = downOpen; downOpen = false; if (was || !taking() || busy() || !e || !e.latlng) return; addPoint(e.latlng); }
   function addPoint(ll) {
     if (st.pts.length >= MAX_PTS) { toast(`Up to ${MAX_PTS} points. Clear or undo some first.`, 2600); return false; }
     ll = L.latLng(ll);
@@ -157,13 +162,14 @@
     st.on = v; btn.setAttribute('aria-pressed', String(v)); card.hidden = !v;
     if (v) {
       app.lnFold(card, false);
-      if (!st.listening) { document.addEventListener('mapthis316:fix', onFix); map.on('click', onTap); st.listening = true; }
+      if (!st.listening) { document.addEventListener('mapthis316:fix', onFix); map.getContainer().addEventListener('pointerdown', onDown, true); map.on('click', onTap); st.listening = true; }
       const ll = app.meLL; if (ll) st.me = L.latLng(ll);
       const fm = app.followMe; if (fm && !fm.on) { try { fm.start(false); st.startedLoc = true; } catch { } }
       draw(); paint();
       if (say) toast(st.pts.length ? 'As the Crow Flies on' : 'As the Crow Flies on. Tap the map to add points.', 2600);
     } else {
-      if (st.listening) { document.removeEventListener('mapthis316:fix', onFix); map.off('click', onTap); st.listening = false; }
+      if (st.listening) { document.removeEventListener('mapthis316:fix', onFix); map.getContainer().removeEventListener('pointerdown', onDown, true); map.off('click', onTap); st.listening = false; }
+      downOpen = false;
       st.me = null; draw();
       const fm = app.followMe; if (st.startedLoc && fm && fm.on && !othersUseLoc()) { try { fm.stop(true); } catch { } }
       st.startedLoc = false;
