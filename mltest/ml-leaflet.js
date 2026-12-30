@@ -525,8 +525,16 @@
     _mlZ(z) { return z - ML_DPR_Z; },
     getZoom() { const z = this._ml.getZoom(); return this._zReq && this._zReq.ml === z ? this._zReq.l : z + ML_DPR_Z; },
     getCenter() { const c = this._ml.getCenter(); return new LatLng(c.lat, c.lng); },
+    // while tilted MapLibre's box reaches toward the horizon; features that fetch "what's on screen" get a box capped at
+    // two screen half-diagonals round the middle (the near and middle distance), so they don't ask for half a state
     getBounds() {
-      const b = this._ml.getBounds(); return new LatLngBounds(new LatLng(b.getSouth(), b.getWest()), new LatLng(b.getNorth(), b.getEast()));
+      const b = this._ml.getBounds(); let S = b.getSouth(), W = b.getWest(), N = b.getNorth(), E = b.getEast();
+      if (this._ml.getPitch() > 0.5) {
+        const c = this._ml.getCenter(), s = this.getSize(), k = 360 / (256 * Math.pow(2, this.getZoom())), hd = Math.hypot(s.x, s.y) / 2 * 2;
+        const hx = hd * k, hy = hd * k * Math.cos(c.lat * D2R);
+        S = Math.max(S, c.lat - hy); N = Math.min(N, c.lat + hy); W = Math.max(W, c.lng - hx); E = Math.min(E, c.lng + hx);
+      }
+      return new LatLngBounds(new LatLng(S, W), new LatLng(N, E));
     },
     getSize() { return new Point(this._container.clientWidth, this._container.clientHeight); },
     // is a spot on screen (with a margin in pixels)? Right while turned and tilted too
@@ -1691,7 +1699,10 @@
   });
   L.Map.addInitHook(function () {
     this._lookCache = new Map(); this._paneLookCache = new Map();
-    this._bodyObs = new MutationObserver(() => this._cssChanged());
+    // inline style changes count only when they aren't the compass, heading or layout numbers the app updates all the time
+    const styleKey = () => [document.body, document.documentElement].map(e => (e.getAttribute('style') || '').replace(/--(mt-[\w-]+|vbot|gp-[\w-]+)\s*:[^;]*;?/g, '')).join('|');
+    let lastStyle = styleKey();
+    this._bodyObs = new MutationObserver(ms => { if (ms.every(m => m.attributeName === 'style')) { const k = styleKey(); if (k === lastStyle) return; lastStyle = k; } this._cssChanged(); });
     this._bodyObs.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
     this._bodyObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
     this._headObs = new MutationObserver(() => this._cssChanged());   // the add-on files add their CSS as they load

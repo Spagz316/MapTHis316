@@ -62,14 +62,14 @@ Words used below:
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| My Map, Land Nav & Trails Map, Materials map, Trucking Map | Working | All four open with zero page errors. On each map, 93 of the 99 Layers menu buttons were switched on and off with zero page errors (the six that open dialogs were left out; outside data blocked in the test). |
+| My Map, Land Nav & Trails Map, Materials map, Trucking Map | Working | All four open with zero page errors. Stage 2: every Layers switch shown on each map (My Map 34, Land Nav & Trails 25, Materials 24, Trucking 43, plus the ones that open a box) switched on and off with outside feeds mocked (Overpass, planes, work zones, MBTA, tiles): pins show, pin cards open on a tap, bubbles when zoomed out, no doubled pins or map layers after 10 moves, nothing left after off, zero page errors. Ships need their live stream, which the test can't give (stubbed: no ships drawn, no errors). |
 | Compass in the top pill | Working | Turns with the map; a tap puts north up (in 3D, a second tap goes back to heading up). |
 | 3D / 2D button | Working | 3D tilts to 60 and follows you; 2D flattens and turns north up. No CSS 3D stage any more. |
 | Heading-up turning in 3D | Basic | Turns with GPS heading on each fix; smooth turning between fixes is stage 4. |
 | Map styles: Street, Satellite, Satellite + Labels, Terrain | Working | |
 | Map style: Truck | Working | Stage 2: warm base and stronger names by day, its own dark base at night (no colour flip), orange truck routes, Red Street Names at Night. |
 | Protomaps (Test) | Working | Vector map from `tiles/new-england.pmtiles` (PMTiles 4.5.0). The file isn't in the repo yet: the choice says "Protomaps Test Map File Not Added Yet" and the map stays on Street. Tested with a tiny stand-in file: water, roads and place names draw. The host must answer byte-range requests (GitHub Pages does). |
-| `getBounds()` while tilted | Basic | Covers the far part of the view, so features that fetch "what's on screen" fetch more when tilted (cap it in stage 4). |
+| `getBounds()` while tilted | Working | Stage 2: capped at two screen half-diagonals round the middle while tilted, so features that fetch "what's on screen" ask for the near and middle distance, not the horizon. Count bubbles and pins use their own on-screen test, right to the far edge. |
 
 ## App add-on files
 
@@ -83,7 +83,7 @@ All files load and run with no page errors. Files with special Leaflet needs:
 | offline-areas.js | Basic | Saved-area tiles come from Cache Storage through the protocol; download flow not re-checked. |
 | configure-map.js | Working | Overlay, underlay, route layers and Map Magnifier. |
 | truck-style.js, county-lines.js, crumbs.js, index.html water and rail lines | Working | Canvas renderers become shared vector sources; the Truck style's day and night colours, orange truck routes and red street names come through the layer looks. |
-| bridges.js, hospitals.js, mbta.js, pin-groups.js, public-safety.js, stores.js, traffic-cams.js, truck-parking.js, weight-bridges.js, workzones.js | Basic | Marker clusters are plain groups: all pins show (stage 2). |
+| bridges.js, hospitals.js, mbta.js, pin-groups.js, public-safety.js, stores.js, traffic-cams.js, truck-parking.js, weight-bridges.js, workzones.js | Working | Count bubbles back (stage 2), with each file's own bubble colour. |
 | index.html drawing, measure.js, crow-flies.js, pin-drag.js, saved-routes.js | Stubbed | Need geoman's draw, edit and remove modes (stage 3). |
 | nav.js, route-*.js, live-routes.js, faster-route.js, dead-reckon.js, whats-ahead.js, lanes.js | Basic | Route lines draw; turn-by-turn camera (follow, heading-up, tilt) not tuned (stage 4). |
 | saver.js, offline-route.js, sw.js | Basic | sw.js keeps MapLibre, PMTiles and ml-leaflet.js; offline vector map file and glyph-free labels ready for stage 5. |
@@ -91,13 +91,19 @@ All files load and run with no page errors. Files with special Leaflet needs:
 
 ## Stages Left
 
-1. **Stage 2, pins and layers:** count bubbles for clusters, pin stacking, tile CSS filters as raster paint or vector styles, Map Magnifier, explored fog drawn in map space, per-file checks of every layer switch with live data.
+1. **Stage 2, pins and layers:** done Dec 30, 2026 (see the tables above; test `test-ml-stage2.mjs`).
 2. **Stage 3, toolbars and menus:** drawing, editing, deleting and dragging shapes (a geoman replacement), menus and panels that measure the map, landscape and bigger-text layouts with turn and tilt.
-3. **Stage 4, routing and navigation:** drive-view camera (heading-up turning between fixes, look-ahead, tilt), route line styling, `getBounds` cap while tilted.
+3. **Stage 4, routing and navigation:** drive-view camera (heading-up turning between fixes, look-ahead, tilt), route line styling.
+   Seen in stage 2 (test browser, OSRM answer mocked): a route is found and drawn with its time badge, and Start goes to the drive
+   view (tilt 53, zoom 16, `navigating`) with no page errors, so the phone problem is not in routing itself. Things to check there:
+   the page says "Directions work at your GitHub Pages address" when it runs inside Claude's preview (by design); dragging the
+   route or a stop, Avoid a Road taps on the line and waypoint pins need the geoman replacement (stage 3); heading-up turning
+   between fixes is still per fix.
 4. **Stage 5, offline:** the New England PMTiles file, keeping it and its tiles offline, offline labels.
 
 ## Tests
 
 - `node /home/claude/pw-q1/test-ml-stage1.mjs /tmp/wt-ml/mltest` (port 9480).
+- `node /home/claude/pw-q1/test-ml-stage2.mjs /tmp/wt-ml/mltest` (port 9482; about 15 minutes, most of it the switch checks; a section name such as `cluster`, `looks`, `fog` or a map id as a second argument runs one part).
 - `node /home/claude/pw-q1/test-mlt-isolate.mjs /tmp/wt-swg /tmp/wt-ml/mltest` (the test copy keeps its own saved data).
 - The old Leaflet-based tests aren't expected to pass on this copy.
