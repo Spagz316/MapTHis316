@@ -219,5 +219,5 @@
   #llPick [data-f][aria-selected="true"] { background:rgba(26,115,232,.1); } #llPick [data-f][aria-selected="true"] span { color:#1a73e8; font-weight:600; }
   #liveLL .ll-lng:empty { display:none; }`;
   document.head.appendChild(css2);
-  app.liveCoords = { setOn, state: st, render, fmt, plus, geohash, maid };
+  app.liveCoords = { setOn, state: st, render, fmt, plus, geohash, maid, names: FMT_NAME, formats: FORMATS, copyLine };   // Build 145: names and copy lines for the All Formats card (loc-card.js)
 })();

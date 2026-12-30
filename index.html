@@ -866,6 +866,7 @@ function coordRow(ll, label) {
   d.querySelector('button').onclick = () => copyText(fmtLL(ll), 'Coordinates copied');
   const tm = typeof atLine === 'function' ? atLine(ll) : '';
   if (tm) { const q = document.createElement('p'); q.className = 'trailmi'; q.textContent = tm; d.querySelector('span').appendChild(q); }
+  try { if (window.MT_COORD_MORE) window.MT_COORD_MORE(d, ll); } catch { }   // Build 145: All Formats and Location Card buttons (loc-card.js)
   elevation(ll).then(m => { if (m != null) d.querySelector('small').textContent = `Elevation ${MT_UNITS.metric() ? `${Math.round(m).toLocaleString()} m (${Math.round(m * 3.28084).toLocaleString()} ft)` : `${Math.round(m * 3.28084).toLocaleString()} ft (${Math.round(m)} m)`}`; });
   return d;
 }
@@ -3162,6 +3163,7 @@ async function findRoutes() {
     try { r = await viaRoute([from, ...dir.vias.map(w => L.latLng(w.ll)), to], ro); }
     catch (e) {
       if (seq !== dir.seq) return;
+      if (!(mode === 'truck' && e && e.code === 442) && await offRoute([from, ...dir.vias.map(w => L.latLng(w.ll)), to], seq)) return;   // Build 145: no signal
       dirMsg(inClaude ? 'Directions work at your GitHub Pages address.' : e && e.code === 442 ? 'No truck route was found through these waypoints for this vehicle.' : 'No route came back through these waypoints. Try again, or move a waypoint onto a road.');
       return;
     }
@@ -3176,6 +3178,7 @@ async function findRoutes() {
   try { routes = await toPlace(from, to, ro, false); }
   catch (e) {
     if (seq !== dir.seq) return;
+    if (!(truck && e && e.code === 442) && await offRoute([from, to], seq)) return;   // Build 145: no signal
     if (truck && e.code === 442) dirMsg('No truck route was found for this vehicle. A height, weight or hazmat limit may block every way there, or the points may be off the road network.');
     else dirMsg(inClaude ? 'Directions work at your GitHub Pages address.' : `${truck ? 'Truck routes' : 'Directions'} aren\u2019t reachable right now. Try again in a moment.`);
     return;
@@ -3238,6 +3241,17 @@ async function findRoutes() {
   const note = dir.routes.length < 5 ? `${dir.routes.length === 1 ? 'Only one sensible route' : dir.routes.length + ' different routes'} for this trip.` : '';
   dirMsg((dirtFailed ? 'No route avoids every dirt road for this trip, so these routes may use some. ' : '') + (avoidFailed ? 'The free route service couldn\u2019t avoid everything you picked for this trip, so these routes may use some tolls, highways or ferries. ' : '') + note);
   drawRoutes(true);
+}
+// Build 145 (Offline Directions): no signal, or the route servers failed: a route worked out on the phone from the roads
+// saved with an area in Offline Maps (offline-route.js). false when no saved area has roads, so the usual message stays.
+async function offRoute(pts, seq) {
+  const o = window.mapthis316 && window.mapthis316.offRoute; if (!o || mode === 'transit') return false;
+  let r = null; try { r = await o.route(pts, mode); } catch { }
+  if (seq !== dir.seq) return true;
+  if (!r) return false;
+  if (r.msg) { dirMsg(r.msg); return true; }
+  dir.routes = [r.route]; dir.pick = 0; dirMsg(r.note); drawRoutes(true);
+  return true;
 }
 // Friday build: a reroute while driving. One route, from where you are, starting the way you're heading, through the
 // stops not reached yet, in order. The old line stays on the map until the new one arrives; nothing is cleared first.
@@ -6282,7 +6296,9 @@ $('offlineBtn').onclick = async () => {
     <p>While this is on, the street and terrain maps you look at are kept on this device, so they still show without signal. To keep an area, look over it at the zoom levels you\u2019ll want. OpenStreetMap\u2019s rules don\u2019t allow downloading whole areas at once. Satellite images aren\u2019t kept.</p>
     <label class="sw-row"><input type="checkbox" id="fOff" ${offlineOn ? 'checked' : ''}> Keep maps I look at for offline use</label>
     <p class="stat" id="fOffStat">${st ? `${st.n.toLocaleString()} map tiles kept, about ${Math.max(0.1, st.mb).toFixed(1)} MB (up to ${MAX_TILES.toLocaleString()} tiles).` : ''}</p>
+    <div id="fOffAreas"></div>
     <div class="row"><button type="button" id="fOffClear" class="bad">Delete Kept Maps</button><button value="ok" class="go">Done</button></div>`, () => {
+    if (window.MT_OFF_AREAS) window.MT_OFF_AREAS.section($('fOffAreas'));   // Build 145: Download an Area and Saved Areas (offline-areas.js)
     $('fOffClear').onclick = async () => { try { await caches.delete(TILE_CACHE); } catch { } $('fOffStat').textContent = 'No map tiles kept.'; toast('Kept maps deleted'); };
   });
   const on = !!form.querySelector('#fOff')?.checked;
@@ -6562,6 +6578,9 @@ window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResult
 <script src="switch-notes.js"></script>
 <script src="landscape.js"></script>
 <script src="sos.js"></script>
+<script src="offline-route.js"></script>
+<script src="offline-areas.js"></script>
+<script src="loc-card.js"></script>
 <script src="trip-odo.js"></script>
 <script src="azimuth.js"></script>
 <script src="pace-counter.js"></script>
