@@ -233,6 +233,7 @@
     if (st.cancel) note = `Stopped. ${res.done.toLocaleString()} of ${res.total.toLocaleString()} map tiles are kept. Tap Update on ${a.name} in Offline Maps to finish.`;
     else if (res.full) note = 'The phone ran out of room for maps. Delete an area you don\u2019t need, then tap Update.';
     else if (res.done === 0 && navigator.onLine === false) note = 'No signal, so nothing could be downloaded. Try again with signal.';
+    else if (res.done === 0 && res.failed) note = 'The U.S. government map server didn\u2019t answer, so nothing was saved. Try again later.';
     else note = `${a.name} is saved: ${res.done.toLocaleString()} map tiles${res.failed ? ` (${res.failed.toLocaleString()} weren\u2019t available from the map server)` : ''}.`;
     if (!st.cancel && !res.full && a.wantDir && app.offRoute) {
       progress(res.done, res.total, 'Saving roads for Offline Directions\u2026');
