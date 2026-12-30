@@ -13,6 +13,8 @@
     aziBtn: 'Lock a compass bearing, then the card says how far to turn left or right, with a thin line on the map.',   // Build 142
     // Build 142: Land Nav Tools (Land Nav & Trails Map)
     backtrackBtn: 'Leads you back along your breadcrumb trail: an arrow to the next point behind you (north is up) and the distance back to the start.',
+    // Build 144 (Build F-1): Land Nav & Trails Map
+    crowBtn: 'Tap the map to add points: a straight line through them, with the distance and direction to the next point as you walk. Works with no signal.',
     b511Btn: 'State 511 reports: crashes, closures and roadwork.',
     catsBtn: 'Make, rename or delete your own categories for saved places. Deleting one keeps its places in No Group.',
     groupByBtn: 'Tap to switch how My Places is sorted inside each category: Off, by state, or by state then town, from each place\u2019s address.',
@@ -28,6 +30,7 @@
     crumbsSpdBtn: 'Colors your breadcrumb trail by how fast you went: green slow, yellow medium, red fast.',
     ctrBtn: 'A crosshair in the middle of the map, with its coordinates.',
     dslStnBtn: 'Plain fuel stations that sell diesel, as grey D pins. Real truck stops keep the orange T.',
+    fedLandsBtn: 'Shades land managed by federal agencies, like national forests and BLM land. Not exact property lines.',   // Build 144
     elevBtn: 'A topo map with contour lines and hill shading, plus your elevation.',
     geofBtn: 'Rings around spots you go to; the map notes when you arrive and leave.',
     gradeBtn: 'Warns you before long steep downhill stretches on your route.',
@@ -48,6 +51,7 @@
     mmBtn: 'Green mile marker signs on the interstates, for the area you\u2019re looking at.',
     mmRtBtn: 'Mile marker signs on US and state highways. Massachusetts uses MassDOT\u2019s own list.',
     paceBtn: 'Counts your paces from GPS as you walk, with Ranger Beads every 100 m. Shows or hides its card.',   // Build 142
+    offTrailBtn: 'Beeps and buzzes when you go farther than a set distance from the nearest trail. Works only while the map is on screen.',   // Build 144
     notrBtn: 'Roads trucks aren\u2019t allowed on, in orange.',
     planesBtn: 'Planes in the sky around you. Needs your own planes relay address.',
     powerBtn: 'Big power lines and towers. Zoom in close to see them.',
@@ -65,6 +69,7 @@
     tpStopsBtn: 'Shipper and receiver notes for each stop.',
     trafBtn: 'Colors the roads by how fast traffic is moving.',
     trailsBtn: 'Marked hiking and walking routes.',
+    usgsTopoBtn: 'Government topo map with contour lines, trails and place names (United States only).',   // Build 144
     // Build 141: the Wikipedia section in the search pull-up
     wprojBtn: 'Drops a pin a set bearing (degrees true) and distance from your location, the map center or a spot you tap, with its coordinates.',
     wikiGuideBtn: 'Adds a Travel Guide tab from Wikivoyage on towns and cities: things to see, eat and do.',

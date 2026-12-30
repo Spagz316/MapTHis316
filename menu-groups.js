@@ -18,7 +18,7 @@
     { id: 'drive', name: 'Driving', ids: ['speedoBtn', 'gradeBtn', 'stateAlertBtn', 'mmBtn', 'mmRtBtn', 'camerasBtn'] },
     // MJ (Dec 19): Land Nav & Trails shows on the Land Nav & Trails Map only; the breadcrumb trail and the Explored Map
     // stay on every map, in My Travels
-    { id: 'landnav', name: 'Land Nav & Trails', only: 'at', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn', 'aziBtn', 'backtrackBtn', 'paceBtn', 'wprojBtn'] },   // Build 142: Backtrack and Waypoint Projection (Land Nav Tools)
+    { id: 'landnav', name: 'Land Nav & Trails', only: 'at', ids: ['gridBtn', 'liveLLBtn', 'ctrBtn', 'trailsBtn', 'elevBtn', 'grnBtn', 'atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn', 'aziBtn', 'backtrackBtn', 'paceBtn', 'wprojBtn', 'usgsTopoBtn', 'fedLandsBtn', 'crowBtn', 'offTrailBtn'] },   // Build 142: Backtrack and Waypoint Projection (Land Nav Tools)   // Build 144: Topographic Map and Federal Lands (Terrain), As the Crow Flies and Off Trail Alert (Land Nav Tools)
     // Build I-1 (MJ, Dec 24): Activities moves here from More > Places, above the Breadcrumb Trail Options drop-down
     // Build 138 (MJ's Build 8, trips and tracks): Speed-Colored Tracks in the Breadcrumb Trail Options drop-down; Trip
     // Odometer and Trip Stats as plain rows (each opens its own window)
@@ -100,9 +100,10 @@
   // switches together, and Center and Live Coordinates together; each folds open with a tap and remembers it
   // MJ (Dec 23): Explored Map in My Travels, Grid with the coordinates, a Terrain drop-down, and one Traffic drop-down
   const LSUB = [{ g: 'landnav', n: 'appalachian trail', name: 'Appalachian Trail', ids: ['atLineBtn', 'atStopsBtn', 'atHeadsBtn', 'atWaterBtn'] },
-    { g: 'landnav', n: 'coordinates', name: 'Coordinates', ids: ['ctrBtn', 'gridBtn', 'liveLLBtn'] }, { g: 'landnav', n: 'terrain', name: 'Terrain', ids: ['elevBtn', 'grnBtn'] },
+    { g: 'landnav', n: 'coordinates', name: 'Coordinates', ids: ['ctrBtn', 'gridBtn', 'liveLLBtn'] }, { g: 'landnav', n: 'terrain', name: 'Terrain', ids: ['elevBtn', 'fedLandsBtn', 'grnBtn', 'usgsTopoBtn'] },   // Build 144: Federal Lands and Topographic Map
     // Build 142: Land Nav Tools, a drop-down inside Land Nav & Trails: Azimuth, Backtrack, Pace Counter, Waypoint Projection (A to Z)
-    { g: 'landnav', n: 'land nav tools', name: 'Land Nav Tools', ids: ['aziBtn', 'backtrackBtn', 'paceBtn', 'wprojBtn'] },
+    // Build 144: As the Crow Flies and Off Trail Alert join them
+    { g: 'landnav', n: 'land nav tools', name: 'Land Nav Tools', ids: ['crowBtn', 'aziBtn', 'backtrackBtn', 'offTrailBtn', 'paceBtn', 'wprojBtn'] },
     // Build 141 (MJ's Build 11): Configure Map, a drop-down inside Map Style: overlay and underlay maps, route layers, magnifier
     { g: 'style', n: 'configure map', name: 'Configure Map', ids: ['cfgCycleBtn', 'cfgHikeBtn', 'cfgMagBtn', 'cfgMtbBtn', 'cfgOverBtn', 'cfgUnderBtn'] },
     { g: 'travels', n: 'explored map', name: 'Explored Map', ids: ['exploredBtn', 'exploredSetBtn'] },

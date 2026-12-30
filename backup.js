@@ -16,13 +16,14 @@
     myMapStoreDunkin: "Dunkin' stores layer", myMapStoreHomeDepot: 'Home Depot stores layer',
     myMapTripOdo: 'Trip Odometer and Trip Stats', myMapCrumbSpeed: 'Speed-Colored Tracks switch',
     myMapAzimuth: 'Azimuth bearing and declination', myMapPaceCount: 'Pace Counter', myMapWproj: 'Waypoint Projection last bearing and distance',   // Build 142
+    myMapUsgsTopo: 'Topographic Map switch', myMapFedLands: 'Federal Lands switch', myMapCrow: 'As the Crow Flies points', myMapOffTrail: 'Off Trail Alert distance and Keep Screen On',   // Build 144
     myMapConfigure: 'Configure Map choices for each map', myMapUnitClock: 'Units: clock', myMapUnitMeas: 'Units: measurements', myMapUnitTemp: 'Units: temperature'
   };
   const MAPS = { at: 'Land Nav & Trails Map (was Appalachian Trail)', sup: 'Materials Suppliers', trk: 'New England Trucking Map', trip: 'Trip Log Itinerary (moves into New England Trucking Map)' };
 
   const KEY_OK = /^myMap[^<>"'`\\\u0000-\u001f]{0,80}$/, MAX_ONE = 5 * 1048576, MAX_ALL = 20 * 1048576;
   // stored items that are always a JSON object or list: pins on every map, groups, logs, stop cards, places
-  const JSON_KEYS = new Set(['myMap', 'myMapPinGroups', 'myMapIfta', 'myMapStops', 'myMapTrips', 'myMapBrands', 'myMapHos', 'myMapOdometer', 'myMapTruckMiles', 'myMapCarMiles', 'myMapMilesKept', 'myMapFuelLog', 'myMapCrumbTrail', 'myMapTripOdo', 'myMapAzimuth', 'myMapPaceCount', 'myMapExplored', 'myMapExploredPath', 'myMapPlaces', 'myMapPlaceVisits', 'myMapRecent', 'myMapDiesel', 'myMapGas', 'myMapMyLimit']);
+  const JSON_KEYS = new Set(['myMap', 'myMapPinGroups', 'myMapIfta', 'myMapStops', 'myMapTrips', 'myMapBrands', 'myMapHos', 'myMapOdometer', 'myMapTruckMiles', 'myMapCarMiles', 'myMapMilesKept', 'myMapFuelLog', 'myMapCrumbTrail', 'myMapTripOdo', 'myMapAzimuth', 'myMapPaceCount', 'myMapCrow', 'myMapOffTrail', 'myMapExplored', 'myMapExploredPath', 'myMapPlaces', 'myMapPlaceVisits', 'myMapRecent', 'myMapDiesel', 'myMapGas', 'myMapMyLimit']);
   const mustJson = k => k.startsWith('myMap@') || JSON_KEYS.has(k);
   // addresses the map sends your location, voice or key requests to: a restore never changes these without asking
   const ADDR = { myMapPlanesRelay: 'Planes relay', myMapTalkRelay: 'Walkie-Talkie relay', myMapKeyServer: 'Key Server' };

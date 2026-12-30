@@ -198,7 +198,7 @@
       document.removeEventListener('mapthis316:fix', onFix);
       if (borrowed && app.view && app.view.borrowFace) app.view.borrowFace(false);
       borrowed = false; clearTimeout(paintT); paintT = null; drawLine();
-      { const fm = app.followMe, others = (app.paceCounter && app.paceCounter.o && app.paceCounter.o.state === 'run') || (app.backtrack && app.backtrack.on);   // Build 142: location Azimuth turned on goes off with it (battery), unless another tool still uses it
+      { const fm = app.followMe, others = (app.paceCounter && app.paceCounter.o && app.paceCounter.o.state === 'run') || (app.backtrack && app.backtrack.on) || (app.crowFlies && app.crowFlies.on) || (app.offTrail && app.offTrail.on);   // Build 144: As the Crow Flies and Off Trail Alert too   // Build 142: location Azimuth turned on goes off with it (battery), unless another tool still uses it
         if (startedLoc && fm && fm.on && !others) { try { fm.stop(true); } catch { } } startedLoc = false; }
       if (say) toast('Azimuth off', 1800);
     }

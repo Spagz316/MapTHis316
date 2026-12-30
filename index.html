@@ -48,6 +48,7 @@
   .suppin { border-radius:5px; }
   .trkpin { width:24px; height:24px; border-radius:6px 6px 6px 0; font-size:12px; }
   .wtbadge { display:inline-block; padding:2px 5px; border-radius:4px; background:#d50000; color:#fff; border:2px solid #fff; font:800 11px/1.1 system-ui, sans-serif; box-shadow:0 1px 3px rgba(0,0,0,.5); white-space:nowrap; }
+  .pop .at-src { font-size:12px; color:var(--muted); margin-top:2px; }   /* Build 144: where a built-in shelter came from */
   .atpin { display:grid; place-items:center; width:22px; height:22px; border-radius:50%; border:2px solid #fff; color:#fff; font:700 11px/1 system-ui, sans-serif; box-shadow:0 1px 3px rgba(0,0,0,.45); }
   #results li button { width:100%; display:flex; align-items:center; gap:12px; padding:10px 16px; border:0; background:none; text-align:left; min-height:48px; }
   #results li button:hover, #results li button:focus-visible { background:#f1f3f4; outline:0; }
@@ -4278,12 +4279,52 @@ const atPois = { key: null, on: false, layer: L.layerGroup(), cache: new Map(), 
     const ll = L.latLng(lat, lng), near = atNearest(ll);
     if (!near || near.off > (kind === 'water' || kind === 'trailhead' ? 0.3 : 0.5)) return;   // only what's on or right by the trail
     const k = AT_KINDS[kind], po = { lat, lng, kind, name: t.name || k.label, mi: near.mi };
-    at.pois.push(po);
+    at.pois.push(po); if (kind === 'shelter') atListSoon();   // Build 144: a shelter from the built-in list that sits here steps aside
     L.marker(ll, { icon: L.divIcon({ className: 'at-k-' + kind, iconSize: [22, 22], html: `<span class="atpin" style="background:${k.color}">${k.letter}</span>` }), pmIgnore: true, title: po.name, keyboard: false })
       .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b></b><p>${esc(k.label)}</p><div class="acts"><button type="button" data-a="dir">Directions</button></div>`; d.querySelector('b').textContent = po.name; d.insertBefore(coordRow(ll), d.querySelector('.acts')); d.querySelector('[data-a=dir]').onclick = () => { map.closePopup(); openDirections(ll, po.name); }; return d; })
       .addTo(layer);
   } };
 extras.push(atPois);
+// Build 144 (Build F-1, MJ's tweak "Appalachian Trail shelters merged in"): shelters from a 2008 Appalachian Trail
+// Conservancy shelter list, built into the map (at-shelters.json: names and places only, so it works with no signal),
+// join AT Shelters and Campsites. They show at any zoom and group into count bubbles when zoomed out. One that sits within
+// 150 m of a shelter the layer already shows from OpenStreetMap is left out, so no shelter shows twice.
+const AT_LIST_DUP_M = 150;
+const atList = { rows: null, p: null, group: null, marks: [], seen: -1, t: null };
+async function atListShow(on) {
+  if (!on) { if (atList.group) map.removeLayer(atList.group); return; }
+  if (!atList.rows) {
+    atList.p = atList.p || fetch('at-shelters.json').then(r => { if (!r.ok) throw new Error('http'); return r.json(); })
+      .then(d => { atList.rows = (d && d.shelters || []).filter(r => Array.isArray(r) && typeof r[0] === 'string' && isFinite(r[1]) && isFinite(r[2])); })
+      .catch(() => { atList.p = null; });
+    await atList.p;
+    if (!atList.rows) return;
+  }
+  if (!atList.group) {
+    const attribution = 'Shelter list: Appalachian Trail Conservancy (2008)';
+    try { await ensureCluster(); atList.group = L.markerClusterGroup({ showCoverageOnHover: false, maxClusterRadius: 45, chunkedLoading: true, attribution,
+      iconCreateFunction: c => L.divIcon({ html: `<div style="background:${AT_KINDS.shelter.color}"><span>${c.getChildCount()}</span></div>`, className: 'marker-cluster bc at-list-c', iconSize: [40, 40] }) }); }
+    catch { atList.group = L.featureGroup([], { attribution }); }
+    const k = AT_KINDS.shelter;
+    atList.marks = atList.rows.map(([name, lat, lng]) => { const ll = L.latLng(lat, lng);
+      return L.marker(ll, { icon: L.divIcon({ className: 'at-k-shelter at-list', iconSize: [22, 22], html: `<span class="atpin" style="background:${k.color}">${k.letter}</span>` }), pmIgnore: true, title: name, keyboard: false })
+        .bindPopup(() => { const d = document.createElement('div'); d.className = 'pop'; d.innerHTML = `<b></b><p>${esc(k.label)}</p><p class="at-src">From a 2008 Appalachian Trail Conservancy shelter list</p><div class="acts"><button type="button" data-a="dir">Directions</button></div>`;
+          d.querySelector('b').textContent = name; const mi = atLine(ll); if (mi) { const m = document.createElement('p'); m.textContent = mi; d.insertBefore(m, d.querySelector('.at-src')); }
+          d.insertBefore(coordRow(ll), d.querySelector('.acts')); d.querySelector('[data-a=dir]').onclick = () => { map.closePopup(); openDirections(ll, name); }; return d; }); });
+    atList.group.addLayers ? atList.group.addLayers(atList.marks) : atList.marks.forEach(m => atList.group.addLayer(m));
+  }
+  atListDedupe();
+  if (curMap === 'at' && atSw('atStopsBtn').on) atList.group.addTo(map);
+}
+// leave out the ones OpenStreetMap already shows (its shelters load as you look around, so this runs again as they come in)
+function atListDedupe() {
+  if (!atList.group) return;
+  const osm = at.pois.filter(po => po.kind === 'shelter');
+  if (osm.length === atList.seen) return; atList.seen = osm.length;
+  atList.marks.forEach(m => { if (m._atDup) return; const ll = m.getLatLng();
+    if (osm.some(po => Math.abs(po.lat - ll.lat) < 0.002 && L.latLng(po.lat, po.lng).distanceTo(ll) <= AT_LIST_DUP_M)) { m._atDup = true; atList.group.removeLayer(m); } });
+}
+function atListSoon() { if (!atList.group || atList.t) return; atList.t = setTimeout(() => { atList.t = null; atListDedupe(); }, 300); }
 const M2MI = 1 / 1609.344;
 // nearest spot on the trail: miles from Springer Mountain, and how far off the trail
 function atNearest(ll) {
@@ -6038,6 +6079,7 @@ async function atApply(fit) {
   const lineOn = here && atSw('atLineBtn').on, poisOn = here && AT_SW.some(sw => sw.kinds && sw.on);
   if (!lineOn) map.removeLayer(at.layer);
   if (!poisOn) { atPois.on = false; map.removeLayer(atPois.layer); }
+  atListShow(here && atSw('atStopsBtn').on);   // Build 144: the built-in shelter list, with no signal too
   updLegend();
   if (!lineOn && !poisOn) return;
   if (fit && lineOn && !at.chain) fitAT(AT_BOUNDS);   // show the whole trail's area straight away
@@ -6058,7 +6100,7 @@ async function atApply(fit) {
   updLegend();
 }
 async function enterAT(fit) { setPill('at'); return atApply(fit); }
-function leaveAT() { map.removeLayer(at.layer); atPois.on = false; map.removeLayer(atPois.layer); AT_SW.forEach(sw => { sw.btn.hidden = true; (sw.kinds || []).forEach(k => document.body.classList.remove('at-show-' + k)); }); setPill(curMap); updLegend(); }
+function leaveAT() { map.removeLayer(at.layer); atPois.on = false; map.removeLayer(atPois.layer); atListShow(false); AT_SW.forEach(sw => { sw.btn.hidden = true; (sw.kinds || []).forEach(k => document.body.classList.remove('at-show-' + k)); }); setPill(curMap); updLegend(); }
 function switchMap(id) {
   if (id === curMap || !MAP_NAMES[id]) return;
   save(); stopModes(); closePopups(); map.closePopup();
@@ -6423,6 +6465,7 @@ window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResult
   nearCats: CATS, nearKinds, tempPin, fitCard: p => fitCard(p),   // Build 140: search-outline.js re-centers a picked place's card after fitting its border
   get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },
   openDialog, confirmBox, editLayer, focusLayer, lookupAddr, fmtLL, get tempMarker() { return tempMarker; }, fmtMin, fmtMi, findRoutes, GEO_URL, geoLabel, departAt, overpassJSON, ohOneLine, nearIcon, dslCache: () => dslCache(), dslFetch: f => dslFetch(f), hosPlan, hosMarkFired, mapNames: MAP_NAMES, get curMap() { return curMap; }, get mode() { return mode; },
+  atShelters: atList,   // Build 144: the built-in AT shelter list (its markers and their group)
   bases, setBase, get baseName() { return baseName; }, setTrucks, get trucksOn() { return hgv.on; }, setExtra, lowb, notr, updLegend, veh, htParse, wtParse, rchk: { run: o => rchkRun(o), get hits() { return rchk.hits; }, get lookups() { return rchk.lookups; } } };   // Build 130: map styles and the trucking overlays for map-bases.js and truck-style.js
 }
 </script>
@@ -6526,5 +6569,8 @@ window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResult
 <script src="pin-drag.js"></script>
 <script src="backtrack.js"></script>
 <script src="waypoint-proj.js"></script>
+<script src="land-layers.js"></script>
+<script src="crow-flies.js"></script>
+<script src="off-trail.js"></script>
 </body>
 </html>

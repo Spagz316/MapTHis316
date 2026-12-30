@@ -152,7 +152,7 @@
       map.removeLayer(layer); guide.setLatLngs([]); layer.removeLayer(ring);
       st.pts = []; st.cum = []; st.target = -1; st.me = null;   // the trail copy goes, so nothing is held while off
       const fm = app.followMe;
-      const others = (app.paceCounter && app.paceCounter.o && app.paceCounter.o.state === 'run') || (app.azimuth && app.azimuth.on);   // Build 142: don't stop location another Land Nav tool is using
+      const others = (app.paceCounter && app.paceCounter.o && app.paceCounter.o.state === 'run') || (app.azimuth && app.azimuth.on) || (app.crowFlies && app.crowFlies.on) || (app.offTrail && app.offTrail.on);   // Build 144: As the Crow Flies and Off Trail Alert too   // Build 142: don't stop location another Land Nav tool is using
       if (st.startedLoc && fm && fm.on && !others) { try { fm.stop(true); } catch { } }
       st.startedLoc = false;
       if (say) toast('Backtrack off', 1800);
