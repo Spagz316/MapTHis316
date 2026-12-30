@@ -253,7 +253,61 @@
   .xp-acts button.danger { color:#c62828; }`;
   document.head.appendChild(css);
   let on = store.get(ON_KEY) === '1';
+  // MapLibre test (stage 2): the grey is drawn on a canvas laid on the map itself (MapLibre turns and tilts it with the map),
+  // covering the area in view and a margin; past that, a plain grey sheet with a hole for the canvas. Both sit in the
+  // explored pane, under labels, lines and pins, as before.
+  const ML = !!(L.maplibre && L.mlCanvasLayer);
+  const mx = { cv: null, layer: null, sheet: null, q: 0 };
+  const MERC = lat => { const sn = Math.sin(Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 180); return 0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI); };
+  const UNMERC = y => (2 * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - Math.PI / 2) * 180 / Math.PI;
+  function drawML() {
+    if (!on) { if (mx.layer) { map.removeLayer(mx.layer); map.removeLayer(mx.sheet); } return; }
+    const dark = document.body.classList.contains('dark'), size = map.getSize(), z = map.getZoom(), W = 256 * Math.pow(2, z);
+    // the box: the screen's corners (right while turned and tilted), padded by half, at most 4 screens across
+    const cs = [[0, 0], [size.x, 0], [size.x, size.y], [0, size.y], [size.x / 2, 0]].map(p => map.containerPointToLatLng(p));
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const ll of cs) { const x = (ll.lng + 180) / 360, y = MERC(ll.lat); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const c = map.getCenter(), cx = (c.lng + 180) / 360, cy = MERC(c.lat), cap = 2 * Math.hypot(size.x, size.y) / W;
+    const pw = (x1 - x0) * 0.5, ph = (y1 - y0) * 0.5;
+    x0 = Math.max(cx - cap, x0 - pw); x1 = Math.min(cx + cap, x1 + pw); y0 = Math.max(Math.max(cy - cap, 0.0005), y0 - ph); y1 = Math.min(Math.min(cy + cap, 0.9995), y1 + ph);
+    const k = Math.min(1, 2048 / Math.max(1, (x1 - x0) * W, (y1 - y0) * W)), cw = Math.max(2, Math.round((x1 - x0) * W * k)), ch = Math.max(2, Math.round((y1 - y0) * W * k));
+    if (!mx.cv) mx.cv = document.createElement('canvas');
+    const cv2 = mx.cv; if (cv2.width !== cw || cv2.height !== ch) { cv2.width = cw; cv2.height = ch; }
+    const g = cv2.getContext('2d'), X = lng => ((lng + 180) / 360 - x0) * W * k, Y = lat => (MERC(lat) - y0) * W * k;
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cw, ch);
+    g.fillStyle = dark ? 'rgba(10,12,16,0.62)' : 'rgba(70,74,82,0.5)'; g.fillRect(0, 0, cw, ch);
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+    const S = UNMERC(y1), N = UNMERC(y0), Wl = x0 * 360 - 180, El = x1 * 360 - 180;
+    const smallPx = (MERC(c.lat) - MERC(c.lat + STEP)) * W;
+    const st = smallPx < 1.5 ? OLD_STEP : STEP, set = st === STEP ? rows : big, pad = (z >= 15 ? 1 : 0.6) * k;
+    for (let r = Math.floor(S / st) - 1; r <= Math.floor(N / st) + 1; r++) {
+      const sr = set.get(r); if (!sr) continue;
+      const ls = lngStepS(r, st), cMin = Math.floor(Wl / ls) - 1, cMax = Math.floor(El / ls) + 1, top = Y((r + 1) * st), h = Math.max(1.2 * k, Y(r * st) - top);
+      const ps = st === STEP ? pathCells.get(r) : null;
+      for (const cc of sr) { if (cc < cMin || cc > cMax || (ps && ps.has(cc))) continue; const a = X(cc * ls), b = X((cc + 1) * ls); g.fillRect(a - pad, top - pad, Math.max(1.2 * k, b - a) + 2 * pad, h + 2 * pad); }
+    }
+    if (segs.length) {
+      const mpp = 40075016.686 * Math.cos(c.lat * Math.PI / 180) / W;
+      g.lineWidth = Math.max(1.5 * k, BAND / mpp * k); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000'; g.beginPath();
+      for (const sg of segs) {
+        if (sg.b.n < S || sg.b.s > N || sg.b.e < Wl || sg.b.w > El) continue;
+        let last = null;
+        for (const p of sg.pts) { const qx = X(p[1]), qy = Y(p[0]); if (!last) { g.moveTo(qx, qy); g.lineTo(qx + 0.01, qy); last = [qx, qy]; } else if (Math.abs(qx - last[0]) + Math.abs(qy - last[1]) >= 0.75) { g.lineTo(qx, qy); last = [qx, qy]; } }
+      }
+      g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+    const box = L.latLngBounds([S, Wl], [N, El]);
+    if (!mx.layer) mx.layer = L.mlCanvasLayer(cv2, { pane: 'explored' });
+    const ring = [[S, Wl], [S, El], [N, El], [N, Wl]], world = [[-85.05, -180], [85.05, -180], [85.05, 180], [-85.05, 180]];
+    const look = { pane: 'explored', stroke: false, fill: true, fillColor: dark ? '#0a0c10' : '#464a52', fillOpacity: dark ? 0.62 : 0.5, interactive: false, pmIgnore: true };
+    if (!mx.sheet) mx.sheet = L.polygon([world, ring], look); else { mx.sheet.setLatLngs([world, ring]); mx.sheet.setStyle(look); }
+    if (!map.hasLayer(mx.layer)) mx.layer.addTo(map);
+    if (!map.hasLayer(mx.sheet)) mx.sheet.addTo(map);
+    mx.layer.setBounds(box);
+  }
   function draw() {
+    if (ML) { cv.hidden = true; if (!mx.q) mx.q = requestAnimationFrame(() => { mx.q = 0; drawML(); }); return; }
     if (!on) { cv.hidden = true; return; }
     cv.hidden = false;
     const size = map.getSize(), dpr = Math.min(2, window.devicePixelRatio || 1);

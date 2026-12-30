@@ -411,7 +411,7 @@
       this._mapPane.style.cssText = 'position:absolute; left:0; top:0; z-index:400; pointer-events:none;';
       ['tilePane', 'overlayPane', 'shadowPane', 'markerPane', 'tooltipPane', 'popupPane'].forEach(n => this.createPane(n));
       let q = 0;
-      this._paneObs = new MutationObserver(() => { if (q) return; q = raf(() => { q = 0; this._whenStyle(() => { this._reorderMl(); this._syncPaneVis(); }); }); });
+      this._paneObs = new MutationObserver(ms => { if (ms.some(m => m.attributeName === 'class')) this._cssChanged(); if (q) return; q = raf(() => { q = 0; this._whenStyle(() => { this._reorderMl(); this._syncPaneVis(); }); }); });
     },
     createPane(name, container) {
       const pane = document.createElement('div');
@@ -703,9 +703,9 @@
   // ---------- lines, shapes and dots: one GeoJSON source per pane ----------
   const PATHS = new Map();   // stamp -> path layer, for tap hits
   const safeId = s => String(s).replace(/[^\w-]/g, '_');
-  function VSlot(map, pane) { this.map = map; this.pane = pane; this.items = new Map(); this.src = 'mlv-' + safeId(pane); this.made = false; this.q = 0; this.seq = ++map._seq; }
+  function VSlot(map, pane) { this.map = map; this.pane = pane; this.items = new Map(); this.src = 'mlv-' + safeId(pane); this.made = false; this.q = 0; this.seq = ++map._seq; this.keys = new Set(); }
   VSlot.prototype = {
-    layerIds() { return this.made ? [this.src + '-c', this.src + '-l', this.src + '-f'] : []; },
+    layerIds() { return this.made ? [this.src + '-c', this.src + '-l', this.src + '-lb', this.src + '-f'] : []; },
     make() {
       if (this.made) return; this.made = true;
       const m = this.map._ml, s = this.src;
@@ -713,9 +713,12 @@
       const notPt = ['!=', ['geometry-type'], 'Point'];
       this.map._addMlLayer({ id: s + '-f', type: 'fill', source: s, filter: ['all', notPt, ['==', ['get', '_f'], 1], ['in', ['geometry-type'], ['literal', ['Polygon', 'MultiPolygon']]]],
         paint: { 'fill-color': ['get', 'fc'], 'fill-opacity': ['get', 'fo'] } }, this.pane, 1, this.seq);
-      this.map._addMlLayer({ id: s + '-l', type: 'line', source: s, filter: ['all', notPt, ['==', ['get', '_s'], 1]],
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': ['get', 'c'], 'line-width': ['get', 'w'], 'line-opacity': ['get', 'o'], 'line-dasharray': ['array', 'number', ['get', 'd']] } }, this.pane, 2, this.seq);
+      const lp = { 'line-color': ['get', 'c'], 'line-width': ['get', 'w'], 'line-opacity': ['get', 'o'], 'line-dasharray': ['array', 'number', ['get', 'd']] };
+      // line-cap can't change per line in MapLibre: round ends in one layer, flat ends (lineCap butt / square) in another
+      this.map._addMlLayer({ id: s + '-lb', type: 'line', source: s, filter: ['all', notPt, ['==', ['get', '_s'], 1], ['==', ['get', 'cap'], 'butt']],
+        layout: { 'line-join': ['coalesce', ['get', 'jn'], 'round'], 'line-cap': 'butt' }, paint: lp }, this.pane, 2, this.seq, 0);
+      this.map._addMlLayer({ id: s + '-l', type: 'line', source: s, filter: ['all', notPt, ['==', ['get', '_s'], 1], ['!=', ['get', 'cap'], 'butt']],
+        layout: { 'line-join': ['coalesce', ['get', 'jn'], 'round'], 'line-cap': 'round' }, paint: lp }, this.pane, 2, this.seq, 0);
       this.map._addMlLayer({ id: s + '-c', type: 'circle', source: s, filter: ['==', ['geometry-type'], 'Point'],
         paint: { 'circle-radius': ['number', ['get', 'r'], 10], 'circle-color': ['get', 'fc'], 'circle-opacity': ['*', ['number', ['get', '_f'], 0], ['number', ['get', 'fo'], 0.2]],
           'circle-stroke-color': ['get', 'c'], 'circle-stroke-width': ['*', ['number', ['get', '_s'], 1], ['number', ['get', 'w'], 3]], 'circle-stroke-opacity': ['get', 'o'], 'circle-pitch-alignment': 'viewport' } }, this.pane, 3, this.seq);
@@ -727,14 +730,14 @@
     touch() { if (this.q) return; this.q = raf(() => { this.q = 0; this.map._whenStyle(() => this.flush()); }); },
     flush() {
       this.make();
-      const fs = [];
+      const fs = []; this.keys = new Set();
       for (const p of this.items.values()) { try { const f = p._feature(); if (f) fs.push(f); } catch (e) { console.warn('MapLibre test: a shape could not be drawn', e); } }
       const src = this.map._ml.getSource(this.src); if (src) src.setData({ type: 'FeatureCollection', features: fs });
     }
   };
   const dashOf = (d, w) => {
     if (!d) return [1, 0];
-    const a = String(d).split(/[\s,]+/).map(Number).filter(n => isFinite(n) && n >= 0);
+    const a = String(d).split(/[\s,]+/).map(parseFloat).filter(n => isFinite(n) && n >= 0);
     if (!a.length || a.every(n => !n)) return [1, 0];
     const ww = Math.max(0.5, +w || 1); const out = a.map(n => n / ww); if (out.length % 2) out.push(...out);
     return out;
@@ -756,11 +759,26 @@
     setStyle(style) { setOptions(this, style); return this.redraw(); },
     bringToFront() { if (this._slot) this._slot.front(this); return this; },
     bringToBack() { if (this._slot) this._slot.back(this); return this; },
-    getElement() { return null; },
+    // no SVG element on MapLibre: a stand-in whose class list feeds the CSS look (pg-hidden, sr-route, red-bold...)
+    getElement() {
+      if (this._pel) return this._pel;
+      const self = this, has = c => self._xcls.has(c) || splitWords(self.options.className || '').includes(c);
+      this._xcls = new Set();
+      const set = (cs, on) => { let ch = false; for (const c of cs) for (const w of splitWords(c)) { if (on && !has(w)) { self._xcls.add(w); ch = true; } else if (!on && self._xcls.has(w)) { self._xcls.delete(w); ch = true; } } if (ch) self.redraw(); };
+      const nop = () => { };
+      this._pel = { mlProxy: true, tagName: 'path', nodeName: 'path', style: {}, dataset: {}, parentNode: null, isConnected: false,
+        classList: { add: (...c) => set(c, true), remove: (...c) => set(c, false), contains: has, toggle(c, f) { const want = f === undefined ? !has(c) : !!f; set([c], want); return want; } },
+        setAttribute: nop, removeAttribute: nop, getAttribute: () => null, addEventListener: nop, removeEventListener: nop, closest: () => null, querySelector: () => null, querySelectorAll: () => [],
+        getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 }) };
+      return this._pel;
+    },
+    _cls() { const o = this.options.className || ''; return this._xcls && this._xcls.size ? (o + ' ' + [...this._xcls].join(' ')).trim() : o; },
     _props() {
       const o = this.options, w = +o.weight || 0;
-      return { _lid: stamp(this), _i: o.interactive === false ? 0 : 1, _s: o.stroke === false || w <= 0 ? 0 : 1, c: o.color || '#3388ff', w, o: o.opacity == null ? 1 : +o.opacity,
-        _f: o.fill ? 1 : 0, fc: o.fillColor || o.color || '#3388ff', fo: o.fillOpacity == null ? 0.2 : +o.fillOpacity, d: dashOf(o.dashArray, w) };
+      const p = { _lid: stamp(this), _i: o.interactive === false ? 0 : 1, _s: o.stroke === false || w <= 0 ? 0 : 1, c: o.color || '#3388ff', w, o: o.opacity == null ? 1 : +o.opacity,
+        _f: o.fill ? 1 : 0, fc: o.fillColor || o.color || '#3388ff', fo: o.fillOpacity == null ? 0.2 : +o.fillOpacity, d: dashOf(o.dashArray, w), cap: o.lineCap === 'butt' || o.lineCap === 'square' ? 'butt' : 'round', jn: o.lineJoin === 'miter' || o.lineJoin === 'bevel' ? o.lineJoin : 'round' };
+      const map = this._map; if (map && map._pathLook) { const k = map._pathLook(this, p); if (k) { extend(p, k); if (this._slot) this._slot.keys.add(k._key); } }
+      return p;
     },
     _feature() { const g = this._geom(); if (!g) return null; return { type: 'Feature', id: stamp(this), properties: this._props(), geometry: g }; }
   });
@@ -1348,6 +1366,188 @@
     _onKeyPress(e) { if (e.originalEvent && e.originalEvent.keyCode === 13) this._openPopup(e); }
   });
 
+  // ---------- layer looks (stage 2): the app's CSS for tiles, panes and SVG paths, measured and turned into map paint ----------
+  // Leaflet drew tiles as <img> and lines as SVG paths, so the app styles them with CSS (night colours, High-Visibility,
+  // the Truck style, hidden saved routes, dimmed panes...). Here a hidden copy of the element is put in a copy of its pane
+  // for a moment and its computed style is read: colours, widths, dashes, opacity, display, and CSS filters. Filter
+  // functions become raster paint or colour changes; SVG filters (url(#...)) are run on the tile pixels.
+  const cssLook = (() => {
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const num = (a, def) => { a = String(a || '').trim(); if (!a) return def; const n = parseFloat(a); if (!isFinite(n)) return def; return /%$/.test(a) ? n / 100 : n; };
+    const ang = a => { a = String(a || '0').trim(); const n = parseFloat(a) || 0; return /rad$/.test(a) ? n * 180 / Math.PI : /grad$/.test(a) ? n * 0.9 : /turn$/.test(a) ? n * 360 : n; };
+    const parseFilter = str => { const out = []; if (!str || str === 'none') return out; const re = /([a-z-]+)\(((?:[^()]|\([^()]*\))*)\)/g; let m; while ((m = re.exec(str))) out.push({ f: m[1], a: m[2].trim() }); return out; };
+    // colour matrices for the CSS filter functions (Filter Effects spec), 3x3 + offset, on 0..1 sRGB
+    function fnMatrix(f, a) {
+      const I = [1, 0, 0, 0, 1, 0, 0, 0, 1], o = [0, 0, 0];
+      switch (f) {
+        case 'brightness': { const b = num(a, 1); return { m: [b, 0, 0, 0, b, 0, 0, 0, b], o }; }
+        case 'contrast': { const c = num(a, 1), k = 0.5 - 0.5 * c; return { m: [c, 0, 0, 0, c, 0, 0, 0, c], o: [k, k, k] }; }
+        case 'invert': { const v = clamp(num(a, 1), 0, 1), d = 1 - 2 * v; return { m: [d, 0, 0, 0, d, 0, 0, 0, d], o: [v, v, v] }; }
+        case 'grayscale': { const v = 1 - clamp(num(a, 1), 0, 1); return { m: [0.2126 + 0.7874 * v, 0.7152 - 0.7152 * v, 0.0722 - 0.0722 * v, 0.2126 - 0.2126 * v, 0.7152 + 0.2848 * v, 0.0722 - 0.0722 * v, 0.2126 - 0.2126 * v, 0.7152 - 0.7152 * v, 0.0722 + 0.9278 * v], o }; }
+        case 'sepia': { const v = 1 - clamp(num(a, 1), 0, 1); return { m: [0.393 + 0.607 * v, 0.769 - 0.769 * v, 0.189 - 0.189 * v, 0.349 - 0.349 * v, 0.686 + 0.314 * v, 0.168 - 0.168 * v, 0.272 - 0.272 * v, 0.534 - 0.534 * v, 0.131 + 0.869 * v], o }; }
+        case 'saturate': { const v = num(a, 1); return { m: [0.213 + 0.787 * v, 0.715 - 0.715 * v, 0.072 - 0.072 * v, 0.213 - 0.213 * v, 0.715 + 0.285 * v, 0.072 - 0.072 * v, 0.213 - 0.213 * v, 0.715 - 0.715 * v, 0.072 + 0.928 * v], o }; }
+        case 'hue-rotate': { const r = ang(a) * D2R, c = Math.cos(r), n = Math.sin(r);
+          return { m: [0.213 + c * 0.787 - n * 0.213, 0.715 - c * 0.715 - n * 0.715, 0.072 - c * 0.072 + n * 0.928, 0.213 - c * 0.213 + n * 0.143, 0.715 + c * 0.285 + n * 0.140, 0.072 - c * 0.072 - n * 0.283, 0.213 - c * 0.213 - n * 0.787, 0.715 - c * 0.715 + n * 0.715, 0.072 + c * 0.928 + n * 0.072], o }; }
+        default: return { m: I, o };
+      }
+    }
+    const colorFns = new Set(['brightness', 'contrast', 'invert', 'grayscale', 'sepia', 'saturate', 'hue-rotate']);
+    function applyFns(rgba, fns) {   // one colour through a list of filter functions
+      let [r, g, b, al] = rgba;
+      for (const { f, a } of fns) {
+        if (f === 'opacity') { al *= clamp(num(a, 1), 0, 1); continue; }
+        if (!colorFns.has(f)) continue;
+        const { m, o } = fnMatrix(f, a);
+        const R = m[0] * r + m[1] * g + m[2] * b + o[0], G = m[3] * r + m[4] * g + m[5] * b + o[1], B = m[6] * r + m[7] * g + m[8] * b + o[2];
+        r = clamp(R, 0, 1); g = clamp(G, 0, 1); b = clamp(B, 0, 1);
+      }
+      return [r, g, b, al];
+    }
+    const cv1 = document.createElement('canvas').getContext('2d');
+    function parseColor(c) {
+      c = String(c || '').trim(); if (!c || c === 'none' || c === 'transparent') return null;
+      let m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(c);
+      if (!m) { cv1.fillStyle = '#000'; cv1.fillStyle = c; const v = cv1.fillStyle; if (v[0] === '#') return [parseInt(v.slice(1, 3), 16) / 255, parseInt(v.slice(3, 5), 16) / 255, parseInt(v.slice(5, 7), 16) / 255, 1]; m = /^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/.exec(v); if (!m) return null; }
+      return [+m[1] / 255, +m[2] / 255, +m[3] / 255, m[4] == null ? 1 : num(m[4], 1)];
+    }
+    const hex2 = v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0');
+    const toCss = c => '#' + hex2(c[0]) + hex2(c[1]) + hex2(c[2]);
+    // ----- the hidden copy -----
+    function probe(map, paneName, build) {
+      const real = map.getPane(paneName) || map.getPane('overlayPane'), root = document.createElement('div');
+      root.style.cssText = 'display:none !important;'; root.setAttribute('aria-hidden', 'true');
+      const pane = document.createElement('div'); pane.className = real.className; root.appendChild(pane);
+      const el = build(pane); map._mapPane.appendChild(root);
+      try { return el(); } finally { root.remove(); }
+    }
+    const chainOf = els => { const fns = [], urls = []; let op = 1, hidden = false;
+      for (const e of els) { const cs = getComputedStyle(e); op *= num(cs.opacity, 1); if (cs.display === 'none' || cs.visibility === 'hidden') hidden = true; for (const x of parseFilter(cs.filter)) fns.push(x); }
+      return { fns, op, hidden }; };
+    // ----- SVG filters and filter functions on tile pixels (feColorMatrix, feComposite, feFlood, feMorphology, feMerge,
+    // feOffset), worked out in ml-pix-worker.js off the main thread; here the filter is read from the page into a plain list -----
+    const progs = new Map();
+    const mat20 = (m, o) => [m[0], m[1], m[2], 0, o[0], m[3], m[4], m[5], 0, o[1], m[6], m[7], m[8], 0, o[2], 0, 0, 0, 1, 0];
+    function svgProgram(id) {
+      const el = document.getElementById(id); if (!el || el.tagName.toLowerCase() !== 'filter') return null;
+      const sig = id + ':' + el.innerHTML.length + ':' + el.innerHTML.slice(0, 200); const hit = progs.get(id); if (hit && hit.sig === sig) return hit;
+      const steps = [...el.children].map(c => {
+        const t = c.tagName.replace(/^.*:/, ''), at = n => c.getAttribute(n), s = { t, in: at('in'), result: at('result') };
+        if (t === 'feColorMatrix') { const type = at('type') || 'matrix', vs = (at('values') || '').trim().split(/[\s,]+/).map(Number);
+          if (type === 'matrix' && vs.length === 20) s.m = vs;
+          else if (type === 'saturate') { const f = fnMatrix('saturate', vs.length && isFinite(vs[0]) ? vs[0] : 1); s.m = mat20(f.m, f.o); }
+          else if (type === 'hueRotate') { const f = fnMatrix('hue-rotate', (vs[0] || 0) + 'deg'); s.m = mat20(f.m, f.o); }
+          else if (type === 'luminanceToAlpha') s.m = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.2125, 0.7154, 0.0721, 0, 0];
+          else s.m = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]; }
+        else if (t === 'feFlood') { const col = parseColor(at('flood-color') || '#000') || [0, 0, 0, 1]; col[3] *= at('flood-opacity') == null ? 1 : num(at('flood-opacity'), 1); s.color = col; }
+        else if (t === 'feComposite') { s.in2 = at('in2'); s.op = at('operator') || 'over'; s.k = ['k1', 'k2', 'k3', 'k4'].map(x => num(at(x), 0)); }
+        else if (t === 'feMorphology') { const rr = (at('radius') || '0').trim().split(/[\s,]+/).map(Number); s.rx = Math.round(rr[0] || 0); s.ry = Math.round(rr.length > 1 ? rr[1] : rr[0] || 0); s.dil = at('operator') === 'dilate'; }
+        else if (t === 'feMerge') s.kids = [...c.children].map(k => k.getAttribute('in'));
+        else if (t === 'feOffset') { s.dx = Math.round(num(at('dx'), 0)); s.dy = Math.round(num(at('dy'), 0)); }
+        return s;
+      });
+      const prog = { sig, steps }; progs.set(id, prog); return prog;
+    }
+    const pool = { ws: [], next: 0, seq: 0, wait: new Map(), broken: false };
+    function worker() {
+      if (pool.broken) return null;
+      if (!pool.ws.length) {
+        try { for (let i = 0; i < 2; i++) { const w = new Worker('ml-pix-worker.js'); w.onmessage = e => { const j = pool.wait.get(e.data.id); if (!j) return; pool.wait.delete(e.data.id); e.data.err ? j.no(new Error(e.data.err)) : j.ok(e.data); };
+          w.onerror = () => { pool.broken = true; for (const j of pool.wait.values()) j.no(new Error('pixel worker failed')); pool.wait.clear(); }; pool.ws.push(w); } }
+        catch (e) { pool.broken = true; return null; }
+      }
+      pool.next = (pool.next + 1) % pool.ws.length; return pool.ws[pool.next];
+    }
+    async function pixels(img, pix) {
+      const w = img.width, h = img.height, c = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(w, h) : Object.assign(document.createElement('canvas'), { width: w, height: h });
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+      const id = g.getImageData(0, 0, w, h), wk = worker();
+      if (wk) {
+        const desc = { steps: pix.steps.map(st => st.svg ? { svg: (svgProgram(st.svg) || { steps: [] }).steps } : { m: st.m }) };
+        try { const r = await new Promise((ok, no) => { const jid = ++pool.seq; pool.wait.set(jid, { ok, no }); wk.postMessage({ id: jid, desc, buf: id.data.buffer, w, h }, [id.data.buffer]); });
+          g.putImageData(new ImageData(new Uint8ClampedArray(r.buf), w, h), 0, 0); } catch (e) { g.clearRect(0, 0, w, h); g.drawImage(img, 0, 0); }
+      }
+      if (img.close) img.close();
+      const blob = c.convertToBlob ? await c.convertToBlob({ type: 'image/png' }) : await new Promise(r => c.toBlob(r, 'image/png'));
+      return blob.arrayBuffer();
+    }
+    // filter functions -> MapLibre raster paint (brightness range, contrast, saturation, hue turn) and an opacity factor
+    function paintOf(fns) {
+      let a = 0, sl = 1, sat = 1, hue = 0, con = 1, op = 1;
+      for (const { f, a: v } of fns) {
+        if (f === 'invert') { const x = clamp(num(v, 1), 0, 1); a = x + (1 - 2 * x) * a; sl = (1 - 2 * x) * sl; }
+        else if (f === 'brightness') { const b = num(v, 1); a *= b; sl *= b; }
+        else if (f === 'contrast') con *= Math.max(0, num(v, 1));
+        else if (f === 'saturate') sat *= Math.max(0, num(v, 1));
+        else if (f === 'grayscale') sat *= 1 - clamp(num(v, 1), 0, 1);
+        else if (f === 'sepia') sat *= 1 - 0.8 * clamp(num(v, 1), 0, 1);
+        else if (f === 'hue-rotate') hue += ang(v);
+        else if (f === 'opacity') op *= clamp(num(v, 1), 0, 1);
+      }
+      const r3 = x => Math.round(x * 1000) / 1000;
+      return { paint: { 'raster-brightness-min': r3(clamp(a, 0, 1)), 'raster-brightness-max': r3(clamp(a + sl, 0, 1)), 'raster-saturation': r3(sat <= 1 ? sat - 1 : clamp(1.001 - 1 / sat, 0, 0.999)),
+        'raster-contrast': r3(con >= 1 ? clamp(1 - 1 / con, 0, 0.999) : clamp(con - 1, -1, 0)), 'raster-hue-rotate': r3(((hue % 360) + 360) % 360) }, op };
+    }
+    function raster(map, layer) {
+      const o = layer.options, ch = probe(map, o.pane || 'tilePane', pane => {
+        const box = document.createElement('div'); box.className = ('leaflet-layer ' + (o.className || '')).trim(); pane.appendChild(box);
+        const lev = document.createElement('div'); lev.className = 'leaflet-tile-container leaflet-zoom-animated'; box.appendChild(lev);
+        const img = document.createElement('img'); img.className = 'leaflet-tile leaflet-tile-loaded'; lev.appendChild(img);
+        return () => chainOf([img, lev, box, pane]);
+      });
+      let lastUrl = -1; ch.fns.forEach((x, i) => { if (x.f === 'url') lastUrl = i; });
+      const gpu = ch.fns.slice(lastUrl + 1), cpu = lastUrl >= 0 ? ch.fns.slice(0, lastUrl + 1) : [];
+      const steps = cpu.map(x => { if (x.f === 'url') return { svg: (/#([\w-]+)/.exec(x.a) || [])[1] || null, f: 'url', a: x.a };
+        if (x.f === 'opacity') { const v = clamp(num(x.a, 1), 0, 1); return { f: x.f, a: x.a, m: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, v, 0] }; }
+        if (colorFns.has(x.f)) { const q = fnMatrix(x.f, x.a); return { f: x.f, a: x.a, m: mat20(q.m, q.o) }; } return null; }).filter(x => x && (x.f !== 'url' || x.svg));
+      const pix = steps.some(x => x.svg) ? { key: steps.map(x => x.svg ? 'url#' + x.svg + ':' + ((svgProgram(x.svg) || {}).sig || '').length : x.f + '(' + x.a + ')').join(' '), steps } : null;
+      const pt = paintOf(gpu);
+      return { paint: pt.paint, op: (ch.hidden ? 0 : ch.op) * pt.op, pix };
+    }
+    // ----- paths -----
+    function pathKey(map, path, p) {
+      const o = path.options, canvas = !!(o.renderer instanceof L.Canvas || (map.options.preferCanvas && !(o.renderer instanceof L.SVG)));
+      return [path._paneName(), canvas ? 'C' : 'S', canvas ? '' : path._cls(), p._i, p._s, p.c, p.w, p.o, o.dashArray || '', p._f, p.fc, p.fo, p.cap, p.jn, o.fillRule || ''].join('|');
+    }
+    function measurePath(map, key) {
+      const [pane, kind, cls, inter, stroke, color, weight, opacity, dash, fill, fc, fo, cap, jn, rule] = key.split('|');
+      const r = probe(map, pane, pn => {
+        if (kind === 'C') return () => chainOf([pn]);
+        const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), g = document.createElementNS(NS, 'g'), el = document.createElementNS(NS, 'path');
+        svg.setAttribute('class', 'leaflet-zoom-animated'); pn.appendChild(svg); svg.appendChild(g); g.appendChild(el);
+        const c = ((inter === '1' ? 'leaflet-interactive ' : '') + cls).trim(); if (c) el.setAttribute('class', c);
+        if (stroke === '1') { el.setAttribute('stroke', color); el.setAttribute('stroke-opacity', opacity); el.setAttribute('stroke-width', weight); el.setAttribute('stroke-linecap', cap === 'butt' ? 'butt' : 'round'); el.setAttribute('stroke-linejoin', jn); if (dash) el.setAttribute('stroke-dasharray', dash); }
+        else el.setAttribute('stroke', 'none');
+        if (fill === '1') { el.setAttribute('fill', fc); el.setAttribute('fill-opacity', fo); el.setAttribute('fill-rule', rule || 'evenodd'); } else el.setAttribute('fill', 'none');
+        el.setAttribute('d', 'M0 0L10 10');
+        return () => { const cs = getComputedStyle(el), up = chainOf([el, g, svg, pn]);
+          return { stroke: cs.stroke, sw: cs.strokeWidth, so: cs.strokeOpacity, sd: cs.strokeDasharray, lc: cs.strokeLinecap, lj: cs.strokeLinejoin, fill: cs.fill, fop: cs.fillOpacity, up }; };
+      });
+      const out = {};
+      if (kind === 'C') { const ch = r; if (ch.hidden) { out._s = 0; out._f = 0; } out.o = +opacity * ch.op; out.fo = +fo * ch.op;
+        const sc = parseColor(color), sf = parseColor(fc); if (sc && ch.fns.length) out.c = toCss(applyFns(sc, ch.fns)); if (sf && ch.fns.length) out.fc = toCss(applyFns(sf, ch.fns)); }
+      else {
+        const ch = r.up, sc = parseColor(r.stroke), sf = parseColor(r.fill), w = parseFloat(r.sw);
+        if (ch.hidden) { out._s = 0; out._f = 0; }
+        else {
+          if (stroke === '1' || sc) { if (!sc) out._s = 0; else { const c2 = applyFns(sc, ch.fns); out._s = 1; out.c = toCss(c2); out.o = clamp(num(r.so, 1) * c2[3] * ch.op, 0, 1); if (isFinite(w)) out.w = w; } }
+          if (fill === '1' || sf) { if (!sf) out._f = 0; else { const f2 = applyFns(sf, ch.fns); out._f = 1; out.fc = toCss(f2); out.fo = clamp(num(r.fop, 1) * f2[3] * ch.op, 0, 1); } }
+          if (r.sd && r.sd !== 'none') out.d = dashOf(r.sd, out.w != null ? out.w : +weight); else if (dash) out.d = [1, 0];
+          if (r.lc) out.cap = r.lc === 'round' ? 'round' : 'butt'; if (r.lj && /^(round|miter|bevel)$/.test(r.lj)) out.jn = r.lj;
+        }
+      }
+      out.sig = JSON.stringify(out); out._key = key;
+      return out;
+    }
+    function pathByKey(map, key) { let v = map._lookCache.get(key); if (!v) { if (map._lookCache.size > 4000) map._lookCache.clear(); try { v = measurePath(map, key); } catch (e) { v = { sig: 'x', _key: key }; } map._lookCache.set(key, v); } return v; }
+    function path(map, pathLayer, p) {
+      const k = pathByKey(map, pathKey(map, pathLayer, p)), o = {};
+      for (const x in k) if (x !== 'sig') o[x] = k[x];
+      return o;
+    }
+    return { raster, path, pathByKey, pixels, parseFilter, applyFns, paintOf, svgProgram };
+  })();
+  L.MapLibreLook = cssLook;   // for tests
+
   // ---------- tile layers ----------
   const TILE_REG = new Map();   // stamp -> tile layer, for the mlt:// protocol
   L.GridLayer = L.Layer.extend({
@@ -1360,7 +1560,7 @@
     bringToFront() { if (this._map && this._mlid) this._map._moveEnt(this._mlid, ++this._map._seq + 1e6); this._front = true; return this; },
     bringToBack() { this._back = true; if (this._map && this._mlid) this._map._moveEnt(this._mlid, -(++this._map._seq) - 1e6); return this; },
     getContainer() { return null; },
-    setOpacity(o) { this.options.opacity = o; if (this._map && this._mlid && this._map._ml.getLayer(this._mlid)) this._map._ml.setPaintProperty(this._mlid, 'raster-opacity', +o); return this; },
+    setOpacity(o) { this.options.opacity = o; if (this._map && this._mlid && this._map._ml.getLayer(this._mlid)) this._map._ml.setPaintProperty(this._mlid, 'raster-opacity', this._map._rasterLook(this)['raster-opacity']); return this; },
     setZIndex(z) { this.options.zIndex = z; if (this._map && this._mlid) this._map._moveEnt(this._mlid, z); return this; },
     isLoading() { return false; },
     redraw() { if (this._map && this._mlid) { const map = this._map; this._mlRemove(map); this._ver = (this._ver || 0) + 1; map._whenStyle(() => { if (this._map === map) this._mlAdd(map); }); } return this; },
@@ -1373,13 +1573,15 @@
     _mlTiles() { return ['mlt://' + stamp(this) + '/{z}/{x}/{y}' + (this._ver ? '?v=' + this._ver : '')]; },
     _mlAdd(map) {
       if (this._mlid) return;
-      const id = 'mlr-' + stamp(this), o = this.options;
+      const id = 'mlr-' + stamp(this), o = this.options, look = map._rasterLook(this);   // first: it may send the tiles through the pixel step
       TILE_REG.set(String(stamp(this)), this);
-      const srcSpec = { type: 'raster', tiles: this._mlTiles(), tileSize: 256, minzoom: o.minNativeZoom != null ? o.minNativeZoom : 0, maxzoom: Math.min(24, o.maxNativeZoom != null ? o.maxNativeZoom : (o.maxZoom != null ? o.maxZoom : 18)) };
+      // Map Magnifier (configure-map.js) asks for 512 px tiles: MapLibre then draws tiles from one zoom out at double size
+      const ts = this instanceof L.TileLayer && this.getTileSize().x >= 512 ? 512 : 256, dz = ts === 512 ? 1 : 0; this._mlTs = ts;
+      const srcSpec = { type: 'raster', tiles: this._mlTiles(), tileSize: ts, minzoom: Math.max(0, (o.minNativeZoom != null ? o.minNativeZoom : 0) - dz), maxzoom: Math.min(24, (o.maxNativeZoom != null ? o.maxNativeZoom : (o.maxZoom != null ? o.maxZoom : 18)) - dz) };
       if (o.tms) srcSpec.scheme = 'tms';
       if (o.bounds) { const b = toLatLngBounds(o.bounds); srcSpec.bounds = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]; }
       map._ml.addSource(id, srcSpec);
-      const lay = { id, type: 'raster', source: id, paint: extend({ 'raster-opacity': o.opacity == null ? 1 : +o.opacity, 'raster-fade-duration': 150 }, map._rasterLook(this)) };
+      const lay = { id, type: 'raster', source: id, paint: extend({ 'raster-fade-duration': 150 }, look) };
       const minz = (o.minZoom || 0) - ML_DPR_Z; if (minz > 0) lay.minzoom = minz;
       if (o.maxZoom != null) lay.maxzoom = Math.min(24, o.maxZoom);
       map._tilesById[id] = this; this._mlid = id;
@@ -1409,7 +1611,7 @@
       img.alt = ''; img.src = this.getTileUrl(coords); return img;
     },
     // a plain URL template goes straight to MapLibre; anything custom goes through the mlt:// protocol
-    _custom() { const P = L.TileLayer.prototype, o = this.options; return this.createTile !== P.createTile || this.getTileUrl !== P.getTileUrl || this._getZoomForUrl !== P._getZoomForUrl || !!o.zoomOffset || !!o.zoomReverse; },
+    _custom() { const P = L.TileLayer.prototype, o = this.options; return !!this._mlPix || this.createTile !== P.createTile || this.getTileUrl !== P.getTileUrl || this._getZoomForUrl !== P._getZoomForUrl || !!o.zoomOffset || !!o.zoomReverse; },
     _mlTiles() {
       if (this._custom() || !this._url) return L.GridLayer.prototype._mlTiles.call(this);
       const o = this.options, subs = /\{s\}/.test(this._url) && o.subdomains && o.subdomains.length ? o.subdomains : [''];
@@ -1442,16 +1644,19 @@
   ml.addProtocol('mlt', async (params, abort) => {
     const m = /^mlt:\/\/(\d+)\/(\d+)\/(\d+)\/(\d+)/.exec(params.url); if (!m) throw new Error('bad tile address');
     const layer = TILE_REG.get(m[1]); if (!layer) throw new Error('tile layer gone');
-    const coords = new Point(+m[3], +m[4]); coords.z = +m[2];
+    const coords = new Point(+m[3], +m[4]); coords.z = +m[2] + (layer._mlTs === 512 ? 1 : 0);   // magnified: Leaflet's 512 px grid gave the zoom in view
     let got;
     if (layer instanceof L.TileLayer && layer.createTile === L.TileLayer.prototype.createTile) got = { url: layer.getTileUrl(coords) };
     else got = await captureTile(layer, coords);
     if (got.empty) return { data: EMPTY_PNG.slice(0) };
-    if (got.canvas) { const b = await new Promise(r => got.canvas.toBlob(r, 'image/png')); if (!b) return { data: EMPTY_PNG.slice(0) }; return { data: await b.arrayBuffer() }; }
+    const pix = layer._mlPix;
+    if (got.canvas) { if (pix) return { data: await cssLook.pixels(got.canvas, pix) }; const b = await new Promise(r => got.canvas.toBlob(r, 'image/png')); if (!b) return { data: EMPTY_PNG.slice(0) }; return { data: await b.arrayBuffer() }; }
     const r = await fetch(got.url, { signal: abort && abort.signal, mode: 'cors', credentials: 'omit' });
     if (got.url.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(got.url), 0);
     if (!r.ok) throw new Error('tile ' + r.status);
-    return { data: await r.arrayBuffer(), cacheControl: r.headers.get('cache-control'), expires: r.headers.get('expires') };
+    const buf = await r.arrayBuffer();
+    if (pix) { try { return { data: await cssLook.pixels(await createImageBitmap(new Blob([buf])), pix) }; } catch (e) { return { data: buf }; } }
+    return { data: buf, cacheControl: r.headers.get('cache-control'), expires: r.headers.get('expires') };
   });
   // the map follows its tile layers' zoom limits, as Leaflet does (unless the app set them)
   L.Map.include({
@@ -1461,23 +1666,36 @@
       if (!isFinite(max)) max = 22;
       if (max - ML_DPR_Z !== this._ml.getMaxZoom()) this._ml.setMaxZoom(max - ML_DPR_Z);
     },
-    // Night mode darkened the tile pane with a CSS filter in Leaflet; here the same look is made with raster paint
+    // the app's CSS on tiles and panes (night darkening, High-Visibility, Truck colours, dimmed panes...) as raster paint;
+    // SVG filters (sea-blue water, red street names) are run on each tile's pixels as it comes in
     _rasterLook(layer) {
-      const b = document.body.classList, pane = layer.options.pane || 'tilePane';
-      if (pane !== 'tilePane' || !b.contains('dark')) return { 'raster-brightness-min': 0, 'raster-brightness-max': 1, 'raster-saturation': 0, 'raster-hue-rotate': 0, 'raster-contrast': 0 };
-      if (b.contains('base-satellite')) return { 'raster-brightness-min': 0, 'raster-brightness-max': 0.7, 'raster-saturation': 0, 'raster-hue-rotate': 0, 'raster-contrast': 0 };
-      if (b.contains('base-truck')) return { 'raster-brightness-min': 0, 'raster-brightness-max': 1, 'raster-saturation': 0, 'raster-hue-rotate': 0, 'raster-contrast': 0 };
-      return { 'raster-brightness-min': 0.92, 'raster-brightness-max': 0.06, 'raster-saturation': -0.45, 'raster-hue-rotate': 180, 'raster-contrast': -0.1 };
+      const lk = cssLook.raster(this, layer), op = (layer.options.opacity == null ? 1 : +layer.options.opacity) * lk.op;
+      const pixKey = lk.pix ? lk.pix.key : '';
+      if ((layer._mlPix ? layer._mlPix.key : '') !== pixKey) { layer._mlPix = lk.pix; if (layer._mlid && !layer._pixRedrawing) { layer._pixRedrawing = true; Promise.resolve().then(() => { layer._pixRedrawing = false; layer.redraw(); }); } }
+      return extend({ 'raster-opacity': op }, lk.paint);
     },
     _syncRasterLook() {
-      for (const id in this._tilesById) { if (!this._ml.getLayer(id)) continue; const look = this._rasterLook(this._tilesById[id]); for (const k in look) this._ml.setPaintProperty(id, k, look[k]); }
+      for (const id in this._tilesById) { if (!this._ml.getLayer(id)) continue; const look = this._rasterLook(this._tilesById[id]); for (const k in look) if (this._ml.getPaintProperty(id, k) !== look[k]) this._ml.setPaintProperty(id, k, look[k]); }
       if (this._vbase) this._vbase._syncLook();
+    },
+    // lines and shapes: what the app's CSS does to an SVG path with these settings (cached by settings)
+    _pathLook(path, p) { return cssLook.path(this, path, p); },
+    _cssChanged() {
+      if (this._cssQ) return;
+      this._cssQ = raf(() => { this._cssQ = 0; this._whenStyle(() => {
+        const old = this._lookCache; this._lookCache = new Map(); this._paneLookCache = new Map();
+        this._syncRasterLook();
+        for (const k in this._vslots) { const sl = this._vslots[k]; for (const key of sl.keys) { const was = old && old.get(key), now = cssLook.pathByKey(this, key); if (!was || !now || was.sig !== now.sig) { sl.touch(); break; } } }
+      }); });
     }
   });
   L.Map.addInitHook(function () {
-    let q = 0;
-    this._bodyObs = new MutationObserver(() => { if (q) return; q = raf(() => { q = 0; this._whenStyle(() => this._syncRasterLook()); }); });
-    this._bodyObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    this._lookCache = new Map(); this._paneLookCache = new Map();
+    this._bodyObs = new MutationObserver(() => this._cssChanged());
+    this._bodyObs.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+    this._bodyObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+    this._headObs = new MutationObserver(() => this._cssChanged());   // the add-on files add their CSS as they load
+    this._headObs.observe(document.head, { childList: true, subtree: true, characterData: true });
   });
 
   // ---------- controls ----------
@@ -1577,6 +1795,25 @@
     getBounds() { return this._bounds; }, getElement() { return null; }, bringToFront() { return this; }, bringToBack() { return this; }
   });
   L.imageOverlay = (u, b, o) => new L.ImageOverlay(u, b, o);
+
+  // ---------- a canvas drawn in map space (Explored fog): MapLibre warps it with the map when turned or tilted ----------
+  L.MLCanvasLayer = L.Layer.extend({
+    options: { pane: 'overlayPane', opacity: 1 },
+    initialize(canvas, o) { this._cv = canvas; setOptions(this, o); },
+    onAdd(map) { map._whenStyle(() => { if (this._map === map && !this._mlid && this._b) this._mk(map); }); },
+    onRemove(map) { const id = this._mlid; this._mlid = null; if (id) map._whenStyle(() => { map._removeMlLayer(id); if (map._ml.getSource(id)) map._ml.removeSource(id); }); },
+    _coords(b) { const S = Math.max(-MAX_LAT, b.getSouth()), N = Math.min(MAX_LAT, b.getNorth()), W = b.getWest(), E = b.getEast(); return [[W, N], [E, N], [E, S], [W, S]]; },
+    _mk(map) { const id = this._mlid = 'mlcv-' + stamp(this);
+      map._ml.addSource(id, { type: 'canvas', canvas: this._cv, coordinates: this._coords(this._b), animate: false });
+      map._addMlLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': +this.options.opacity, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, this.options.pane, 0, ++map._seq); },
+    // after drawing on the canvas: where it sits on the map, and send the new picture to the map
+    setBounds(b) { this._b = toLatLngBounds(b); const map = this._map; if (!map) return this;
+      map._whenStyle(() => { if (this._map !== map) return; if (!this._mlid) { this._mk(map); return; } const src = map._ml.getSource(this._mlid); if (src) { src.setCoordinates(this._coords(this._b)); this._push(map, src); } });
+      return this; },
+    _push(map, src) { if (src.play) { src.play(); map._ml.triggerRepaint(); map._ml.once('render', () => { if (src.pause) src.pause(); }); } },
+    getBounds() { return this._b; }
+  });
+  L.mlCanvasLayer = (c, o) => new L.MLCanvasLayer(c, o);
 
   // ---------- vector base map from a local PMTiles file (Protomaps basemap layers) ----------
   let pmProto = null;
