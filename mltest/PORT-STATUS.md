@@ -78,7 +78,7 @@ All files load and run with no page errors. Files with special Leaflet needs:
 | File | Status | What's left |
 | --- | --- | --- |
 | view-tools.js | Working | Ported for spin and tilt; old CSS swipe and twist handlers sit out on MapLibre. High-visibility CSS filters on tiles have no effect (see tile filters). |
-| explored.js | Working | Stage 2: the grey is a canvas laid on the map (MapLibre canvas source) for the area in view plus a margin (at most 2048 px), with a plain grey sheet beyond it, both in the explored pane: right while turned, tilted and moving, under labels, route lines and pins as in the live app. Redrawn once per frame after a move. |
+| explored.js | Working | The grey is one map layer (`L.mlFogLayer` in ml-leaflet.js, a MapLibre custom layer in the explored pane): a picture of the area in view plus a margin (at most 2048 px, the cleared paths cut out) and a plain grey everywhere past it, drawn together by one WebGL draw on every frame. Right while turned, tilted and moving, under labels, route lines and pins as in the live app. Redrawn after a move, and during a pinch, zoom or pan once the view leaves the picture's box or the zoom drifts by more than about half a step (at most once a frame and about 8 times a second; nothing redrawn while still). |
 | heatmap.js, hillshade.js | Working | Through the `mlt://` protocol. |
 | offline-areas.js | Basic | Saved-area tiles come from Cache Storage through the protocol; download flow not re-checked. |
 | configure-map.js | Working | Overlay, underlay, route layers and Map Magnifier. |
@@ -104,6 +104,17 @@ Found on the iPhone in the test copy; checked in `test-ml-bugs1.mjs` (phone-like
 - **High-Visibility at night:** no change. As in the live app, Night Mode (Auto / Always Dark / Always Light) makes the
   map dark; High-Visibility Colors at Night only adds its stronger look while the map is dark.
 - **Search box X:** no change. As in the live app (MJ, Dec 23), the X closes the list and the keyboard and keeps the words.
+- **Explored Map cover in blocks while pinching:** the grey was two map layers: a canvas picture round the view and a grey
+  sheet (a GeoJSON polygon with a hole for the picture) past it. After every pinch, zoom or pan the picture moved at once but
+  the sheet's hole only followed when MapLibre's worker had rebuilt it, a few frames later (longer on a phone). In between,
+  the screen showed dark blocks where both were drawn (measured in the test browser: 69% of the map twice as dark for
+  about 230 ms after each pinch) or bare blocks where neither was, with edges straight across the screen, day and night.
+  Fixed: the cover is now one MapLibre custom layer that draws the picture and the grey past it in one WebGL draw, and
+  takes a new picture, its box and the grey's colour in the same frame, so the two can't come apart. The picture is also
+  redrawn during a long gesture (see explored.js above), so the cleared paths keep showing past the old box. Checked
+  frame by frame in `test-ml-explored.mjs`. The live app doesn't do this: it hides the cover while the fingers are on the
+  glass (since MJ's Dec 21 shadow fix) and draws it again when they lift. Seen in both apps and not changed: while zooming
+  out, the map's own background shows where the new zoom's tiles haven't come in yet; in the test copy the cover stays over it.
 
 ## Stages Left
 
@@ -123,4 +134,5 @@ Found on the iPhone in the test copy; checked in `test-ml-bugs1.mjs` (phone-like
 - `node /home/claude/pw-q1/test-ml-stage2.mjs /tmp/wt-ml/mltest` (port 9482; about 15 minutes, most of it the switch checks; a section name such as `cluster`, `looks`, `fog` or a map id as a second argument runs one part).
 - `node /home/claude/pw-q1/test-mlt-isolate.mjs /tmp/wt-swg /tmp/wt-ml/mltest` (the test copy keeps its own saved data).
 - `node /home/claude/pw-q1/test-ml-bugs1.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9610 and 9611; the phone fixes above, plus "same as the live app" checks when the live folder is given).
+- `node /home/claude/pw-q1/test-ml-explored.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9630 and 9640; the Explored cover read from MapLibre's own frame on every frame through pinches, zooms, pans, turns and tilts, day and night, then screenshots of both apps side by side; about 8 minutes).
 - The old Leaflet-based tests aren't expected to pass on this copy.

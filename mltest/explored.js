@@ -253,15 +253,19 @@
   .xp-acts button.danger { color:#c62828; }`;
   document.head.appendChild(css);
   let on = store.get(ON_KEY) === '1';
-  // MapLibre test (stage 2): the grey is drawn on a canvas laid on the map itself (MapLibre turns and tilts it with the map),
-  // covering the area in view and a margin; past that, a plain grey sheet with a hole for the canvas. Both sit in the
-  // explored pane, under labels, lines and pins, as before.
-  const ML = !!(L.maplibre && L.mlCanvasLayer);
-  const mx = { cv: null, layer: null, sheet: null, q: 0 };
+  // MapLibre test: the grey is one map layer (ml-leaflet's fog layer): a picture of the area in view and a margin, drawn
+  // on a canvas with the cleared paths cut out, and a plain grey everywhere past it, both drawn together on every frame
+  // (MapLibre turns and tilts them with the map). It sits in the explored pane, under labels, lines and pins, as before.
+  // Phone fix (Dec 30): before, the picture and the grey past it were two map layers that moved at different moments, so a
+  // pinch or zoom broke the cover into dark and bare blocks; and while a pinch, zoom or pan ran, nothing was redrawn until it
+  // ended. Now the picture is redrawn during the move too, at most once a frame and only when the view has left its box
+  // or the zoom has changed by more than about half a step.
+  const ML = !!(L.maplibre && L.mlFogLayer);
+  const mx = { cv: null, fog: null, q: 0, z: null, box: null, at: 0, t: 0 };
   const MERC = lat => { const sn = Math.sin(Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 180); return 0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI); };
   const UNMERC = y => (2 * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - Math.PI / 2) * 180 / Math.PI;
   function drawML() {
-    if (!on) { if (mx.layer) { map.removeLayer(mx.layer); map.removeLayer(mx.sheet); } return; }
+    if (!on) { if (mx.fog && map.hasLayer(mx.fog)) map.removeLayer(mx.fog); mx.box = null; return; }
     const dark = document.body.classList.contains('dark'), size = map.getSize(), z = map.getZoom(), W = 256 * Math.pow(2, z);
     // the box: the screen's corners (right while turned and tilted), padded by half, at most 4 screens across
     const cs = [[0, 0], [size.x, 0], [size.x, size.y], [0, size.y], [size.x / 2, 0]].map(p => map.containerPointToLatLng(p));
@@ -297,14 +301,29 @@
       g.stroke();
     }
     g.globalCompositeOperation = 'source-over';
-    const box = L.latLngBounds([S, Wl], [N, El]);
-    if (!mx.layer) mx.layer = L.mlCanvasLayer(cv2, { pane: 'explored' });
-    const ring = [[S, Wl], [S, El], [N, El], [N, Wl]], world = [[-85.05, -180], [85.05, -180], [85.05, 180], [-85.05, 180]];
-    const look = { pane: 'explored', stroke: false, fill: true, fillColor: dark ? '#0a0c10' : '#464a52', fillOpacity: dark ? 0.62 : 0.5, interactive: false, pmIgnore: true };
-    if (!mx.sheet) mx.sheet = L.polygon([world, ring], look); else { mx.sheet.setLatLngs([world, ring]); mx.sheet.setStyle(look); }
-    if (!map.hasLayer(mx.layer)) mx.layer.addTo(map);
-    if (!map.hasLayer(mx.sheet)) mx.sheet.addTo(map);
-    mx.layer.setBounds(box);
+    if (!mx.fog) mx.fog = L.mlFogLayer({ pane: 'explored' });
+    mx.fog.update(cv2, [x0, y0, x1, y1], dark ? [10 / 255, 12 / 255, 16 / 255, 0.62] : [70 / 255, 74 / 255, 82 / 255, 0.5]);
+    if (!map.hasLayer(mx.fog)) mx.fog.addTo(map);
+    mx.z = z; mx.box = [x0, y0, x1, y1];
+  }
+  // during a pinch, zoom or pan: redraw once the view leaves the drawn box or the zoom drifts (at most once a frame, and not
+  // more than about eight times a second, so a long drive history can't slow the gesture down)
+  function moveML() {
+    if (!on || !mx.box || mx.q) return;
+    const z = map.getZoom(), size = map.getSize(), b = mx.box;
+    let out = Math.abs(z - mx.z) > 0.6;
+    // (past the cap drawML uses, two screen diagonals from the middle, a tilted view's far corners never fit: not a reason to redraw)
+    const c = map.getCenter(), cx = (c.lng + 180) / 360, cy = MERC(c.lat), cap = 2 * Math.hypot(size.x, size.y) / (256 * Math.pow(2, z)) * 0.98;
+    if (!out) for (const p of [[0, 0], [size.x, 0], [size.x, size.y], [0, size.y]]) {
+      const ll = map.containerPointToLatLng(p); let x = (ll.lng + 180) / 360, y = MERC(ll.lat);
+      x = Math.max(cx - cap, Math.min(cx + cap, x)); y = Math.max(cy - cap, Math.min(cy + cap, y));
+      const xs = x - Math.round(x - (b[0] + b[2]) / 2);
+      if (xs < b[0] || xs > b[2] || y < b[1] || y > b[3]) { out = true; break; }
+    }
+    if (!out) return;
+    const wait = mx.at + 120 - performance.now();
+    if (wait > 0) { if (!mx.t) mx.t = setTimeout(() => { mx.t = 0; moveML(); }, wait); return; }
+    mx.q = requestAnimationFrame(() => { mx.q = 0; mx.at = performance.now(); drawML(); });
   }
   function draw() {
     if (ML) { cv.hidden = true; if (!mx.q) mx.q = requestAnimationFrame(() => { mx.q = 0; drawML(); }); return; }
@@ -356,6 +375,7 @@
     g.globalCompositeOperation = 'source-over';
   }
   map.on('moveend zoomend resize viewreset', draw);
+  if (ML) map.on('move', moveML);
   // MJ (Dec 21): the grey outline showed a shadow while pinch-zooming (the old picture stayed while the map scaled under it).
   // It steps out while a zoom is going on and is drawn fresh, sharp, when the zoom ends.
   map.on('zoomstart', () => { cv.style.visibility = 'hidden'; }); map.on('zoomend', () => { cv.style.visibility = ''; });
