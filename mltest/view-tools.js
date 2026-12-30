@@ -9,6 +9,9 @@
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
   const { map } = app;
+  // MapLibre test (stage 1): the map really turns and tilts now. The compass follows the map's own bearing, a tap puts
+  // north up, and 3D tilts the map (pitch about 60) instead of the old CSS lean. Two fingers turn and tilt it any time.
+  const ML = !!map._ml, PITCH3D = 60;
   const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const body = document.body;
@@ -133,6 +136,15 @@
   addEventListener('resize', () => requestAnimationFrame(clearBanner));
 
   function compassTap() {
+    if (ML) {
+      if (Math.abs(map.getBearing()) > 0.5) {   // turned by hand or by heading: north up again
+        if (st.mode === '3d') { st.headUp = false; st.twist = false; }
+        map._ml.easeTo({ bearing: 0, duration: 400 }); st.bearing = 0;
+        toast(st.mode === '3d' ? '3D view: north is up. Tap the compass again to turn with you.' : 'North is up', 2600); schedule(); return;
+      }
+      if (st.mode === '3d') { st.headUp = true; st.look = false; st.twist = false; if (app.followMe && app.followMe.follow && !app.followMe.following) app.followMe.follow();
+        schedule(); toast('3D view: the way you\u2019re heading is up', 2400); return; }
+    }
     if (st.mode === '3d' && st.twist) {   // turned by hand: back to heading-up, following you
       st.twist = false; st.look = false; st.headUp = true; if (app.followMe && app.followMe.follow && !app.followMe.following) app.followMe.follow();
       schedule(); toast('3D view: the way you\u2019re heading is up again', 2400); return;
@@ -166,7 +178,10 @@
   function draw() {
     st.raf = 0;
     if (st.mode === '3d' && st.headUp && !st.look) { const h = heading(); if (h != null) turnTo(h); }
-    const b = st.mode === '3d' ? st.bearing : 0;
+    if (ML && st.mode === '3d' && st.headUp && !st.look && heading() != null && !map._ml.isMoving()) {
+      const want = norm(st.bearing); if (Math.abs(((want - map.getBearing() + 540) % 360) - 180) > 0.5) map._ml.jumpTo({ bearing: want });
+    }
+    const b = ML ? map.getBearing() : st.mode === '3d' ? st.bearing : 0;
     const needle = document.getElementById('mtNeedle'), face = document.getElementById('mtFace'), cbtn = document.getElementById('mtCompass');
     if (needle) needle.setAttribute('transform', `rotate(${(-b).toFixed(1)} 24 24)`);
     const fc = st.faceOn ? st.face : null;   // Build 142: the cone shows only when its own switch is on, not while Azimuth borrows the compass
@@ -174,8 +189,29 @@
     if (cbtn) cbtn.setAttribute('aria-label', st.mode === '3d' && norm(b) > 1 && norm(b) < 359 ? `Compass. North is ${Math.round(norm(-b))} degrees from up. Tap for north up.` : 'Compass. North is up.');
     body.classList.toggle('mt-face', fc != null);
     body.style.setProperty('--mt-face', (fc || 0).toFixed(1) + 'deg');
-    body.style.setProperty('--mt-h', b.toFixed(1) + 'deg');
-    if (st.mode === '3d') place3d();
+    body.style.setProperty('--mt-h', (ML ? 0 : b).toFixed(1) + 'deg');   // MapLibre keeps pins and labels upright by itself
+    if (st.mode === '3d' && !ML) place3d();
+  }
+  if (ML) {
+    map.on('rotate', schedule);
+    // a drag or a twist by hand in 3D: stop following and turning until Recenter or a compass tap
+    map.on('dragstart', e => { if (st.mode === '3d' && e.originalEvent) { st.look = true; if (app.followMe && app.followMe.look) app.followMe.look(); } });
+    map.on('rotatestart', e => { if (st.mode === '3d' && e.originalEvent) { st.twist = true; st.look = true; if (app.followMe && app.followMe.look) app.followMe.look(); } });
+  }
+  function enter3dML() {
+    if (app.stopModes) { try { app.stopModes(); } catch { } }
+    map.closePopup();
+    body.classList.add('mt3d', 'mt3d-ml');
+    st.look = false; if (app.followMe && app.followMe.on && !app.followMe.following) app.followMe.follow();
+    const c = st.lastFix || map.getCenter();
+    map._ml.easeTo({ center: [c.lng, c.lat], zoom: Math.max(map.getZoom(), st.lastFix ? 16 : 0) - 1, pitch: PITCH3D, duration: 600 });
+    startFollow();
+  }
+  function exit3dML() {
+    stopFollow();
+    body.classList.remove('mt3d', 'mt3d-ml');
+    st.bearing = 0; st.look = false; st.twist = false;
+    map._ml.easeTo({ pitch: 0, bearing: 0, duration: 500 });
   }
 
   // ---------- 3D drive view ----------
@@ -192,6 +228,7 @@
     return { W, H, px, py, up, down, half, side };
   }
   function enter3d() {
+    if (ML) return enter3dML();
     const el = map.getContainer(), g = geom();
     if (app.stopModes) { try { app.stopModes(); } catch { } }
     map.closePopup();
@@ -234,6 +271,7 @@
     el.style.transform = `${st.big > 1 ? 'scale(1.2) ' : ''}rotate(${(-st.bearing).toFixed(2)}deg)`;
   }
   function exit3d() {
+    if (ML) return exit3dML();
     const el = map.getContainer(), s = st.saved;
     stopFollow();
     const c = map.getCenter();
@@ -281,6 +319,7 @@
     sw.id = null; sw.on = false; sw.raf = 0;
   }
   map.getContainer().addEventListener('pointerdown', e => {
+    if (ML) return;   // MapLibre drags, turns and tilts the map itself
     if (sw.id != null) { swEnd(); if (!e.isPrimary) return; }   // a second finger: that's a pinch
     if (st.mode !== '3d' || !e.isPrimary || e.button || e.target.closest('.leaflet-popup, .leaflet-control')) return;
     Object.assign(sw, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false });
@@ -304,6 +343,7 @@
   }
   function twEnd(e) { tw.delete(e.pointerId); twA = null; if (!tw.size) { removeEventListener('pointermove', twMove, true); removeEventListener('pointerup', twEnd, true); removeEventListener('pointercancel', twEnd, true); } }
   map.getContainer().addEventListener('pointerdown', e => {
+    if (ML) return;   // MapLibre drags, turns and tilts the map itself
     if (st.mode !== '3d' || e.pointerType === 'mouse' || e.target.closest('.leaflet-popup, .leaflet-control')) return;
     if (!tw.size) { twOn = false; addEventListener('pointermove', twMove, true); addEventListener('pointerup', twEnd, true); addEventListener('pointercancel', twEnd, true); }
     tw.set(e.pointerId, { x: e.clientX, y: e.clientY }); twA = null;
@@ -329,8 +369,8 @@
     const db = document.getElementById('mtDrive3d'); if (db) db.textContent = st.mode === '3d' ? 'Back to 2D' : 'Drive View (3D)';
     schedule();
   }
-  addEventListener('resize', () => { if (st.mode === '3d') { layout3d(); schedule(); } });
-  addEventListener('orientationchange', () => setTimeout(() => { if (st.mode === '3d') { layout3d(); schedule(); } }, 300));
+  addEventListener('resize', () => { if (st.mode === '3d' && !ML) { layout3d(); schedule(); } });
+  addEventListener('orientationchange', () => setTimeout(() => { if (st.mode === '3d' && !ML) { layout3d(); schedule(); } }, 300));
 
   // follow the GPS while in 3D
   function onFix(pos) {
@@ -339,7 +379,10 @@
     if (app.showMe) { try { app.showMe(ll, c.accuracy); } catch { } }
     st.gpsHead = (typeof c.speed === 'number' && c.speed > 2 && typeof c.heading === 'number' && !isNaN(c.heading) && (c.accuracy == null || c.accuracy <= 40)) ? c.heading : null;
     if (st.gpsHead != null) { st.lastHead = st.gpsHead; st.lastHeadAt = Date.now(); }
-    if (st.mode === '3d' && !st.look && !(app.followMe && app.followMe.touching)) map.setView(ll, map.getZoom(), { animate: true, duration: 0.8 });
+    if (st.mode === '3d' && !st.look && !(app.followMe && app.followMe.touching)) {
+      if (ML) { const h = st.headUp ? heading() : null; map._ml.easeTo({ center: [ll.lng, ll.lat], pitch: PITCH3D, bearing: h != null ? norm(h) : map.getBearing(), duration: 800 }); }
+      else map.setView(ll, map.getZoom(), { animate: true, duration: 0.8 });
+    }
     schedule();
   }
   function onFixErr(e) {
@@ -545,5 +588,5 @@
   map.on('locationfound', e => { st.lastFix = e.latlng; });
   draw();
 
-  app.view = { relayout: () => { if (st.mode === '3d') { layout3d(); schedule(); } }, setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, borrowFace, state: st };
+  app.view = { relayout: () => { if (st.mode === '3d' && !ML) layout3d(); schedule(); }, setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, borrowFace, state: st };
 })();
