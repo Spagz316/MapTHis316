@@ -1788,10 +1788,18 @@ function recentList() { try { const r = JSON.parse(store.get(RECENT_KEY) || '[]'
 function addRecent(ll, name, sub) { ll = L.latLng(ll); const r = recentList().filter(x => !(Math.abs(x.ll[0] - ll.lat) < 1e-4 && Math.abs(x.ll[1] - ll.lng) < 1e-4)); r.unshift({ ll: [+ll.lat.toFixed(6), +ll.lng.toFixed(6)], name, sub: sub || '' }); store.set(RECENT_KEY, JSON.stringify(r.slice(0, 8))); }
 const hideResults = () => { list.hidden = true; spTab = ''; spGrp = ''; spNearAt = 'auto'; const bb = $('brandbar'); if (bb && !bb.hidden) { bb.hidden = true; $('brandBtn').setAttribute('aria-expanded', 'false'); } };   // Build 135: the store picker drop-down folds with the panel   // review fix: a Map Center pick doesn't carry over
 // MJ (Dec 23): the search list had no way out but the keyboard's check mark, and the keyboard covered the lower screen.
-// An X beside the search box closes the list and the keyboard; what you typed stays, so a tap on the box brings it back.
-{ const qx = $('qClose'), sync = () => { qx.hidden = list.hidden; };
+// An X beside the search box closes the list and the keyboard.
+// MJ (Dec 30): with words in the box, the X clears them first and the keyboard and list stay put (the screen doesn't move);
+// a second tap on the X, with the box empty, closes the list and the keyboard as before.
+{ const qx = $('qClose'), label = () => { const t = q.value ? 'Clear the search' : 'Close the search list'; qx.setAttribute('aria-label', t); qx.title = t; },
+    sync = () => { qx.hidden = list.hidden; label(); };
   new MutationObserver(sync).observe(list, { attributes: true, attributeFilter: ['hidden'] }); sync();
-  qx.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); hideResults(); q.blur(); }); }
+  q.addEventListener('input', label);
+  const keep = e => { if (q.value) e.preventDefault(); };   // with words to clear, the tap doesn't take the keyboard away
+  qx.addEventListener('pointerdown', keep); qx.addEventListener('mousedown', keep); qx.addEventListener('touchend', e => { if (q.value) { e.preventDefault(); qx.click(); } });
+  qx.addEventListener('click', e => { e.preventDefault(); e.stopPropagation();
+    if (q.value) { q.value = ''; q.focus(); q.dispatchEvent(new Event('input')); label(); return; }
+    hideResults(); q.blur(); }); }
 function refreshResults() { if (!list.hidden) showResults(); }
 q.addEventListener('focus', showResults);
 q.addEventListener('input', showResults);
