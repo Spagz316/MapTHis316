@@ -103,7 +103,7 @@ Found on the iPhone in the test copy; checked in `test-ml-bugs1.mjs` (phone-like
   shown again, because the bubble's icon was stored over L.Marker's `_iconObj()` method. Fixed (stored as `_clIcon`).
 - **High-Visibility at night:** no change. As in the live app, Night Mode (Auto / Always Dark / Always Light) makes the
   map dark; High-Visibility Colors at Night only adds its stronger look while the map is dark.
-- **Search box X:** no change. As in the live app (MJ, Dec 23), the X closes the list and the keyboard and keeps the words.
+- **Search box X:** MJ (Dec 30): with words in the box the X clears them and the list and keyboard stay; with the box empty it closes them. Same change went live (v147).
 - **Explored Map cover in blocks while pinching:** the grey was two map layers: a canvas picture round the view and a grey
   sheet (a GeoJSON polygon with a hole for the picture) past it. After every pinch, zoom or pan the picture moved at once but
   the sheet's hole only followed when MapLibre's worker had rebuilt it, a few frames later (longer on a phone). In between,
