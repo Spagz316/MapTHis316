@@ -1055,7 +1055,7 @@
       const map = this._map, el = this._icon, a = el._mlAnchor || new Point(0, 0);
       const mk = this._mk = new ml.Marker({ element: el, anchor: 'top-left', offset: [-a.x, -a.y], draggable: !!this.options.draggable, subpixelPositioning: true });
       mk.setLngLat(ll2c(this._latlng)).addTo(map._ml);
-      el.removeAttribute('aria-label');
+      el.removeAttribute('aria-label'); if (!this.options.keyboard) el.removeAttribute('role');   // MapLibre makes every pin a button; Leaflet only the ones with keyboard: true
       const pane = map.getPane(this.options.pane) || map.getPane('markerPane'); if (pane && el.parentNode !== pane) pane.appendChild(el);
       map._mkSet.add(this); this._updZ();
       mk.on('dragstart', () => { this._moving = true; this._oldLL = this._latlng; this.fire('movestart').fire('dragstart'); });
