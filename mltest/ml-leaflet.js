@@ -1281,6 +1281,7 @@
     update() { if (!this._map) return; if (this._container) this._container.style.visibility = 'hidden'; this._updateContent(); this._updateLayout(); this._updatePosition(); if (this._container) this._container.style.visibility = ''; this._adjustPan(); },
     _initLayout() {
       const pre = 'leaflet-popup', c = this._container = DomUtil.create('div', pre + ' ' + (this.options.className || '') + ' leaflet-zoom-animated');
+      c.style.pointerEvents = 'auto';   // the map pane lets taps through to the canvas; a card takes its own taps (its buttons, scrolling)
       const w = this._wrapper = DomUtil.create('div', pre + '-content-wrapper', c);
       this._contentNode = DomUtil.create('div', pre + '-content', w);
       DomEvent.disableClickPropagation(c); DomEvent.disableScrollPropagation(this._contentNode);
