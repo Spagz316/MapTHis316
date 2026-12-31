@@ -1,6 +1,6 @@
 # MapLibre Port Status (Test Copy, Branch maplibre-test)
 
-Stage 1 done on Dec 30, 2026. The app in `mltest/` now runs on **MapLibre GL JS 5.24.2** through
+Stage 1 done on Dec 30, 2026; stages 2 and 3 on Dec 30 and 31; stage 4 (routing and navigation) on Dec 31. The app in `mltest/` now runs on **MapLibre GL JS 5.24.2** through
 `ml-leaflet.js`, a layer that gives the app's ~120 add-on files the part of Leaflet 1.9.4 they use.
 Leaflet, leaflet-geoman and markercluster are no longer loaded (their files stay in `vendor/` for now;
 `leaflet.css` is still loaded because it styles the controls, pins and cards).
@@ -29,10 +29,10 @@ Words used below:
 
 | Feature | Status | Notes |
 | --- | --- | --- |
-| `L.map`, `setView`, `fitBounds`, `getZoom`, `getCenter`, `getBounds`, `panTo`, `panBy`, `flyTo`, `zoomIn/Out` | Working | Same zoom scale; small moves animate, big jumps are instant, as in Leaflet. |
+| `L.map`, `setView`, `fitBounds`, `getZoom`, `getCenter`, `getBounds`, `panTo`, `panBy`, `flyTo`, `zoomIn/Out` | Working | Same zoom scale; small moves animate, big jumps are instant, as in Leaflet. Stage 4: on a flat, north-up map `fitBounds` works out the zoom and the middle exactly as Leaflet does (the middle at the final, snapped zoom), so the whole trip and Route Overview land on the same spot as the live app (they were up to 180 m off at zoom 14 with the directions panel's padding). A move asked for while the drive view flattens (Route Overview's fit) carries the flattening on instead of stopping it halfway. |
 | `project`, `unproject`, `latLngToContainerPoint`, `containerPointToLatLng`, `distance` | Working | Also right while turned and tilted. |
 | `latLngToLayerPoint`, `containerPointToLayerPoint`, `getPixelOrigin` | Basic | Layer points equal container points (the map pane never moves). |
-| Map events (`moveend`, `zoomend`, `click`, `contextmenu`, `move`, `dragstart`, `resize`, `layeradd`...) | Working | `click` gives `latlng`, `containerPoint`, `originalEvent`. |
+| Map events (`moveend`, `zoomend`, `click`, `contextmenu`, `move`, `dragstart`, `resize`, `layeradd`...) | Working | `click` gives `latlng`, `containerPoint`, `originalEvent`. Stage 4: a tap on a line that answers taps has that line as its target (`originalEvent.target`, a stand-in with the line's classes and `closest()`), as in Leaflet, so a tap on the other route's line picks it without also offering Avoid This Road. |
 | `createPane`, `getPane`, pane z-index and `display:none` | Working | |
 | `map.dragging`, `touchZoom`, `scrollWheelZoom`, `doubleClickZoom`, `boxZoom`, `keyboard` | Working | `touchZoom = 'center'` zooms around the middle (follow-me, drive view). |
 | `map.locate`, `locationfound`, `locationerror` | Basic | Not checked against a moving GPS yet. |
@@ -66,8 +66,8 @@ Words used below:
 | --- | --- | --- |
 | My Map, Land Nav & Trails Map, Materials map, Trucking Map | Working | All four open with zero page errors. Stage 2: every Layers switch shown on each map (My Map 34, Land Nav & Trails 25, Materials 24, Trucking 43, plus the ones that open a box) switched on and off with outside feeds mocked (Overpass, planes, work zones, MBTA, tiles): pins show, pin cards open on a tap, bubbles when zoomed out, no doubled pins or map layers after 10 moves, nothing left after off, zero page errors. Ships need their live stream, which the test can't give (stubbed: no ships drawn, no errors). |
 | Compass in the top pill | Working | Turns with the map; a tap puts north up (in 3D, a second tap goes back to heading up). |
-| 3D / 2D button | Working | 3D tilts to 60 and follows you; 2D flattens and turns north up. No CSS 3D stage any more. |
-| Heading-up turning in 3D | Basic | Turns with GPS heading on each fix; smooth turning between fixes is stage 4. |
+| 3D / 2D button | Working | 3D tilts to 53 (stage 4; was 60) and follows you with the drive camera; 2D flattens and turns north up. No CSS 3D stage any more. |
+| Heading-up turning in 3D | Working | Stage 4: the drive camera (see Stage 4 below) turns smoothly between fixes. |
 | Map styles: Street, Satellite, Satellite + Labels, Terrain | Working | |
 | Map style: Truck | Working | Stage 2: warm base and stronger names by day, its own dark base at night (no colour flip), orange truck routes, Red Street Names at Night. |
 | Protomaps (Test) | Working | Vector map from `tiles/new-england.pmtiles` (PMTiles 4.5.0). The file isn't in the repo yet: the choice says "Protomaps Test Map File Not Added Yet" and the map stays on Street. Tested with a tiny stand-in file: water, roads and place names draw. The host must answer byte-range requests (GitHub Pages does). |
@@ -88,7 +88,8 @@ All files load and run with no page errors. Files with special Leaflet needs:
 | bridges.js, hospitals.js, mbta.js, pin-groups.js, public-safety.js, stores.js, traffic-cams.js, truck-parking.js, weight-bridges.js, workzones.js | Working | Count bubbles back (stage 2), with each file's own bubble colour. |
 | index.html drawing, measure.js, crow-flies.js, pin-drag.js, saved-routes.js, pin-groups.js | Working | Stage 3 part A: through `ml-draw.js`; checked with finger taps against the live app in `test-ml-draw.mjs`. |
 | avoid-road.js, waypoints.js | Working | Stage 3 part A: Avoid This Road from a tap on the route line, Avoided Roads (N) with its red Clear; waypoint pins added by a tap, reordered by their handle, removed by X (routing answers mocked in the test). |
-| nav.js, route-*.js, live-routes.js, faster-route.js, dead-reckon.js, whats-ahead.js, lanes.js | Basic | Route lines draw; turn-by-turn camera (follow, heading-up, tilt) not tuned (stage 4). |
+| nav.js, route-*.js, live-routes.js, dead-reckon.js, whats-ahead.js, lanes.js, crumbs.js, speed limit sign | Working | Stage 4 (see below): `test-ml-nav.mjs`. |
+| faster-route.js | Basic | Needs a HERE or Mapbox key on the phone, so not run in the tests; it uses no map calls of its own. |
 | saver.js, offline-route.js, sw.js | Basic | sw.js keeps MapLibre, PMTiles and ml-leaflet.js; offline vector map file and glyph-free labels ready for stage 5. |
 | All other files | Basic | Load and run; their pins, lines and cards use the layers above. Not checked one by one yet. |
 
@@ -162,12 +163,47 @@ sit under the bar or past the bottom of the screen (menu-fit.js counts the botto
 more often in the copy, which is a little slower to start). On the trucking map, which comes first decides the first
 view: its places loading (whole New England) or the GPS fix (your spot).
 
+## Stage 4: Routing and Navigation (Dec 31, 2026)
+
+Checked in `test-ml-nav.mjs` by simulated drives (a fake GPS sending every watch the same fixes, routes mocked: OSRM for
+car, Valhalla for truck) in a phone-like browser, side by side with the live app where the two can be compared.
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Drive camera (view-tools.js) | Working | New. In the 3D view one smooth camera move per GPS fix: it glides at an even speed from where it is to the new fix over about the time between fixes (measured, plus 15%), so at one fix a second it never stops and starts, and it turns toward the new heading in the same move instead of jumping. Your dot glides with it (index.html's `showMe` hands it over), so it stays on its spot (within 2 px in the test). The accuracy ring is left out in the drive view, as in the big GPS apps, so it can't jump ahead of the gliding dot. One finished move per fix reaches the app (like the live app's one pan a fix), not one per frame. |
+| Tilt and where you sit | Working | Tilt 53 (asked for); your dot sits at 66% of the height while navigating (just above the driving panel), 62% otherwise (the live app's spot), in the middle across; sideways while navigating, in the middle of the map part (landscape.js's spot). Done with MapLibre's camera padding, so taps, pins and lines all stay right. |
+| Heading up, north up | Working | Heading comes from the route line on a route (looks ahead along it, as before), else GPS heading, else the last heading (10 min), else the compass if its cone is on: the same rules as the live app. A compass tap in the drive view puts north up while still following and tilted; a second tap goes back to heading up. |
+| Zoom while driving | Working | nav.js's automatic zoom goes through the drive camera, in the same smooth move. A pinch or two-finger tilt by you is kept; turn-by-turn's snap back sets its zoom again after 10 s, as before. |
+| A finger on the map | Working | A drag or twist stops following until Recenter, or turn-by-turn's own snap back about 10 s after the finger lifts (checked: 10.1 s). Nothing fights a finger while it is on the glass. |
+| Parked | Working | The same fix each second, or GPS wandering a few metres while stopped: no camera move and no redraw (0 moves, 0 redraws in 5 s). The grey driven part of the route is no longer redrawn every 2 s while parked (route-look.js). |
+| Start, banner, distances, time left, voice, lanes, speed limit sign, arrival, End Navigation | Working | Same as the live app at every fix of a drive with a left turn, car and truck (62 fixes each): banner text and distances, the then-line, time and miles left, lane arrows, limit sign, and the same voice lines at the same fixes. End Navigation leaves the view flat, north up, with no padding, and closes the directions. |
+| Wrong turn, new route | Working | Asked at the same fix as the live app; the new route is followed and the drive view stays on you. |
+| Route Overview and Resume | Working | Flat, north up, the rest of the trip in view, the same zoom and middle as the live app; Resume (a tap on the arrival panel) goes back to the drive view on you. |
+| Route lines and alternatives | Working | Colours, casing, alternatives, day and night, car and truck: the same pixels as the live app at points along each line. A finger tap on the other route's line, or its bubble, picks it, flat and turned/tilted. While driving: the road ahead in the route colour and the driven part grey in the tilted, turned view, day, night and truck. |
+| Breadcrumb trail | Working | Records while driving (one fix a second). |
+| Faster route offers | Not tested | Need a HERE or Mapbox key (no keys in tests). |
+
+Seen and fixed on the way:
+
+- coords.js: "Live coordinates off" could pop up on its own about 15 s after the map opened, when menu-groups.js quietly
+  turned Live Coordinates off for a map it doesn't belong to (coords.js kept its own copy of the toast). It now looks the
+  toast up each time, so the quiet switch stays quiet. The live app has the same thing.
+- test-ml-draw.mjs: its truck (Valhalla) route lay exactly on top of the car route, so a tap on the line picked the other
+  route (as the live app does) instead of offering Avoid This Road; the mock's Valhalla route now runs a little north.
+
+Different from the live app on purpose: tilt 53 (the live app leans its CSS view 35 degrees), the dot a little lower while
+navigating, no accuracy ring in the drive view, and the map really glides and turns between fixes (the live app pans per
+fix with a 0.8 s animation and turns with a 0.6 s CSS transition).
+
 ## Stages Left
 
 1. **Stage 2, pins and layers:** done Dec 30, 2026 (see the tables above; test `test-ml-stage2.mjs`).
 2. **Stage 3, toolbars and menus:** part A (drawing, editing, deleting and dragging shapes, Avoid a Road, waypoint pins) done Dec 31, 2026 (see Drawing above; test `test-ml-draw.mjs`). Left: menus and panels that measure the map, landscape and bigger-text layouts with turn and tilt.
 2. **Stage 3, toolbars and menus:** part B (toolbars, menus, panels, cards) done Dec 31, 2026 (see above). Part A: drawing, editing, deleting and dragging shapes (a geoman replacement).
-3. **Stage 4, routing and navigation:** drive-view camera (heading-up turning between fixes, look-ahead, tilt), route line styling.
+3. **Stage 4, routing and navigation:** done Dec 31, 2026 (see Stage 4 above). Left: a real drive on the phone (smoothness
+   and battery at a phone's frame rate; the test browser runs about 17 frames a second), sideways while navigating, the
+   faster-route offers with a key, offline routing (offline-route.js) on a phone.
+   Earlier notes:
    Seen in stage 2 (test browser, OSRM answer mocked): a route is found and drawn with its time badge, and Start goes to the drive
    view (tilt 53, zoom 16, `navigating`) with no page errors, so the phone problem is not in routing itself. Things to check there:
    the page says "Directions work at your GitHub Pages address" when it runs inside Claude's preview (by design); Avoid a Road
@@ -184,4 +220,5 @@ view: its places loading (whole New England) or the GPS fix (your spot).
 - `node /home/claude/pw-q1/test-ml-explored.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9630 and 9640; the Explored cover read from MapLibre's own frame on every frame through pinches, zooms, pans, turns and tilts, day and night, then screenshots of both apps side by side; about 8 minutes).
 - `node /home/claude/pw-q1/test-ml-draw.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9700, 9701 and 9702; stage 3 part A: drawing, editing, Delete, Delete All, reload, KML and GPX export and import, Measure, Draggable Pins, Avoid a Road, waypoint pins and the drive view, by finger taps in a phone-like browser, the drawing flows also run on the live app and compared; a desktop mouse pass; about 5 minutes; `draw`, `route` or `desktop` as a third argument runs one part).
 - `node /home/claude/pw-q1/test-ml-menus.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9720 and 9721; stage 3 part B, toolbars and menus side by side with the live app; a part name `layout`, `buttons` or `engine`, or a map id, as a third argument runs one part).
+- `node /home/claude/pw-q1/test-ml-nav.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9740 and 9741; stage 4: simulated drives, about 20 minutes; a part name `start`, `smooth`, `banner`, `reroute`, `snap`, `overview`, `alt`, `looks` or `parked` as a third argument runs one part).
 - The old Leaflet-based tests aren't expected to pass on this copy.
