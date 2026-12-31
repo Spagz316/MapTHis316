@@ -50,12 +50,12 @@ Words used below:
 | `L.canvas`, `L.svg` renderers | Basic | Accepted; their pane is used, the rest is ignored. |
 | `L.layerGroup`, `L.featureGroup` | Working | Events pass up to the group as in Leaflet. |
 | `L.markerClusterGroup` | Working | Stage 2. Count bubbles like markercluster 1.5.3: the app's own `iconCreateFunction` and CSS, `maxClusterRadius` (number or function), `disableClusteringAtZoom`, tap to zoom in (`zoomToBounds`), spiderfy for pins on one spot (legs, faded bubble), `clusterclick` and other `cluster*` events, `getVisibleParent`, `zoomToShowLayer`, `refreshClusters`, `singleMarkerMode`. Only bubbles and pins on screen are on the page (cap 1,500 per group); worked out on moveend, once per frame. 3,000 pins: first pass under 40 ms, a move under 30 ms in the test browser. No zoom animation of bubbles (they swap at the end of a zoom); `showCoverageOnHover` outline not drawn. |
-| `bindPopup`, `L.popup`, `openPopup`, `closePopup`, `popupopen` / `popupclose` | Working | Leaflet's popup DOM (`.leaflet-popup-content`), tip, close button, closes on map tap, auto-pan. |
+| `bindPopup`, `L.popup`, `openPopup`, `closePopup`, `popupopen` / `popupclose` | Working | Leaflet's popup DOM (`.leaflet-popup-content`), tip, close button, closes on map tap, auto-pan. Stage 3 fix: the buttons on a card (Directions, Radius, Delete...) took no finger taps, because the map pane lets taps through to MapLibre and the card inherited that; the card now takes its own taps. |
 | Tooltips (`bindTooltip`) | Stubbed | Not used by the app today. |
 | `L.control.zoom`, `L.control.scale`, attribution, `L.Control.extend` | Working | Leaflet corners and class names; every credit string kept (OpenStreetMap tested). |
 | `L.DomUtil`, `L.DomEvent`, `L.Util`, `L.Browser`, `L.stamp`, `L.point`, `L.latLng`, `L.latLngBounds` | Working | `disableClickPropagation` stops the map from seeing taps on panels. |
 | `L.imageOverlay` | Basic | Not used by the app today. |
-| leaflet-geoman (`map.pm`, `layer.pm`): draw, edit, delete, drag | Stubbed | Every call answers "off". Draw, Edit and Delete show "Drawing Isn't Ready in the MapLibre Test Yet". |
+| leaflet-geoman (`map.pm`, `layer.pm`, `L.PM`): draw, edit, delete, drag | Working | Stage 3 part A, in `ml-draw.js` (see Drawing below). |
 | `map._rawPanBy`, `map._stop`, `_moving`, `_animatingZoom`, `_controlContainer` | Basic | Kept for the few files that use them. |
 
 ## View and the four maps
@@ -84,7 +84,8 @@ All files load and run with no page errors. Files with special Leaflet needs:
 | configure-map.js | Working | Overlay, underlay, route layers and Map Magnifier. |
 | truck-style.js, county-lines.js, crumbs.js, index.html water and rail lines | Working | Canvas renderers become shared vector sources; the Truck style's day and night colours, orange truck routes and red street names come through the layer looks. |
 | bridges.js, hospitals.js, mbta.js, pin-groups.js, public-safety.js, stores.js, traffic-cams.js, truck-parking.js, weight-bridges.js, workzones.js | Working | Count bubbles back (stage 2), with each file's own bubble colour. |
-| index.html drawing, measure.js, crow-flies.js, pin-drag.js, saved-routes.js | Stubbed | Need geoman's draw, edit and remove modes (stage 3). |
+| index.html drawing, measure.js, crow-flies.js, pin-drag.js, saved-routes.js, pin-groups.js | Working | Stage 3 part A: through `ml-draw.js`; checked with finger taps against the live app in `test-ml-draw.mjs`. |
+| avoid-road.js, waypoints.js | Working | Stage 3 part A: Avoid This Road from a tap on the route line, Avoided Roads (N) with its red Clear; waypoint pins added by a tap, reordered by their handle, removed by X (routing answers mocked in the test). |
 | nav.js, route-*.js, live-routes.js, faster-route.js, dead-reckon.js, whats-ahead.js, lanes.js | Basic | Route lines draw; turn-by-turn camera (follow, heading-up, tilt) not tuned (stage 4). |
 | saver.js, offline-route.js, sw.js | Basic | sw.js keeps MapLibre, PMTiles and ml-leaflet.js; offline vector map file and glyph-free labels ready for stage 5. |
 | All other files | Basic | Load and run; their pins, lines and cards use the layers above. Not checked one by one yet. |
@@ -116,15 +117,32 @@ Found on the iPhone in the test copy; checked in `test-ml-bugs1.mjs` (phone-like
   glass (since MJ's Dec 21 shadow fix) and draws it again when they lift. Seen in both apps and not changed: while zooming
   out, the map's own background shows where the new zoom's tiles haven't come in yet; in the test copy the cover stays over it.
 
+## Drawing (Stage 3 Part A, Dec 31, 2026)
+
+`ml-draw.js` (loaded right after `ml-leaflet.js`, kept by the offline helper) gives the app the part of leaflet-geoman 2.20.9 it uses.
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Point, Line, Area (the tools bar) | Working | Tap to add points. A line finishes on a tap on its last point (any of its points, as in geoman), an area on a tap on its first corner, or with Finish; Undo takes the last point back; Cancel and Escape stop. Each point being drawn is a 36 px handle. While drawing, a tap on a place adds a point instead of opening its card (as in geoman), and the map's double-tap zoom never starts on a drawn point, so a quick tap on the last point finishes the line. The colour picked is used, red drawn bolder. |
+| Rectangle, Circle, CircleMarker draw modes | Basic | Two taps (corner and corner, middle and edge). The app doesn't use them; there for completeness. |
+| Edit | Working | 36 px handles on every corner, small handles between corners (drag or tap one to add a corner), press and hold a corner (or right-click it) to take it out: it turns red at 0.6 s and comes out when the finger lifts (a line keeps 2, an area 3). Circles: a middle handle moves, an edge handle resizes. Pins drag. A finger on a line or area (not a handle) drags the whole shape, as in geoman's edit mode; anywhere else the map pans as usual. Snapping on, 20 px, as in geoman: to another place's point first, else to the nearest spot on its edge (lines, areas and radius circles). Handles follow the finger themselves, so MapLibre's pan, double-tap zoom and one-finger zoom never start on one. |
+| Delete | Working | A tap on a place deletes it, no card opens; cards come back when Delete is switched off. The dropped pin keeps its own delete. |
+| Drag mode (`enableGlobalDragMode`) | Basic | Works the same way as edit's whole-shape drag; the app has no button for it. |
+| Events | Working | `pm:drawstart`, `pm:drawend`, `pm:create`, `pm:remove`, `pm:globaldrawmodetoggled`, `pm:globaleditmodetoggled`, `pm:globalremovalmodetoggled`, `pm:globaldragmodetoggled`, and on the shape `pm:edit`, `pm:update`, `pm:change`, `pm:dragstart`, `pm:drag`, `pm:dragend`, `pm:markerdragstart`, `pm:markerdrag`, `pm:markerdragend`, `pm:vertexadded`, `pm:vertexremoved`, `pm:enable`, `pm:disable`. |
+| Which places the modes touch | Different on purpose | Edit, Delete and Drag act on the places in the app's drawing group (`setGlobalOptions({ layerGroup })`, your saved places, routes, circles) and skip `pmIgnore`. Geoman also took any other shape on the map not marked `pmIgnore`; none of the app's layers needs that, and this keeps layer pins and route lines safe from Delete. |
+| Long imported tracks | Basic | Over 1,000 points: no corner handles (the shape still drags whole); over 300 points: no between-corner handles. Geoman put a handle on every point, which was slow in the live app too. |
+| Not ported | | Cut, Rotate and Text modes (the app doesn't use them), self-intersection checks (geoman's default allows them), geoman's toolbar (the app has its own). An area squashed flat (all its corners on one line) can't be picked by a tap on the map; open it from My Places in the search panel instead. |
+| Route dragging | Not in the live app | The live app has no dragging of the route line or its stops on the map; stops are reordered by their handle in the stop list (checked above). |
+
 ## Stages Left
 
 1. **Stage 2, pins and layers:** done Dec 30, 2026 (see the tables above; test `test-ml-stage2.mjs`).
-2. **Stage 3, toolbars and menus:** drawing, editing, deleting and dragging shapes (a geoman replacement), menus and panels that measure the map, landscape and bigger-text layouts with turn and tilt.
+2. **Stage 3, toolbars and menus:** part A (drawing, editing, deleting and dragging shapes, Avoid a Road, waypoint pins) done Dec 31, 2026 (see Drawing above; test `test-ml-draw.mjs`). Left: menus and panels that measure the map, landscape and bigger-text layouts with turn and tilt.
 3. **Stage 4, routing and navigation:** drive-view camera (heading-up turning between fixes, look-ahead, tilt), route line styling.
    Seen in stage 2 (test browser, OSRM answer mocked): a route is found and drawn with its time badge, and Start goes to the drive
    view (tilt 53, zoom 16, `navigating`) with no page errors, so the phone problem is not in routing itself. Things to check there:
-   the page says "Directions work at your GitHub Pages address" when it runs inside Claude's preview (by design); dragging the
-   route or a stop, Avoid a Road taps on the line and waypoint pins need the geoman replacement (stage 3); heading-up turning
+   the page says "Directions work at your GitHub Pages address" when it runs inside Claude's preview (by design); Avoid a Road
+   taps, waypoint pins, Start, a reroute and End Navigation checked in stage 3 (`test-ml-draw.mjs`); heading-up turning
    between fixes is still per fix.
 4. **Stage 5, offline:** the New England PMTiles file, keeping it and its tiles offline, offline labels.
 
@@ -135,4 +153,5 @@ Found on the iPhone in the test copy; checked in `test-ml-bugs1.mjs` (phone-like
 - `node /home/claude/pw-q1/test-mlt-isolate.mjs /tmp/wt-swg /tmp/wt-ml/mltest` (the test copy keeps its own saved data).
 - `node /home/claude/pw-q1/test-ml-bugs1.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9610 and 9611; the phone fixes above, plus "same as the live app" checks when the live folder is given).
 - `node /home/claude/pw-q1/test-ml-explored.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9630 and 9640; the Explored cover read from MapLibre's own frame on every frame through pinches, zooms, pans, turns and tilts, day and night, then screenshots of both apps side by side; about 8 minutes).
+- `node /home/claude/pw-q1/test-ml-draw.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9700, 9701 and 9702; stage 3 part A: drawing, editing, Delete, Delete All, reload, KML and GPX export and import, Measure, Draggable Pins, Avoid a Road, waypoint pins and the drive view, by finger taps in a phone-like browser, the drawing flows also run on the live app and compared; a desktop mouse pass; about 5 minutes; `draw`, `route` or `desktop` as a third argument runs one part).
 - The old Leaflet-based tests aren't expected to pass on this copy.

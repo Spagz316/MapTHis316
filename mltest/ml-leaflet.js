@@ -5,7 +5,8 @@
 // - Tile layers become raster sources; custom tile layers (createTile / getTileUrl) go through the "mlt" protocol.
 // - Lines, shapes and dots go into one GeoJSON source per pane; markers and popups are DOM elements kept in their pane.
 // - Panes are real DOM elements (for the app's CSS and code); their z-index decides the drawing order.
-// - Drawing with leaflet-geoman (map.pm, layer.pm) is stubbed for now (stage 3). See PORT-STATUS.md.
+// - Drawing (leaflet-geoman's map.pm, layer.pm) comes from ml-draw.js (stage 3), loaded after this file; the stub below
+//   only answers when ml-draw.js is missing. See PORT-STATUS.md.
 // No outside hosts, no eval, no innerHTML with outside data (popup and icon HTML come from the app's own code, as in Leaflet).
 (function () {
   'use strict';
