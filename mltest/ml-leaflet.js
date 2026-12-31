@@ -497,20 +497,21 @@
     _initTapHold() {
       const ua = navigator.userAgent.toLowerCase(), ios = /iphone|ipad|ipod/.test(ua) || (/macintosh/.test(ua) && navigator.maxTouchPoints > 1);
       if (!(L.Browser.touchNative && (ios || (L.Browser.safari && L.Browser.mobile)))) return;
-      const el = this._ml.getCanvasContainer(); let t = 0, st = null, firedAt = 0;
+      const el = this._ml.getCanvasContainer(); let t = 0, st = null, firedAt = 0, held = false, quiet = 0;
       const stop = () => { clearTimeout(t); t = 0; st = null; };
       el.addEventListener('touchstart', e => {
-        stop(); if (e.touches.length !== 1) return;
+        stop(); held = false; if (e.touches.length !== 1) return;
         const c = e.touches[0]; st = { x: c.clientX, y: c.clientY, sx: c.screenX, sy: c.screenY, target: e.target };
         t = setTimeout(() => {
-          t = 0; if (!st || !st.target.isConnected) return; firedAt = Date.now();
+          t = 0; if (!st || !st.target.isConnected) return; firedAt = Date.now(); held = true;
           st.target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window, clientX: st.x, clientY: st.y, screenX: st.sx, screenY: st.sy }));
         }, 600);
       }, { passive: true });
       el.addEventListener('touchmove', e => { if (!st) return; const c = e.touches[0]; if (e.touches.length !== 1 || Math.hypot(c.clientX - st.x, c.clientY - st.y) > 15) stop(); }, { passive: true });
-      el.addEventListener('touchend', stop, { passive: true }); el.addEventListener('touchcancel', stop, { passive: true });
-      // after a long press: no tap from the same finger, and no second menu from the phone itself
-      el.addEventListener('click', e => { if (Date.now() - firedAt < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
+      el.addEventListener('touchend', () => { stop(); if (held) { held = false; quiet = Date.now() + 500; } }, { passive: true });
+      el.addEventListener('touchcancel', () => { stop(); held = false; }, { passive: true });
+      // after a long press: no tap from the same finger when it lifts, and no second menu from the phone itself
+      el.addEventListener('click', e => { if (held || Date.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);
       el.addEventListener('contextmenu', e => { if (!e.isTrusted) return; if (Date.now() - firedAt < 1500) { e.stopImmediatePropagation(); e.preventDefault(); } else stop(); }, true);
     },
     _hitPath(pt, type) {
