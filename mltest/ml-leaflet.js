@@ -5,7 +5,8 @@
 // - Tile layers become raster sources; custom tile layers (createTile / getTileUrl) go through the "mlt" protocol.
 // - Lines, shapes and dots go into one GeoJSON source per pane; markers and popups are DOM elements kept in their pane.
 // - Panes are real DOM elements (for the app's CSS and code); their z-index decides the drawing order.
-// - Drawing with leaflet-geoman (map.pm, layer.pm) is stubbed for now (stage 3). See PORT-STATUS.md.
+// - Drawing (leaflet-geoman's map.pm, layer.pm) comes from ml-draw.js (stage 3), loaded after this file; the stub below
+//   only answers when ml-draw.js is missing. See PORT-STATUS.md.
 // No outside hosts, no eval, no innerHTML with outside data (popup and icon HTML come from the app's own code, as in Leaflet).
 (function () {
   'use strict';
@@ -360,7 +361,7 @@
       if (options.rotate === false && m.touchZoomRotate) m.touchZoomRotate.disableRotation();
       this._initPanes();
       this._initControlPos();
-      this._initEvents();
+      this._initEvents(); this._initTapHold();
       this._initHandlers();
       this._loaded = true; this._zReq = null;
       this.pm = new Proxy(this._pmMap(), { get: (t, k) => (k in t ? t[k] : (typeof k === 'string' ? function () { return undefined; } : undefined)) });
@@ -461,6 +462,7 @@
       const mouse = type => m.on(type, e => {
         const oe = e.originalEvent;
         if (this._skipDom(oe)) return;
+        if (type === 'contextmenu' && oe) oe._mlCtxDone = true;
         const data = this._evt(e);
         if (type === 'click') this.fire('preclick', data);
         if (type === 'click' || type === 'contextmenu' || type === 'dblclick') {
@@ -474,10 +476,44 @@
         this.fire(type, data);
       });
       ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'mousemove'].forEach(mouse);
+      // MapLibre only passes on a contextmenu that follows a mouse button press, so a long press with a finger (Android's
+      // own, or the one made for iPhones below) never reached the map: those come here, like Leaflet's
+      m.getCanvasContainer().addEventListener('contextmenu', oe => {
+        if (oe._mlCtxDone || this._skipDom(oe)) return;
+        oe._mlCtxDone = true;
+        const p = DomEvent.getMousePosition(oe, this._container), data = { latlng: this.containerPointToLatLng(p), containerPoint: p, layerPoint: p, originalEvent: oe };
+        const hit = this._hitPath(p, 'contextmenu');
+        if (hit) { hit.fire('contextmenu', extend({}, data), true); if (oe._stopped || hit.options.bubblingMouseEvents === false) return; }
+        if (this.listens('contextmenu') && oe.preventDefault) oe.preventDefault();
+        this.fire('contextmenu', data);
+      });
       m.on('mouseout', e => this.fire('mouseout', this._evt(e)));
       // a pointer cursor over lines and shapes that answer taps
       let hov = 0;
       m.on('mousemove', e => { if (hov) return; hov = raf(() => { hov = 0; const h = this._hitPath(e.point, 'click'); m.getCanvas().style.cursor = h ? 'pointer' : ''; }); });
+    },
+    // A long press on the map (iPhone and iPad): Safari never sends a contextmenu event for it, so, as Leaflet's TapHold
+    // does, one is made after 600 ms of a still finger and sent to whatever is under it (the map drops a pin, a pin opens
+    // its own menu). Phones that send their own (Android) are left alone; a real one arriving later is not doubled.
+    _initTapHold() {
+      const ua = navigator.userAgent.toLowerCase(), ios = /iphone|ipad|ipod/.test(ua) || (/macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      if (!(L.Browser.touchNative && (ios || (L.Browser.safari && L.Browser.mobile)))) return;
+      const el = this._ml.getCanvasContainer(); let t = 0, st = null, firedAt = 0, held = false, quiet = 0;
+      const stop = () => { clearTimeout(t); t = 0; st = null; };
+      el.addEventListener('touchstart', e => {
+        stop(); held = false; if (e.touches.length !== 1) return;
+        const c = e.touches[0]; st = { x: c.clientX, y: c.clientY, sx: c.screenX, sy: c.screenY, target: e.target };
+        t = setTimeout(() => {
+          t = 0; if (!st || !st.target.isConnected) return; firedAt = Date.now(); held = true;
+          st.target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window, clientX: st.x, clientY: st.y, screenX: st.sx, screenY: st.sy }));
+        }, 600);
+      }, { passive: true });
+      el.addEventListener('touchmove', e => { if (!st) return; const c = e.touches[0]; if (e.touches.length !== 1 || Math.hypot(c.clientX - st.x, c.clientY - st.y) > 15) stop(); }, { passive: true });
+      el.addEventListener('touchend', () => { stop(); if (held) { held = false; quiet = Date.now() + 500; } }, { passive: true });
+      el.addEventListener('touchcancel', () => { stop(); held = false; }, { passive: true });
+      // after a long press: no tap from the same finger when it lifts, and no second menu from the phone itself
+      el.addEventListener('click', e => { if (held || Date.now() < quiet) { e.stopPropagation(); e.preventDefault(); } }, true);
+      el.addEventListener('contextmenu', e => { if (!e.isTrusted) return; if (Date.now() - firedAt < 1500) { e.stopImmediatePropagation(); e.preventDefault(); } else stop(); }, true);
     },
     _hitPath(pt, type) {
       const ids = []; for (const k in this._vslots) ids.push(...this._vslots[k].layerIds());
@@ -1021,7 +1057,7 @@
       const map = this._map, el = this._icon, a = el._mlAnchor || new Point(0, 0);
       const mk = this._mk = new ml.Marker({ element: el, anchor: 'top-left', offset: [-a.x, -a.y], draggable: !!this.options.draggable, subpixelPositioning: true });
       mk.setLngLat(ll2c(this._latlng)).addTo(map._ml);
-      el.removeAttribute('aria-label');
+      el.removeAttribute('aria-label'); if (!this.options.keyboard) el.removeAttribute('role');   // MapLibre makes every pin a button; Leaflet only the ones with keyboard: true
       const pane = map.getPane(this.options.pane) || map.getPane('markerPane'); if (pane && el.parentNode !== pane) pane.appendChild(el);
       map._mkSet.add(this); this._updZ();
       mk.on('dragstart', () => { this._moving = true; this._oldLL = this._latlng; this.fire('movestart').fire('dragstart'); });
@@ -1281,6 +1317,7 @@
     update() { if (!this._map) return; if (this._container) this._container.style.visibility = 'hidden'; this._updateContent(); this._updateLayout(); this._updatePosition(); if (this._container) this._container.style.visibility = ''; this._adjustPan(); },
     _initLayout() {
       const pre = 'leaflet-popup', c = this._container = DomUtil.create('div', pre + ' ' + (this.options.className || '') + ' leaflet-zoom-animated');
+      c.style.pointerEvents = 'auto';   // stage 3 fix: the map pane lets taps through to MapLibre, so a card takes its own taps (its buttons were untappable)
       const w = this._wrapper = DomUtil.create('div', pre + '-content-wrapper', c);
       this._contentNode = DomUtil.create('div', pre + '-content', w);
       DomEvent.disableClickPropagation(c); DomEvent.disableScrollPropagation(this._contentNode);
