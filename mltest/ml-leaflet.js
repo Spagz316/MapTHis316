@@ -360,7 +360,7 @@
       if (options.rotate === false && m.touchZoomRotate) m.touchZoomRotate.disableRotation();
       this._initPanes();
       this._initControlPos();
-      this._initEvents();
+      this._initEvents(); this._initTapHold();
       this._initHandlers();
       this._loaded = true; this._zReq = null;
       this.pm = new Proxy(this._pmMap(), { get: (t, k) => (k in t ? t[k] : (typeof k === 'string' ? function () { return undefined; } : undefined)) });
@@ -461,6 +461,7 @@
       const mouse = type => m.on(type, e => {
         const oe = e.originalEvent;
         if (this._skipDom(oe)) return;
+        if (type === 'contextmenu' && oe) oe._mlCtxDone = true;
         const data = this._evt(e);
         if (type === 'click') this.fire('preclick', data);
         if (type === 'click' || type === 'contextmenu' || type === 'dblclick') {
@@ -474,10 +475,43 @@
         this.fire(type, data);
       });
       ['click', 'dblclick', 'contextmenu', 'mousedown', 'mouseup', 'mousemove'].forEach(mouse);
+      // MapLibre only passes on a contextmenu that follows a mouse button press, so a long press with a finger (Android's
+      // own, or the one made for iPhones below) never reached the map: those come here, like Leaflet's
+      m.getCanvasContainer().addEventListener('contextmenu', oe => {
+        if (oe._mlCtxDone || this._skipDom(oe)) return;
+        oe._mlCtxDone = true;
+        const p = DomEvent.getMousePosition(oe, this._container), data = { latlng: this.containerPointToLatLng(p), containerPoint: p, layerPoint: p, originalEvent: oe };
+        const hit = this._hitPath(p, 'contextmenu');
+        if (hit) { hit.fire('contextmenu', extend({}, data), true); if (oe._stopped || hit.options.bubblingMouseEvents === false) return; }
+        if (this.listens('contextmenu') && oe.preventDefault) oe.preventDefault();
+        this.fire('contextmenu', data);
+      });
       m.on('mouseout', e => this.fire('mouseout', this._evt(e)));
       // a pointer cursor over lines and shapes that answer taps
       let hov = 0;
       m.on('mousemove', e => { if (hov) return; hov = raf(() => { hov = 0; const h = this._hitPath(e.point, 'click'); m.getCanvas().style.cursor = h ? 'pointer' : ''; }); });
+    },
+    // A long press on the map (iPhone and iPad): Safari never sends a contextmenu event for it, so, as Leaflet's TapHold
+    // does, one is made after 600 ms of a still finger and sent to whatever is under it (the map drops a pin, a pin opens
+    // its own menu). Phones that send their own (Android) are left alone; a real one arriving later is not doubled.
+    _initTapHold() {
+      const ua = navigator.userAgent.toLowerCase(), ios = /iphone|ipad|ipod/.test(ua) || (/macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      if (!(L.Browser.touchNative && (ios || (L.Browser.safari && L.Browser.mobile)))) return;
+      const el = this._ml.getCanvasContainer(); let t = 0, st = null, firedAt = 0;
+      const stop = () => { clearTimeout(t); t = 0; st = null; };
+      el.addEventListener('touchstart', e => {
+        stop(); if (e.touches.length !== 1) return;
+        const c = e.touches[0]; st = { x: c.clientX, y: c.clientY, sx: c.screenX, sy: c.screenY, target: e.target };
+        t = setTimeout(() => {
+          t = 0; if (!st || !st.target.isConnected) return; firedAt = Date.now();
+          st.target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, view: window, clientX: st.x, clientY: st.y, screenX: st.sx, screenY: st.sy }));
+        }, 600);
+      }, { passive: true });
+      el.addEventListener('touchmove', e => { if (!st) return; const c = e.touches[0]; if (e.touches.length !== 1 || Math.hypot(c.clientX - st.x, c.clientY - st.y) > 15) stop(); }, { passive: true });
+      el.addEventListener('touchend', stop, { passive: true }); el.addEventListener('touchcancel', stop, { passive: true });
+      // after a long press: no tap from the same finger, and no second menu from the phone itself
+      el.addEventListener('click', e => { if (Date.now() - firedAt < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
+      el.addEventListener('contextmenu', e => { if (!e.isTrusted) return; if (Date.now() - firedAt < 1500) { e.stopImmediatePropagation(); e.preventDefault(); } else stop(); }, true);
     },
     _hitPath(pt, type) {
       const ids = []; for (const k in this._vslots) ids.push(...this._vslots[k].layerIds());
