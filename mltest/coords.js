@@ -6,7 +6,7 @@
   if (!app || !app.map || !window.L) return;
   const { map } = app;
   const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
-  const toast = app.toast || (() => { });
+  const toast = (...a) => (app.toast || (() => { }))(...a);   // stage 4: looked up at each call, so a quiet map switch (menu-groups.js) keeps it quiet
   const U = window.MT_UNITS;   // Units in the three dots menu: feet or metres
   const ON_KEY = 'myMapLiveLL', FMT_KEY = 'myMapLiveLLFmt';
   // MJ (Dec 19): "as many as you can put in there". All worked out on the phone, nothing sent anywhere.

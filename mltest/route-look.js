@@ -273,7 +273,7 @@
   function paintDone(nv) {
     if (!nvx.done) return;
     const cur = nv.lastD || 0;
-    if (nvx.lastC === nv.c && Math.abs(cur - nvx.lastD) < 25 && Date.now() - (nvx.lastT || 0) < 2000) return;
+    if (nvx.lastC === nv.c && (Math.abs(cur - nvx.lastD) < 1 || (nv.last && nv.last.speed != null && nv.last.speed < 1 && Math.abs(cur - nvx.lastD) < 10) || (Math.abs(cur - nvx.lastD) < 25 && Date.now() - (nvx.lastT || 0) < 2000))) return;   // MapLibre stage 4: parked, nothing to redraw
     nvx.lastT = Date.now();
     nvx.lastC = nv.c; nvx.lastD = cur;
     const c = nv.c, cum = nv.cum, pts = [];
