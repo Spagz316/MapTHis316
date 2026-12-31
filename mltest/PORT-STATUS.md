@@ -42,7 +42,7 @@ Words used below:
 | `L.GridLayer.extend` (hillshade, heat map) | Working | Canvas tiles made by the app's own code. |
 | Tile layer `className` and pane CSS (night darkening, High-Visibility and its strength slider, sea-blue water, Truck style day and night, red street names, dimmed hillshade at night) | Working | Stage 2, through the layer looks above. Sea-blue water and red street names are SVG filters run on the tile pixels (day water about 18 ms a tile, night water about 40 ms, in a worker). Raster paint can't make brightness above 1, so `brightness(1.3)` stays at 1 (contrast and colour still apply); `sepia` is close, not exact; `mix-blend-mode: multiply` on the hillshade pane isn't possible on WebGL rasters (it draws normally at its opacity). |
 | Map Magnifier (`getTileSize` / `_getZoomForUrl` patches in configure-map.js) | Working | Stage 2. A layer that reports 512 px tiles becomes a 512 px MapLibre source: tiles from one zoom out, drawn twice as big; same switch, name and explanation. |
-| `L.marker`, `L.divIcon`, `L.icon`, default icon | Working | Click, drag (`dragstart`, `drag`, `dragend`), `setLatLng`, `setIcon`, `getElement`. |
+| `L.marker`, `L.divIcon`, `L.icon`, default icon | Working | Click, drag (`dragstart`, `drag`, `dragend`), `setLatLng`, `setIcon`, `getElement`. Stage 3: pins with `keyboard: false` are not buttons for screen readers (MapLibre made every pin one). |
 | Marker stacking (lower pins on top), `zIndexOffset`, `riseOnHover`, `setZIndexOffset` | Working | Stage 2. Lower pins sit on top, also while the map is turned; worked out at whole zooms and degrees, so a pan costs nothing. Panes order pins by their z-index. |
 | `L.polyline`, `L.polygon`, `L.rectangle`, `L.circle`, `L.circleMarker`, `L.geoJSON` | Working | Colour, weight, opacity, fill, dash. Circles in metres are 64-point polygons. |
 | Path `className` CSS (colours, widths, dashes, line ends, opacity, `display:none`, attribute selectors like `path[stroke="#ffea00"]`) | Working | Stage 2, through the layer looks. CSS animations, `drop-shadow` and `filter: url()` on lines are not drawn. Canvas-renderer lines take only their pane's CSS, as in Leaflet. Flat line ends (`lineCap: 'butt'`) get their own map layer. |
@@ -51,6 +51,8 @@ Words used below:
 | `L.layerGroup`, `L.featureGroup` | Working | Events pass up to the group as in Leaflet. |
 | `L.markerClusterGroup` | Working | Stage 2. Count bubbles like markercluster 1.5.3: the app's own `iconCreateFunction` and CSS, `maxClusterRadius` (number or function), `disableClusteringAtZoom`, tap to zoom in (`zoomToBounds`), spiderfy for pins on one spot (legs, faded bubble), `clusterclick` and other `cluster*` events, `getVisibleParent`, `zoomToShowLayer`, `refreshClusters`, `singleMarkerMode`. Only bubbles and pins on screen are on the page (cap 1,500 per group); worked out on moveend, once per frame. 3,000 pins: first pass under 40 ms, a move under 30 ms in the test browser. No zoom animation of bubbles (they swap at the end of a zoom); `showCoverageOnHover` outline not drawn. |
 | `bindPopup`, `L.popup`, `openPopup`, `closePopup`, `popupopen` / `popupclose` | Working | Leaflet's popup DOM (`.leaflet-popup-content`), tip, close button, closes on map tap, auto-pan. Stage 3 fix: the buttons on a card (Directions, Radius, Delete...) took no finger taps, because the map pane lets taps through to MapLibre and the card inherited that; the card now takes its own taps. |
+| `bindPopup`, `L.popup`, `openPopup`, `closePopup`, `popupopen` / `popupclose` | Working | Leaflet's popup DOM (`.leaflet-popup-content`), tip, close button, closes on map tap, auto-pan. Stage 3: a card takes its own taps (before, a finger on a card button went through to the map and only closed the card). |
+| Long press on the map (`contextmenu`) | Working | Stage 3. MapLibre passes on a contextmenu only after a mouse button press, so a finger's long press never reached the map; those now go to the map as in Leaflet, and on iPhones and iPads (Safari sends none) one is made after a still 600 ms press, like Leaflet's TapHold. No tap after it, no doubles with a phone's own. |
 | Tooltips (`bindTooltip`) | Stubbed | Not used by the app today. |
 | `L.control.zoom`, `L.control.scale`, attribution, `L.Control.extend` | Working | Leaflet corners and class names; every credit string kept (OpenStreetMap tested). |
 | `L.DomUtil`, `L.DomEvent`, `L.Util`, `L.Browser`, `L.stamp`, `L.point`, `L.latLng`, `L.latLngBounds` | Working | `disableClickPropagation` stops the map from seeing taps on panels. |
@@ -133,11 +135,38 @@ Found on the iPhone in the test copy; checked in `test-ml-bugs1.mjs` (phone-like
 | Long imported tracks | Basic | Over 1,000 points: no corner handles (the shape still drags whole); over 300 points: no between-corner handles. Geoman put a handle on every point, which was slow in the live app too. |
 | Not ported | | Cut, Rotate and Text modes (the app doesn't use them), self-intersection checks (geoman's default allows them), geoman's toolbar (the app has its own). An area squashed flat (all its corners on one line) can't be picked by a tap on the map; open it from My Places in the search panel instead. |
 | Route dragging | Not in the live app | The live app has no dragging of the route line or its stops on the map; stops are reordered by their handle in the stop list (checked above). |
+## Stage 3 Part B: Toolbars and Menus (Dec 31, 2026)
+
+Every toolbar, menu, panel and pill on all four maps opened side by side with the live app (`test-ml-menus.mjs`): the
+bottom bar (Tools, mode, search, directions, Recenter), the Tools column and its colours, the trucking tools, More with
+each section and settings page (Screen & Battery, Privacy, Units, Help and its Info Menu...), Layers with each group and
+Configure Map, the search pull-up (tabs, history), the mode list, the directions panel, the top pill, speed box, GPS
+Readout Panel, SOS chip, zoom buttons and scale bars. Upright and sideways, Bigger Map Text on and off, day and night.
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Toolbars, menus, panels and pills | Working | Same buttons in the same places as the live app (within 4 px), nothing over them (no MapLibre canvas or credit line), one menu at a time, same colours and blue trim day and night, also sideways and with Bigger Map Text off. Zero page errors. The Layers menu's Map Style is taller by the Protomaps (Test) entry (copy only). |
+| Every menu button | Working | 190 to 290 taps on each map (100 to 140 menu buttons, the rest inside the boxes and settings pages they open), like a finger: Tools, colours, More and each settings page's own buttons, Layers switches, search pull-up, mode list, directions panel, history. Zero page errors; the same box opens and the same menus stay open as in the live app. |
+| Layers menu, top pill, cards, credits, scale bar | Working | maplibre-gl.css set the map box to 12px/20px, so these sat 2 px taller per line than in the live app; back to Leaflet's 12px/1.5. |
+| Pin cards and their buttons | Working | Fixed: a finger on Directions, Save, Radius, Share, Geofence, Copy, All Formats or Location Card went through to the map and only closed the card. |
+| Dropped pin by long press | Working | Fixed on phones (see Long press above). |
+| Base maps from Layers, Configure Map overlay and underlay with transparency | Working | Checked by pixel colour with coloured test tiles: Street, Satellite, Terrain, underlay Satellite at 50% and 80%, overlay Terrain at 50%, all match the live app. |
+| per-map.js, map switching from the Saved Maps pills | Working | Each map's switches pause and come back as in the live app; the right base map and tools on each map. |
+| clean-screen.js, menu-fit.js, one-menu.js, screen-bar.js, zoom-buttons.js, follow-me.js, coords.js, SOS readout | Working | Same as the live app: tools tuck away when driving in 3D, a drag stops following and Recenter brings it back, zoom buttons, scale bars at zooms 15, 10 and 5, SOS readout and coordinates. |
+| Drawing buttons (Draw, Edit, Delete), Corridor's line, Measure | Part A | Left to the drawing tools work. |
+
+Seen in both apps and not changed (not the map engine): the Layers menu's width is set from where the tools bar was at
+menu-fit.js's last check (every 2.5 s or after a tap), so right after the tools close it can open a little narrower for a
+moment. The Layers menu is sometimes pushed down about 100 px and then runs behind the search bar, so its lowest switches
+sit under the bar or past the bottom of the screen (menu-fit.js counts the bottom search bar as a bar at the top; seen
+more often in the copy, which is a little slower to start). On the trucking map, which comes first decides the first
+view: its places loading (whole New England) or the GPS fix (your spot).
 
 ## Stages Left
 
 1. **Stage 2, pins and layers:** done Dec 30, 2026 (see the tables above; test `test-ml-stage2.mjs`).
 2. **Stage 3, toolbars and menus:** part A (drawing, editing, deleting and dragging shapes, Avoid a Road, waypoint pins) done Dec 31, 2026 (see Drawing above; test `test-ml-draw.mjs`). Left: menus and panels that measure the map, landscape and bigger-text layouts with turn and tilt.
+2. **Stage 3, toolbars and menus:** part B (toolbars, menus, panels, cards) done Dec 31, 2026 (see above). Part A: drawing, editing, deleting and dragging shapes (a geoman replacement).
 3. **Stage 4, routing and navigation:** drive-view camera (heading-up turning between fixes, look-ahead, tilt), route line styling.
    Seen in stage 2 (test browser, OSRM answer mocked): a route is found and drawn with its time badge, and Start goes to the drive
    view (tilt 53, zoom 16, `navigating`) with no page errors, so the phone problem is not in routing itself. Things to check there:
@@ -154,4 +183,5 @@ Found on the iPhone in the test copy; checked in `test-ml-bugs1.mjs` (phone-like
 - `node /home/claude/pw-q1/test-ml-bugs1.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9610 and 9611; the phone fixes above, plus "same as the live app" checks when the live folder is given).
 - `node /home/claude/pw-q1/test-ml-explored.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9630 and 9640; the Explored cover read from MapLibre's own frame on every frame through pinches, zooms, pans, turns and tilts, day and night, then screenshots of both apps side by side; about 8 minutes).
 - `node /home/claude/pw-q1/test-ml-draw.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9700, 9701 and 9702; stage 3 part A: drawing, editing, Delete, Delete All, reload, KML and GPX export and import, Measure, Draggable Pins, Avoid a Road, waypoint pins and the drive view, by finger taps in a phone-like browser, the drawing flows also run on the live app and compared; a desktop mouse pass; about 5 minutes; `draw`, `route` or `desktop` as a third argument runs one part).
+- `node /home/claude/pw-q1/test-ml-menus.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9720 and 9721; stage 3 part B, toolbars and menus side by side with the live app; a part name `layout`, `buttons` or `engine`, or a map id, as a third argument runs one part).
 - The old Leaflet-based tests aren't expected to pass on this copy.

@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="vendor/leaflet-geoman-2.20.9/dist/leaflet-geoman.css">
 <link rel="stylesheet" href="vendor/maplibre-gl-5.24.2/maplibre-gl.css"><!-- MapLibre test: the map is drawn by MapLibre GL JS; leaflet.css still styles the controls, pins and cards -->
+<style>/* MapLibre test: maplibre-gl.css sets the map box's font to 12px/20px; the Layers menu, the pill, cards, credits and scale bar live inside it and keep Leaflet's 12px/1.5, as in the live app */ .leaflet-container.maplibregl-map { font-family:"Helvetica Neue", Arial, Helvetica, sans-serif; font-size:12px; font-size:0.75rem; line-height:1.5; }</style>
 <style>
   :root { color-scheme: light; --ink:#202124; --muted:#5f6368; --line:#dadce0; --blue:#1a73e8; --bg:#fff;
           --shadow:0 2px 8px rgba(60,64,67,.25), 0 1px 3px rgba(60,64,67,.15); }
