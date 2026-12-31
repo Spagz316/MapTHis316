@@ -6360,12 +6360,17 @@ function showMe(latlng, accuracy) {
   meRaw = L.latLng(latlng);
   // Build 135: while navigating, the arrow is held to the route line when it's within about 30 m (route-look.js)
   try { if (window.MT_SNAP) latlng = window.MT_SNAP(meRaw) || latlng; } catch { }
+  // MapLibre stage 4: in the 3D drive view the camera glides the dot from fix to fix (view-tools.js); the accuracy ring
+  // is left out there, as in the big GPS apps, so it can't jump ahead of the gliding dot
+  let held = false; try { held = !!(meMk && window.MT_DOTCAM && window.MT_DOTCAM(latlng, accuracy)); } catch { }
   if (!meMk) {
     meCircle = L.circle(latlng, { radius: accuracy || 0, color: '#1a73e8', weight: 1, fillOpacity: .1, interactive: false, pmIgnore: true }).addTo(me);
     meMk = L.marker(latlng, { icon: L.divIcon({ className: 'me-dot', iconSize: [18, 18] }), keyboard: false, pmIgnore: true, title: 'My location', zIndexOffset: 400 }).addTo(me);
     meMk.bindPopup(() => mePopup());
-  } else { meCircle.setLatLng(latlng).setRadius(accuracy || 0); meMk.setLatLng(latlng); }
+  } else if (held) { if (meCircle.getRadius()) meCircle.setRadius(0); }
+  else { meCircle.setLatLng(latlng).setRadius(accuracy || 0); meMk.setLatLng(latlng); }
 }
+const meDot = { get: () => meMk ? meMk.getLatLng() : null, set: ll => { if (meMk) { meMk.setLatLng(ll); if (meCircle && !meCircle.getRadius()) meCircle.setLatLng(ll); } } };
 map.on('locationfound', e => showMe(e.latlng, e.accuracy));
 // ---------- location allowed: features that use GPS only once location is allowed start as soon as it is ----------
 // (before this, the speedometer, trail and the rest waited for the next time the map opened)
@@ -6507,7 +6512,7 @@ document.addEventListener('mapthis316:units', () => {
   try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
   try { lowbRedraw(); } catch { }
 });
-window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, meDot, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   // Build 139 (Range Finder): the Nearby kinds, dropped pins, your blue dot and the last search result for range-finder.js
   nearCats: CATS, nearKinds, tempPin, fitCard: p => fitCard(p),   // Build 140: search-outline.js re-centers a picked place's card after fitting its border
   get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },

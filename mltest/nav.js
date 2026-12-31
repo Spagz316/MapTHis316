@@ -234,13 +234,14 @@
   function zoomTo(ll, z) {
     if (!ll) return;
     nv.selfZoom = true;
-    const go = () => map.setView(ll, z, { animate: true });
+    // MapLibre stage 4: in the 3D drive view the drive camera (view-tools.js) zooms, in the same smooth move as it follows you
+    const go = () => { if (!(app.view && app.view.camZoom && app.view.camZoom(z))) map.setView(ll, z, { animate: true }); };
     try { if (app.followMe) app.followMe.self(go); else go(); } finally { setTimeout(() => { nv.selfZoom = false; }, 700); }
   }
   // a pinch or zoom button by you stops the automatic zoom until Resume or the next Start
   let userAt = 0;   // only a zoom right after your own touch, wheel or zoom button counts as yours
   ['pointerdown', 'wheel', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.leaflet-container, .leaflet-control-zoom, #zoomBtns, .zoom-btns')) userAt = Date.now(); }, { capture: true, passive: true }));
-  map.on('zoomstart', () => { if (nv.on && !nv.selfZoom && !nv.over && Date.now() - userAt < 1500) nv.autoZ = false; });
+  map.on('zoomstart', () => { if (nv.on && !nv.selfZoom && !nv.over && Date.now() - userAt < 1500 && !(app.view && app.view.camBusy)) nv.autoZ = false; });   // stage 4: the drive camera's own zoom isn't yours
   function autoZoom(ll, speedMs, toNext) {
     nv.band = band(speedMs);
     if (nv.over || needSnap() || (app.followMe && app.followMe.touching)) return;   // you've moved the map: leave it until it goes back

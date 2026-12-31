@@ -64,7 +64,8 @@
     try { n.onPos({ coords: { latitude: p.lat, longitude: p.lng, accuracy: 15, speed: st.est.v, heading: head, altitude: null, altitudeAccuracy: null }, timestamp: now, mtEst: true }); } catch { }
     try { app.showMe && app.showMe(p, 15); } catch { }
     const f = app.followMe;
-    if ((!f || (f.following && !f.touching)) && !nv.over) { const go = () => map.panTo(p, { animate: true, duration: 0.8 }); if (f && f.self) f.self(go); else go(); }
+    if ((!f || (f.following && !f.touching)) && !nv.over && !(app.view && app.view.camOn && app.view.camOn())) {   // stage 4: in the 3D drive view the drive camera follows the dot itself
+      const go = () => map.panTo(p, { animate: true, duration: 0.8 }); if (f && f.self) f.self(go); else go(); }
     note(true);
   }
   (window.MT_NAV_HOOKS = window.MT_NAV_HOOKS || []).push(t => {

@@ -131,6 +131,12 @@
   L.Evented = Class.extend(Events);
 
   // ---------- geometry ----------
+  // a DOM event seen through a line that was tapped: target is the line's stand-in element; everything else (flags set
+  // on it, preventDefault, stopPropagation) goes to the real event
+  function pathEvent(oe, el) {
+    if (!oe || !el) return oe;
+    return new Proxy(oe, { get(t, k) { if (k === 'target' || k === 'srcElement') return el; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; }, set(t, k, v) { t[k] = v; return true; } });
+  }
   function Point(x, y, round) { this.x = round ? Math.round(x) : x; this.y = round ? Math.round(y) : y; }
   Point.prototype = {
     clone() { return new Point(this.x, this.y); },
@@ -468,6 +474,9 @@
         if (type === 'click' || type === 'contextmenu' || type === 'dblclick') {
           const hit = this._hitPath(e.point, type);
           if (hit) {
+            // stage 4: as in Leaflet, the tap's target is the line itself (its stand-in element), so code that asks
+            // "was this a tap on the other route's line?" (oe.target.closest('.mt-rt-alt')) gets the same answer
+            if (oe) data.originalEvent = pathEvent(oe, hit.getElement());
             hit.fire(type, extend({}, data), true);
             if ((oe && oe._stopped) || hit.options.bubblingMouseEvents === false) return;
           }
@@ -483,7 +492,7 @@
         oe._mlCtxDone = true;
         const p = DomEvent.getMousePosition(oe, this._container), data = { latlng: this.containerPointToLatLng(p), containerPoint: p, layerPoint: p, originalEvent: oe };
         const hit = this._hitPath(p, 'contextmenu');
-        if (hit) { hit.fire('contextmenu', extend({}, data), true); if (oe._stopped || hit.options.bubblingMouseEvents === false) return; }
+        if (hit) { data.originalEvent = pathEvent(oe, hit.getElement()); hit.fire('contextmenu', extend({}, data), true); if (oe._stopped || hit.options.bubblingMouseEvents === false) return; }
         if (this.listens('contextmenu') && oe.preventDefault) oe.preventDefault();
         this.fire('contextmenu', data);
       });
@@ -598,6 +607,7 @@
     },
     _jump(center, zoom, anim) {
       const mz = this._mlZ(zoom), cam = { center: [center.lng, center.lat], zoom: mz };
+      if (this._flatSoon()) { cam.pitch = 0; cam.bearing = 0; cam.padding = { top: 0, bottom: 0, left: 0, right: 0 }; }
       this._zReq = { ml: Math.max(this._ml.getMinZoom(), Math.min(this._ml.getMaxZoom(), mz)), l: zoom };
       if (anim) this._ml.easeTo(extend(cam, anim)); else { this._ml.jumpTo(cam); this.fire('viewreset'); }
     },
@@ -622,6 +632,19 @@
       if (!bounds.isValid()) throw new Error('Bounds are not valid.');
       const pad = this._pad(opts), s = this.getSize();
       if (pad.left + pad.right >= s.x) { pad.left = pad.right = 0; } if (pad.top + pad.bottom >= s.y) { pad.top = pad.bottom = 0; }
+      // stage 4: a flat, north-up map (or one about to be: leaving the drive view) is fitted exactly as Leaflet does, zoom
+      // and middle at the final (snapped) zoom, so the padding's offset is the same number of pixels as in the live app
+      if (this._flatSoon() || (Math.abs(this._ml.getBearing()) < 0.01 && this._ml.getPitch() < 0.01)) {
+        const z0 = this.getZoom(), nw = this.project(bounds.getNorthWest(), z0), se = this.project(bounds.getSouthEast(), z0);
+        const sx = (s.x - pad.left - pad.right) / Math.max(1e-9, Math.abs(se.x - nw.x)), sy = (s.y - pad.top - pad.bottom) / Math.max(1e-9, Math.abs(se.y - nw.y));
+        let z = this.getScaleZoom(Math.min(sx, sy), z0);
+        const snap = this.options.zoomSnap; if (snap) { z = Math.round(z / (snap / 100)) * (snap / 100); z = Math.floor(z / snap) * snap; }
+        if (opts && opts.maxZoom != null) z = Math.min(z, opts.maxZoom);
+        z = Math.max(this.getMinZoom(), Math.min(this.getMaxZoom(), isFinite(z) ? z : this.getMaxZoom()));
+        const sw = this.project(bounds.getSouthWest(), z), ne = this.project(bounds.getNorthEast(), z);
+        const mid = new Point((sw.x + ne.x) / 2 + (pad.right - pad.left) / 2, (sw.y + ne.y) / 2 + (pad.bottom - pad.top) / 2);
+        return { center: this.unproject(mid, z), zoom: z };
+      }
       let cam = null;
       try { cam = this._ml.cameraForBounds([[bounds.getWest(), bounds.getSouth()], [bounds.getEast(), bounds.getNorth()]], { padding: pad, bearing: this._ml.getBearing() }); } catch { cam = null; }
       if (!cam) return { center: bounds.getCenter(), zoom: this.getZoom() };
@@ -631,6 +654,9 @@
       z = Math.max(this.getMinZoom(), Math.min(this.getMaxZoom(), z));
       const c = cam.center; return { center: new LatLng(c.lat, c.lng), zoom: z };
     },
+    // stage 4: the drive view is easing back to flat and north up (view-tools.js); a move asked for meanwhile (Route
+    // Overview's fit, a search result) carries the flattening on instead of stopping it halfway
+    _flatSoon() { return !!(this._flatGoal && performance.now() < this._flatGoal); },
     getBoundsZoom(bounds, inside, padding) { return this._boundsCam(bounds, { padding }).zoom; },
     fitBounds(bounds, opts) { const t = this._boundsCam(bounds, opts); return this.setView(t.center, t.zoom, opts); },
     fitWorld(opts) { return this.fitBounds([[-90, -180], [90, 180]], opts); },
@@ -806,13 +832,15 @@
     // no SVG element on MapLibre: a stand-in whose class list feeds the CSS look (pg-hidden, sr-route, red-bold...)
     getElement() {
       if (this._pel) return this._pel;
-      const self = this, has = c => self._xcls.has(c) || splitWords(self.options.className || '').includes(c);
+      const self = this, has = c => self._xcls.has(c) || splitWords(self.options.className || '').includes(c) || (c === 'leaflet-interactive' && self.options.interactive !== false);
+      // closest(): only simple class selectors ('.a', 'path.a.b', a list of those) can match the line itself
+      const closest = sel => String(sel || '').split(',').some(part => { const m = /^\s*(?:path)?((?:\.[\w-]+)+)\s*$/.exec(part); return m && m[1].split('.').filter(Boolean).every(has); }) ? self._pel : null;
       this._xcls = new Set();
       const set = (cs, on) => { let ch = false; for (const c of cs) for (const w of splitWords(c)) { if (on && !has(w)) { self._xcls.add(w); ch = true; } else if (!on && self._xcls.has(w)) { self._xcls.delete(w); ch = true; } } if (ch) self.redraw(); };
       const nop = () => { };
       this._pel = { mlProxy: true, tagName: 'path', nodeName: 'path', style: {}, dataset: {}, parentNode: null, isConnected: false,
         classList: { add: (...c) => set(c, true), remove: (...c) => set(c, false), contains: has, toggle(c, f) { const want = f === undefined ? !has(c) : !!f; set([c], want); return want; } },
-        setAttribute: nop, removeAttribute: nop, getAttribute: () => null, addEventListener: nop, removeEventListener: nop, closest: () => null, querySelector: () => null, querySelectorAll: () => [],
+        setAttribute: nop, removeAttribute: nop, getAttribute: () => null, addEventListener: nop, removeEventListener: nop, closest, querySelector: () => null, querySelectorAll: () => [],
         getBoundingClientRect: () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0 }) };
       return this._pel;
     },
