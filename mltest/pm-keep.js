@@ -176,6 +176,15 @@
   // the limit is 5,242,880 units (5 x 1024 x 1024), keys included; Safari counts a letter outside Latin-1 as 2 (Jan 1 check)
   const LIMIT = 5 * 1024 * 1024, units = str => str.length + ((str.match(/[^\x00-\xff]/g) || []).length);
   const mbs = u => { const m = u / 1048576; return (m >= 1 ? m.toFixed(1) : m.toFixed(2)) + ' MB'; };
+  const niceKey = k => { const test = k.startsWith('mlt:'), bare = test ? k.slice(4) : k, tail = bare.replace(/^myMap/, '');
+    return (/^myMap/.test(bare) ? (NICE[tail] || tail.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/^./, c => c.toUpperCase()) || bare) : bare) + (test ? ' (test copy)' : ''); };
+  const hhmm = t => { const d = new Date(t); return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  async function paintFails(box) {
+    const el = box.querySelector('#pmkFails'); if (!el) return;
+    let list = []; try { list = typeof window.mltSaveLog === 'function' ? await window.mltSaveLog() : []; } catch { list = []; }
+    if (!Array.isArray(list) || !list.length) { el.innerHTML = '<p class="n">No save problems recorded.</p>'; return; }
+    el.innerHTML = `<ol class="pmk-top">${list.slice(-5).reverse().map(x => `<li>${esc(hhmm(x.at))}: ${esc(niceKey(String(x.key || '')))} didn\u2019t save. ${esc(x.name)}${x.msg ? ': ' + esc(x.msg) : ''} <small>(store held ${mbs(+x.used || 0)}${x.online === false ? ', no signal' : ''})</small></li>`).join('')}</ol>`;
+  }
   function storeReport() {
     const real = window.localStorage, out = []; let total = 0;
     for (let i = 0; i < real.length; i++) {
@@ -204,8 +213,11 @@
       <div class="pmk-all"><button type="button" class="bad" id="pmkAll">Delete All Saved Map Files</button><small class="mh" id="pmkAllNote">Removes every saved state map from this phone. The map still works with signal.</small></div>
       <h4 class="pmk-h">Storage Check</h4>
       <p class="n">Shows how full this browser\u2019s small settings store is (about 5 MB, shared by every page at this address, the live app too) and its five biggest items. It only reads; nothing is changed or deleted.</p>
-      <div id="pmkStore"></div><button type="button" id="pmkStoreAgain">Check Again</button>`;
-    paintCheck(box);
+      <div id="pmkStore"></div>
+      <h4 class="pmk-h">Save Problems</h4>
+      <p class="n">If a setting ever fails to save, the time and the reason the browser gave are noted here.</p>
+      <div id="pmkFails"></div><button type="button" id="pmkStoreAgain">Check Again</button>`;
+    paintCheck(box); paintFails(box);
     const paint = async () => {
       if (!box.isConnected) { listeners.delete(paint); return; }
       const rows = box.querySelector('#pmkRows'); let html = '';
@@ -227,7 +239,7 @@
     listeners.add(soon); const onNote = m => { if (!box.isConnected) { notes.delete(onNote); return; } say(m); }; notes.add(onNote);
     box.addEventListener('click', async e => {
       const b = e.target.closest('[data-pmk]'), all = e.target.closest('#pmkAll');
-      if (e.target.closest('#pmkStoreAgain')) { e.preventDefault(); paintCheck(box); return; }
+      if (e.target.closest('#pmkStoreAgain')) { e.preventDefault(); paintCheck(box); paintFails(box); return; }
       if (all) { e.preventDefault(); if (all.dataset.sure) { all.disabled = true; await dropAll(); ((window.mapthis316 || {}).toast || (() => { }))('All saved map files deleted', 2500); paint(); } else { all.dataset.sure = '1'; all.textContent = 'Tap Again to Delete All'; setTimeout(() => { if (all.isConnected) { delete all.dataset.sure; all.textContent = 'Delete All Saved Map Files'; } }, 4000); } return; }
       if (!b) return; e.preventDefault();
       const st = b.dataset.st;

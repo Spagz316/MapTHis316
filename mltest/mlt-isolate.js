@@ -8,12 +8,24 @@
   const PFX = 'mlt:', CPFX = 'mlt-', DPFX = 'mlt-';
 
   // localStorage and sessionStorage: the copy's files call mltLS / mltSS instead (renamed when the copy was made)
+  // Jan 1 (MJ "add the note"): when a save into the settings store fails, note the time and the browser's error, so the
+  // Storage Check can show it. The save still fails as before (the error goes on to the code that asked); nothing else changes.
+  const saveErrs = [];
+  function noteFail(real, key, v, e) {
+    let used = 0; try { for (let i = 0; i < real.length; i++) { const k = real.key(i) || ''; used += k.length + (real.getItem(k) || '').length; } } catch { }
+    const rec = { at: Date.now(), key, name: (e && e.name) || 'Error', msg: String((e && e.message) || e || '').slice(0, 200), len: String(v).length, used, online: g.navigator ? g.navigator.onLine !== false : true };
+    saveErrs.push(rec); if (saveErrs.length > 20) saveErrs.shift();
+    try { if (g.caches) g.caches.open('mapthis316-savelog').then(async c => { const u = new URL('./savelog.json', g.location.href).href, r = await c.match(u);
+      let list = []; try { list = r ? await r.json() : []; } catch { list = []; } list.push(rec); await c.put(u, new Response(JSON.stringify(list.slice(-10)))); }).catch(() => { }); } catch { }
+  }
+  g.mltSaveLog = () => (g.caches ? g.caches.open('mapthis316-savelog').then(c => c.match(new URL('./savelog.json', g.location.href).href)).then(r => r ? r.json() : []).catch(() => saveErrs.slice()) : Promise.resolve(saveErrs.slice()));
   function wrapStorage(real) {
     if (!real) return null;
+    const put = (k, v) => { try { real.setItem(PFX + k, String(v)); } catch (e) { noteFail(real, PFX + k, v, e); throw e; } };
     const own = () => { const out = []; for (let i = 0; i < real.length; i++) { const k = real.key(i); if (k && k.startsWith(PFX)) out.push(k.slice(PFX.length)); } return out; };
     const api = {
       getItem: k => real.getItem(PFX + k),
-      setItem: (k, v) => real.setItem(PFX + k, String(v)),
+      setItem: (k, v) => put(k, v),
       removeItem: k => real.removeItem(PFX + k),
       clear: () => own().forEach(k => real.removeItem(PFX + k)),
       key: i => own()[i] ?? null,
@@ -21,7 +33,7 @@
     };
     return new Proxy(api, {
       get(t, k) { if (k in t) return t[k]; if (typeof k !== 'string') return undefined; const v = real.getItem(PFX + k); return v === null ? undefined : v; },
-      set(t, k, v) { if (typeof k === 'string') real.setItem(PFX + k, String(v)); return true; },
+      set(t, k, v) { if (typeof k === 'string') put(k, v); return true; },
       has(t, k) { return k in t || (typeof k === 'string' && real.getItem(PFX + k) !== null); },
       deleteProperty(t, k) { if (typeof k === 'string') real.removeItem(PFX + k); return true; },
       ownKeys() { return own(); },
