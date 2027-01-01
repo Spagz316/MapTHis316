@@ -202,7 +202,9 @@
   const openRoute = () => { if (nv.over) { resume(); return; } const rm = app.routeMenu; if (!rm) { overview(); return; } if (rm.open) rm.hide(); else if (rm.openTurns) rm.openTurns(); else rm.toggle(); };
   let ny = null;
   bot.addEventListener('pointerdown', e => { if (!e.target.closest('button')) ny = e.clientY; });
-  addEventListener('pointerup', e => { if (ny == null) return; const dy = e.clientY - ny; ny = null; if (dy < -25 || (Math.abs(dy) < 8 && e.target.closest('.ne, .nb-grip'))) openRoute(); });
+  addEventListener('pointerup', e => { if (ny == null) return; const dy = e.clientY - ny; ny = null; // Jan 1: held sideways, a tap on the grip opens the drop menu instead (landscape.js), unless it says Tap to Resume
+    const lsGrip = !nv.over && e.target.closest('.nb-grip') && matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
+    if (dy < -25 || (Math.abs(dy) < 8 && !lsGrip && e.target.closest('.ne, .nb-grip'))) openRoute(); });
   ne.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRoute(); } });
 
   // ---------- zoom: in close by itself when you start, wider as you speed up (MJ, Dec 19) ----------
@@ -590,7 +592,10 @@
     { const na = top.querySelector('.na'); na.innerHTML = arrow({ arrive: true }); delete na.dataset.svg; }
     top.querySelector('.nd').textContent = 'Arrived'; top.querySelector('.nt').textContent = app.dir.name || ''; top.querySelector('.nthen').textContent = '';
     hook('arrive', { to: app.dir && app.dir.to, name: app.dir && app.dir.name });   // Build 136: Parking Position offers to save the spot (truck routes)
-    const s = nv.seq; setTimeout(() => { if (nv.seq === s) stop(false); }, 12000);
+    // Jan 1 (MJ, tweak 15): after arriving, the trip closes the way End Navigation does (route menu, navigation and the
+    // directions), so no new route from where you stopped pops up with Start
+    const s = nv.seq; setTimeout(() => { if (nv.seq !== s) return; try { app.routeMenu && app.routeMenu.hide(); } catch { }
+      stop(false); const dc = document.getElementById('dirClose'); if (dc && document.body.classList.contains('directions')) dc.click(); }, 12000);
   }
   // off the route: one new route from where you are, the way you're heading, through the stops still ahead. The old line
   // stays on the map until it comes; if it fails, it tries again every 4 seconds for as long as you're off the route.

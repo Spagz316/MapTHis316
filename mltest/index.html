@@ -2393,7 +2393,12 @@ function fitCard(pop) {
   const box = el.querySelector('.leaflet-popup-content');
   const mr = map.getContainer().getBoundingClientRect(), k = mr.height / map.getSize().y || 1;   // Bigger Map draws the map scaled
   const fb = freeBox(), M = 14, pill = document.getElementById('mapPill'), pr = pill && !pill.hidden && pill.offsetParent ? pill.getBoundingClientRect() : null;   // and below the map's name at the top
-  const top = Math.max(fb.top, mr.top, pr && pr.height && pr.top < innerHeight * 0.3 ? pr.bottom - 6 : 0) + M, room = Math.min(fb.bot, mr.bottom) - M - top;
+  // Jan 1 (tweak 2): a tall card's X sat under the SOS button (or the Layers, Compass and 3D pill) at the top; a card
+  // keeps below whatever floats across the top of the screen
+  let over = 0;
+  for (const q of ['#sosChip', '.mt-pill.mt-top', '#mapPill']) { const e = document.querySelector(q); if (!e || e.hidden || !e.offsetParent) continue;
+    const r = e.getBoundingClientRect(); if (r.height && r.top < innerHeight * 0.3 && r.bottom < innerHeight * 0.4) over = Math.max(over, r.bottom - M + 6); }
+  const top = Math.max(fb.top, mr.top, pr && pr.height && pr.top < innerHeight * 0.3 ? pr.bottom - 6 : 0, over) + M, room = Math.min(fb.bot, mr.bottom) - M - top;
   if (box) { box.style.maxHeight = ''; box.style.overflowY = ''; }
   const pinAt = () => map.latLngToContainerPoint(ll).multiplyBy(k).add([mr.left, mr.top]);
   let r = el.getBoundingClientRect(), pin = pinAt(), total = r.height + Math.max(0, pin.y - r.bottom);
@@ -3676,9 +3681,10 @@ $('dirSave').onclick = async () => {
   }
   const name = `${MODE_WORD[mode] || 'Drive'} to ${dir.name}`;
   // MJ (Dec 18): pick a group as you save a route; with none picked it goes in Saved Routes in the search bar
+  // (the blank choice reads Saved Routes, where the route goes; Build 139 added 'selected' to it, which the old exact match missed)
   const pg = window.mapthis316 && window.mapthis316.pinGroups; let group = '';
   if (pg && typeof openDialog === 'function') {
-    const res = await openDialog(`<h2>Save Route</h2><p>${esc(name)} \u00b7 ${esc(fmtMi(r.dist))}</p><label for="fGroup">Group</label>${pg.field('').replace('<option value="">No Group</option>', '<option value="">Saved Routes</option>')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
+    const res = await openDialog(`<h2>Save Route</h2><p>${esc(name)} \u00b7 ${esc(fmtMi(r.dist))}</p><label for="fGroup">Group</label>${pg.field('').replace(/<option value=""\s*(?:selected(?:="")?)?\s*>No Group<\/option>/, '<option value="" selected>Saved Routes</option>')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
     if (res !== 'ok') return; group = pg.read();
   }
   const l = L.polyline(r.coords, pathStyle(current));
@@ -4713,7 +4719,22 @@ function trkKml() {
     <Placemark><name>${esc(po.name)}</name><description>${esc([TRK_KINDS[po.kind].label, po.addr, po.info, po.phone].filter(Boolean).join(' \u00b7 '))}</description><Style><IconStyle><color>${toKml(TRK_KINDS[po.kind].color)}</color></IconStyle></Style><Point><coordinates>${po.lng},${po.lat},0</coordinates></Point></Placemark>`).join('')}
   </Folder>`;
 }
+// Plan item 5 (Dec 31): the Trucking Map's first view no longer depends on whether its places or your GPS fix come first.
+// One rule: from a whole-country view, a GPS fix in the first 6 seconds after the map opens wins (the map goes to you, as
+// every map does when it opens); with no fix by then, the map fits the trucking places, once. A later fix only moves your dot.
+const TRK_GPS_WAIT = 6000;
+function trkFixWait() {
+  const have = () => { try { return !!meDot.get(); } catch { return false; } };
+  const left = TRK_GPS_WAIT - performance.now();
+  if (have() || left <= 0) return Promise.resolve(have());
+  return new Promise(res => {
+    let t = 0; const end = v => { clearTimeout(t); map.off('locationfound', hit); document.removeEventListener('mapthis316:fix', hit); res(v); }, hit = () => end(true);
+    t = setTimeout(() => end(have()), left);
+    map.on('locationfound', hit); document.addEventListener('mapthis316:fix', hit);
+  });
+}
 async function enterTrk(fit) {
+  let autoFit = false;
   setPill('trk'); tkm.layer.addTo(map);
   if (!wt.on) setExtra(wt, true);
   updLegend();
@@ -4727,9 +4748,10 @@ async function enterTrk(fit) {
     if (curMap !== 'trk') return;
     const c = {}; tkm.pois.forEach(p => c[p.kind] = (c[p.kind] || 0) + 1);
     toast(`New England Trucking Map: ${tkm.pois.length.toLocaleString()} places loaded`, 4000);
-    fit = fit || (!drawn.getLayers().length && map.getZoom() < 6);   // only from a whole-country view; otherwise you keep your spot (MJ, Dec 23)
+    autoFit = !drawn.getLayers().length && map.getZoom() < 6;   // only from a whole-country view; otherwise you keep your spot (MJ, Dec 23)
   }
   if (!tkm.layer.getLayers().length) drawTrk();
+  if (autoFit && !fit) { updLegend(); const had = await trkFixWait(); if (curMap !== 'trk') return; fit = !had && !drawn.getLayers().length && map.getZoom() < 6; }
   if (fit && tkm.pois.length) map.fitBounds(L.latLngBounds(tkm.pois.map(p => [p.lat, p.lng])), { padding: [30, 30] });
   updLegend();
 }

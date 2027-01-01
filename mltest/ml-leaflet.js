@@ -2033,13 +2033,76 @@
       { id: 'roads-minor', type: 'line', source: src, 'source-layer': 'roads', minzoom: 12, filter: kind('minor_road', 'other'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.minor, 'line-width': w(0.4, 13) } },
       { id: 'roads-major', type: 'line', source: src, 'source-layer': 'roads', minzoom: 7, filter: kind('major_road'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.major, 'line-width': w(0.8, 18) } },
       { id: 'roads-hwy', type: 'line', source: src, 'source-layer': 'roads', filter: kind('highway'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': C.hwy, 'line-width': w(1, 21) } },
-      { id: 'label-water', type: 'symbol', source: src, 'source-layer': 'water', minzoom: 9, filter: ['has', 'name'], layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'symbol-placement': 'point' }, paint: { 'text-color': C.wtext, 'text-halo-color': C.halo, 'text-halo-width': 1.2 } },
+      // lakes and ponds: one name in the middle, from the map file. Rivers and canals (plan item 7, MJ's Jan 1 screenshot): the
+      // map file keeps a river or canal in many short pieces, and a name on a line sat at the start of every piece, so one canal
+      // showed its name over and over. Their names now come from waterLabels() below: the pieces are joined up and each name
+      // is put down about every 420 px along its water, never closer than 300 px to the same name.
+      { id: 'label-water', type: 'symbol', source: src, 'source-layer': 'water', minzoom: 9, filter: ['all', ['has', 'name'], ['!', ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]]]], layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'symbol-placement': 'point' }, paint: { 'text-color': C.wtext, 'text-halo-color': C.halo, 'text-halo-width': 1.2 } },
+      { id: 'label-waterway', type: 'symbol', source: src + '-wl', minzoom: 9, layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'symbol-placement': 'point', 'text-padding': 4 }, paint: { 'text-color': C.wtext, 'text-halo-color': C.halo, 'text-halo-width': 1.2 } },
       { id: 'label-roads', type: 'symbol', source: src, 'source-layer': 'roads', minzoom: 12, filter: ['has', 'name'], layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 17, 14], 'symbol-placement': 'line', 'text-max-angle': 30 }, paint: { 'text-color': C.text, 'text-halo-color': C.halo, 'text-halo-width': 1.5 } },
       { id: 'label-places', type: 'symbol', source: src, 'source-layer': 'places', filter: ['has', 'name'], layout: { 'text-field': ['get', 'name'], 'text-font': ['match', ['get', 'kind'], ['region', 'country'], ['literal', FONT_B], ['literal', FONT]],
         'text-size': ['interpolate', ['linear'], ['zoom'], 6, ['match', ['get', 'kind'], 'country', 15, 'region', 14, 'locality', 11, 11], 14, ['match', ['get', 'kind'], 'country', 15, 'region', 14, 'locality', 16, 12]], 'text-transform': ['match', ['get', 'kind'], ['region', 'country'], 'uppercase', 'none'], 'text-letter-spacing': ['match', ['get', 'kind'], ['region', 'country'], 0.1, 0], 'text-max-width': 8,
         'symbol-sort-key': ['coalesce', ['get', 'min_zoom'], ['get', 'population_rank'], 99] }, paint: { 'text-color': C.text, 'text-halo-color': C.halo, 'text-halo-width': 1.6 } }
     ];
     return L0;
+  }
+  // Plan item 7: river and canal names, spaced out. Reads the named water lines the map has loaded for this view, joins the
+  // pieces that touch, and puts each name down along its water about every WL_STEP px, at least WL_GAP px from the same name.
+  // Runs when the map stops moving or new map pieces load (not while it moves), and only while Protomaps (Test) is shown.
+  const WL_STEP = 420, WL_GAP = 300, WL_LINES = ['all', ['has', 'name'], ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]]];
+  function waterLabels(ml, src) {
+    const wl = src + '-wl'; let t = 0, sig = '', dead = false;
+    const put = fs => { const k = fs.map(f => f.properties.name + f.geometry.coordinates.map(v => v.toFixed(5)).join()).join('|'); if (k === sig) return; sig = k; const s = ml.getSource(wl); if (s) s.setData({ type: 'FeatureCollection', features: fs }); };
+    function run() {
+      t = 0; if (dead || !ml.getSource(wl) || !ml.getSource(src)) return;
+      if (ml.getZoom() < 9) { put([]); return; }
+      let feats; try { feats = ml.querySourceFeatures(src, { sourceLayer: 'water', filter: WL_LINES }); } catch { return; }
+      const cv = ml.getCanvas(), W = cv.clientWidth, H = cv.clientHeight, M = 0.25, byName = new Map();
+      for (const f of feats) {
+        const n = f.properties && f.properties.name; if (!n) continue; const g = f.geometry;
+        for (const part of g.type === 'MultiLineString' ? g.coordinates : [g.coordinates]) {
+          const pts = part.map(c => ml.project(c)); if (pts.length < 2) continue;
+          if (!pts.some(p => p.x > -W * M && p.x < W * (1 + M) && p.y > -H * M && p.y < H * (1 + M))) continue;
+          let list = byName.get(n); if (!list) byName.set(n, list = []); list.push(pts);
+        }
+      }
+      const out = [], near = (a, b) => Math.abs(a.x - b.x) < 1.5 && Math.abs(a.y - b.y) < 1.5;
+      byName.forEach((parts, n) => {
+        // join the pieces whose ends meet (the same piece can come from two map tiles: a copy adds nothing, so it's dropped)
+        const chains = [];
+        for (let rest = parts.slice(); rest.length;) {
+          let c = rest.shift().slice(), grew = true;
+          while (grew) { grew = false;
+            for (let i = 0; i < rest.length; i++) { const q = rest[i], a = c[0], b = c[c.length - 1], qa = q[0], qb = q[q.length - 1];
+              if (near(b, qa)) c = c.concat(q.slice(1)); else if (near(b, qb)) c = c.concat(q.slice(0, -1).reverse());
+              else if (near(a, qb)) c = q.slice(0, -1).concat(c); else if (near(a, qa)) c = q.slice(1).reverse().concat(c); else continue;
+              rest.splice(i, 1); i--; grew = true; } }
+          chains.push(c);
+        }
+        // the parts of each joined line on screen (kept a little in from the edges, so a name isn't cut off there), then spots
+        // along each: the middle of a short part, every WL_STEP px along a long one
+        const IN = 36, IX = Math.max(IN, n.length * 3.5 + 8), inside = p => p.x > IX && p.y > IN && p.x < W - IX && p.y < H - IN, runs = [];   // half the name's width from the sides
+        for (const c of chains) { let r = []; for (const p of c) { if (inside(p)) r.push(p); else { if (r.length > 1) runs.push(r); r = []; } } if (r.length > 1) runs.push(r); }
+        const spots = [];
+        for (const c of runs) {
+          const cum = [0]; for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + Math.hypot(c[i].x - c[i - 1].x, c[i].y - c[i - 1].y));
+          const L = cum[cum.length - 1]; if (L < 12) continue;
+          const at = d => { let i = 1; while (i < cum.length - 1 && cum[i] < d) i++; const k = (d - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return { x: c[i - 1].x + (c[i].x - c[i - 1].x) * k, y: c[i - 1].y + (c[i].y - c[i - 1].y) * k }; };
+          const ds = L < WL_STEP ? [L / 2] : Array.from({ length: Math.floor(L / WL_STEP) }, (_, k) => WL_STEP / 2 + k * WL_STEP + (L % WL_STEP) / 2);
+          ds.forEach(d => spots.push({ p: at(d), L }));
+        }
+        spots.sort((a, b) => b.L - a.L);
+        const kept = [];
+        for (const s of spots) { const p = s.p; if (kept.some(q => Math.hypot(q.x - p.x, q.y - p.y) < WL_GAP)) continue; kept.push(p); }
+        kept.forEach(p => { const ll = ml.unproject([p.x, p.y]); out.push({ type: 'Feature', properties: { name: n }, geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } }); });
+      });
+      put(out);
+    }
+    // battery: while driving the map moves on every GPS fix, so the names are worked out at most every 2 seconds
+    let last = 0; const soon = () => { clearTimeout(t); t = setTimeout(() => { last = Date.now(); run(); }, (window.mapthis316 && window.mapthis316.nav && window.mapthis316.nav.on) ? Math.max(300, 2000 - (Date.now() - last)) : 300); };   // once the map has stopped and its pieces are in, not on every move
+    const onData = e => { if (e.sourceId === src && e.tile) soon(); };
+    ml.on('moveend', soon); ml.on('sourcedata', onData); soon();
+    return () => { dead = true; clearTimeout(t); ml.off('moveend', soon); ml.off('sourcedata', onData); };
   }
   L.MLVectorBase = L.Layer.extend({
     options: { pane: 'tilePane', attribution: null },
@@ -2073,7 +2136,7 @@
         map._whenStyle(() => { if (this._map === map && !this._ids) this._mlAdd(map); });
       });
     },
-    onRemove(map) { const ids = this._ids, src = this._src, set = this._set; this._ids = null; this._set = null; if (map._vbase === this) map._vbase = null; if (set) delete pmSets[set]; if (ids) map._whenStyle(() => { ids.forEach(id => map._removeMlLayer(id)); if (map._ml.getSource(src)) map._ml.removeSource(src); }); },
+    onRemove(map) { const ids = this._ids, src = this._src, set = this._set; this._ids = null; this._set = null; if (this._wlOff) { this._wlOff(); this._wlOff = null; } if (map._vbase === this) map._vbase = null; if (set) delete pmSets[set]; if (ids) map._whenStyle(() => { ids.forEach(id => map._removeMlLayer(id)); if (map._ml.getSource(src)) map._ml.removeSource(src); if (map._ml.getSource(src + '-wl')) map._ml.removeSource(src + '-wl'); }); },
     bringToBack() { this._back = true; return this; }, bringToFront() { return this; }, setOpacity() { return this; }, setZIndex() { return this; }, redraw() { return this; },
     _mlAdd(map) {
       const urls = this._urls(), multi = typeof this._url === 'function' || urls.length > 1;
@@ -2097,6 +2160,8 @@
     },
     _mlLayers(map, src) {
       this._dark = document.body.classList.contains('dark');
+      if (!map._ml.getSource(src + '-wl')) map._ml.addSource(src + '-wl', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      if (this._wlOff) this._wlOff(); this._wlOff = waterLabels(map._ml, src);
       const layers = protomapsLight(src, this._dark), seq = -1e7;
       this._ids = layers.map((l, i) => { l.id = src + '-' + l.id; map._addMlLayer(l, this.options.pane, 0, seq, i); return l.id; });
       map._vbase = this;
