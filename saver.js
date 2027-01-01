@@ -11,7 +11,7 @@
 (() => {
   const app = window.mapthis316;
   if (!app || !app.map) return;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const KEY = 'myMapSaver';
   const PARK_MS = 2 * 60000;   // still this long counts as parked

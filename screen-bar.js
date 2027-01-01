@@ -15,7 +15,7 @@
   if (!app || !app.map || !window.L) return;
   const map = app.map, body = document.body, toast = app.toast || (() => { });
   const $ = id => document.getElementById(id);
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const SAB = 'var(--mt-sab, env(safe-area-inset-bottom, 0px))', SAT = 'var(--mt-sat, env(safe-area-inset-top, 0px))';   // the app can pass the safe areas in (menu-fit.js)
   const ROW1 = `calc(12px + ${SAB})`, ROW2 = `calc(70px + ${SAB})`, ROW3 = `calc(128px + ${SAB})`;
 

@@ -11,7 +11,7 @@
   const menu = document.querySelector('.layers .lmenu');
   if (!menu) return;
   const KEY = 'myMapMenuGroup';
-  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const ls = { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const GROUPS = [
     { id: 'style', name: 'Map Style', ids: ['hillBtn', 'redStreetBtn', 'cfgCycleBtn', 'cfgHikeBtn', 'cfgMagBtn', 'cfgMtbBtn', 'cfgOverBtn', 'cfgUnderBtn'] },   // Build 141: Configure Map's switches (configure-map.js), in their own drop-down   // Build 130: Red Street Names at Night sits with the Truck style (trucking map only)
     { id: 'trip', name: 'Trip Planning', ids: ['tpTripBtn', 'geofBtn', 'tpFuelBtn', 'tpStopsBtn', 'tpExitBtn', 'hosBtn', 'tpAheadBtn'] },

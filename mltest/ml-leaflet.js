@@ -759,7 +759,7 @@
     // ----- geoman (drawing) stub -----
     _pmMap() {
       const no = () => false, self = this, nop = function () { };
-      const say = () => { const a = window.mapthis316; if (a && a.toast) a.toast('Drawing Isn\u2019t Ready in the MapLibre Test Yet', 2600); };
+      const say = () => { const a = window.mapthis316; if (a && a.toast) a.toast('Drawing Isn\u2019t Ready Yet', 2600); };
       return { setGlobalOptions: nop, getGlobalOptions: () => ({}), setPathOptions: nop, setLang: nop, addControls: nop, removeControls: nop, toggleControls: nop, controlsVisible: no,
         enableDraw() { say(); }, disableDraw: nop, globalDrawModeEnabled: no, globalEditModeEnabled: no, globalRemovalModeEnabled: no, globalDragModeEnabled: no,
         globalCutModeEnabled: no, globalRotateModeEnabled: no, enableGlobalEditMode() { say(); }, disableGlobalEditMode: nop, toggleGlobalEditMode() { say(); },

@@ -12,7 +12,7 @@
   const geo = navigator.geolocation;
   if (!btn || !geo) return;
   const KEY = 'myMapFollowMe';
-  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const ls = { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const st = { on: false, follow: false, watch: null, first: true, moving: false, lastErr: 0, held: false, last: null };
   const in3d = () => document.body.classList.contains('mt3d');
 

@@ -21,7 +21,7 @@
   const METRIC_BANDS = ['Under ' + mOf(162), mOf(162) + ' to ' + mOf(173), mOf(174) + ' and up'];
   const bandLabel = (b, k) => U.metric() ? METRIC_BANDS[k] : b.label;
 
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const loadScript = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.appendChild(s); });

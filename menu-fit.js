@@ -207,7 +207,14 @@
       const sc = document.body.classList.contains('bigmap') ? 1.2 : 1;
       // start below the search bar and any note under it, so the top of the menu isn't covered either
       let need = 0;
-      ['.top', '#note'].forEach(q => { const e = document.querySelector(q); if (e && !e.hidden && getComputedStyle(e).display !== 'none') { const r = e.getBoundingClientRect(); if (r.height) need = Math.max(need, r.bottom + 6); } });
+      // Jan 1 (tweak 4): the menu could open about 100 px down or narrow, because only the first ".top" on the page was
+      // looked at, and on some maps that's an empty holder for the map's name. Now every bar or note counts only if it is
+      // really showing near the top and sits over the menu's own column
+      const lr = lm.getBoundingClientRect();
+      document.querySelectorAll('.top, #note').forEach(e => { if (e.hidden || getComputedStyle(e).display === 'none' || getComputedStyle(e).visibility === 'hidden') return;
+        const r = e.getBoundingClientRect(); if (!r.height || r.top > innerHeight * 0.4 || r.right <= lr.left + 4 || r.left >= lr.right - 4) return;
+        const kids = [...e.children].filter(c => c.offsetParent && c.getBoundingClientRect().height > 0); const b = kids.length ? Math.max(...kids.map(c => c.getBoundingClientRect().bottom)) : r.bottom;
+        need = Math.max(need, Math.min(r.bottom, b) + 6); });
       const host = lm.parentElement.getBoundingClientRect().top;
       const off = Math.max(0, Math.round((need - host) / sc));
       if (lm.style.top !== off + 'px') lm.style.top = off + 'px';
@@ -219,7 +226,7 @@
     }
   }
   const lmBtn = document.querySelector('.layers > button');
-  if (lmBtn) lmBtn.addEventListener('click', () => setTimeout(fitOpen, 0));
+  if (lmBtn) lmBtn.addEventListener('click', () => { setTimeout(fitOpen, 0); setTimeout(fitOpen, 260); });   // once more after the other sizing code has run (tweak 4)
   const lm0 = document.querySelector('.layers .lmenu');
   if (lm0) new MutationObserver(() => setTimeout(fitOpen, 0)).observe(lm0, { attributes: true, attributeFilter: ['hidden'] });
 
@@ -249,7 +256,9 @@
     const lm = document.querySelector('.layers .lmenu');
     if (lm && shown(lm)) {
       const sc = document.body.classList.contains('bigmap') ? 1.2 : 1;
-      const room = Math.floor((lm.getBoundingClientRect().right - (edge || 8)) / sc);
+      // Jan 1 (tweak 4): the width came from the menu's right edge as it was just then, and while it was still sliding open
+      // that edge wasn't where it ends up, so the menu sometimes opened narrow. The screen's edge doesn't move.
+      const room = Math.floor((innerWidth - 10 - (edge || 8)) / sc);
       const want = room > 150 ? room + 'px' : '';
       if (lm.style.maxWidth !== want) lm.style.maxWidth = want;
     }
@@ -286,14 +295,14 @@
     { id: 'more', name: 'More', ids: [] }];
   const home = new Map(); GROUPS.forEach(g => g.ids.forEach(id => home.set(id, g.id)));
   const KEY = 'myMapMoreOpen';
-  let open = ''; try { open = localStorage.getItem(KEY) || ''; } catch { }
+  let open = ''; try { open = mltLS.getItem(KEY) || ''; } catch { }
   const box = {};
   const chev = '<svg class="mf-c" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   [...GROUPS].sort((a, b) => a.id === 'more' ? 1 : b.id === 'more' ? -1 : a.name.localeCompare(b.name)).forEach(g => {
     const w = document.createElement('div'); w.className = 'mf-g'; w.dataset.g = g.id;
     w.innerHTML = `<button type="button" class="mf-h" aria-expanded="false"><svg class="mf-i" viewBox="0 0 24 24" aria-hidden="true">${ICON[g.id]}</svg><span class="mf-t"></span>${chev}</button><div class="mf-b" hidden></div>`;
     w.querySelector('.mf-t').textContent = g.name;
-    w.querySelector('.mf-h').addEventListener('click', e => { e.stopPropagation(); open = open === g.id ? '' : g.id; try { localStorage.setItem(KEY, open); } catch { } paint(); });
+    w.querySelector('.mf-h').addEventListener('click', e => { e.stopPropagation(); open = open === g.id ? '' : g.id; try { mltLS.setItem(KEY, open); } catch { } paint(); });
     box[g.id] = { w, body: w.querySelector('.mf-b'), head: w.querySelector('.mf-h') };
   });
   const isItem = el => (el.tagName === 'BUTTON' || el.tagName === 'LABEL') && !el.classList.contains('mf-h') && !el.classList.contains('mf-sh');
@@ -430,6 +439,13 @@
       if (under) { sc.style.top = Math.round(br.bottom + 1) + 'px'; sc.style.left = Math.round(br.left + br.width / 2) + 'px'; }
       else { sc.style.top = ''; sc.style.left = ''; }
     }
+    // MapLibre test (Jan 1, 2027, MJ: the credit showed mid-screen, over the map above the GPS Readout Panel): while the
+    // search bar shows, the credit sits in the bottom left corner under it, where the scale bar is, for its few seconds
+    // (the scale bar steps aside meanwhile); one line, with the full list in Help > Map Credits
+    const bar2 = document.getElementById('mtBar'), br2 = bar2 && bar2.offsetParent && getComputedStyle(bar2).display !== 'none' ? (bar2.querySelector('#searchForm') || bar2).getBoundingClientRect() : null;
+    const showing = !el.classList.contains('mt-attr-off');
+    document.body.classList.toggle('mt-attr-showing', showing && !!(br2 && br2.height && br2.bottom < innerHeight));
+    if (br2 && br2.height && br2.bottom < innerHeight) el.parentElement.style.bottom = Math.max(0, Math.round(innerHeight - br2.bottom - 1 - (el.offsetHeight || 13))) + 'px';
   }
   function paint() {
     const show = Date.now() < until || stay();
@@ -451,6 +467,8 @@
   .leaflet-control-attribution.mt-attr a { color:inherit !important; text-decoration:none; }
   body.dark .leaflet-control-attribution.mt-attr { color:#c8cdd3 !important; text-shadow:0 0 2px #000, 0 0 2px #000, 0 0 3px #000; }
   .leaflet-control-attribution.mt-attr.mt-attr-off { display:none !important; }
+  .leaflet-control-attribution.mt-attr { white-space:nowrap !important; overflow:hidden; text-overflow:ellipsis; max-width:calc(100vw - 12px) !important; }
+  body.mt-attr-showing .leaflet-control-scale.mt-scale-under { visibility:hidden !important; }
   .leaflet-control-scale.mt-scale-under { position:fixed !important; margin:0 !important; transform:translateX(-50%); z-index:1000;
     display:flex !important; flex-direction:row !important; align-items:center; gap:8px; pointer-events:none; }
   .leaflet-control-scale.mt-scale-under .leaflet-control-scale-line { margin:0 !important; border-width:0 2px 2px !important; border-top:0 !important;

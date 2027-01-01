@@ -2,12 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="mlt-isolate.js"></script><!-- the /mltest/ copy keeps its saved data apart from the live app; at the top of the website it changes nothing -->
+<script>if (window.mltIsolated) document.title = 'MapTHis316 MapLibre Test';   /* Jan 1, 2027: the same files run the live app and the /mltest/ copy */</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MapTHis316</title>
 <meta name="claude:search" content="MapTHis316 is a personal map page built on Leaflet where you drop points, draw lines and areas on a street map, name them, add notes, pick colors and find them again with a saved-places search. It imports and exports KML files, shows your current location and a scale bar, and keeps everything in the browser, like a lightweight Google My Maps.">
 <link rel="stylesheet" href="vendor/markercluster-1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="vendor/leaflet-geoman-2.20.9/dist/leaflet-geoman.css">
+<link rel="stylesheet" href="vendor/maplibre-gl-5.24.2/maplibre-gl.css"><!-- MapLibre test: the map is drawn by MapLibre GL JS; leaflet.css still styles the controls, pins and cards -->
+<style>/* MapLibre test: maplibre-gl.css sets the map box's font to 12px/20px; the Layers menu, the pill, cards, credits and scale bar live inside it and keep Leaflet's 12px/1.5, as in the live app */ .leaflet-container.maplibregl-map { font-family:"Helvetica Neue", Arial, Helvetica, sans-serif; font-size:12px; font-size:0.75rem; line-height:1.5; }</style>
 <style>
   :root { color-scheme: light; --ink:#202124; --muted:#5f6368; --line:#dadce0; --blue:#1a73e8; --bg:#fff;
           --shadow:0 2px 8px rgba(60,64,67,.25), 0 1px 3px rgba(60,64,67,.15); }
@@ -333,6 +337,7 @@
   .leaflet-bar { border:0 !important; border-radius:10px !important; box-shadow:var(--shadow) !important; overflow:hidden; }
   .leaflet-control-scale { margin-bottom:6px !important; }
   #note { font-size:14px !important; position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:max-content; max-width:min(400px, calc(100% - 72px));
+          box-sizing:border-box;
           background:#fef7e0; border:1px solid #f9d77e; border-radius:10px; padding:8px 12px; font-size:13px; box-shadow:var(--shadow); }
 
   /* arrival time and driving hours */
@@ -790,12 +795,17 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 
-<script>/* a phone that never opened the map before has no myMap settings yet (read before anything is saved) */ try { window.MT_NEW_PHONE = !Object.keys(localStorage).some(k => /^myMap/.test(k));
+<script>/* a phone that never opened the map before has no myMap settings yet (read before anything is saved) */ try { window.MT_NEW_PHONE = !Object.keys(mltLS).some(k => /^myMap/.test(k));
   /* Build I-1: the Explored Map now records from the first GPS fix, so a new phone has myMap data by its second open; its two
      new-phone choices are kept now, so Bigger Map Text and High Visibility stay off until switched on */
-  if (window.MT_NEW_PHONE) { localStorage.setItem('myMapBigText', '0'); localStorage.setItem('myMapHiVis', '0'); } } catch { window.MT_NEW_PHONE = false; }</script>
-<script src="vendor/leaflet-1.9.4/dist/leaflet.js"></script>
-<script src="vendor/leaflet-geoman-2.20.9/dist/leaflet-geoman.js"></script>
+  if (window.MT_NEW_PHONE) { mltLS.setItem('myMapBigText', '0'); mltLS.setItem('myMapHiVis', '0'); } } catch { window.MT_NEW_PHONE = false; }</script>
+<!-- MapLibre test (stage 1): MapLibre GL JS and PMTiles, kept in the repo, with ml-leaflet.js giving the app the part of Leaflet it uses.
+     The old Leaflet, geoman and markercluster files stay in vendor/ for now. -->
+<script src="vendor/maplibre-gl-5.24.2/maplibre-gl.js"></script>
+<script src="vendor/pmtiles-4.5.0/pmtiles.js"></script>
+<script src="ml-leaflet.js"></script>
+<script src="ml-draw.js"></script>
+<script src="pm-keep.js"></script>   <!-- stage 5 part B: keep the Protomaps (Test) map files on this phone for no signal -->   <!-- stage 3: drawing, editing, moving and deleting shapes (in place of leaflet-geoman) -->
 <script src="units.js"></script>
 <script>
 {
@@ -884,9 +894,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[<>&'"]/g, c => ({ '<':'&lt;', '>':'&gt;', '&':'&amp;', "'":'&apos;', '"':'&quot;' }[c]));
 const okColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c.toLowerCase() : COLORS[0];
 const store = {
-  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  get(k) { try { return mltLS.getItem(k); } catch { return null; } },
   // Code scanner flagged plain-text location storage: by design, places and trips stay in this phone's own storage (encryption is on the later list).
-  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } }
+  set(k, v) { try { mltLS.setItem(k, v); return true; } catch { return false; } }
 };
 // Trip Log Itinerary is now part of New England Trucking Map (MJ, Dec 18): move anything saved on it across, once.
 (() => {
@@ -895,7 +905,7 @@ const store = {
     try {
       const a = JSON.parse(s), b = JSON.parse(store.get(mapKey('trk')) || 'null') || { type: 'FeatureCollection', features: [] };
       const ok = !(a && Array.isArray(a.features) && a.features.length) || store.set(mapKey('trk'), JSON.stringify({ ...b, features: (b.features || []).concat(a.features) }));
-      if (ok) localStorage.removeItem(tk);
+      if (ok) mltLS.removeItem(tk);
     } catch { }
   }
   if (store.get(MAPS_KEY) === 'trip') store.set(MAPS_KEY, 'trk');
@@ -1261,6 +1271,65 @@ const bases = {
   terrain: { label: 'Terrain', thumb: '#c9d8a8', layer: new SavingTiles('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 19, maxNativeZoom: 17, offline: true,
     attribution: 'Map data: ' + OSM + ', SRTM | Style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' }) }
 };
+// MapLibre test (stage 5, Jan 1, 2027): a vector street map drawn on the phone from MJ's six full-detail New England map
+// files (Protomaps, zoom 0 to 15) on MJ's Cloudflare storage (R2). Their web address is typed on this phone only, in the
+// Map File Address box in Offline Maps (Saved Maps, or the three dots), saved as myMapPmAddr; it's never in the code.
+const PM_NAMES = ['maine', 'new-hampshire', 'vermont', 'massachusetts', 'rhode-island', 'connecticut'].map(s => `new-england-${s}-full.pmtiles`);
+const PM_ADDR = 'myMapPmAddr', PM_MISSING = 'Add the Map File Address in Offline Maps First', PM_FAIL = 'The map files didn\u2019t answer. Check the Map File Address and the CORS Policy on your Cloudflare storage.';
+const pmAddr = () => store.get(PM_ADDR) || '';
+// with no signal the storage can't answer: say so plainly, and whether any state is saved on the phone (Jan 1)
+const pmAnySaved = () => { const K = window.MT_PM_KEEP; return !!(K && K.states.some(x => K.isSaved(Array.isArray(x) ? x[0] : x))); };
+const pmFailText = () => navigator.onLine === false
+  ? (pmAnySaved() ? 'No signal. Only the states saved on this phone show.' : 'No signal, and no map files are saved on this phone yet. Save states in Offline Maps.')
+  : PM_FAIL;
+const pmCands = st => { const a = pmAddr(), n = `new-england-${st}-full.pmtiles`; return a ? [a + '/' + n, a + '/' + n.replace(/\.pmtiles$/, '.bin'), a + '/' + n + '.bin'] : []; };   // an iPhone can save the download as .bin
+// each state: its copy saved on this phone (pm-keep.js) when there is one, read with no signal; otherwise its file on the storage
+const pmFiles = () => { const K = window.MT_PM_KEEP, a = pmAddr(); return PM_NAMES.map(n => /new-england-([a-z-]+)-full/.exec(n)[1]).map(st => { const src = K && K.source(st); return src ? { source: src, name: st } : (a ? pmCands(st) : null); }).filter(Boolean); };
+const pmNorm = raw => { let v = String(raw || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+  try { const u = new URL(v); if (u.protocol !== 'https:') return ''; return (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/[^/]*\.(pmtiles|bin)$/i, ''); } catch { return ''; } };
+if (L.mlProtomaps) {
+  const PM_T = window.mltIsolated ? ' (Test)' : '';   // "(Test)" only in the /mltest/ copy
+  bases.protomaps = { label: 'Protomaps' + PM_T, thumb: 'linear-gradient(135deg,#f2efe9 45%,#f8c66a 46%,#f8c66a 54%,#a9d3f0 55%)',
+    note: (window.mltIsolated ? 'A test street map' : 'A street map') + ' of New England drawn on the phone, with every street, building and house number and sharp text at any zoom.',
+    layer: L.mlProtomaps(pmFiles, { before: () => window.MT_PM_KEEP && window.MT_PM_KEEP.ready, attribution: '<a href="https://protomaps.com">Protomaps</a> ' + OSM }) };
+  // no files to draw from right now: show Street for now, but keep Protomaps (Test) as the chosen style when an address
+  // is set, so the next start (or a tap on the style) tries again (Jan 1: the choice was lost after one start with no signal)
+  bases.protomaps.layer.on('missing', () => { pmMissingNote(); if (baseName === 'protomaps') { setBase('street'); if (pmAddr()) { store.set(BASE_KEY, 'protomaps'); toast(pmFailText(), 4500); } else pmAsk(); } });
+  bases.protomaps.layer.on('failed', () => { if (baseName === 'protomaps') toast(pmFailText(), 4000); });
+  bases.protomaps.layer.ready.then(ok => { if (!ok) pmMissingNote(); });
+}
+function pmMissingNote() {
+  document.querySelectorAll('.lmenu [data-base="protomaps"]').forEach(b => { const n0 = b.querySelector('.pm-miss'); if (n0) { n0.textContent = pmAddr() ? PM_FAIL : PM_MISSING; return; }
+    const n = document.createElement('small'); n.className = 'mh pm-miss'; n.textContent = pmAddr() ? PM_FAIL : PM_MISSING; b.appendChild(n); });
+  try { const k = 'myMapBaseMaps', m = JSON.parse(store.get(k) || '{}') || {}; let ch = false; for (const x of ['other', 'at']) if (m[x] === 'protomaps') { m[x] = 'street'; ch = true; } if (ch) store.set(k, JSON.stringify(m)); } catch { }
+}
+// the address box (Title Case, with its micro explanation): in Offline Maps, and on its own when Protomaps (Test) is
+// picked before there's an address
+const pmField = () => `<h3 class="oa-h">Protomaps Map Files${window.mltIsolated ? ' (Test)' : ''}</h3>
+    <label for="pmAddrIn">Map File Address</label><input id="pmAddrIn" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://pub-\u2026.r2.dev" value="${String(pmAddr()).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]))}">
+    <p class="n">Paste the Public Development URL of the Cloudflare storage that holds the six New England map files. It turns on the Protomaps${window.mltIsolated ? ' (Test)' : ''} street map. Saved on this phone only.</p>`;
+// names the states whose file didn't answer, when some did (the rest of the map still shows)
+function pmMissText() { const m = (bases.protomaps.layer.missing || []).map(u => (/new-england-([a-z-]+)-full/.exec(u) || [])[1]).filter(Boolean)
+  .map(s => s.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')); return m.length ? `${6 - m.length} of 6 map files found. Missing: ${m.join(', ')}.` : ''; }
+async function pmSave(raw, quiet) {
+  const t = String(raw || '').trim();
+  if (t === pmAddr()) return;
+  if (!t) { store.set(PM_ADDR, ''); if (baseName === 'protomaps') setBase('street'); bases.protomaps.layer.recheck(); pmMissingNote(); toast('Map file address removed', 2200); return; }
+  const v = pmNorm(t);
+  if (!v) { toast('That doesn\u2019t look like a web address. It starts with https://', 3500); return; }
+  if (v === pmAddr()) return;
+  store.set(PM_ADDR, v);
+  const ok = await bases.protomaps.layer.recheck();
+  document.querySelectorAll('.lmenu [data-base="protomaps"] .pm-miss').forEach(n => n.remove());
+  if (!ok) { pmMissingNote(); toast(PM_FAIL, 4500); return; }
+  const miss = pmMissText(); toast(miss ? 'Map file address saved. ' + miss : 'Map file address saved. Showing ' + bases.protomaps.label + '.', miss ? 6000 : 2600); setBase('protomaps');
+}
+async function pmAsk() {
+  if (typeof openDialog !== 'function') return;
+  const r = await openDialog(`<h2>Map File Address</h2>${pmField().replace(/<h3[^>]*>[^<]*<\/h3>/, '')}
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => { const i = document.getElementById('pmAddrIn'); i && i.focus(); });
+  if (r === 'ok') await pmSave((document.getElementById('pmAddrIn') || {}).value);
+}
 // Satellite + labels: road lines, road names, places and borders from Esri's free reference layers, drawn over the
 // imagery in their own pane (above the photo, below your shapes and pins) so night dimming doesn't fade them
 map.createPane('labels').style.zIndex = 350; map.getPane('labels').style.pointerEvents = 'none';
@@ -1281,7 +1350,7 @@ const LayerCtl = L.Control.extend({
     box.innerHTML = `<button type="button" aria-haspopup="true" aria-expanded="false" title="Map view" aria-label="Map view: street, satellite or terrain">
       <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="m3 12.5 9 5 9-5M3 16.5l9 5 9-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
       <div class="lmenu" role="radiogroup" aria-label="Map view" hidden>${Object.entries(bases).map(([k, b]) =>
-        `<button type="button" role="radio" data-base="${k}"><span class="thumb" style="background:${b.thumb}"></span>${b.label}</button>`).join('')}
+        `<button type="button" role="radio" data-base="${k}"><span class="thumb" style="background:${b.thumb}"></span>${b.label}${b.note ? `<small class="mh">${b.note}</small>` : ''}</button>`).join('')}
         <hr><button type="button" id="bigText" aria-pressed="false"><span class="aa" aria-hidden="true">A+</span>Bigger Map Text</button>
         <button type="button" id="nightBtn"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="currentColor"/></svg></span><span id="nightLbl">Night Mode: Auto</span></button>
         <button type="button" id="openBtn" aria-pressed="false"><span class="aa" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none"><circle cx="12" cy="12" r="8.5" stroke="#188038" stroke-width="2.2"/><path d="M12 7v5l3.5 2" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/></svg></span>Open Now<small class="mh">Search results and Nearby show only places that are open right now.</small></button>
@@ -1365,6 +1434,14 @@ const LayerCtl = L.Control.extend({
 const layerCtl = new LayerCtl().addTo(map);
 function setBase(name) {
   if (!Object.prototype.hasOwnProperty.call(bases, name)) return;   // only real style names (a bad saved value can't blank the map)
+  // MapLibre test: the last look found no map files. Look again now (signal may be back, or states saved since) before
+  // giving up (Jan 1: it had said "didn't answer" from the look made at start, with no signal)
+  if (name === 'protomaps' && bases.protomaps.layer.available === false) {
+    if (!pmAddr() && !pmAnySaved()) { pmMissingNote(); setTimeout(pmAsk, 0); return; }
+    if (setBase._pm) return; setBase._pm = true;
+    bases.protomaps.layer.recheck().then(ok => { setBase._pm = false; if (ok) setBase('protomaps'); else { pmMissingNote(); toast(pmFailText(), 4000); } });
+    return;
+  }
   Object.values(bases).forEach(b => map.removeLayer(b.layer));
   bases[name].layer.addTo(map).bringToBack();
   if (name === 'terrain') hillshade.addTo(map); else map.removeLayer(hillshade);
@@ -1385,9 +1462,15 @@ function setBig(on) {
 // used the map before this change keeps it as it was (it was on unless switched off)
 setBig(store.get(BIG_KEY) === '1' || (store.get(BIG_KEY) == null && !window.MT_NEW_PHONE));
 let tileErr = 0;
-Object.values(bases).forEach(b => b.layer.on('tileerror', onTileError));
+Object.values(bases).forEach(b => { b.layer.on('tileerror', onTileError); b.layer.on('tileload', e => { if (bases[baseName] && e.target === bases[baseName].layer) noteGone(); }); });
+// MapLibre test (Jan 1, MJ): the note counts only the style on show, and goes away once that style's tiles come in or the
+// style changes (it had stayed up over Protomaps (Test) after the map loaded)
+function noteGone() { tileErr = 0; const n = document.getElementById('note'); if (n) n.remove(); }
+document.addEventListener('mapthis316:base', noteGone);
 setBase(baseName);
-function onTileError() {
+function onTileError(e) {
+  if (e && e.target && bases[baseName] && e.target !== bases[baseName].layer) return;
+  if (document.getElementById('note')) return;
   if (++tileErr !== 4) return;
   const n = document.createElement('div'); n.id = 'note';
   n.textContent = inClaude
@@ -2312,7 +2395,12 @@ function fitCard(pop) {
   const box = el.querySelector('.leaflet-popup-content');
   const mr = map.getContainer().getBoundingClientRect(), k = mr.height / map.getSize().y || 1;   // Bigger Map draws the map scaled
   const fb = freeBox(), M = 14, pill = document.getElementById('mapPill'), pr = pill && !pill.hidden && pill.offsetParent ? pill.getBoundingClientRect() : null;   // and below the map's name at the top
-  const top = Math.max(fb.top, mr.top, pr && pr.height && pr.top < innerHeight * 0.3 ? pr.bottom - 6 : 0) + M, room = Math.min(fb.bot, mr.bottom) - M - top;
+  // Jan 1 (tweak 2): a tall card's X sat under the SOS button (or the Layers, Compass and 3D pill) at the top; a card
+  // keeps below whatever floats across the top of the screen
+  let over = 0;
+  for (const q of ['#sosChip', '.mt-pill.mt-top', '#mapPill']) { const e = document.querySelector(q); if (!e || e.hidden || !e.offsetParent) continue;
+    const r = e.getBoundingClientRect(); if (r.height && r.top < innerHeight * 0.3 && r.bottom < innerHeight * 0.4) over = Math.max(over, r.bottom - M + 6); }
+  const top = Math.max(fb.top, mr.top, pr && pr.height && pr.top < innerHeight * 0.3 ? pr.bottom - 6 : 0, over) + M, room = Math.min(fb.bot, mr.bottom) - M - top;
   if (box) { box.style.maxHeight = ''; box.style.overflowY = ''; }
   const pinAt = () => map.latLngToContainerPoint(ll).multiplyBy(k).add([mr.left, mr.top]);
   let r = el.getBoundingClientRect(), pin = pinAt(), total = r.height + Math.max(0, pin.y - r.bottom);
@@ -3595,9 +3683,10 @@ $('dirSave').onclick = async () => {
   }
   const name = `${MODE_WORD[mode] || 'Drive'} to ${dir.name}`;
   // MJ (Dec 18): pick a group as you save a route; with none picked it goes in Saved Routes in the search bar
+  // (the blank choice reads Saved Routes, where the route goes; Build 139 added 'selected' to it, which the old exact match missed)
   const pg = window.mapthis316 && window.mapthis316.pinGroups; let group = '';
   if (pg && typeof openDialog === 'function') {
-    const res = await openDialog(`<h2>Save Route</h2><p>${esc(name)} \u00b7 ${esc(fmtMi(r.dist))}</p><label for="fGroup">Group</label>${pg.field('').replace('<option value="">No Group</option>', '<option value="">Saved Routes</option>')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
+    const res = await openDialog(`<h2>Save Route</h2><p>${esc(name)} \u00b7 ${esc(fmtMi(r.dist))}</p><label for="fGroup">Group</label>${pg.field('').replace(/<option value=""\s*(?:selected(?:="")?)?\s*>No Group<\/option>/, '<option value="" selected>Saved Routes</option>')}<div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => pg.wire());
     if (res !== 'ok') return; group = pg.read();
   }
   const l = L.polyline(r.coords, pathStyle(current));
@@ -4526,7 +4615,7 @@ function leaveSup() { supPois.on = false; map.removeLayer(supPois.layer); }
 // Build 136 (MJ, Build G): the places are sorted again (myMapTrkData2), so real truck stops keep the T, plain diesel pumps get
 // their own Diesel Stations switch, and fuel stations with no truck or diesel tags are dropped
 var TRK_COLOR = '#e65100', TRK_KEY = 'myMapTrkData2', TRK_DAYS = 30;
-try { localStorage.removeItem('myMapTrkData'); } catch { }   // the old sorting, replaced by myMapTrkData2
+try { mltLS.removeItem('myMapTrkData'); } catch { }   // the old sorting, replaced by myMapTrkData2
 var TRK_KINDS = {
   stop: { label: 'Truck Stop', letter: 'T', color: '#e65100' },
   diesel: { label: 'Diesel Station', letter: 'D', color: '#455a64' },
@@ -4632,7 +4721,22 @@ function trkKml() {
     <Placemark><name>${esc(po.name)}</name><description>${esc([TRK_KINDS[po.kind].label, po.addr, po.info, po.phone].filter(Boolean).join(' \u00b7 '))}</description><Style><IconStyle><color>${toKml(TRK_KINDS[po.kind].color)}</color></IconStyle></Style><Point><coordinates>${po.lng},${po.lat},0</coordinates></Point></Placemark>`).join('')}
   </Folder>`;
 }
+// Plan item 5 (Dec 31): the Trucking Map's first view no longer depends on whether its places or your GPS fix come first.
+// One rule: from a whole-country view, a GPS fix in the first 6 seconds after the map opens wins (the map goes to you, as
+// every map does when it opens); with no fix by then, the map fits the trucking places, once. A later fix only moves your dot.
+const TRK_GPS_WAIT = 6000;
+function trkFixWait() {
+  const have = () => { try { return !!meDot.get(); } catch { return false; } };
+  const left = TRK_GPS_WAIT - performance.now();
+  if (have() || left <= 0) return Promise.resolve(have());
+  return new Promise(res => {
+    let t = 0; const end = v => { clearTimeout(t); map.off('locationfound', hit); document.removeEventListener('mapthis316:fix', hit); res(v); }, hit = () => end(true);
+    t = setTimeout(() => end(have()), left);
+    map.on('locationfound', hit); document.addEventListener('mapthis316:fix', hit);
+  });
+}
 async function enterTrk(fit) {
+  let autoFit = false;
   setPill('trk'); tkm.layer.addTo(map);
   if (!wt.on) setExtra(wt, true);
   updLegend();
@@ -4646,9 +4750,10 @@ async function enterTrk(fit) {
     if (curMap !== 'trk') return;
     const c = {}; tkm.pois.forEach(p => c[p.kind] = (c[p.kind] || 0) + 1);
     toast(`New England Trucking Map: ${tkm.pois.length.toLocaleString()} places loaded`, 4000);
-    fit = fit || (!drawn.getLayers().length && map.getZoom() < 6);   // only from a whole-country view; otherwise you keep your spot (MJ, Dec 23)
+    autoFit = !drawn.getLayers().length && map.getZoom() < 6;   // only from a whole-country view; otherwise you keep your spot (MJ, Dec 23)
   }
   if (!tkm.layer.getLayers().length) drawTrk();
+  if (autoFit && !fit) { updLegend(); const had = await trkFixWait(); if (curMap !== 'trk') return; fit = !had && !drawn.getLayers().length && map.getZoom() < 6; }
   if (fit && tkm.pois.length) map.fitBounds(L.latLngBounds(tkm.pois.map(p => [p.lat, p.lng])), { padding: [30, 30] });
   updLegend();
 }
@@ -6305,10 +6410,13 @@ $('offlineBtn').onclick = async () => {
     <label class="sw-row"><input type="checkbox" id="fOff" ${offlineOn ? 'checked' : ''}> Keep maps I look at for offline use</label>
     <p class="stat" id="fOffStat">${st ? `${st.n.toLocaleString()} map tiles kept, about ${Math.max(0.1, st.mb).toFixed(1)} MB (up to ${MAX_TILES.toLocaleString()} tiles).` : ''}</p>
     <div id="fOffAreas"></div>
+    ${bases.protomaps ? pmField() + '<div id="pmKeepBox"></div>' : ''}
     <div class="row"><button type="button" id="fOffClear" class="bad">Delete Kept Maps</button><button value="ok" class="go">Done</button></div>`, () => {
     if (window.MT_OFF_AREAS) window.MT_OFF_AREAS.section($('fOffAreas'));   // Build 145: Download an Area and Saved Areas (offline-areas.js)
+    if (window.MT_PM_KEEP && $('pmKeepBox')) window.MT_PM_KEEP.section($('pmKeepBox'));   // MapLibre test, stage 5 part B: keep the state map files on this phone
     $('fOffClear').onclick = async () => { try { await caches.delete(TILE_CACHE); } catch { } $('fOffStat').textContent = 'No map tiles kept.'; toast('Kept maps deleted'); };
   });
+  const pmIn = form.querySelector('#pmAddrIn'); if (pmIn && r === 'ok') pmSave(pmIn.value);   // MapLibre test, stage 5
   const on = !!form.querySelector('#fOff')?.checked;
   if (on !== offlineOn) { offlineOn = on; store.set(OFF_KEY, on ? '1' : '0'); toast(on ? 'Maps you look at will now be kept for offline use' : 'Maps are no longer being kept'); }
 };
@@ -6337,12 +6445,17 @@ function showMe(latlng, accuracy) {
   meRaw = L.latLng(latlng);
   // Build 135: while navigating, the arrow is held to the route line when it's within about 30 m (route-look.js)
   try { if (window.MT_SNAP) latlng = window.MT_SNAP(meRaw) || latlng; } catch { }
+  // MapLibre stage 4: in the 3D drive view the camera glides the dot from fix to fix (view-tools.js); the accuracy ring
+  // is left out there, as in the big GPS apps, so it can't jump ahead of the gliding dot
+  let held = false; try { held = !!(meMk && window.MT_DOTCAM && window.MT_DOTCAM(latlng, accuracy)); } catch { }
   if (!meMk) {
     meCircle = L.circle(latlng, { radius: accuracy || 0, color: '#1a73e8', weight: 1, fillOpacity: .1, interactive: false, pmIgnore: true }).addTo(me);
     meMk = L.marker(latlng, { icon: L.divIcon({ className: 'me-dot', iconSize: [18, 18] }), keyboard: false, pmIgnore: true, title: 'My location', zIndexOffset: 400 }).addTo(me);
     meMk.bindPopup(() => mePopup());
-  } else { meCircle.setLatLng(latlng).setRadius(accuracy || 0); meMk.setLatLng(latlng); }
+  } else if (held) { if (meCircle.getRadius()) meCircle.setRadius(0); }
+  else { meCircle.setLatLng(latlng).setRadius(accuracy || 0); meMk.setLatLng(latlng); }
 }
+const meDot = { get: () => meMk ? meMk.getLatLng() : null, set: ll => { if (meMk) { meMk.setLatLng(ll); if (meCircle && !meCircle.getRadius()) meCircle.setLatLng(ll); } } };
 map.on('locationfound', e => showMe(e.latlng, e.accuracy));
 // ---------- location allowed: features that use GPS only once location is allowed start as soon as it is ----------
 // (before this, the speedometer, trail and the rest waited for the next time the map opened)
@@ -6451,7 +6564,7 @@ function stopTrack(keep = true) {
   if (trk.line) map.removeLayer(trk.line);
   $('trackbar').hidden = true; document.body.classList.remove('recording');
   $('tTrack').setAttribute('aria-pressed', false); $('tTrack').classList.remove('rec');
-  try { localStorage.removeItem(TRACK_KEY); } catch { }
+  try { mltLS.removeItem(TRACK_KEY); } catch { }
   if (!keep) return;
   if (trk.pts.length < 2) { toast('The track was too short to save'); return; }
   saveTrack(trk.pts, trk.dist, ms, current, true);
@@ -6472,7 +6585,7 @@ $('trkStop').onclick = () => stopTrack(true);
 try {
   const left = JSON.parse(store.get(TRACK_KEY) || 'null');
   if (left && Array.isArray(left.pts) && left.pts.length > 1) { saveTrack(left.pts, left.dist || 0, left.ms || 0, left.color, false); toast('Your unfinished track was saved to your places', 4000); }
-  try { localStorage.removeItem(TRACK_KEY); } catch { }
+  try { mltLS.removeItem(TRACK_KEY); } catch { }
 } catch { }
 map.on('locationerror', e => toast(inClaude ? 'Location can\u2019t be used inside Claude. It works at your GitHub Pages address.' : 'Location unavailable: ' + e.message, 4000));
 openShared();
@@ -6484,7 +6597,9 @@ document.addEventListener('mapthis316:units', () => {
   try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
   try { lowbRedraw(); } catch { }
 });
-window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, bases, setBase, pmCands: typeof pmCands === 'function' ? pmCands : null, pmAddr: typeof pmAddr === 'function' ? pmAddr : null,
+  pmUse: raw => { if (typeof pmNorm !== 'function') return ''; const v = pmNorm(raw); if (v && v !== pmAddr()) { store.set(PM_ADDR, v); try { bases.protomaps.layer.recheck(); } catch { } document.querySelectorAll('.lmenu [data-base="protomaps"] .pm-miss').forEach(n => n.remove()); } return v; },   // stage 5: Save uses an address typed in the box before Done
+  refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, meDot, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   // Build 139 (Range Finder): the Nearby kinds, dropped pins, your blue dot and the last search result for range-finder.js
   nearCats: CATS, nearKinds, tempPin, fitCard: p => fitCard(p),   // Build 140: search-outline.js re-centers a picked place's card after fitting its border
   get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },

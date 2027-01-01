@@ -16,7 +16,7 @@
   if (!app || !app.map || !window.L) return;
   const { map } = app;
   const openDialog = app.openDialog, confirmBox = app.confirmBox;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const KEY = 'myMapPlaces', VKEY = 'myMapPlaceVisits', ON_KEY = 'myMapPlacesOn';

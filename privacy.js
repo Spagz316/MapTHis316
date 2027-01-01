@@ -13,7 +13,7 @@
   const store = app.store, toast = app.toast || (() => { }), esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const K = { ghost: 'myMapGhost', zones: 'myMapHomeZones', wipe: 'myMapAutoWipeDays', lock: 'myMapLockPin', away: 'myMapLockAway' };
   const get = k => { try { return store.get(k); } catch { return null; } };
-  const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : store.set(k, v); } catch { } };
+  const put = (k, v) => { try { v == null ? mltLS.removeItem(k) : store.set(k, v); } catch { } };
   const json = (k, d) => { try { const v = JSON.parse(get(k) || 'null'); return v == null ? d : v; } catch { return d; } };
 
   // ---------- crypto helpers (WebCrypto, nothing leaves the phone) ----------
@@ -57,7 +57,7 @@
     if (tl && tl.db && Array.isArray(tl.db.trips)) { const before = tl.db.trips.length; tl.db.trips = tl.db.trips.filter(t => (t.end || t.start || 0) >= cut); if (tl.db.trips.length !== before) { n += before - tl.db.trips.length; try { store.set('myMapTrips', JSON.stringify(tl.db)); } catch { } tl.render && tl.render(); } }
     else { const db = json('myMapTrips', null); if (db && Array.isArray(db.trips)) { const b = db.trips.length; db.trips = db.trips.filter(t => (t.end || t.start || 0) >= cut); if (db.trips.length !== b) { n += b - db.trips.length; put('myMapTrips', JSON.stringify(db)); } } }
     { const rr = json('myMapRecentRoutes', null); if (Array.isArray(rr)) { const keep = rr.filter(e => e && (+e.at || 0) >= cut); if (keep.length !== rr.length) { n += rr.length - keep.length; put('myMapRecentRoutes', JSON.stringify(keep)); } } }   // Build I-1: recent routes and a kept trip are trip history too
-    { const tp = json('myMapTrip', null); if (tp && (+tp.at || 0) < cut) { try { localStorage.removeItem('myMapTrip'); } catch { } n++; } }
+    { const tp = json('myMapTrip', null); if (tp && (+tp.at || 0) < cut) { try { mltLS.removeItem('myMapTrip'); } catch { } n++; } }
     const vs = json('myMapPlaceVisits', null);
     if (Array.isArray(vs)) { const keep = vs.filter(v => (v.leave || v.arrive || 0) >= cut); if (keep.length !== vs.length) { n += vs.length - keep.length; put('myMapPlaceVisits', JSON.stringify(keep)); } }
     const cr = app.crumbs && app.crumbs.cr;
@@ -121,8 +121,8 @@
     // Dec 21: in the Android app the phone also keeps the last couple of days of GPS fixes for the screen-off catch-up;
     // erase those first, or the trail and miles would rebuild from them after the reload. (The website has none.)
     try { const aa = window.mapthis316AndroidApp; if (aa && typeof aa.clearTrack === 'function') await Promise.race([aa.clearTrack(), new Promise(r => setTimeout(r, 1500))]); } catch { }
-    try { const keys = []; for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); keys.forEach(k => localStorage.removeItem(k)); } catch { }
-    try { sessionStorage.clear(); } catch { }
+    try { const keys = []; for (let i = 0; i < mltLS.length; i++) keys.push(mltLS.key(i)); keys.forEach(k => mltLS.removeItem(k)); } catch { }
+    try { mltSS.clear(); } catch { }
     try { if (indexedDB.databases) (await indexedDB.databases()).forEach(d => d.name && indexedDB.deleteDatabase(d.name)); } catch { }
     try { if (window.caches) (await caches.keys()).filter(k => !/shell/.test(k)).forEach(k => caches.delete(k)); } catch { }   // saved map tiles show where you've been
     // nothing on this page may write again before the reload (the trail and Explored Map save as the page closes)

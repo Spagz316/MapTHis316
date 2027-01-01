@@ -6,7 +6,7 @@
   const app = window.mapthis316 = window.mapthis316 || {}, map = app.map;
   if (!map || !window.L) return;
   const KEY = 'myMapLatLines', MAPS = ['main', 'at'];
-  const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const TILT = 23.4362, POLAR = 66.5638;
   const LINES = [
     { lat: 0, name: 'Equator 0\u00b0', color: '#c9a227', w: 1.8, dash: '8 6' },

@@ -13,7 +13,7 @@
 (() => {
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const DB = 'mapthis316-offline', STORE = 'graphs', AREAS_KEY = 'myMapOffAreas';
   const MAX_KM = 31;   // about 30 km by 30 km
   const ATTR = '\u00a9 OpenStreetMap contributors (ODbL)';

@@ -10,7 +10,7 @@
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
   const { map } = app;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const body = document.body;
   const $ = id => document.getElementById(id);

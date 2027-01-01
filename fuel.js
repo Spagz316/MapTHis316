@@ -10,11 +10,11 @@
 //   app, while trip tracking runs). The miles box on the fill-up form can be corrected from the dash if they're short.
 // - "Filled to the top" (on by default) gives a true tank-to-tank MPG. A part fill is carried into the next full one.
 // - The fuel range ring uses your measured MPG for the truck or car.
-// Everything stays on this phone (localStorage, keys myMapFuelLog and myMapFuelOn, so Back up / Restore includes it).
+// Everything stays on this phone (mltLS, keys myMapFuelLog and myMapFuelOn, so Back up / Restore includes it).
 (() => {
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const U = window.MT_UNITS;   // Units in the three dots menu: MPG, gallons and miles, or L/100 km, litres and km (the log stays in gallons and miles)
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));

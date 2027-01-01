@@ -1,6 +1,6 @@
 // MapTHis316 add-on: live ships overlay.
 // Ship positions from Open Waters AIS (openwaters.io/ais), free for personal, non-commercial use. It needs no key; a free
-// personal token raises its limits and, if you add one, is kept only in this browser (localStorage), never in this code.
+// personal token raises its limits and, if you add one, is kept only in this browser (mltLS), never in this code.
 // Connects only while the layer is on, asks only for the area in view, and disconnects when switched off or when the
 // page is hidden. Each data source keeps its own terms, so the credit line Open Waters sends is shown on the map.
 (() => {
@@ -195,7 +195,7 @@
       <p class="n">The token stays in this browser only and is sent only to Open Waters when ships are on. Coverage depends on who is listening near you, so some boats won\u2019t show. Not for navigation.</p>
       <div class="row">${has ? '<button value="clear" class="bad">Remove Token</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('owTok'); i && i.focus(); });
-    if (r === 'clear') { store.set(TOKEN_KEY, ''); try { localStorage.removeItem(TOKEN_KEY); } catch { } toast('Token removed', 2000); }
+    if (r === 'clear') { store.set(TOKEN_KEY, ''); try { mltLS.removeItem(TOKEN_KEY); } catch { } toast('Token removed', 2000); }
     else if (r === 'ok') {
       const v = ((document.getElementById('owTok') || {}).value || '').trim();
       if (v) { if (!/^[\x21-\x7e]{8,4096}$/.test(v)) { toast('That doesn\u2019t look like a token', 2500); return; } store.set(TOKEN_KEY, v); toast('Token saved on this phone', 2000); }

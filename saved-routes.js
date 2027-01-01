@@ -8,7 +8,7 @@
   const app = window.mapthis316, L = window.L, menu = document.querySelector('.layers .lmenu');
   if (!app || !app.map || !app.drawn || !L) return;
   const map = app.map, drawn = app.drawn, body = document.body;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const KEY = 'myMapSavedRoutes';
   const sr = { on: store.get(KEY) === '1' };
   const isRoute = l => !!(l && l.feature && l.feature.properties && l.feature.properties.route && typeof l.getLatLngs === 'function');

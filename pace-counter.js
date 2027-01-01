@@ -15,7 +15,7 @@
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
   const toast = app.toast || (() => { });
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const U = window.MT_UNITS;
   const KEY = 'myMapPaceCount', SAVE_EVERY = 10000, FT = 0.3048;
   const MAX_ACC = 30, MAX_V = 3;   // metres; metres a second (a quick jog), for the jump check

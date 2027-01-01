@@ -2,7 +2,7 @@
 // A switch in the layers menu that can stay on. While it's on and the map is open, every place you drive is added to a
 // thin lasting line, so you can see where you've been and pick a different road next time. It shows on every map
 // (My Map, New England Trucking Map and the rest).
-// The trail is kept only on this phone (localStorage, key myMapCrumbTrail, so Back up / Restore includes it) and is never
+// The trail is kept only on this phone (mltLS, key myMapCrumbTrail, so Back up / Restore includes it) and is never
 // sent anywhere. Points are thinned (about every 300 m on straight roads, closer on bends) and the oldest are dropped
 // past a limit, so the map stays quick. A web page can't use GPS while the phone is locked or the map is in the
 // background, so the trail only grows while the map is open on screen.
@@ -16,7 +16,7 @@
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
   const { map } = app;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const ON_KEY = 'myMapCrumbs', TRAIL_KEY = 'myMapCrumbTrail', REC_KEY = 'myMapCrumbRec', SHOW_KEY = 'myMapCrumbShow';
   const MI = 1609.344;
@@ -71,10 +71,10 @@
     if (!cr.dirty) return;
     trim();
     const body = JSON.stringify({ v: 2, since: cr.since, at: cr.lastAt || 0, segs: cr.segs.filter(s => s.length > 1).map(s => encode(s, true)) });
-    try { localStorage.setItem(TRAIL_KEY, body); cr.dirty = false; }
+    try { mltLS.setItem(TRAIL_KEY, body); cr.dirty = false; }
     catch {   // storage full: drop the oldest quarter and try once more
       const drop = Math.ceil(cr.segs.length / 4); cr.segs.splice(0, drop);
-      try { localStorage.setItem(TRAIL_KEY, JSON.stringify({ v: 2, since: cr.since, at: cr.lastAt || 0, segs: cr.segs.filter(s => s.length > 1).map(s => encode(s, true)) })); cr.dirty = false; toast('Phone storage is full, so the oldest part of your trail was dropped', 4000); } catch { }
+      try { mltLS.setItem(TRAIL_KEY, JSON.stringify({ v: 2, since: cr.since, at: cr.lastAt || 0, segs: cr.segs.filter(s => s.length > 1).map(s => encode(s, true)) })); cr.dirty = false; toast('Phone storage is full, so the oldest part of your trail was dropped', 4000); } catch { }
     }
   }
 

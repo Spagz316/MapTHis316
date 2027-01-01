@@ -18,7 +18,7 @@
   let startedLoc = false;   // Build 142: Azimuth turned location on itself
   if (!app || !app.map || !window.L) return;
   const map = app.map, toast = app.toast || (() => { });
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const KEY = 'myMapAzimuth', ON_BEARING = 3, LINE_M = 10000, PAINT_MS = 160;
   const norm = a => ((a % 360) + 360) % 360;
   const okNum = v => typeof v === 'number' && isFinite(v);

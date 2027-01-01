@@ -208,7 +208,7 @@
     const app = window.mapthis316 || {}, addrNow = () => (app.pmAddr || (() => ''))(), typed = () => ((document.getElementById('pmAddrIn') || {}).value || '').trim();
     if (!hasCache) { box.innerHTML = '<p class="n">This browser can\u2019t keep map files.</p>'; return; }
     box.innerHTML = `<h4 class="pmk-h">Save Map Files on This Phone</h4>
-      <p class="n">Keeps a state\u2019s full-detail map on this phone, so Protomaps (Test) works with no signal. Downloads only when you tap Save; Wi-Fi is best. Pause any time and it picks up where it left off.</p>
+      <p class="n">Keeps a state\u2019s full-detail map on this phone, so Protomaps${window.mltIsolated ? ' (Test)' : ''} works with no signal. Downloads only when you tap Save; Wi-Fi is best. Pause any time and it picks up where it left off.</p>
       <p class="n pmk-space" id="pmkSpace"></p><p class="pmk-msg" id="pmkMsg" role="status" aria-live="polite" hidden></p><div id="pmkRows"></div>
       <div class="pmk-all"><button type="button" class="bad" id="pmkAll">Delete All Saved Map Files</button><small class="mh" id="pmkAllNote">Removes every saved state map from this phone. The map still works with signal.</small></div>
       <h4 class="pmk-h">Storage Check</h4>

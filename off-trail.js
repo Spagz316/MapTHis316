@@ -18,7 +18,7 @@
   const app = window.mapthis316;
   if (!app || !app.map || !window.L || typeof app.lnDock !== 'function') return;
   const map = app.map, toast = app.toast || (() => { });
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const U = () => window.MT_UNITS;
   const KEY = 'myMapOffTrail', CACHE = 'mapthis316-data', CACHE_URL = 'https://mapthis316.local/offtrail-v1.json';
   const DISTS = [15, 30, 50, 100], RADIUS = 3000, REFETCH = 2000, NAG_MS = 60000, MAX_ACC = 60, BACK_ON = 0.8;

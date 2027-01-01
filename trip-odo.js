@@ -11,7 +11,7 @@
 (() => {
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const U = window.MT_UNITS;
   const KEY = 'myMapTripOdo', HIST_MAX = 10, SAVE_EVERY = 10000;
@@ -189,6 +189,8 @@
   .trip-card .tc-title { display:block; font-size:13px; margin-bottom:6px; color:var(--muted, #5f6368); }
   .trip-card dl { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; margin:0; }
   .trip-card dl div { min-width:0; } .trip-card dt { font-size:12px; color:var(--muted, #5f6368); } .trip-card dd { margin:0; font-size:20px; font-weight:700; overflow-wrap:anywhere; }
+  /* the row's name keeps room for its longest word (the page's * { min-width:0 } let it shrink under its explanation) */
+  .layers .lmenu button > .to-l { min-width:auto; overflow-wrap:normal; }
   .to-ex { display:block; margin:2px 0 8px; font-size:12px; color:var(--muted, #5f6368); }
   .to-h3 { margin:12px 0 4px; font-size:15px; }
   .to-hist { list-style:none; margin:0; padding:0; max-height:40vh; overflow:auto; }

@@ -5,7 +5,7 @@
 // - The licence plate is taken out of the image file itself (MJ, Dec 19), since the website is public.
 (() => {
   const KEY = 'myMapTrkPhoto';
-  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const ls = { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const pill = document.getElementById('mapPill');
   if (!pill) return;
   const box = document.createElement('div');

@@ -9,7 +9,7 @@
 (() => {
   const body = document.body;
   const KEY = 'myMapSpFold';
-  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const ls = { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   let saved = ls.get(KEY) === '1';   // what you chose outside directions
   let peek = false;                  // unfolded for a look while directions are open
   const wrap = document.getElementById('spWrap');

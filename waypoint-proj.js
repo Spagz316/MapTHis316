@@ -15,7 +15,7 @@
   const $ = id => document.getElementById(id);
   const toast = app.toast || (() => { });
   const U = () => window.MT_UNITS;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const KEY = 'myMapWproj';
   const EARTH = 6371008.8, RAD = Math.PI / 180, FT = 0.3048, MI = 1609.344;
   const UNIT_M = { ft: FT, mi: MI, m: 1, km: 1000 };

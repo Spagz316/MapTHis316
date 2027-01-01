@@ -10,8 +10,8 @@
 // Loads before the main script so the map's own formatters can use it from the start (window.MT_UNITS).
 (() => {
   const K = { temp: 'myMapUnitTemp', meas: 'myMapUnitMeas', clock: 'myMapUnitClock' };
-  const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
-  const put = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
+  const get = k => { try { return mltLS.getItem(k); } catch { return null; } };
+  const put = (k, v) => { try { mltLS.setItem(k, v); } catch { } };
   const MI = 1609.344, FT = 3.28084, GAL = 3.785411784, LB_KG = 0.45359237, MPG_L100 = 235.214583;
 
   // ---------- defaults from the phone's language and region ----------

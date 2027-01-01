@@ -5,7 +5,11 @@
 // Load this first, in the page and in any worker (importScripts) that saves data.
 (function (g) {
   'use strict';
-  const PFX = 'mlt:', CPFX = 'mlt-', DPFX = 'mlt-';
+  // Jan 1, 2027 (MJ: "Whole test copy" goes live): the same files now run the live app at the top of the website. Only the
+  // copy in the /mltest/ folder keeps its data apart; the live app reads and saves its own data exactly as it always has
+  // (no "mlt" names, nothing moved or renamed).
+  const TEST = /\/mltest\//.test((g.location && g.location.pathname) || '');
+  const PFX = TEST ? 'mlt:' : '', CPFX = 'mlt-', DPFX = 'mlt-';
 
   // localStorage and sessionStorage: the copy's files call mltLS / mltSS instead (renamed when the copy was made)
   // Jan 1 (MJ "add the note"): when a save into the settings store fails, note the time and the browser's error, so the
@@ -43,8 +47,8 @@
   try { g.mltLS = wrapStorage(g.localStorage); } catch (e) { g.mltLS = null; }
   try { g.mltSS = wrapStorage(g.sessionStorage); } catch (e) { g.mltSS = null; }
 
-  // Cache Storage: names get "mlt-"; listing and searching only ever see this copy's caches
-  if (g.CacheStorage && g.caches) {
+  // Cache Storage: names get "mlt-"; listing and searching only ever see this copy's caches (test copy only)
+  if (TEST && g.CacheStorage && g.caches) {
     const P = CacheStorage.prototype, open = P.open, del = P.delete, has = P.has, keys = P.keys;
     const nm = n => (String(n).startsWith(CPFX) ? String(n) : CPFX + n);
     P.open = function (n) { return open.call(this, nm(n)); };
@@ -59,12 +63,12 @@
   }
 
   // IndexedDB: database names get "mlt-"; the list (used by Wipe All) only shows this copy's
-  if (g.IDBFactory && g.indexedDB) {
+  if (TEST && g.IDBFactory && g.indexedDB) {
     const F = IDBFactory.prototype, op = F.open, dd = F.deleteDatabase, dbs = F.databases;
     const nm = n => (String(n).startsWith(DPFX) ? String(n) : DPFX + n);
     F.open = function (n, v) { return v === undefined ? op.call(this, nm(n)) : op.call(this, nm(n), v); };
     F.deleteDatabase = function (n) { return dd.call(this, nm(n)); };
     if (dbs) F.databases = function () { return dbs.call(this).then(l => l.filter(d => d.name && d.name.startsWith(DPFX)).map(d => ({ ...d, name: d.name.slice(DPFX.length) }))); };
   }
-  g.mltIsolated = true;
+  g.mltIsolated = TEST;
 })(typeof self !== 'undefined' ? self : this);

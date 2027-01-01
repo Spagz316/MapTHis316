@@ -68,7 +68,7 @@
     if (moved && app.save) app.save();
     const cur = app.curMap || 'main', curKey = cur === 'main' ? 'myMap' : 'myMap@' + cur;
     try {
-      const ls = window.localStorage;
+      const ls = window.mltLS;
       for (let i = 0; i < ls.length; i++) {
         const k = ls.key(i); if (!k || k === curKey || !(k === 'myMap' || /^myMap@[a-z]+$/.test(k))) continue;
         let gj; try { gj = JSON.parse(ls.getItem(k)); } catch { continue; }
@@ -92,7 +92,7 @@
   function countAll(ids) {
     const want = new Set(ids); let n = 0;
     try {
-      const ls = window.localStorage, cur = app.curMap || 'main', curKey = cur === 'main' ? 'myMap' : 'myMap@' + cur;
+      const ls = window.mltLS, cur = app.curMap || 'main', curKey = cur === 'main' ? 'myMap' : 'myMap@' + cur;
       if (app.drawn) app.drawn.eachLayer(l => { const p = l.feature && l.feature.properties; if (p && want.has(p.group)) n++; });
       for (let i = 0; i < ls.length; i++) {
         const k = ls.key(i); if (!k || k === curKey || !(k === 'myMap' || /^myMap@[a-z]+$/.test(k))) continue;

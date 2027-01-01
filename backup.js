@@ -57,7 +57,7 @@
     return { items: out, left };
   }
   const hostOf = v => { try { return new URL(String(v).trim()).host || String(v).slice(0, 60); } catch { return String(v).slice(0, 60); } };
-  const ls = () => { try { return window.localStorage; } catch { return null; } };
+  const ls = () => { try { return window.mltLS; } catch { return null; } };
   function ours() {
     const s = ls(), out = {}; if (!s) return out;
     for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && k.startsWith(PREFIX)) out[k] = s.getItem(k); }

@@ -52,7 +52,7 @@
   const RELEASES = 'https://github.com/Spagz316/MapTHis316/releases/latest', NOTE_OFF = 'myMapAppNoteOff';
   const note = document.createElement('div'); note.id = 'dsApp'; note.hidden = true;
   note.innerHTML = `<span>Like this map? <a href="${RELEASES}" target="_blank" rel="noopener">Get the App</a> for Android, free.</span><button type="button" class="x" aria-label="Hide this note">&times;</button>`;
-  note.querySelector('button').onclick = () => { note.hidden = true; try { localStorage.setItem(NOTE_OFF, '1'); } catch { } };
+  note.querySelector('button').onclick = () => { note.hidden = true; try { mltLS.setItem(NOTE_OFF, '1'); } catch { } };
   sum.after(note);
   // the route choices as small buttons right in the slim bar, so the other routes are easy to see and pick
   const chips = document.createElement('div'); chips.id = 'dsRoutes'; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Route choices'); chips.hidden = true;
@@ -60,7 +60,7 @@
   chips.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b) return; const t = bar.querySelector(`#routes [data-r="${b.dataset.pick}"]`); if (t) t.click(); });
   function appNote() {
     if (document.documentElement.classList.contains('in-android-app')) return;
-    try { if (localStorage.getItem(NOTE_OFF)) return; } catch { }
+    try { if (mltLS.getItem(NOTE_OFF)) return; } catch { }
     note.hidden = false;
   }
 
@@ -80,6 +80,8 @@
     const land = !!(app.landscape && app.landscape.on());   // Build 132: held sideways the sheet is a side column, even opened all the way
     if (bar.hidden || (state === 'full' && !land)) return null;
     const r = bar.getBoundingClientRect(), wide = innerWidth >= 700 || land;
+    // Jan 1 (landscape v3): sideways the slim panel hangs from the top; the route sits right of it, clear of SOS and the speed box
+    if (land) return { paddingTopLeft: [r.right + 30, 30], paddingBottomRight: [100, 30] };
     if (wide) return { paddingTopLeft: [r.right + 16, 80], paddingBottomRight: [60, 30] };
     return { paddingTopLeft: [24, 80], paddingBottomRight: [60, Math.max(0, innerHeight - r.top) + 20] };
   };

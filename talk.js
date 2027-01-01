@@ -4,7 +4,7 @@
 // - No accounts, no sign-up, no email or phone number. You pick a call sign; a short tag made once on this phone
 //   (like "SPAGZ · 7K2Q") tells two people with the same call sign apart.
 // - Voice goes through MJ's own relay on Cloudflare (relay/talk-worker.js). Its address is typed on the phone
-//   (Settings > Relay Address, localStorage myMapTalkRelay) and is never in the code.
+//   (Settings > Relay Address, mltLS myMapTalkRelay) and is never in the code.
 // - Sound: the phone's microphone, cleaned up (echo, noise, level), cut to 8 kHz and sent as small u-law frames, the
 //   same on iPhone and Android. What you hear plays through whatever the phone plays through, so a Bluetooth headset
 //   or the truck's Bluetooth works for listening, and for talking when the phone uses the headset's microphone
@@ -28,9 +28,9 @@
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const ls = {
-    get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-    set: (k, v) => { try { localStorage.setItem(k, v); } catch { } },
-    del: k => { try { localStorage.removeItem(k); } catch { } }
+    get: k => { try { return mltLS.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { mltLS.setItem(k, v); } catch { } },
+    del: k => { try { mltLS.removeItem(k); } catch { } }
   };
   const K = { pttSet: 'myMapTalkPttSet', on: 'myMapTalkOn', call: 'myMapTalkCall', tag: 'myMapTalkTag', ch: 'myMapTalkCh', relay: 'myMapTalkRelay', mic: 'myMapTalkMic',
     bt: 'myMapTalkBt', vol: 'myMapTalkVol', muteIn: 'myMapTalkMuteIn', muted: 'myMapTalkMuted', sec: 'myMapTalkSec',
@@ -406,7 +406,7 @@
   const wx = { busy: false, playing: false, t: null };
   function wxSay(text) {
     if (typeof app.speak === 'function') { app.speak(text); return; }
-    if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; { let want = null; try { want = localStorage.getItem('myMapNavVoice'); } catch { } const v = want && speechSynthesis.getVoices().find(x => x.name === want); if (v) u.voice = v; }   /* the voice picked for turn-by-turn (MJ, Dec 20) */ u.onend = () => { wx.playing = false; render(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+    if (window.speechSynthesis && window.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(text); u.rate = 0.95; { let want = null; try { want = mltLS.getItem('myMapNavVoice'); } catch { } const v = want && speechSynthesis.getVoices().find(x => x.name === want); if (v) u.voice = v; }   /* the voice picked for turn-by-turn (MJ, Dec 20) */ u.onend = () => { wx.playing = false; render(); }; speechSynthesis.cancel(); speechSynthesis.speak(u); }
   }
   function wxStop() { wx.playing = false; clearTimeout(wx.t); try { window.speechSynthesis && speechSynthesis.cancel(); } catch { } if (typeof app.stopSpeaking === 'function') app.stopSpeaking(); render(); }   // the app cuts its own speech off mid-sentence
   const wxWhere = () => new Promise(res => {

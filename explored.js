@@ -3,7 +3,7 @@
 // Build I-1 (MJ, Dec 22 and 24): it always records where you go, on every map, whether its switch is on or off; the switch
 // only shows or hides the gray. It uses the location the map already gets (follow-me.js, Locate; and the Android app can
 // pass its own fixes in through onPos), so it adds no GPS of its own. Nothing is recorded while Ghost Mode is on or
-// while you're inside one of your Home Zones (More > Privacy). Everything is kept only on this phone (localStorage, key myMapExplored, so Back up / Restore includes it).
+// while you're inside one of your Home Zones (More > Privacy). Everything is kept only on this phone (mltLS, key myMapExplored, so Back up / Restore includes it).
 // The options box shows how much you've uncovered, imports GPX files (for example from World Uncovered) and your
 // breadcrumb trail, and exports everything you've uncovered as GPX, so it's never locked in.
 // How it's kept: the world is cut into squares about 33 m (110 ft) on a side; a square is uncovered when you pass
@@ -201,29 +201,39 @@
     }
     return len === str.length ? str : encodePath();
   }
+  // MapLibre test (Jan 1): the browser's small settings store (about 5 MB, shared by every page of the site) can fill up
+  // long before the phone does; then the Explored Map is kept in Cache Storage instead, and read back from there at start
+  const XC = 'mapthis316-explored', xUrl = k => new URL('./explored/' + k, location.href).href;
+  function keep(k, str) {
+    try { mltLS.setItem(k, str); if (typeof caches !== 'undefined') caches.open(XC).then(c => c.delete(xUrl(k))).catch(() => { }); return true; }
+    catch {
+      if (typeof caches === 'undefined') return false;
+      try { mltLS.removeItem(k); } catch { }
+      caches.open(XC).then(c => c.put(xUrl(k), new Response(str))).catch(() => toast('The Explored Map couldn\u2019t be saved: this browser\u2019s storage for the map is full', 4000));
+      return true;
+    }
+  }
   function savePath() {
     if (!pathDirty) return; pathDirty = false;
     if (live && live.pts.length > 2) { live.pts = simplify(live.pts); live.b = box(live.pts); }
     let str = capPath(encodePath());
-    try { localStorage.setItem(PATH_KEY, JSON.stringify({ v: 1, s: str, c: encode(pathCells) })); }
-    catch { pathDirty = true; toast('The phone is out of room for the Explored Map', 4000); }
+    if (!keep(PATH_KEY, JSON.stringify({ v: 1, s: str, c: encode(pathCells) }))) { pathDirty = true; toast('The Explored Map couldn\u2019t be saved: this browser\u2019s storage for the map is full', 4000); }
   }
   function save() {
     savePath();
     if (!dirty) return; dirty = false;
-    try { localStorage.setItem(DATA_KEY, JSON.stringify({ v: 2, step: STEP, d: encode() })); }
-    catch { dirty = true; toast('The phone is out of room for the Explored Map', 4000); }
+    if (!keep(DATA_KEY, JSON.stringify({ v: 2, step: STEP, d: encode() }))) { dirty = true; toast('The Explored Map couldn\u2019t be saved: this browser\u2019s storage for the map is full', 4000); }
   }
-  function load() {
+  function load(get = k => store.get(k)) {
     rows.clear(); big.clear(); pathCells.clear(); segs.length = 0; live = null; count = 0;
     let moved = false;
     // the traced path and the squares only it cleared (read first, so those squares aren't drawn)
     try {
-      const p = JSON.parse(store.get(PATH_KEY) || 'null');
+      const p = JSON.parse(get(PATH_KEY) || 'null');
       if (p && p.v === 1) { decodePath(p.s).forEach(sg => segs.push(sg)); decode(p.c, (r, c) => toMap(pathCells, r, c)); }
     } catch { }
     try {
-      const o = JSON.parse(store.get(DATA_KEY) || 'null');
+      const o = JSON.parse(get(DATA_KEY) || 'null');
       if (o && o.v === 2 && o.step === STEP) decode(o.d);
       else if (o && o.step === OLD_STEP && o.rows) {   // saved before Dec 21 (or a backup from then): 100 m squares, each into the small ones over it
         for (const [rk, list] of Object.entries(o.rows)) {
@@ -239,6 +249,12 @@
     if (moved) save();   // kept the new way from now on
   }
   load();
+  // a copy kept in Cache Storage (the settings store was full) is the newer one: read it back and redraw
+  if (typeof caches !== 'undefined') caches.open(XC).then(async c => {
+    const got = {}; for (const k of [PATH_KEY, DATA_KEY]) { const r = await c.match(xUrl(k)); if (r) got[k] = await r.text(); }
+    if (!Object.keys(got).length) return;
+    load(k => k in got ? got[k] : store.get(k)); try { draw(); updBtn(); } catch { }
+  }).catch(() => { });
   let saveT = null; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 15000); };
   window.addEventListener('pagehide', save);
 
@@ -253,7 +269,80 @@
   .xp-acts button.danger { color:#c62828; }`;
   document.head.appendChild(css);
   let on = store.get(ON_KEY) === '1';
+  // MapLibre test: the grey is one map layer (ml-leaflet's fog layer): a picture of the area in view and a margin, drawn
+  // on a canvas with the cleared paths cut out, and a plain grey everywhere past it, both drawn together on every frame
+  // (MapLibre turns and tilts them with the map). It sits in the explored pane, under labels, lines and pins, as before.
+  // Phone fix (Dec 30): before, the picture and the grey past it were two map layers that moved at different moments, so a
+  // pinch or zoom broke the cover into dark and bare blocks; and while a pinch, zoom or pan ran, nothing was redrawn until it
+  // ended. Now the picture is redrawn during the move too, at most once a frame and only when the view has left its box
+  // or the zoom has changed by more than about half a step.
+  const ML = !!(L.maplibre && L.mlFogLayer);
+  const mx = { cv: null, fog: null, q: 0, z: null, box: null, at: 0, t: 0 };
+  const MERC = lat => { const sn = Math.sin(Math.max(-85.05, Math.min(85.05, lat)) * Math.PI / 180); return 0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI); };
+  const UNMERC = y => (2 * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - Math.PI / 2) * 180 / Math.PI;
+  function drawML() {
+    if (!on) { if (mx.fog && map.hasLayer(mx.fog)) map.removeLayer(mx.fog); mx.box = null; return; }
+    const dark = document.body.classList.contains('dark'), size = map.getSize(), z = map.getZoom(), W = 256 * Math.pow(2, z);
+    // the box: the screen's corners (right while turned and tilted), padded by half, at most 4 screens across
+    const cs = [[0, 0], [size.x, 0], [size.x, size.y], [0, size.y], [size.x / 2, 0]].map(p => map.containerPointToLatLng(p));
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const ll of cs) { const x = (ll.lng + 180) / 360, y = MERC(ll.lat); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const c = map.getCenter(), cx = (c.lng + 180) / 360, cy = MERC(c.lat), cap = 2 * Math.hypot(size.x, size.y) / W;
+    const pw = (x1 - x0) * 0.5, ph = (y1 - y0) * 0.5;
+    x0 = Math.max(cx - cap, x0 - pw); x1 = Math.min(cx + cap, x1 + pw); y0 = Math.max(Math.max(cy - cap, 0.0005), y0 - ph); y1 = Math.min(Math.min(cy + cap, 0.9995), y1 + ph);
+    const k = Math.min(1, 2048 / Math.max(1, (x1 - x0) * W, (y1 - y0) * W)), cw = Math.max(2, Math.round((x1 - x0) * W * k)), ch = Math.max(2, Math.round((y1 - y0) * W * k));
+    if (!mx.cv) mx.cv = document.createElement('canvas');
+    const cv2 = mx.cv; if (cv2.width !== cw || cv2.height !== ch) { cv2.width = cw; cv2.height = ch; }
+    const g = cv2.getContext('2d'), X = lng => ((lng + 180) / 360 - x0) * W * k, Y = lat => (MERC(lat) - y0) * W * k;
+    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, cw, ch);
+    g.fillStyle = dark ? 'rgba(10,12,16,0.62)' : 'rgba(70,74,82,0.5)'; g.fillRect(0, 0, cw, ch);
+    g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+    const S = UNMERC(y1), N = UNMERC(y0), Wl = x0 * 360 - 180, El = x1 * 360 - 180;
+    const smallPx = (MERC(c.lat) - MERC(c.lat + STEP)) * W;
+    const st = smallPx < 1.5 ? OLD_STEP : STEP, set = st === STEP ? rows : big, pad = (z >= 15 ? 1 : 0.6) * k;
+    for (let r = Math.floor(S / st) - 1; r <= Math.floor(N / st) + 1; r++) {
+      const sr = set.get(r); if (!sr) continue;
+      const ls = lngStepS(r, st), cMin = Math.floor(Wl / ls) - 1, cMax = Math.floor(El / ls) + 1, top = Y((r + 1) * st), h = Math.max(1.2 * k, Y(r * st) - top);
+      const ps = st === STEP ? pathCells.get(r) : null;
+      for (const cc of sr) { if (cc < cMin || cc > cMax || (ps && ps.has(cc))) continue; const a = X(cc * ls), b = X((cc + 1) * ls); g.fillRect(a - pad, top - pad, Math.max(1.2 * k, b - a) + 2 * pad, h + 2 * pad); }
+    }
+    if (segs.length) {
+      const mpp = 40075016.686 * Math.cos(c.lat * Math.PI / 180) / W;
+      g.lineWidth = Math.max(1.5 * k, BAND / mpp * k); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#000'; g.beginPath();
+      for (const sg of segs) {
+        if (sg.b.n < S || sg.b.s > N || sg.b.e < Wl || sg.b.w > El) continue;
+        let last = null;
+        for (const p of sg.pts) { const qx = X(p[1]), qy = Y(p[0]); if (!last) { g.moveTo(qx, qy); g.lineTo(qx + 0.01, qy); last = [qx, qy]; } else if (Math.abs(qx - last[0]) + Math.abs(qy - last[1]) >= 0.75) { g.lineTo(qx, qy); last = [qx, qy]; } }
+      }
+      g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+    if (!mx.fog) mx.fog = L.mlFogLayer({ pane: 'explored' });
+    mx.fog.update(cv2, [x0, y0, x1, y1], dark ? [10 / 255, 12 / 255, 16 / 255, 0.62] : [70 / 255, 74 / 255, 82 / 255, 0.5]);
+    if (!map.hasLayer(mx.fog)) mx.fog.addTo(map);
+    mx.z = z; mx.box = [x0, y0, x1, y1];
+  }
+  // during a pinch, zoom or pan: redraw once the view leaves the drawn box or the zoom drifts (at most once a frame, and not
+  // more than about eight times a second, so a long drive history can't slow the gesture down)
+  function moveML() {
+    if (!on || !mx.box || mx.q) return;
+    const z = map.getZoom(), size = map.getSize(), b = mx.box;
+    let out = Math.abs(z - mx.z) > 0.6;
+    // (past the cap drawML uses, two screen diagonals from the middle, a tilted view's far corners never fit: not a reason to redraw)
+    const c = map.getCenter(), cx = (c.lng + 180) / 360, cy = MERC(c.lat), cap = 2 * Math.hypot(size.x, size.y) / (256 * Math.pow(2, z)) * 0.98;
+    if (!out) for (const p of [[0, 0], [size.x, 0], [size.x, size.y], [0, size.y]]) {
+      const ll = map.containerPointToLatLng(p); let x = (ll.lng + 180) / 360, y = MERC(ll.lat);
+      x = Math.max(cx - cap, Math.min(cx + cap, x)); y = Math.max(cy - cap, Math.min(cy + cap, y));
+      const xs = x - Math.round(x - (b[0] + b[2]) / 2);
+      if (xs < b[0] || xs > b[2] || y < b[1] || y > b[3]) { out = true; break; }
+    }
+    if (!out) return;
+    const wait = mx.at + 120 - performance.now();
+    if (wait > 0) { if (!mx.t) mx.t = setTimeout(() => { mx.t = 0; moveML(); }, wait); return; }
+    mx.q = requestAnimationFrame(() => { mx.q = 0; mx.at = performance.now(); drawML(); });
+  }
   function draw() {
+    if (ML) { cv.hidden = true; if (!mx.q) mx.q = requestAnimationFrame(() => { mx.q = 0; drawML(); }); return; }
     if (!on) { cv.hidden = true; return; }
     cv.hidden = false;
     const size = map.getSize(), dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -302,6 +391,7 @@
     g.globalCompositeOperation = 'source-over';
   }
   map.on('moveend zoomend resize viewreset', draw);
+  if (ML) map.on('move', moveML);
   // MJ (Dec 21): the grey outline showed a shadow while pinch-zooming (the old picture stayed while the map scaled under it).
   // It steps out while a zoom is going on and is drawn fresh, sharp, when the zoom ends.
   map.on('zoomstart', () => { cv.style.visibility = 'hidden'; }); map.on('zoomend', () => { cv.style.visibility = ''; });

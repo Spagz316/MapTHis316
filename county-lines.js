@@ -10,7 +10,7 @@
 (() => {
   const app = window.mapthis316, L = window.L, menu = document.querySelector('.layers .lmenu');
   if (!app || !app.map || !L || !menu) return;
-  const map = app.map, store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const map = app.map, store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const KEY = 'myMapCountyLines', LOCAL = 'us-counties.json', ATLAS = 'https://cdn.jsdelivr.net/npm/us-atlas@3.0.1/counties-10m.json', TOPO = 'lib/topojson-client-3.1.0.min.js';
   const COLOR = '#ef6c00', MIN_Z = 6, LABEL_Z = 9, MAX_LABELS = 250;
   const st = { on: false, p: null, lines: null, names: [], labels: L.layerGroup(), failed: false, src: '' };

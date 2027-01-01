@@ -13,7 +13,7 @@
   const { map } = app;
   const KEY = 'myMapWtBridges', LABEL = 'Weight Limits and Bridges', MIN_Z = 11, MAX_PINS = 3000, MAX_BOXES = 60;
   const U = window.MT_UNITS || { metric: () => false, on: () => { } };
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const T_LB = 2204.62;
   // the map's own readers for limits (metres for heights, pounds for weights); small stand-ins if they're missing

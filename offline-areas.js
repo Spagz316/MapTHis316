@@ -21,7 +21,7 @@
   const $ = id => document.getElementById(id);
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); return true; } catch { return false; } } };
   const AREAS = 'mapthis316-areas', KEY = 'myMapOffAreas', CAP = 15000, ZMIN = 6, LANES = 4;
   // A to Z by label; kb: rough size of one tile, for the estimate
   const SRC = {

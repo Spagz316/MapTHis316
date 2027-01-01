@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script src="mlt-isolate.js"></script><!-- MapLibre test copy: keeps this copy's saved data apart from the live app -->
+<script src="mlt-isolate.js"></script><!-- the /mltest/ copy keeps its saved data apart from the live app; at the top of the website it changes nothing -->
+<script>if (window.mltIsolated) document.title = 'MapTHis316 MapLibre Test';   /* Jan 1, 2027: the same files run the live app and the /mltest/ copy */</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MapTHis316 MapLibre Test</title>
+<title>MapTHis316</title>
 <meta name="claude:search" content="MapTHis316 is a personal map page built on Leaflet where you drop points, draw lines and areas on a street map, name them, add notes, pick colors and find them again with a saved-places search. It imports and exports KML files, shows your current location and a scale bar, and keeps everything in the browser, like a lightweight Google My Maps.">
 <link rel="stylesheet" href="vendor/markercluster-1.5.3/dist/MarkerCluster.css">
 <link rel="stylesheet" href="vendor/leaflet-1.9.4/dist/leaflet.css">
@@ -1287,8 +1288,9 @@ const pmFiles = () => { const K = window.MT_PM_KEEP, a = pmAddr(); return PM_NAM
 const pmNorm = raw => { let v = String(raw || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
   try { const u = new URL(v); if (u.protocol !== 'https:') return ''; return (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/[^/]*\.(pmtiles|bin)$/i, ''); } catch { return ''; } };
 if (L.mlProtomaps) {
-  bases.protomaps = { label: 'Protomaps (Test)', thumb: 'linear-gradient(135deg,#f2efe9 45%,#f8c66a 46%,#f8c66a 54%,#a9d3f0 55%)',
-    note: 'A test street map of New England drawn on the phone, with every street, building and house number and sharp text at any zoom.',
+  const PM_T = window.mltIsolated ? ' (Test)' : '';   // "(Test)" only in the /mltest/ copy
+  bases.protomaps = { label: 'Protomaps' + PM_T, thumb: 'linear-gradient(135deg,#f2efe9 45%,#f8c66a 46%,#f8c66a 54%,#a9d3f0 55%)',
+    note: (window.mltIsolated ? 'A test street map' : 'A street map') + ' of New England drawn on the phone, with every street, building and house number and sharp text at any zoom.',
     layer: L.mlProtomaps(pmFiles, { before: () => window.MT_PM_KEEP && window.MT_PM_KEEP.ready, attribution: '<a href="https://protomaps.com">Protomaps</a> ' + OSM }) };
   // no files to draw from right now: show Street for now, but keep Protomaps (Test) as the chosen style when an address
   // is set, so the next start (or a tap on the style) tries again (Jan 1: the choice was lost after one start with no signal)
@@ -1303,9 +1305,9 @@ function pmMissingNote() {
 }
 // the address box (Title Case, with its micro explanation): in Offline Maps, and on its own when Protomaps (Test) is
 // picked before there's an address
-const pmField = () => `<h3 class="oa-h">Protomaps Map Files (Test)</h3>
+const pmField = () => `<h3 class="oa-h">Protomaps Map Files${window.mltIsolated ? ' (Test)' : ''}</h3>
     <label for="pmAddrIn">Map File Address</label><input id="pmAddrIn" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://pub-\u2026.r2.dev" value="${String(pmAddr()).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]))}">
-    <p class="n">Paste the Public Development URL of the Cloudflare storage that holds the six New England map files. It turns on the Protomaps (Test) street map. Saved on this phone only.</p>`;
+    <p class="n">Paste the Public Development URL of the Cloudflare storage that holds the six New England map files. It turns on the Protomaps${window.mltIsolated ? ' (Test)' : ''} street map. Saved on this phone only.</p>`;
 // names the states whose file didn't answer, when some did (the rest of the map still shows)
 function pmMissText() { const m = (bases.protomaps.layer.missing || []).map(u => (/new-england-([a-z-]+)-full/.exec(u) || [])[1]).filter(Boolean)
   .map(s => s.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')); return m.length ? `${6 - m.length} of 6 map files found. Missing: ${m.join(', ')}.` : ''; }
@@ -1320,7 +1322,7 @@ async function pmSave(raw, quiet) {
   const ok = await bases.protomaps.layer.recheck();
   document.querySelectorAll('.lmenu [data-base="protomaps"] .pm-miss').forEach(n => n.remove());
   if (!ok) { pmMissingNote(); toast(PM_FAIL, 4500); return; }
-  const miss = pmMissText(); toast(miss ? 'Map file address saved. ' + miss : 'Map file address saved. Showing Protomaps (Test).', miss ? 6000 : 2600); setBase('protomaps');
+  const miss = pmMissText(); toast(miss ? 'Map file address saved. ' + miss : 'Map file address saved. Showing ' + bases.protomaps.label + '.', miss ? 6000 : 2600); setBase('protomaps');
 }
 async function pmAsk() {
   if (typeof openDialog !== 'function') return;

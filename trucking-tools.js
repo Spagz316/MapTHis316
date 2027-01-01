@@ -10,7 +10,7 @@
   const openDialog = app.openDialog, confirmBox = app.confirmBox;
   if (!app || !app.map || !window.L) return;
   const { map } = app;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const U = window.MT_UNITS;   // Units in the three dots menu (settings stay stored in miles, gallons and mpg)
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));

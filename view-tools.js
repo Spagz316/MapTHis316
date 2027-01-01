@@ -9,7 +9,10 @@
   const app = window.mapthis316;
   if (!app || !app.map || !window.L) return;
   const { map } = app;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  // MapLibre test (stage 1): the map really turns and tilts now. The compass follows the map's own bearing, a tap puts
+  // north up, and 3D tilts the map (pitch about 60) instead of the old CSS lean. Two fingers turn and tilt it any time.
+  const ML = !!map._ml, PITCH3D = 53;   // stage 4: the drive view's tilt (was 60)
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const body = document.body;
   const HIVIS_KEY = 'myMapHiVis', FACE_KEY = 'myMapFacing';
@@ -133,6 +136,15 @@
   addEventListener('resize', () => requestAnimationFrame(clearBanner));
 
   function compassTap() {
+    if (ML) {
+      if (Math.abs(map.getBearing()) > 0.5) {   // turned by hand or by heading: north up again
+        if (st.mode === '3d') { st.headUp = false; st.twist = false; }
+        if (camOn()) camSoon(); else map._ml.easeTo({ bearing: 0, duration: 400 }); st.bearing = 0;
+        toast(st.mode === '3d' ? '3D view: north is up. Tap the compass again to turn with you.' : 'North is up', 2600); schedule(); return;
+      }
+      if (st.mode === '3d') { st.headUp = true; st.look = false; st.twist = false; if (app.followMe && app.followMe.follow && !app.followMe.following) app.followMe.follow();
+        schedule(); toast('3D view: the way you\u2019re heading is up', 2400); return; }
+    }
     if (st.mode === '3d' && st.twist) {   // turned by hand: back to heading-up, following you
       st.twist = false; st.look = false; st.headUp = true; if (app.followMe && app.followMe.follow && !app.followMe.following) app.followMe.follow();
       schedule(); toast('3D view: the way you\u2019re heading is up again', 2400); return;
@@ -166,7 +178,8 @@
   function draw() {
     st.raf = 0;
     if (st.mode === '3d' && st.headUp && !st.look) { const h = heading(); if (h != null) turnTo(h); }
-    const b = st.mode === '3d' ? st.bearing : 0;
+    if (ML && camOn()) camSoon();   // stage 4: the drive camera turns the map, smoothly (see below)
+    const b = ML ? map.getBearing() : st.mode === '3d' ? st.bearing : 0;
     const needle = document.getElementById('mtNeedle'), face = document.getElementById('mtFace'), cbtn = document.getElementById('mtCompass');
     if (needle) needle.setAttribute('transform', `rotate(${(-b).toFixed(1)} 24 24)`);
     const fc = st.faceOn ? st.face : null;   // Build 142: the cone shows only when its own switch is on, not while Azimuth borrows the compass
@@ -174,9 +187,116 @@
     if (cbtn) cbtn.setAttribute('aria-label', st.mode === '3d' && norm(b) > 1 && norm(b) < 359 ? `Compass. North is ${Math.round(norm(-b))} degrees from up. Tap for north up.` : 'Compass. North is up.');
     body.classList.toggle('mt-face', fc != null);
     body.style.setProperty('--mt-face', (fc || 0).toFixed(1) + 'deg');
-    body.style.setProperty('--mt-h', b.toFixed(1) + 'deg');
-    if (st.mode === '3d') place3d();
+    body.style.setProperty('--mt-h', (ML ? 0 : b).toFixed(1) + 'deg');   // MapLibre keeps pins and labels upright by itself
+    if (st.mode === '3d' && !ML) place3d();
   }
+  if (ML) {
+    map.on('rotate', schedule);
+    // a drag or a twist by hand in 3D: stop following and turning until Recenter or a compass tap
+    map.on('dragstart', e => { if (st.mode === '3d' && e.originalEvent) { st.look = true; if (app.followMe && app.followMe.look) app.followMe.look(); } });
+    map.on('rotatestart', e => { if (st.mode === '3d' && e.originalEvent) { st.twist = true; st.look = true; if (app.followMe && app.followMe.look) app.followMe.look(); } });
+  }
+  function enter3dML() {
+    if (app.stopModes) { try { app.stopModes(); } catch { } }
+    map.closePopup();
+    body.classList.add('mt3d', 'mt3d-ml');
+    st.look = false; if (app.followMe && app.followMe.on && !app.followMe.following) app.followMe.follow();
+    const dot = app.meDot && app.meDot.get();
+    cam.want = dot || st.lastFix || map.getCenter(); cam.zoom = Math.max(map.getZoom(), dot || st.lastFix ? 16 : 0); cam.userPitch = null;
+    cam.recenter = true; camSoon();
+    startFollow();
+  }
+  function exit3dML() {
+    stopFollow(); camStop();
+    body.classList.remove('mt3d', 'mt3d-ml');
+    st.bearing = 0; st.look = false; st.twist = false;
+    cam.want = null; cam.zoom = null; cam.userPitch = null;
+    map._ml.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 500 });
+    map._flatGoal = performance.now() + 600;   // a move asked for in the meantime carries the flattening on (ml-leaflet.js)
+  }
+
+  // ---------- the drive camera (MapLibre, stage 4) ----------
+  // In the 3D view the map follows you with one smooth camera move per GPS fix: it glides at an even speed from where it is
+  // to the new fix over about the time between fixes, so at one fix a second it never stops and starts, and it turns
+  // toward the new heading over the same time instead of jumping. Your blue dot glides with it (index.html's showMe asks
+  // here), sitting low on the screen (padding at the top) so more of the road ahead shows. Nothing runs between moves:
+  // parked, with the same fix (or GPS wander of a few metres) coming in, the map doesn't move or redraw. A finger on the
+  // map, a drag or a twist stops it until Recentre (or turn-by-turn's own snap back); a pinch or tilt by you is kept.
+  const cam = { want: null, zoom: null, userPitch: null, recenter: false, fresh: false, raf: 0, lastAt: 0, dt: 1000, pad: null, padDirty: true,
+    dotFrom: null, dotTo: null, t0: 0, dur: 0, issuing: false, easing: false, last: null };
+  function camOn() { return ML && st.mode === '3d' && !st.look; }
+  function camSoon() { if (ML && !cam.raf) cam.raf = requestAnimationFrame(camStep); }
+  function camStop() { if (cam.raf) cancelAnimationFrame(cam.raf); cam.raf = 0; cam.dotTo = null; }
+  // where you sit: lower on the screen while navigating (above the driving panel), the middle of the map part sideways
+  function camPad() {
+    const s = map.getSize(), W = s.x || innerWidth, H = s.y || innerHeight;
+    const py = H * (body.classList.contains('navigating') ? 0.66 : PIVOT_Y), px = app.landscape && app.landscape.pivotX ? app.landscape.pivotX(W) : W / 2;
+    return { top: Math.round(Math.max(0, 2 * py - H)), bottom: Math.round(Math.max(0, H - 2 * py)), left: Math.round(Math.max(0, 2 * px - W)), right: Math.round(Math.max(0, W - 2 * px)) };
+  }
+  // the dot's spot from showMe (already held to the route line while navigating): true when the camera moves the dot
+  window.MT_DOTCAM = (ll, acc) => {
+    if (!camOn() || !app.meDot || !app.meDot.get() || (app.followMe && app.followMe.touching)) return false;   // a finger on the map: the dot moves as usual
+    ll = L.latLng(ll);
+    if (cam.want) {
+      const d = cam.want.distanceTo(ll);
+      if (d < 0.5) return true;                                                          // the same fix through another listener
+      if (st.speed != null && st.speed < 0.7 && d < Math.min(8, Math.max(3, (acc || 0) * 0.5))) return true;   // parked: GPS wander
+    }
+    const now = performance.now();
+    if (cam.lastAt) { const g = now - cam.lastAt; cam.dt = g > 2500 ? 1000 : cam.dt * 0.6 + g * 0.4; }
+    cam.lastAt = now; cam.want = ll; cam.fresh = true; camSoon();
+    return true;
+  };
+  function camStep() {
+    cam.raf = 0;
+    if (!camOn() || (app.followMe && app.followMe.touching)) return;
+    const m = map._ml, now = performance.now();
+    const h = st.headUp ? heading() : 0, b0 = m.getBearing();
+    const tgt = cam.want || map.getCenter();
+    const L0 = cam.last, fresh = cam.fresh, rec = cam.recenter;
+    // the padding is measured again on a new fix or a relayout only (this runs on every frame the map turns)
+    if (!cam.pad || fresh || rec || cam.padDirty) { cam.pad = camPad(); cam.padDirty = false; }
+    const want = { lat: tgt.lat, lng: tgt.lng, bearing: h != null ? norm(h) : L0 ? L0.bearing : norm(b0), zoom: cam.zoom != null ? map._mlZ(cam.zoom) : m.getZoom(),
+      pitch: cam.userPitch != null ? cam.userPitch : PITCH3D, pad: cam.pad };
+    cam.fresh = false; cam.recenter = false;
+    const padKey = p => [p.top, p.bottom, p.left, p.right].join(',');
+    const bd = L0 ? Math.abs(((want.bearing - L0.bearing + 540) % 360) - 180) : 999;
+    const zCh = !L0 || Math.abs(want.zoom - L0.zoom) > 0.01, pCh = !L0 || Math.abs(want.pitch - L0.pitch) > 0.5 || padKey(want.pad) !== padKey(L0.pad);
+    if (!fresh && !rec && L0 && bd < 1 && !zCh && !pCh && Math.abs(want.lat - L0.lat) < 1e-9 && Math.abs(want.lng - L0.lng) < 1e-9) return;   // nothing new
+    // how long: about the time to the next fix when moving (a little longer, so it never waits), else a short settle
+    const left = Math.max(0, cam.t0 + cam.dur - now);
+    let dur = fresh ? Math.max(350, Math.min(1600, cam.dt * 1.15)) : Math.max(left, 300);
+    if (rec) dur = 800;
+    if (zCh && !fresh) dur = Math.max(dur, 700);
+    if (pCh && (!L0 || L0.pitch !== want.pitch)) dur = Math.max(dur, 600);
+    const lin = fresh && !rec;
+    // the dot glides with the camera from where it shows now
+    const dot = app.meDot && app.meDot.get();
+    if (dot) { cam.dotFrom = L.latLng(dot); cam.dotTo = L.latLng(want.lat, want.lng); cam.t0 = now; cam.dur = dur; }
+    cam.last = want;
+    cam.issuing = true;
+    const o = { center: [want.lng, want.lat], bearing: want.bearing, zoom: want.zoom, pitch: want.pitch, padding: want.pad, duration: dur };
+    if (lin) o.easing = k => k;   // an even speed from fix to fix
+    try { m.easeTo(o); }
+    finally { cam.issuing = false; }
+    cam.easing = true;
+  }
+  if (ML) {
+    // the dot, on every frame of a camera move
+    map._ml.on('move', () => {
+      if (!cam.dotTo || !app.meDot) return;
+      if (!camOn()) { cam.dotTo = null; return; }
+      const k = Math.min(1, (performance.now() - cam.t0) / (cam.dur || 1)), a = cam.dotFrom, b = cam.dotTo;
+      app.meDot.set(L.latLng(a.lat + (b.lat - a.lat) * k, a.lng + (b.lng - a.lng) * k));
+      if (k >= 1) cam.dotTo = null;
+    });
+    map._ml.on('moveend', () => { if (!cam.issuing) { cam.easing = false; if (cam.dotTo && app.meDot && camOn() && performance.now() >= cam.t0 + cam.dur - 20) { app.meDot.set(cam.dotTo); cam.dotTo = null; } } });
+    // a pinch or two-finger tilt by you stays (the drive camera keeps your zoom and tilt until turn-by-turn sets the zoom again)
+    map._ml.on('zoomend', e => { if (e && e.originalEvent && st.mode === '3d') { cam.zoom = map.getZoom(); if (cam.last) cam.last.zoom = map._ml.getZoom(); } });
+    map._ml.on('pitchend', e => { if (e && e.originalEvent && st.mode === '3d') { cam.userPitch = map._ml.getPitch(); if (cam.last) cam.last.pitch = cam.userPitch; } });
+  }
+  // turn-by-turn's zoom (nav.js): true when the drive camera takes it
+  function camZoom(z) { if (!camOn()) return false; cam.zoom = z; camSoon(); return true; }
 
   // ---------- 3D drive view ----------
   // The map element is made into a big square, turned under a leaned-back frame. Map controls are lifted into a
@@ -192,6 +312,7 @@
     return { W, H, px, py, up, down, half, side };
   }
   function enter3d() {
+    if (ML) return enter3dML();
     const el = map.getContainer(), g = geom();
     if (app.stopModes) { try { app.stopModes(); } catch { } }
     map.closePopup();
@@ -234,6 +355,7 @@
     el.style.transform = `${st.big > 1 ? 'scale(1.2) ' : ''}rotate(${(-st.bearing).toFixed(2)}deg)`;
   }
   function exit3d() {
+    if (ML) return exit3dML();
     const el = map.getContainer(), s = st.saved;
     stopFollow();
     const c = map.getCenter();
@@ -281,6 +403,7 @@
     sw.id = null; sw.on = false; sw.raf = 0;
   }
   map.getContainer().addEventListener('pointerdown', e => {
+    if (ML) return;   // MapLibre drags, turns and tilts the map itself
     if (sw.id != null) { swEnd(); if (!e.isPrimary) return; }   // a second finger: that's a pinch
     if (st.mode !== '3d' || !e.isPrimary || e.button || e.target.closest('.leaflet-popup, .leaflet-control')) return;
     Object.assign(sw, { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false });
@@ -304,6 +427,7 @@
   }
   function twEnd(e) { tw.delete(e.pointerId); twA = null; if (!tw.size) { removeEventListener('pointermove', twMove, true); removeEventListener('pointerup', twEnd, true); removeEventListener('pointercancel', twEnd, true); } }
   map.getContainer().addEventListener('pointerdown', e => {
+    if (ML) return;   // MapLibre drags, turns and tilts the map itself
     if (st.mode !== '3d' || e.pointerType === 'mouse' || e.target.closest('.leaflet-popup, .leaflet-control')) return;
     if (!tw.size) { twOn = false; addEventListener('pointermove', twMove, true); addEventListener('pointerup', twEnd, true); addEventListener('pointercancel', twEnd, true); }
     tw.set(e.pointerId, { x: e.clientX, y: e.clientY }); twA = null;
@@ -312,6 +436,7 @@
   document.addEventListener('mapthis316:follow', () => {
     if (!st.look || !app.followMe || !app.followMe.following) return;
     st.look = false; st.twist = false;
+    if (st.mode === '3d' && ML) { const dot = app.meDot && app.meDot.get(); cam.want = dot || st.lastFix || cam.want; cam.recenter = true; camSoon(); schedule(); return; }
     if (st.mode === '3d') { if (st.lastFix) map.setView(st.lastFix, map.getZoom(), { animate: true, duration: 0.8 }); schedule(); }
   });
   function setMode(m, fromTap) {
@@ -329,17 +454,20 @@
     const db = document.getElementById('mtDrive3d'); if (db) db.textContent = st.mode === '3d' ? 'Back to 2D' : 'Drive View (3D)';
     schedule();
   }
-  addEventListener('resize', () => { if (st.mode === '3d') { layout3d(); schedule(); } });
-  addEventListener('orientationchange', () => setTimeout(() => { if (st.mode === '3d') { layout3d(); schedule(); } }, 300));
+  addEventListener('resize', () => { if (st.mode === '3d' && !ML) { layout3d(); schedule(); } });
+  addEventListener('orientationchange', () => setTimeout(() => { if (st.mode === '3d' && !ML) { layout3d(); schedule(); } }, 300));
 
   // follow the GPS while in 3D
   function onFix(pos) {
     const c = pos.coords, ll = L.latLng(c.latitude, c.longitude);
-    st.lastFix = ll;
+    st.lastFix = ll; st.speed = typeof c.speed === 'number' && c.speed >= 0 ? c.speed : null;
     if (app.showMe) { try { app.showMe(ll, c.accuracy); } catch { } }
     st.gpsHead = (typeof c.speed === 'number' && c.speed > 2 && typeof c.heading === 'number' && !isNaN(c.heading) && (c.accuracy == null || c.accuracy <= 40)) ? c.heading : null;
     if (st.gpsHead != null) { st.lastHead = st.gpsHead; st.lastHeadAt = Date.now(); }
-    if (st.mode === '3d' && !st.look && !(app.followMe && app.followMe.touching)) map.setView(ll, map.getZoom(), { animate: true, duration: 0.8 });
+    if (st.mode === '3d' && !st.look && !(app.followMe && app.followMe.touching)) {
+      if (ML) camSoon();   // the drive camera (showMe above gave it the fix)
+      else map.setView(ll, map.getZoom(), { animate: true, duration: 0.8 });
+    }
     schedule();
   }
   function onFixErr(e) {
@@ -545,5 +673,7 @@
   map.on('locationfound', e => { st.lastFix = e.latlng; });
   draw();
 
-  app.view = { relayout: () => { if (st.mode === '3d') { layout3d(); schedule(); } }, setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, borrowFace, state: st };
+  if (ML) { addEventListener('resize', () => { cam.padDirty = true; schedule(); }); new MutationObserver(() => { const n = body.classList.contains('navigating'); if (n !== cam.navCls) { cam.navCls = n; cam.padDirty = true; schedule(); } }).observe(body, { attributes: true, attributeFilter: ['class'] }); }
+  app.view = { relayout: () => { if (st.mode === '3d' && !ML) layout3d(); cam.padDirty = true; schedule(); }, setMode, mode: () => st.mode, setHiVis, setHiVisStrength: v => setStr(v, true), get hiVisStrength() { return hvStr; }, get hiVisOn() { return hvOn; }, compassTap, gotHeading, setRouteHead, heading, borrowFace, state: st,
+    camZoom, camOn, get camBusy() { return cam.issuing || cam.easing; } };
 })();

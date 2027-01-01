@@ -1,7 +1,7 @@
 // MapTHis316 add-on: the trip log (it was the Trip Log Itinerary map; since Dec 18 it lives on New England Trucking Map).
 // The old Trip Log map's own panel (#tripTools) stays in the code but never shows, because that map is gone.
 // Start a trip, drive, stop it, and tag it business or personal with an optional note. Miles come from GPS. Totals by
-// month and year, and a CSV export through the phone's share sheet. Everything stays on this phone (localStorage) and
+// month and year, and a CSV export through the phone's share sheet. Everything stays on this phone (mltLS) and
 // nothing is sent anywhere. It has no truck tools.
 // The New England Trucking Map has it too (MJ, Dec 18: combine the two): a Start trip button in the trucking panel,
 // the live trip line on the map, and trips started there default to Business. Trips and totals open from the layers
@@ -11,7 +11,7 @@
   const openDialog = app.openDialog, confirmBox = app.confirmBox;
   if (!app || !app.map || !window.L) return;
   const { map } = app;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const toast = app.toast || (() => { });
   const esc = app.esc || (s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c])));
   const MI = 1609.344, KEY = 'myMapTrips', TAG_KEY = 'myMapTripTag';

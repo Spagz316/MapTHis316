@@ -32,12 +32,12 @@
   // ---------- kept for the visit ----------
   const CK = 'myMapWikiCache', MAXN = 30, MAXTXT = 60000;
   const cache = new Map();
-  try { const o = JSON.parse(sessionStorage.getItem(CK) || '[]'); if (Array.isArray(o)) o.forEach(([k, v]) => { if (typeof k === 'string' && v && typeof v === 'object') cache.set(k, v); }); } catch { }
+  try { const o = JSON.parse(mltSS.getItem(CK) || '[]'); if (Array.isArray(o)) o.forEach(([k, v]) => { if (typeof k === 'string' && v && typeof v === 'object') cache.set(k, v); }); } catch { }
   let saveT = null;
   function keep(k, patch) {
     const v = Object.assign(cache.get(k) || {}, patch); cache.delete(k); cache.set(k, v);
     while (cache.size > MAXN) cache.delete(cache.keys().next().value);
-    clearTimeout(saveT); saveT = setTimeout(() => { try { sessionStorage.setItem(CK, JSON.stringify([...cache])); } catch { /* full: memory still has it */ } }, 300);
+    clearTimeout(saveT); saveT = setTimeout(() => { try { mltSS.setItem(CK, JSON.stringify([...cache])); } catch { /* full: memory still has it */ } }, 300);
     return v;
   }
   const json = async u => { const r = await fetch(u, { headers: HDR }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); };

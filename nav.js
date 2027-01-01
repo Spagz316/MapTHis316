@@ -202,7 +202,9 @@
   const openRoute = () => { if (nv.over) { resume(); return; } const rm = app.routeMenu; if (!rm) { overview(); return; } if (rm.open) rm.hide(); else if (rm.openTurns) rm.openTurns(); else rm.toggle(); };
   let ny = null;
   bot.addEventListener('pointerdown', e => { if (!e.target.closest('button')) ny = e.clientY; });
-  addEventListener('pointerup', e => { if (ny == null) return; const dy = e.clientY - ny; ny = null; if (dy < -25 || (Math.abs(dy) < 8 && e.target.closest('.ne, .nb-grip'))) openRoute(); });
+  addEventListener('pointerup', e => { if (ny == null) return; const dy = e.clientY - ny; ny = null; // Jan 1: held sideways, a tap on the grip opens the drop menu instead (landscape.js), unless it says Tap to Resume
+    const lsGrip = !nv.over && e.target.closest('.nb-grip') && matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
+    if (dy < -25 || (Math.abs(dy) < 8 && !lsGrip && e.target.closest('.ne, .nb-grip'))) openRoute(); });
   ne.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRoute(); } });
 
   // ---------- zoom: in close by itself when you start, wider as you speed up (MJ, Dec 19) ----------
@@ -234,13 +236,14 @@
   function zoomTo(ll, z) {
     if (!ll) return;
     nv.selfZoom = true;
-    const go = () => map.setView(ll, z, { animate: true });
+    // MapLibre stage 4: in the 3D drive view the drive camera (view-tools.js) zooms, in the same smooth move as it follows you
+    const go = () => { if (!(app.view && app.view.camZoom && app.view.camZoom(z))) map.setView(ll, z, { animate: true }); };
     try { if (app.followMe) app.followMe.self(go); else go(); } finally { setTimeout(() => { nv.selfZoom = false; }, 700); }
   }
   // a pinch or zoom button by you stops the automatic zoom until Resume or the next Start
   let userAt = 0;   // only a zoom right after your own touch, wheel or zoom button counts as yours
   ['pointerdown', 'wheel', 'touchstart'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('.leaflet-container, .leaflet-control-zoom, #zoomBtns, .zoom-btns')) userAt = Date.now(); }, { capture: true, passive: true }));
-  map.on('zoomstart', () => { if (nv.on && !nv.selfZoom && !nv.over && Date.now() - userAt < 1500) nv.autoZ = false; });
+  map.on('zoomstart', () => { if (nv.on && !nv.selfZoom && !nv.over && Date.now() - userAt < 1500 && !(app.view && app.view.camBusy)) nv.autoZ = false; });   // stage 4: the drive camera's own zoom isn't yours
   function autoZoom(ll, speedMs, toNext) {
     nv.band = band(speedMs);
     if (nv.over || needSnap() || (app.followMe && app.followMe.touching)) return;   // you've moved the map: leave it until it goes back
@@ -589,7 +592,10 @@
     { const na = top.querySelector('.na'); na.innerHTML = arrow({ arrive: true }); delete na.dataset.svg; }
     top.querySelector('.nd').textContent = 'Arrived'; top.querySelector('.nt').textContent = app.dir.name || ''; top.querySelector('.nthen').textContent = '';
     hook('arrive', { to: app.dir && app.dir.to, name: app.dir && app.dir.name });   // Build 136: Parking Position offers to save the spot (truck routes)
-    const s = nv.seq; setTimeout(() => { if (nv.seq === s) stop(false); }, 12000);
+    // Jan 1 (MJ, tweak 15): after arriving, the trip closes the way End Navigation does (route menu, navigation and the
+    // directions), so no new route from where you stopped pops up with Start
+    const s = nv.seq; setTimeout(() => { if (nv.seq !== s) return; try { app.routeMenu && app.routeMenu.hide(); } catch { }
+      stop(false); const dc = document.getElementById('dirClose'); if (dc && document.body.classList.contains('directions')) dc.click(); }, 12000);
   }
   // off the route: one new route from where you are, the way you're heading, through the stops still ahead. The old line
   // stays on the map until it comes; if it fails, it tries again every 4 seconds for as long as you're off the route.

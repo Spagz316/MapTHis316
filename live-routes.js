@@ -3,7 +3,7 @@
 // phone. If HERE has no key, its key fails, or its free routes run out, Mapbox is the automatic backup (cars only; its
 // "driving-traffic" profile), with each person's own free Mapbox key. With neither, or when both fail, the map uses its
 // free routes as before (OSRM and Valhalla on FOSSGIS servers), with no live traffic.
-// - Keys stay on this phone only (localStorage myMapRouteKeys). They are never in the code, exports, backups or shares.
+// - Keys stay on this phone only (mltLS myMapRouteKeys). They are never in the code, exports, backups or shares.
 // - Credit: the directions panel names the route supplier, with its terms link, while its routes show.
 // - Mapbox's terms don't allow keeping its routes, so a saved route is always asked again from the free routes (index.html,
 //   Save This Route). HERE asks that kept routes are refreshed within 30 days: saved HERE routes refresh themselves when

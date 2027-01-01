@@ -1,3 +1,4 @@
+importScripts('mlt-isolate.js');   // MapLibre test copy: road graphs saved apart from the live app's
 // MapTHis316: the background worker for Offline Directions (Build 145, offline-route.js starts it). It reads one saved
 // area's roads from the phone's storage, works out the route (A*), sends it back and is closed by the map straight after.
 // Nothing here uses the network.

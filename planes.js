@@ -128,7 +128,7 @@
       <p class="n">Saved on this phone only. The map sends it nothing but the area you\u2019re looking at.</p>
       <div class="row">${cur ? '<button value="clear" class="bad">Remove</button>' : ''}<button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`,
       () => { const i = document.getElementById('plRelay'); i && i.focus(); });
-    if (r === 'clear') { try { localStorage.removeItem(RELAY_KEY); } catch { } store.set(RELAY_KEY, ''); toast('Relay removed', 2000); }
+    if (r === 'clear') { try { mltLS.removeItem(RELAY_KEY); } catch { } store.set(RELAY_KEY, ''); toast('Relay removed', 2000); }
     else if (r === 'ok') {
       const v = ((document.getElementById('plRelay') || {}).value || '').trim().replace(/\/+$/, '');
       if (!/^https:\/\/[a-z0-9.-]+(\/[\w.-]*)*$/i.test(v)) { toast('That address should start with https://', 3000); return; }

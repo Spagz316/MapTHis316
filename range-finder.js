@@ -23,7 +23,7 @@
   const MODES = [['auto', 'Car'], ['bicycle', 'Bike'], ['pedestrian', 'Walk'], ['truck', 'Truck']];
   const MPH = { auto: 30, truck: 25, bicycle: 10, pedestrian: 3 };   // for the straight-line estimate when the service can't answer
   const MI_M = 1609.344;
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const saved = (() => { try { return JSON.parse(store.get(KEY) || '{}') || {}; } catch { return {}; } })();
   const st = {
     by: saved.by === 'dist' ? 'dist' : 'time', min: TIMES.includes(saved.min) ? saved.min : 15, dist: DISTS.includes(saved.dist) ? saved.dist : 5,

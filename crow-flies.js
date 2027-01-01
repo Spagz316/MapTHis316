@@ -18,7 +18,7 @@
   const app = window.mapthis316;
   if (!app || !app.map || !window.L || typeof app.lnDock !== 'function') return;
   const map = app.map, toast = app.toast || (() => { });
-  const store = app.store || { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+  const store = app.store || { get: k => { try { return mltLS.getItem(k); } catch { return null; } }, set: (k, v) => { try { mltLS.setItem(k, v); } catch { } } };
   const U = () => window.MT_UNITS;
   const KEY = 'myMapCrow', REACH = 15, REACH_MAX = 40, MAX_PTS = 50;
   const R = 6371008.8, RAD = Math.PI / 180;
