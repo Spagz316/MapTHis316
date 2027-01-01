@@ -1982,6 +1982,29 @@
   // ---------- vector base map from a local PMTiles file (Protomaps basemap layers) ----------
   let pmProto = null;
   const pmProtocol = () => { if (!pmProto && window.pmtiles) { pmProto = new window.pmtiles.Protocol(); ml.addProtocol('pmtiles', pmProto.tile); } return pmProto; };
+  // stage 5 (Jan 1, 2027): several map files read as one map (MJ's six full-detail New England files on Cloudflare R2).
+  // One vector source, pmset://<set>/{z}/{x}/{y}: each tile comes from the first file that holds it, files whose box
+  // covers the tile's middle asked first. The files are cut from the same build, so a tile two files share is the same.
+  const pmSets = {}; let pmSetOn = false;
+  function pmSetProtocol() {
+    if (pmSetOn) return true; if (!window.pmtiles) return false; pmSetOn = true;
+    ml.addProtocol('pmset', async (params, ac) => {
+      const m = /^pmset:\/\/([^/]+)\/(\d+)\/(\d+)\/(\d+)/.exec(params.url), set = m && pmSets[m[1]];
+      if (!set) return { data: new Uint8Array(0) };
+      const z = +m[2], x = +m[3], y = +m[4], n = 2 ** z, lon = (x + 0.5) / n * 360 - 180, lat = 180 / Math.PI * Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + 0.5) / n)));
+      await Promise.all(set.files.map(f => f.hp || (f.hp = f.p.getHeader().then(h => { f.h = h; }, () => { f.h = null; }))));
+      const inB = (h, pad) => h && lon >= h.minLon - pad && lon <= h.maxLon + pad && lat >= h.minLat - pad && lat <= h.maxLat + pad, pad = 360 / n;
+      const order = set.files.filter(f => inB(f.h, 0)).concat(set.files.filter(f => !inB(f.h, 0) && inB(f.h, pad)));
+      for (const f of order) {
+        if (z > f.h.maxZoom) continue;
+        try { const t = await f.p.getZxy(z, x, y, ac && ac.signal); if (t && t.data) return { data: t.data, cacheControl: t.cacheControl, expires: t.expires }; }
+        catch (e) { if (ac && ac.signal && ac.signal.aborted) throw e; set.fail(); }
+      }
+      if (!set.files.some(f => f.h)) set.fail();
+      return { data: new Uint8Array(0) };
+    });
+    return true;
+  }
   const FONT = ['Noto Sans Regular'], FONT_B = ['Noto Sans Bold'];   // no glyph server: MapLibre draws these letters on the phone (TinySDF, system sans-serif)
   function protomapsLight(src, dark) {
     const C = dark ? { earth: '#2b2d31', water: '#1d3a4f', park: '#263a2c', wood: '#24362a', urban: '#303236', ind: '#34303a', bld: '#3a3c40', minor: '#4a4d52', major: '#5d6168', hwy: '#8a6d3b', casing: '#1f2023', path: '#6b6f76', rail: '#55585e', bnd: '#6c6a7a', text: '#d6d9de', halo: '#1f2023', wtext: '#8fb6d4' }
@@ -2019,11 +2042,16 @@
   L.MLVectorBase = L.Layer.extend({
     options: { pane: 'tilePane', attribution: null },
     initialize(url, o) { this._url = url; setOptions(this, o); this.available = null; this.ready = this.check(); },
+    _urls() { const u = typeof this._url === 'function' ? this._url() : this._url; return (Array.isArray(u) ? u : [u]).filter(Boolean); },
     check() {
       if (this._checking) return this._checking;
-      this._checking = fetch(this._url, { method: 'HEAD', cache: 'no-store' }).then(r => { this.available = r.ok && r.status !== 204; return this.available; }).catch(() => { this.available = false; return false; });
+      const u = this._urls();
+      if (!u.length) { this.available = false; return (this._checking = Promise.resolve(false)); }
+      this._checking = fetch(u[0], { method: 'HEAD', cache: 'no-store' }).then(r => { this.available = r.ok && r.status !== 204; return this.available; }).catch(() => { this.available = false; return false; });
       return this._checking;
     },
+    // a new address: look again, and if the map shows this layer, draw it from the new files
+    recheck() { this._checking = null; this.ready = this.check(); const map = this._map; if (map) { this.onRemove(map); this._map = map; this.onAdd(map); } return this.ready; },
     onAdd(map) {
       this.ready.then(ok => {
         if (this._map !== map) return;
@@ -2031,12 +2059,29 @@
         map._whenStyle(() => { if (this._map === map && !this._ids) this._mlAdd(map); });
       });
     },
-    onRemove(map) { const ids = this._ids; this._ids = null; if (map._vbase === this) map._vbase = null; if (ids) map._whenStyle(() => { ids.forEach(id => map._removeMlLayer(id)); if (map._ml.getSource(this._src)) map._ml.removeSource(this._src); }); },
+    onRemove(map) { const ids = this._ids, src = this._src, set = this._set; this._ids = null; this._set = null; if (map._vbase === this) map._vbase = null; if (set) delete pmSets[set]; if (ids) map._whenStyle(() => { ids.forEach(id => map._removeMlLayer(id)); if (map._ml.getSource(src)) map._ml.removeSource(src); }); },
     bringToBack() { this._back = true; return this; }, bringToFront() { return this; }, setOpacity() { return this; }, setZIndex() { return this; }, redraw() { return this; },
     _mlAdd(map) {
-      if (!pmProtocol()) { this.fire('missing'); return; }
-      const src = this._src = 'mlpm-' + stamp(this), abs = new URL(this._url, location.href).href;
-      map._ml.addSource(src, { type: 'vector', url: 'pmtiles://' + abs });
+      const urls = this._urls(), multi = typeof this._url === 'function' || urls.length > 1;
+      if (!(multi ? pmSetProtocol() : pmProtocol())) { this.fire('missing'); return; }
+      const src = this._src = 'mlpm-' + stamp(this) + '-' + (this._gen = (this._gen || 0) + 1);
+      if (multi) {
+        const key = this._set = src; let failed = false;
+        const set = pmSets[key] = { files: urls.map(u => ({ p: new window.pmtiles.PMTiles(new URL(u, location.href).href) })), fail: () => { if (failed) return; failed = true; this.fire('failed'); } };
+        // the files' own zoom range, so MapLibre draws past the deepest zoom from the last tiles (the single-file reader does the same)
+        Promise.all(set.files.map(f => f.hp = f.p.getHeader().then(h => { f.h = h; }, () => { f.h = null; }))).then(() => {
+          if (this._set !== key || this._map !== map) return;
+          const hs = set.files.map(f => f.h).filter(Boolean); if (!hs.length) { set.fail(); return; }
+          map._whenStyle(() => { if (this._set !== key) return;
+            map._ml.addSource(src, { type: 'vector', tiles: ['pmset://' + key + '/{z}/{x}/{y}'], minzoom: Math.min(...hs.map(h => h.minZoom)), maxzoom: Math.max(...hs.map(h => h.maxZoom)) });
+            this._mlLayers(map, src); });
+        });
+        return;
+      }
+      map._ml.addSource(src, { type: 'vector', url: 'pmtiles://' + new URL(urls[0], location.href).href });
+      this._mlLayers(map, src);
+    },
+    _mlLayers(map, src) {
       this._dark = document.body.classList.contains('dark');
       const layers = protomapsLight(src, this._dark), seq = -1e7;
       this._ids = layers.map((l, i) => { l.id = src + '-' + l.id; map._addMlLayer(l, this.options.pane, 0, seq, i); return l.id; });

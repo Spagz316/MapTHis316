@@ -209,7 +209,15 @@ fix with a 0.8 s animation and turns with a 0.6 s CSS transition).
    the page says "Directions work at your GitHub Pages address" when it runs inside Claude's preview (by design); Avoid a Road
    taps, waypoint pins, Start, a reroute and End Navigation checked in stage 3 (`test-ml-draw.mjs`); heading-up turning
    between fixes is still per fix.
-4. **Stage 5, offline:** the New England PMTiles file, keeping it and its tiles offline, offline labels.
+4. **Stage 5, offline:** part A done Jan 1, 2027: Protomaps (Test) draws from MJ's six full-detail New England files
+   (zoom 0 to 15, cut from the Protomaps build of Dec 31, 2026) on MJ's Cloudflare storage (R2). The address is typed on
+   the phone in Offline Maps (Map File Address, saved as `mlt:myMapPmAddr`), never in the code. One vector source reads
+   the six files as one map (`pmset://`, ml-leaflet.js): each tile comes from the first file that holds it, the files
+   whose box covers the tile asked first; the source takes the files' zoom range, so zoom 16 and up draw larger from the
+   zoom 15 tiles. Picking the style with no address asks for it; a wrong address keeps Street and says the files didn't
+   answer. Test `test-ml-stage5.mjs` (port 9760, the real files served from disk under a stand-in address). Left:
+   keeping the files or their tiles on the phone for no signal, and labels with no signal (they already need no glyph
+   server).
 
 ## Tests
 
@@ -221,4 +229,5 @@ fix with a 0.8 s animation and turns with a 0.6 s CSS transition).
 - `node /home/claude/pw-q1/test-ml-draw.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9700, 9701 and 9702; stage 3 part A: drawing, editing, Delete, Delete All, reload, KML and GPX export and import, Measure, Draggable Pins, Avoid a Road, waypoint pins and the drive view, by finger taps in a phone-like browser, the drawing flows also run on the live app and compared; a desktop mouse pass; about 5 minutes; `draw`, `route` or `desktop` as a third argument runs one part).
 - `node /home/claude/pw-q1/test-ml-menus.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9720 and 9721; stage 3 part B, toolbars and menus side by side with the live app; a part name `layout`, `buttons` or `engine`, or a map id, as a third argument runs one part).
 - `node /home/claude/pw-q1/test-ml-nav.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9740 and 9741; stage 4: simulated drives, about 20 minutes; a part name `start`, `smooth`, `banner`, `reroute`, `snap`, `overview`, `alt`, `looks` or `parked` as a third argument runs one part).
+- `node /home/claude/pw-q1/test-ml-stage5.mjs /tmp/wt-ml/mltest [filesDir]` (port 9760; stage 5: the Map File Address in Offline Maps and the six files drawn as one map).
 - The old Leaflet-based tests aren't expected to pass on this copy.
