@@ -223,6 +223,10 @@ fix with a 0.8 s animation and turns with a 0.6 s CSS transition).
    no signal too. If the file on the storage changes partway, it starts over. Test `test-ml-stage5b.mjs` (port 9770).
    The map credit now sits in the bottom left corner under the search bar for its few seconds (it was above the GPS Readout
    Panel, mid-screen), and a credit inside a longer one shows once.
+   Fix Jan 1, 2027 (MJ on the iPhone in Safari: Save did nothing): Save was switched off when this browser had no saved
+   Map File Address (Safari keeps its own storage, apart from the chat app's browser where the address was typed). Save now
+   always answers a tap: it uses the address typed in the box (no need to tap Done first), or says to type it and puts the
+   cursor there; messages show in a line inside Offline Maps, since a toast sits under the open box.
 
 ## Tests
 
@@ -235,5 +239,6 @@ fix with a 0.8 s animation and turns with a 0.6 s CSS transition).
 - `node /home/claude/pw-q1/test-ml-menus.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9720 and 9721; stage 3 part B, toolbars and menus side by side with the live app; a part name `layout`, `buttons` or `engine`, or a map id, as a third argument runs one part).
 - `node /home/claude/pw-q1/test-ml-nav.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9740 and 9741; stage 4: simulated drives, about 20 minutes; a part name `start`, `smooth`, `banner`, `reroute`, `snap`, `overview`, `alt`, `looks` or `parked` as a third argument runs one part).
 - `node /home/claude/pw-q1/test-ml-stage5.mjs /tmp/wt-ml/mltest [filesDir]` (port 9760; stage 5: the Map File Address in Offline Maps and the six files drawn as one map).
+- `node /home/claude/pw-q1/test-ml-stage5c.mjs /tmp/wt-ml/mltest` (port 9775; stage 5 part B by real finger taps in a phone-like browser: Save with and without a saved address, Pause, Resume, Delete).
 - `node /home/claude/pw-q1/test-ml-stage5b.mjs /tmp/wt-ml/mltest [filesDir]` (port 9770; stage 5 part B: saving state map files on the phone, Pause and Resume, no signal, Delete).
 - The old Leaflet-based tests aren't expected to pass on this copy.
