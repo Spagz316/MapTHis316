@@ -802,7 +802,8 @@
 <script src="vendor/maplibre-gl-5.24.2/maplibre-gl.js"></script>
 <script src="vendor/pmtiles-4.5.0/pmtiles.js"></script>
 <script src="ml-leaflet.js"></script>
-<script src="ml-draw.js"></script>   <!-- stage 3: drawing, editing, moving and deleting shapes (in place of leaflet-geoman) -->
+<script src="ml-draw.js"></script>
+<script src="pm-keep.js"></script>   <!-- stage 5 part B: keep the Protomaps (Test) map files on this phone for no signal -->   <!-- stage 3: drawing, editing, moving and deleting shapes (in place of leaflet-geoman) -->
 <script src="units.js"></script>
 <script>
 {
@@ -1274,7 +1275,9 @@ const bases = {
 const PM_NAMES = ['maine', 'new-hampshire', 'vermont', 'massachusetts', 'rhode-island', 'connecticut'].map(s => `new-england-${s}-full.pmtiles`);
 const PM_ADDR = 'myMapPmAddr', PM_MISSING = 'Add the Map File Address in Offline Maps First', PM_FAIL = 'The map files didn\u2019t answer. Check the Map File Address and the CORS Policy on your Cloudflare storage.';
 const pmAddr = () => store.get(PM_ADDR) || '';
-const pmFiles = () => { const a = pmAddr(); return a ? PM_NAMES.map(n => [a + '/' + n, a + '/' + n.replace(/\.pmtiles$/, '.bin'), a + '/' + n + '.bin']) : []; };   // an iPhone can save the download as .bin
+const pmCands = st => { const a = pmAddr(), n = `new-england-${st}-full.pmtiles`; return a ? [a + '/' + n, a + '/' + n.replace(/\.pmtiles$/, '.bin'), a + '/' + n + '.bin'] : []; };   // an iPhone can save the download as .bin
+// each state: its copy saved on this phone (pm-keep.js) when there is one, read with no signal; otherwise its file on the storage
+const pmFiles = () => { const K = window.MT_PM_KEEP, a = pmAddr(); return PM_NAMES.map(n => /new-england-([a-z-]+)-full/.exec(n)[1]).map(st => { const src = K && K.source(st); return src ? { source: src, name: st } : (a ? pmCands(st) : null); }).filter(Boolean); };
 const pmNorm = raw => { let v = String(raw || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
   try { const u = new URL(v); if (u.protocol !== 'https:') return ''; return (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/[^/]*\.(pmtiles|bin)$/i, ''); } catch { return ''; } };
 if (L.mlProtomaps) {
@@ -6362,9 +6365,10 @@ $('offlineBtn').onclick = async () => {
     <label class="sw-row"><input type="checkbox" id="fOff" ${offlineOn ? 'checked' : ''}> Keep maps I look at for offline use</label>
     <p class="stat" id="fOffStat">${st ? `${st.n.toLocaleString()} map tiles kept, about ${Math.max(0.1, st.mb).toFixed(1)} MB (up to ${MAX_TILES.toLocaleString()} tiles).` : ''}</p>
     <div id="fOffAreas"></div>
-    ${bases.protomaps ? pmField() : ''}
+    ${bases.protomaps ? pmField() + '<div id="pmKeepBox"></div>' : ''}
     <div class="row"><button type="button" id="fOffClear" class="bad">Delete Kept Maps</button><button value="ok" class="go">Done</button></div>`, () => {
     if (window.MT_OFF_AREAS) window.MT_OFF_AREAS.section($('fOffAreas'));   // Build 145: Download an Area and Saved Areas (offline-areas.js)
+    if (window.MT_PM_KEEP && $('pmKeepBox')) window.MT_PM_KEEP.section($('pmKeepBox'));   // MapLibre test, stage 5 part B: keep the state map files on this phone
     $('fOffClear').onclick = async () => { try { await caches.delete(TILE_CACHE); } catch { } $('fOffStat').textContent = 'No map tiles kept.'; toast('Kept maps deleted'); };
   });
   const pmIn = form.querySelector('#pmAddrIn'); if (pmIn && r === 'ok') pmSave(pmIn.value);   // MapLibre test, stage 5
@@ -6548,7 +6552,7 @@ document.addEventListener('mapthis316:units', () => {
   try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
   try { lowbRedraw(); } catch { }
 });
-window.mapthis316 = { map, store, toast, esc, refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, meDot, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, pmCands: typeof pmCands === 'function' ? pmCands : null, pmAddr: typeof pmAddr === 'function' ? pmAddr : null, refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, meDot, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   // Build 139 (Range Finder): the Nearby kinds, dropped pins, your blue dot and the last search result for range-finder.js
   nearCats: CATS, nearKinds, tempPin, fitCard: p => fitCard(p),   // Build 140: search-outline.js re-centers a picked place's card after fitting its border
   get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },

@@ -430,6 +430,13 @@
       if (under) { sc.style.top = Math.round(br.bottom + 1) + 'px'; sc.style.left = Math.round(br.left + br.width / 2) + 'px'; }
       else { sc.style.top = ''; sc.style.left = ''; }
     }
+    // MapLibre test (Jan 1, 2027, MJ: the credit showed mid-screen, over the map above the GPS Readout Panel): while the
+    // search bar shows, the credit sits in the bottom left corner under it, where the scale bar is, for its few seconds
+    // (the scale bar steps aside meanwhile); one line, with the full list in Help > Map Credits
+    const bar2 = document.getElementById('mtBar'), br2 = bar2 && bar2.offsetParent && getComputedStyle(bar2).display !== 'none' ? (bar2.querySelector('#searchForm') || bar2).getBoundingClientRect() : null;
+    const showing = !el.classList.contains('mt-attr-off');
+    document.body.classList.toggle('mt-attr-showing', showing && !!(br2 && br2.height && br2.bottom < innerHeight));
+    if (br2 && br2.height && br2.bottom < innerHeight) el.parentElement.style.bottom = Math.max(0, Math.round(innerHeight - br2.bottom - 1 - (el.offsetHeight || 13))) + 'px';
   }
   function paint() {
     const show = Date.now() < until || stay();
@@ -451,6 +458,8 @@
   .leaflet-control-attribution.mt-attr a { color:inherit !important; text-decoration:none; }
   body.dark .leaflet-control-attribution.mt-attr { color:#c8cdd3 !important; text-shadow:0 0 2px #000, 0 0 2px #000, 0 0 3px #000; }
   .leaflet-control-attribution.mt-attr.mt-attr-off { display:none !important; }
+  .leaflet-control-attribution.mt-attr { white-space:nowrap !important; overflow:hidden; text-overflow:ellipsis; max-width:calc(100vw - 12px) !important; }
+  body.mt-attr-showing .leaflet-control-scale.mt-scale-under { visibility:hidden !important; }
   .leaflet-control-scale.mt-scale-under { position:fixed !important; margin:0 !important; transform:translateX(-50%); z-index:1000;
     display:flex !important; flex-direction:row !important; align-items:center; gap:8px; pointer-events:none; }
   .leaflet-control-scale.mt-scale-under .leaflet-control-scale-line { margin:0 !important; border-width:0 2px 2px !important; border-top:0 !important;

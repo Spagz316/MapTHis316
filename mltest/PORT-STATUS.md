@@ -215,9 +215,14 @@ fix with a 0.8 s animation and turns with a 0.6 s CSS transition).
    the six files as one map (`pmset://`, ml-leaflet.js): each tile comes from the first file that holds it, the files
    whose box covers the tile asked first; the source takes the files' zoom range, so zoom 16 and up draw larger from the
    zoom 15 tiles. Picking the style with no address asks for it; a wrong address keeps Street and says the files didn't
-   answer. Test `test-ml-stage5.mjs` (port 9760, the real files served from disk under a stand-in address). Left:
-   keeping the files or their tiles on the phone for no signal, and labels with no signal (they already need no glyph
-   server).
+   answer. Test `test-ml-stage5.mjs` (port 9760, the real files served from disk under a stand-in address). Part B done Jan 1, 2027 (pm-keep.js): in Offline Maps, Save Map Files on This Phone lists the six
+   states with their size; Save downloads a state in 4 MB pieces (two at a time, screen kept awake, space checked first) into
+   this copy's own storage, with progress, Pause and Resume (kept pieces are never fetched again, also after the page was
+   closed), a red Delete per state and a red Delete All Saved Map Files that asks with a second tap. A saved state is read
+   from the phone (only the bytes a tile needs), online and with no signal; labels need no glyph server, so they draw with
+   no signal too. If the file on the storage changes partway, it starts over. Test `test-ml-stage5b.mjs` (port 9770).
+   The map credit now sits in the bottom left corner under the search bar for its few seconds (it was above the GPS Readout
+   Panel, mid-screen), and a credit inside a longer one shows once.
 
 ## Tests
 
@@ -230,4 +235,5 @@ fix with a 0.8 s animation and turns with a 0.6 s CSS transition).
 - `node /home/claude/pw-q1/test-ml-menus.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9720 and 9721; stage 3 part B, toolbars and menus side by side with the live app; a part name `layout`, `buttons` or `engine`, or a map id, as a third argument runs one part).
 - `node /home/claude/pw-q1/test-ml-nav.mjs /tmp/wt-ml/mltest /tmp/wt-swg` (ports 9740 and 9741; stage 4: simulated drives, about 20 minutes; a part name `start`, `smooth`, `banner`, `reroute`, `snap`, `overview`, `alt`, `looks` or `parked` as a third argument runs one part).
 - `node /home/claude/pw-q1/test-ml-stage5.mjs /tmp/wt-ml/mltest [filesDir]` (port 9760; stage 5: the Map File Address in Offline Maps and the six files drawn as one map).
+- `node /home/claude/pw-q1/test-ml-stage5b.mjs /tmp/wt-ml/mltest [filesDir]` (port 9770; stage 5 part B: saving state map files on the phone, Pause and Resume, no signal, Delete).
 - The old Leaflet-based tests aren't expected to pass on this copy.
