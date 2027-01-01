@@ -167,6 +167,33 @@
     if (m && got) { const d = Math.min(size, got * CH), pct = Math.floor(d / size * 100); return { line: (j && j.err ? j.err + ' ' : '') + `Paused at ${pct}% (${mb(d)} of ${mb(size)})`, btn: 'resume', del: true, pct }; }
     return { line: (j && j.err ? j.err + ' ' : '') + `Not saved \u00b7 ${mb(size)}`, btn: 'save', del: false, pct: 0 };
   }
+  // ---------- Storage Check (Jan 1, MJ "Add the check"): read-only look at the browser's small settings store ----------
+  // Every page at this web address shares one store of about 5 MB (the live app and this test copy included). This only
+  // reads it: nothing is saved, changed or deleted, so it works when the store is full.
+  const NICE = { CrumbTrail: 'Breadcrumb Trail', ExploredPath: 'Explored Map Line', Explored: 'Explored Map Squares', Brands: 'Store Pins',
+    Trips: 'Trip Log', '': 'Pins and Drawings (My Map)', PmKeep: 'Saved Map Files List', RouteMMCache: 'Mile Marker Cache', WxTowns: 'Town Names Cache',
+    Places: 'Geofence Places', PlaceVisits: 'Place Visits', FuelLog: 'Fuel Log', RecentRoutes: 'Recent Routes', Track: 'Track Recording' };
+  // the limit is 5,242,880 units (5 x 1024 x 1024), keys included; Safari counts a letter outside Latin-1 as 2 (Jan 1 check)
+  const LIMIT = 5 * 1024 * 1024, units = str => str.length + ((str.match(/[^\x00-\xff]/g) || []).length);
+  const mbs = u => { const m = u / 1048576; return (m >= 1 ? m.toFixed(1) : m.toFixed(2)) + ' MB'; };
+  function storeReport() {
+    const real = window.localStorage, out = []; let total = 0;
+    for (let i = 0; i < real.length; i++) {
+      const k = real.key(i); if (k == null) continue; const v = real.getItem(k) || '', bytes = units(k) + units(v); total += bytes;
+      const test = k.startsWith('mlt:'), bare = test ? k.slice(4) : k, mine = /^myMap/.test(bare), tail = bare.replace(/^myMap/, '');
+      const name = mine ? (NICE[tail] || tail.replace(/([a-z])([A-Z0-9])/g, '$1 $2').replace(/^./, c => c.toUpperCase()) || bare) : bare;
+      out.push({ name, bytes, where: test ? 'test copy' : mine ? 'live app' : 'other page' });
+    }
+    out.sort((a, b) => b.bytes - a.bytes); return { total, top: out.slice(0, 5), count: out.length };
+  }
+  function paintCheck(box) {
+    const el = box.querySelector('#pmkStore'); if (!el) return;
+    let r; try { r = storeReport(); } catch { el.innerHTML = '<p class="n">This browser wouldn\u2019t let the check read its settings store.</p>'; return; }
+    const pct = Math.min(100, Math.round(r.total / LIMIT * 100));
+    el.innerHTML = `<p class="n"><b>${mbs(r.total)} of 5 MB used (${pct}%)</b> \u00b7 ${r.count} saved items</p>
+      <span class="pmk-bar"><i style="width:${pct}%;background:${pct >= 90 ? '#c5221f' : '#1a73e8'}"></i></span>
+      <ol class="pmk-top">${r.top.map(x => `<li>${esc(x.name)} <small>(${esc(x.where)})</small>: ${mbs(x.bytes)}</li>`).join('')}</ol>`;
+  }
   async function section(box) {
     if (!box) return;
     const app = window.mapthis316 || {}, addrNow = () => (app.pmAddr || (() => ''))(), typed = () => ((document.getElementById('pmAddrIn') || {}).value || '').trim();
@@ -174,7 +201,11 @@
     box.innerHTML = `<h4 class="pmk-h">Save Map Files on This Phone</h4>
       <p class="n">Keeps a state\u2019s full-detail map on this phone, so Protomaps (Test) works with no signal. Downloads only when you tap Save; Wi-Fi is best. Pause any time and it picks up where it left off.</p>
       <p class="n pmk-space" id="pmkSpace"></p><p class="pmk-msg" id="pmkMsg" role="status" aria-live="polite" hidden></p><div id="pmkRows"></div>
-      <div class="pmk-all"><button type="button" class="bad" id="pmkAll">Delete All Saved Map Files</button><small class="mh" id="pmkAllNote">Removes every saved state map from this phone. The map still works with signal.</small></div>`;
+      <div class="pmk-all"><button type="button" class="bad" id="pmkAll">Delete All Saved Map Files</button><small class="mh" id="pmkAllNote">Removes every saved state map from this phone. The map still works with signal.</small></div>
+      <h4 class="pmk-h">Storage Check</h4>
+      <p class="n">Shows how full this browser\u2019s small settings store is (about 5 MB, shared by every page at this address, the live app too) and its five biggest items. It only reads; nothing is changed or deleted.</p>
+      <div id="pmkStore"></div><button type="button" id="pmkStoreAgain">Check Again</button>`;
+    paintCheck(box);
     const paint = async () => {
       if (!box.isConnected) { listeners.delete(paint); return; }
       const rows = box.querySelector('#pmkRows'); let html = '';
@@ -196,6 +227,7 @@
     listeners.add(soon); const onNote = m => { if (!box.isConnected) { notes.delete(onNote); return; } say(m); }; notes.add(onNote);
     box.addEventListener('click', async e => {
       const b = e.target.closest('[data-pmk]'), all = e.target.closest('#pmkAll');
+      if (e.target.closest('#pmkStoreAgain')) { e.preventDefault(); paintCheck(box); return; }
       if (all) { e.preventDefault(); if (all.dataset.sure) { all.disabled = true; await dropAll(); ((window.mapthis316 || {}).toast || (() => { }))('All saved map files deleted', 2500); paint(); } else { all.dataset.sure = '1'; all.textContent = 'Tap Again to Delete All'; setTimeout(() => { if (all.isConnected) { delete all.dataset.sure; all.textContent = 'Delete All Saved Map Files'; } }, 4000); } return; }
       if (!b) return; e.preventDefault();
       const st = b.dataset.st;
@@ -213,7 +245,7 @@
   css.textContent = `.pmk-h{margin:14px 0 2px;font-size:15px}.pmk-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(26,115,232,.25)}
     .pmk-t{flex:1;min-width:0}.pmk-t small{display:block}.pmk-b{display:flex;gap:6px}.pmk-b button{min-width:64px}
     .pmk-bar{display:block;height:5px;border-radius:3px;background:rgba(26,115,232,.18);margin-top:4px;overflow:hidden}.pmk-bar i{display:block;height:100%;background:#1a73e8}
-    .pmk-b button.bad,#pmkAll{background:#c5221f !important;border-color:#c5221f !important;color:#fff !important;font-weight:600}body.dark .pmk-b button.bad,body.dark #pmkAll{background:#e00000 !important;border-color:#e00000 !important}.pmk-msg{margin:6px 0;padding:6px 8px;border:1px solid #1a73e8;border-radius:8px;font-size:13px}.pmk-all{margin-top:8px}.pmk-all small{display:block;margin-top:2px}`;
+    .pmk-b button.bad,#pmkAll{background:#c5221f !important;border-color:#c5221f !important;color:#fff !important;font-weight:600}body.dark .pmk-b button.bad,body.dark #pmkAll{background:#e00000 !important;border-color:#e00000 !important}.pmk-msg{margin:6px 0;padding:6px 8px;border:1px solid #1a73e8;border-radius:8px;font-size:13px}.pmk-all{margin-top:8px}.pmk-top{margin:6px 0 8px;padding-left:20px;font-size:13px}.pmk-top li{margin:2px 0}#pmkStoreAgain{margin-bottom:6px}.pmk-all small{display:block;margin-top:2px}`;
   document.head.appendChild(css);
-  window.MT_PM_KEEP = { ready, source, isSaved, save, pause, drop, dropAll, section, states: STATES, _meta: () => meta, _jobs: jobs, CH };
+  window.MT_PM_KEEP = { ready, storeReport, source, isSaved, save, pause, drop, dropAll, section, states: STATES, _meta: () => meta, _jobs: jobs, CH };
 })();
