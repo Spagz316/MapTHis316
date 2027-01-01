@@ -1290,7 +1290,7 @@ const pmNorm = raw => { let v = String(raw || '').trim(); if (!v) return ''; if 
 if (L.mlProtomaps) {
   const PM_T = window.mltIsolated ? ' (Test)' : '';   // "(Test)" only in the /mltest/ copy
   bases.protomaps = { label: 'Protomaps' + PM_T, thumb: 'linear-gradient(135deg,#f2efe9 45%,#f8c66a 46%,#f8c66a 54%,#a9d3f0 55%)',
-    note: 'A test street map of New England drawn on the phone, with every street, building and house number and sharp text at any zoom.',
+    note: (window.mltIsolated ? 'A test street map' : 'A street map') + ' of New England drawn on the phone, with every street, building and house number and sharp text at any zoom.',
     layer: L.mlProtomaps(pmFiles, { before: () => window.MT_PM_KEEP && window.MT_PM_KEEP.ready, attribution: '<a href="https://protomaps.com">Protomaps</a> ' + OSM }) };
   // no files to draw from right now: show Street for now, but keep Protomaps (Test) as the chosen style when an address
   // is set, so the next start (or a tap on the style) tries again (Jan 1: the choice was lost after one start with no signal)
