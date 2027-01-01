@@ -2042,12 +2042,17 @@
   L.MLVectorBase = L.Layer.extend({
     options: { pane: 'tilePane', attribution: null },
     initialize(url, o) { this._url = url; setOptions(this, o); this.available = null; this.ready = this.check(); },
-    _urls() { const u = typeof this._url === 'function' ? this._url() : this._url; return (Array.isArray(u) ? u : [u]).filter(Boolean); },
+    // each entry is one file's address, or a list of names it may have (a phone can save a download as .bin): the first that answers is used
+    _raw() { const u = typeof this._url === 'function' ? this._url() : this._url; return (Array.isArray(u) ? u : [u]).filter(Boolean); },
+    _urls() { return this._found || this._raw().map(e => Array.isArray(e) ? e[0] : e); },
     check() {
       if (this._checking) return this._checking;
-      const u = this._urls();
-      if (!u.length) { this.available = false; return (this._checking = Promise.resolve(false)); }
-      this._checking = fetch(u[0], { method: 'HEAD', cache: 'no-store' }).then(r => { this.available = r.ok && r.status !== 204; return this.available; }).catch(() => { this.available = false; return false; });
+      const raw = this._raw(); this._found = null; this.missing = [];
+      if (!raw.length) { this.available = false; return (this._checking = Promise.resolve(false)); }
+      const head = u => fetch(u, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok && r.status !== 204, () => false);
+      this._checking = Promise.all(raw.map(async e => { for (const u of (Array.isArray(e) ? e : [e])) if (await head(u)) return u; return null; })).then(hits => {
+        this._found = hits.filter(Boolean); this.missing = raw.filter((e, i) => !hits[i]).map(e => Array.isArray(e) ? e[0] : e);
+        this.available = this._found.length > 0; return this.available; });
       return this._checking;
     },
     // a new address: look again, and if the map shows this layer, draw it from the new files

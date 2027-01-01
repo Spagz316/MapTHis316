@@ -1272,11 +1272,11 @@ const bases = {
 // files (Protomaps, zoom 0 to 15) on MJ's Cloudflare storage (R2). Their web address is typed on this phone only, in the
 // Map File Address box in Offline Maps (Saved Maps, or the three dots), saved as myMapPmAddr; it's never in the code.
 const PM_NAMES = ['maine', 'new-hampshire', 'vermont', 'massachusetts', 'rhode-island', 'connecticut'].map(s => `new-england-${s}-full.pmtiles`);
-const PM_ADDR = 'myMapPmAddr', PM_MISSING = 'Add the Map File Address in Offline Maps First', PM_FAIL = 'The map files didn\u2019t answer. Check the Map File Address.';
+const PM_ADDR = 'myMapPmAddr', PM_MISSING = 'Add the Map File Address in Offline Maps First', PM_FAIL = 'The map files didn\u2019t answer. Check the Map File Address and the CORS Policy on your Cloudflare storage.';
 const pmAddr = () => store.get(PM_ADDR) || '';
-const pmFiles = () => { const a = pmAddr(); return a ? PM_NAMES.map(n => a + '/' + n) : []; };
+const pmFiles = () => { const a = pmAddr(); return a ? PM_NAMES.map(n => [a + '/' + n, a + '/' + n.replace(/\.pmtiles$/, '.bin'), a + '/' + n + '.bin']) : []; };   // an iPhone can save the download as .bin
 const pmNorm = raw => { let v = String(raw || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
-  try { const u = new URL(v); if (u.protocol !== 'https:') return ''; return (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/[^/]*\.pmtiles$/i, ''); } catch { return ''; } };
+  try { const u = new URL(v); if (u.protocol !== 'https:') return ''; return (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/[^/]*\.(pmtiles|bin)$/i, ''); } catch { return ''; } };
 if (L.mlProtomaps) {
   bases.protomaps = { label: 'Protomaps (Test)', thumb: 'linear-gradient(135deg,#f2efe9 45%,#f8c66a 46%,#f8c66a 54%,#a9d3f0 55%)',
     note: 'A test street map of New England drawn on the phone, with every street, building and house number and sharp text at any zoom.',
@@ -1295,6 +1295,9 @@ function pmMissingNote() {
 const pmField = () => `<h3 class="oa-h">Protomaps Map Files (Test)</h3>
     <label for="pmAddrIn">Map File Address</label><input id="pmAddrIn" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://pub-\u2026.r2.dev" value="${String(pmAddr()).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]))}">
     <p class="n">Paste the Public Development URL of the Cloudflare storage that holds the six New England map files. It turns on the Protomaps (Test) street map. Saved on this phone only.</p>`;
+// names the states whose file didn't answer, when some did (the rest of the map still shows)
+function pmMissText() { const m = (bases.protomaps.layer.missing || []).map(u => (/new-england-([a-z-]+)-full/.exec(u) || [])[1]).filter(Boolean)
+  .map(s => s.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ')); return m.length ? `${6 - m.length} of 6 map files found. Missing: ${m.join(', ')}.` : ''; }
 async function pmSave(raw, quiet) {
   const t = String(raw || '').trim();
   if (t === pmAddr()) return;
@@ -1306,7 +1309,7 @@ async function pmSave(raw, quiet) {
   const ok = await bases.protomaps.layer.recheck();
   document.querySelectorAll('.lmenu [data-base="protomaps"] .pm-miss').forEach(n => n.remove());
   if (!ok) { pmMissingNote(); toast(PM_FAIL, 4500); return; }
-  toast('Map file address saved. Showing Protomaps (Test).', 2600); setBase('protomaps');
+  const miss = pmMissText(); toast(miss ? 'Map file address saved. ' + miss : 'Map file address saved. Showing Protomaps (Test).', miss ? 6000 : 2600); setBase('protomaps');
 }
 async function pmAsk() {
   if (typeof openDialog !== 'function') return;
