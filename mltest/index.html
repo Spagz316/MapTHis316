@@ -336,6 +336,7 @@
   .leaflet-bar { border:0 !important; border-radius:10px !important; box-shadow:var(--shadow) !important; overflow:hidden; }
   .leaflet-control-scale { margin-bottom:6px !important; }
   #note { font-size:14px !important; position:absolute; z-index:1000; left:12px; top:calc(70px + env(safe-area-inset-top)); width:max-content; max-width:min(400px, calc(100% - 72px));
+          box-sizing:border-box;
           background:#fef7e0; border:1px solid #f9d77e; border-radius:10px; padding:8px 12px; font-size:13px; box-shadow:var(--shadow); }
 
   /* arrival time and driving hours */
@@ -1275,6 +1276,11 @@ const bases = {
 const PM_NAMES = ['maine', 'new-hampshire', 'vermont', 'massachusetts', 'rhode-island', 'connecticut'].map(s => `new-england-${s}-full.pmtiles`);
 const PM_ADDR = 'myMapPmAddr', PM_MISSING = 'Add the Map File Address in Offline Maps First', PM_FAIL = 'The map files didn\u2019t answer. Check the Map File Address and the CORS Policy on your Cloudflare storage.';
 const pmAddr = () => store.get(PM_ADDR) || '';
+// with no signal the storage can't answer: say so plainly, and whether any state is saved on the phone (Jan 1)
+const pmAnySaved = () => { const K = window.MT_PM_KEEP; return !!(K && K.states.some(x => K.isSaved(Array.isArray(x) ? x[0] : x))); };
+const pmFailText = () => navigator.onLine === false
+  ? (pmAnySaved() ? 'No signal. Only the states saved on this phone show.' : 'No signal, and no map files are saved on this phone yet. Save states in Offline Maps.')
+  : PM_FAIL;
 const pmCands = st => { const a = pmAddr(), n = `new-england-${st}-full.pmtiles`; return a ? [a + '/' + n, a + '/' + n.replace(/\.pmtiles$/, '.bin'), a + '/' + n + '.bin'] : []; };   // an iPhone can save the download as .bin
 // each state: its copy saved on this phone (pm-keep.js) when there is one, read with no signal; otherwise its file on the storage
 const pmFiles = () => { const K = window.MT_PM_KEEP, a = pmAddr(); return PM_NAMES.map(n => /new-england-([a-z-]+)-full/.exec(n)[1]).map(st => { const src = K && K.source(st); return src ? { source: src, name: st } : (a ? pmCands(st) : null); }).filter(Boolean); };
@@ -1283,9 +1289,11 @@ const pmNorm = raw => { let v = String(raw || '').trim(); if (!v) return ''; if 
 if (L.mlProtomaps) {
   bases.protomaps = { label: 'Protomaps (Test)', thumb: 'linear-gradient(135deg,#f2efe9 45%,#f8c66a 46%,#f8c66a 54%,#a9d3f0 55%)',
     note: 'A test street map of New England drawn on the phone, with every street, building and house number and sharp text at any zoom.',
-    layer: L.mlProtomaps(pmFiles, { attribution: '<a href="https://protomaps.com">Protomaps</a> ' + OSM }) };
-  bases.protomaps.layer.on('missing', () => { pmMissingNote(); if (baseName === 'protomaps') { setBase('street'); pmAsk(); } });
-  bases.protomaps.layer.on('failed', () => { if (baseName === 'protomaps') toast(PM_FAIL, 4000); });
+    layer: L.mlProtomaps(pmFiles, { before: () => window.MT_PM_KEEP && window.MT_PM_KEEP.ready, attribution: '<a href="https://protomaps.com">Protomaps</a> ' + OSM }) };
+  // no files to draw from right now: show Street for now, but keep Protomaps (Test) as the chosen style when an address
+  // is set, so the next start (or a tap on the style) tries again (Jan 1: the choice was lost after one start with no signal)
+  bases.protomaps.layer.on('missing', () => { pmMissingNote(); if (baseName === 'protomaps') { setBase('street'); if (pmAddr()) { store.set(BASE_KEY, 'protomaps'); toast(pmFailText(), 4500); } else pmAsk(); } });
+  bases.protomaps.layer.on('failed', () => { if (baseName === 'protomaps') toast(pmFailText(), 4000); });
   bases.protomaps.layer.ready.then(ok => { if (!ok) pmMissingNote(); });
 }
 function pmMissingNote() {
@@ -1424,7 +1432,14 @@ const LayerCtl = L.Control.extend({
 const layerCtl = new LayerCtl().addTo(map);
 function setBase(name) {
   if (!Object.prototype.hasOwnProperty.call(bases, name)) return;   // only real style names (a bad saved value can't blank the map)
-  if (name === 'protomaps' && bases.protomaps.layer.available === false) { pmMissingNote(); if (pmAddr()) toast(PM_FAIL, 3600); else setTimeout(pmAsk, 0); name = 'street'; }   // MapLibre test: no map file address yet, or the files don't answer
+  // MapLibre test: the last look found no map files. Look again now (signal may be back, or states saved since) before
+  // giving up (Jan 1: it had said "didn't answer" from the look made at start, with no signal)
+  if (name === 'protomaps' && bases.protomaps.layer.available === false) {
+    if (!pmAddr() && !pmAnySaved()) { pmMissingNote(); setTimeout(pmAsk, 0); return; }
+    if (setBase._pm) return; setBase._pm = true;
+    bases.protomaps.layer.recheck().then(ok => { setBase._pm = false; if (ok) setBase('protomaps'); else { pmMissingNote(); toast(pmFailText(), 4000); } });
+    return;
+  }
   Object.values(bases).forEach(b => map.removeLayer(b.layer));
   bases[name].layer.addTo(map).bringToBack();
   if (name === 'terrain') hillshade.addTo(map); else map.removeLayer(hillshade);
@@ -1445,9 +1460,15 @@ function setBig(on) {
 // used the map before this change keeps it as it was (it was on unless switched off)
 setBig(store.get(BIG_KEY) === '1' || (store.get(BIG_KEY) == null && !window.MT_NEW_PHONE));
 let tileErr = 0;
-Object.values(bases).forEach(b => b.layer.on('tileerror', onTileError));
+Object.values(bases).forEach(b => { b.layer.on('tileerror', onTileError); b.layer.on('tileload', e => { if (bases[baseName] && e.target === bases[baseName].layer) noteGone(); }); });
+// MapLibre test (Jan 1, MJ): the note counts only the style on show, and goes away once that style's tiles come in or the
+// style changes (it had stayed up over Protomaps (Test) after the map loaded)
+function noteGone() { tileErr = 0; const n = document.getElementById('note'); if (n) n.remove(); }
+document.addEventListener('mapthis316:base', noteGone);
 setBase(baseName);
-function onTileError() {
+function onTileError(e) {
+  if (e && e.target && bases[baseName] && e.target !== bases[baseName].layer) return;
+  if (document.getElementById('note')) return;
   if (++tileErr !== 4) return;
   const n = document.createElement('div'); n.id = 'note';
   n.textContent = inClaude
@@ -6552,7 +6573,7 @@ document.addEventListener('mapthis316:units', () => {
   try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
   try { lowbRedraw(); } catch { }
 });
-window.mapthis316 = { map, store, toast, esc, pmCands: typeof pmCands === 'function' ? pmCands : null, pmAddr: typeof pmAddr === 'function' ? pmAddr : null,
+window.mapthis316 = { map, store, toast, esc, bases, setBase, pmCands: typeof pmCands === 'function' ? pmCands : null, pmAddr: typeof pmAddr === 'function' ? pmAddr : null,
   pmUse: raw => { if (typeof pmNorm !== 'function') return ''; const v = pmNorm(raw); if (v && v !== pmAddr()) { store.set(PM_ADDR, v); try { bases.protomaps.layer.recheck(); } catch { } document.querySelectorAll('.lmenu [data-base="protomaps"] .pm-miss').forEach(n => n.remove()); } return v; },   // stage 5: Save uses an address typed in the box before Done
   refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, meDot, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   // Build 139 (Range Finder): the Nearby kinds, dropped pins, your blue dot and the last search result for range-finder.js

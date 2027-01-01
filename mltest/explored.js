@@ -201,29 +201,39 @@
     }
     return len === str.length ? str : encodePath();
   }
+  // MapLibre test (Jan 1): the browser's small settings store (about 5 MB, shared by every page of the site) can fill up
+  // long before the phone does; then the Explored Map is kept in Cache Storage instead, and read back from there at start
+  const XC = 'mapthis316-explored', xUrl = k => new URL('./explored/' + k, location.href).href;
+  function keep(k, str) {
+    try { mltLS.setItem(k, str); if (typeof caches !== 'undefined') caches.open(XC).then(c => c.delete(xUrl(k))).catch(() => { }); return true; }
+    catch {
+      if (typeof caches === 'undefined') return false;
+      try { mltLS.removeItem(k); } catch { }
+      caches.open(XC).then(c => c.put(xUrl(k), new Response(str))).catch(() => toast('The Explored Map couldn\u2019t be saved: this browser\u2019s storage for the map is full', 4000));
+      return true;
+    }
+  }
   function savePath() {
     if (!pathDirty) return; pathDirty = false;
     if (live && live.pts.length > 2) { live.pts = simplify(live.pts); live.b = box(live.pts); }
     let str = capPath(encodePath());
-    try { mltLS.setItem(PATH_KEY, JSON.stringify({ v: 1, s: str, c: encode(pathCells) })); }
-    catch { pathDirty = true; toast('The phone is out of room for the Explored Map', 4000); }
+    if (!keep(PATH_KEY, JSON.stringify({ v: 1, s: str, c: encode(pathCells) }))) { pathDirty = true; toast('The Explored Map couldn\u2019t be saved: this browser\u2019s storage for the map is full', 4000); }
   }
   function save() {
     savePath();
     if (!dirty) return; dirty = false;
-    try { mltLS.setItem(DATA_KEY, JSON.stringify({ v: 2, step: STEP, d: encode() })); }
-    catch { dirty = true; toast('The phone is out of room for the Explored Map', 4000); }
+    if (!keep(DATA_KEY, JSON.stringify({ v: 2, step: STEP, d: encode() }))) { dirty = true; toast('The Explored Map couldn\u2019t be saved: this browser\u2019s storage for the map is full', 4000); }
   }
-  function load() {
+  function load(get = k => store.get(k)) {
     rows.clear(); big.clear(); pathCells.clear(); segs.length = 0; live = null; count = 0;
     let moved = false;
     // the traced path and the squares only it cleared (read first, so those squares aren't drawn)
     try {
-      const p = JSON.parse(store.get(PATH_KEY) || 'null');
+      const p = JSON.parse(get(PATH_KEY) || 'null');
       if (p && p.v === 1) { decodePath(p.s).forEach(sg => segs.push(sg)); decode(p.c, (r, c) => toMap(pathCells, r, c)); }
     } catch { }
     try {
-      const o = JSON.parse(store.get(DATA_KEY) || 'null');
+      const o = JSON.parse(get(DATA_KEY) || 'null');
       if (o && o.v === 2 && o.step === STEP) decode(o.d);
       else if (o && o.step === OLD_STEP && o.rows) {   // saved before Dec 21 (or a backup from then): 100 m squares, each into the small ones over it
         for (const [rk, list] of Object.entries(o.rows)) {
@@ -239,6 +249,12 @@
     if (moved) save();   // kept the new way from now on
   }
   load();
+  // a copy kept in Cache Storage (the settings store was full) is the newer one: read it back and redraw
+  if (typeof caches !== 'undefined') caches.open(XC).then(async c => {
+    const got = {}; for (const k of [PATH_KEY, DATA_KEY]) { const r = await c.match(xUrl(k)); if (r) got[k] = await r.text(); }
+    if (!Object.keys(got).length) return;
+    load(k => k in got ? got[k] : store.get(k)); try { draw(); updBtn(); } catch { }
+  }).catch(() => { });
   let saveT = null; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 15000); };
   window.addEventListener('pagehide', save);
 

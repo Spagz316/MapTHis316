@@ -242,3 +242,15 @@ fix with a 0.8 s animation and turns with a 0.6 s CSS transition).
 - `node /home/claude/pw-q1/test-ml-stage5c.mjs /tmp/wt-ml/mltest` (port 9775; stage 5 part B by real finger taps in a phone-like browser: Save with and without a saved address, Pause, Resume, Delete).
 - `node /home/claude/pw-q1/test-ml-stage5b.mjs /tmp/wt-ml/mltest [filesDir]` (port 9770; stage 5 part B: saving state map files on the phone, Pause and Resume, no signal, Delete).
 - The old Leaflet-based tests aren't expected to pass on this copy.
+
+## Jan 1 offline fix (14:40Z relay; MJ's iPhone, six states saved, airplane mode reload failed)
+- Cause: the browser's small settings store for the site (about 5 MB, shared with the live app) was full, so the record
+  of which states are saved was lost on reload; every state went to the network, none answered, the map fell to Street
+  and the choice was lost. The same full store gave the Explored Map's false "out of room" message.
+- pm-keep.js: the record is also kept in Cache Storage (pmkeep/manifest.json); a state whose pieces are all kept but
+  has no record gets it back from the pieces. The check waits for that record (ml-leaflet `before` option).
+- index.html: picking Protomaps (Test) after a failed look looks again; with no files the choice stays; no-signal wording.
+- explored.js: kept in Cache Storage when the settings store is full, read back at start.
+- Red Delete and Delete All Saved Map Files; the yellow note sits under the pill at full width, hides under the Layers
+  menu and dialogs, and goes away when the style changes.
+- Tests: test-ml-offline.mjs 19/19; stage5 36/36, 5b 24/24, 5c 10/10, stage1 67/67, bugs1 31/31, isolate 12/12.

@@ -69,7 +69,11 @@
   body.dark #pillTab { background:#202124; color:#8ab4f8; outline-color:#8ab4f8; } body.dark #pillTab[aria-expanded="true"] { background:#8ab4f8; color:#202124; }
   /* the top: map name and chips stay clear of the pill in the middle */
   .top:not(.mt-sbar) { width:min(400px, calc(50% - 106px)) !important; }
-  #note { max-width:min(400px, calc(50% - 106px)) !important; }`;
+  /* MapLibre test (Jan 1, MJ): the note was squeezed beside the pill into a narrow tall column; it now sits under the pill,
+     full width, and hides while the Layers menu or a dialog is open so it never covers them */
+  #note { max-width:min(400px, calc(100% - 84px)) !important; }
+  body:not(.onmap-at):not(.recording) #note { top:calc(92px + env(safe-area-inset-top)); }
+  body:has(.layers .lmenu:not([hidden])) #note, body:has(dialog[open]) #note { display:none !important; }`;
   document.head.appendChild(css);
   app.pillTop = { paint };
 })();
