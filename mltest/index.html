@@ -1268,20 +1268,51 @@ const bases = {
   terrain: { label: 'Terrain', thumb: '#c9d8a8', layer: new SavingTiles('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 19, maxNativeZoom: 17, offline: true,
     attribution: 'Map data: ' + OSM + ', SRTM | Style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)' }) }
 };
-// MapLibre test (stage 1): a vector street map drawn on the phone from one file kept with the app (tiles/new-england.pmtiles,
-// Protomaps basemap layers). Until that file is added, the choice says so and the map stays on Street.
-const PM_FILE = 'tiles/new-england.pmtiles', PM_MISSING = 'Protomaps Test Map File Not Added Yet';
+// MapLibre test (stage 5, Jan 1, 2027): a vector street map drawn on the phone from MJ's six full-detail New England map
+// files (Protomaps, zoom 0 to 15) on MJ's Cloudflare storage (R2). Their web address is typed on this phone only, in the
+// Map File Address box in Offline Maps (Saved Maps, or the three dots), saved as myMapPmAddr; it's never in the code.
+const PM_NAMES = ['maine', 'new-hampshire', 'vermont', 'massachusetts', 'rhode-island', 'connecticut'].map(s => `new-england-${s}-full.pmtiles`);
+const PM_ADDR = 'myMapPmAddr', PM_MISSING = 'Add the Map File Address in Offline Maps First', PM_FAIL = 'The map files didn\u2019t answer. Check the Map File Address.';
+const pmAddr = () => store.get(PM_ADDR) || '';
+const pmFiles = () => { const a = pmAddr(); return a ? PM_NAMES.map(n => a + '/' + n) : []; };
+const pmNorm = raw => { let v = String(raw || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+  try { const u = new URL(v); if (u.protocol !== 'https:') return ''; return (u.origin + u.pathname).replace(/\/+$/, '').replace(/\/[^/]*\.pmtiles$/i, ''); } catch { return ''; } };
 if (L.mlProtomaps) {
   bases.protomaps = { label: 'Protomaps (Test)', thumb: 'linear-gradient(135deg,#f2efe9 45%,#f8c66a 46%,#f8c66a 54%,#a9d3f0 55%)',
-    note: 'A test street map drawn on the phone from a map file kept in the app, with sharp text at any zoom.',
-    layer: L.mlProtomaps(PM_FILE, { attribution: '<a href="https://protomaps.com">Protomaps</a> ' + OSM }) };
-  bases.protomaps.layer.on('missing', () => { pmMissingNote(); if (baseName === 'protomaps') { toast(PM_MISSING, 3200); setBase('street'); } });
+    note: 'A test street map of New England drawn on the phone, with every street, building and house number and sharp text at any zoom.',
+    layer: L.mlProtomaps(pmFiles, { attribution: '<a href="https://protomaps.com">Protomaps</a> ' + OSM }) };
+  bases.protomaps.layer.on('missing', () => { pmMissingNote(); if (baseName === 'protomaps') { setBase('street'); pmAsk(); } });
+  bases.protomaps.layer.on('failed', () => { if (baseName === 'protomaps') toast(PM_FAIL, 4000); });
   bases.protomaps.layer.ready.then(ok => { if (!ok) pmMissingNote(); });
 }
 function pmMissingNote() {
-  document.querySelectorAll('.lmenu [data-base="protomaps"]').forEach(b => { if (b.querySelector('.pm-miss')) return;
-    const n = document.createElement('small'); n.className = 'mh pm-miss'; n.textContent = PM_MISSING; b.appendChild(n); });
+  document.querySelectorAll('.lmenu [data-base="protomaps"]').forEach(b => { const n0 = b.querySelector('.pm-miss'); if (n0) { n0.textContent = pmAddr() ? PM_FAIL : PM_MISSING; return; }
+    const n = document.createElement('small'); n.className = 'mh pm-miss'; n.textContent = pmAddr() ? PM_FAIL : PM_MISSING; b.appendChild(n); });
   try { const k = 'myMapBaseMaps', m = JSON.parse(store.get(k) || '{}') || {}; let ch = false; for (const x of ['other', 'at']) if (m[x] === 'protomaps') { m[x] = 'street'; ch = true; } if (ch) store.set(k, JSON.stringify(m)); } catch { }
+}
+// the address box (Title Case, with its micro explanation): in Offline Maps, and on its own when Protomaps (Test) is
+// picked before there's an address
+const pmField = () => `<h3 class="oa-h">Protomaps Map Files (Test)</h3>
+    <label for="pmAddrIn">Map File Address</label><input id="pmAddrIn" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://pub-\u2026.r2.dev" value="${String(pmAddr()).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]))}">
+    <p class="n">Paste the Public Development URL of the Cloudflare storage that holds the six New England map files. It turns on the Protomaps (Test) street map. Saved on this phone only.</p>`;
+async function pmSave(raw, quiet) {
+  const t = String(raw || '').trim();
+  if (t === pmAddr()) return;
+  if (!t) { store.set(PM_ADDR, ''); if (baseName === 'protomaps') setBase('street'); bases.protomaps.layer.recheck(); pmMissingNote(); toast('Map file address removed', 2200); return; }
+  const v = pmNorm(t);
+  if (!v) { toast('That doesn\u2019t look like a web address. It starts with https://', 3500); return; }
+  if (v === pmAddr()) return;
+  store.set(PM_ADDR, v);
+  const ok = await bases.protomaps.layer.recheck();
+  document.querySelectorAll('.lmenu [data-base="protomaps"] .pm-miss').forEach(n => n.remove());
+  if (!ok) { pmMissingNote(); toast(PM_FAIL, 4500); return; }
+  toast('Map file address saved. Showing Protomaps (Test).', 2600); setBase('protomaps');
+}
+async function pmAsk() {
+  if (typeof openDialog !== 'function') return;
+  const r = await openDialog(`<h2>Map File Address</h2>${pmField().replace(/<h3[^>]*>[^<]*<\/h3>/, '')}
+    <div class="row"><button value="cancel">Cancel</button><button value="ok" class="go">Save</button></div>`, () => { const i = document.getElementById('pmAddrIn'); i && i.focus(); });
+  if (r === 'ok') await pmSave((document.getElementById('pmAddrIn') || {}).value);
 }
 // Satellite + labels: road lines, road names, places and borders from Esri's free reference layers, drawn over the
 // imagery in their own pane (above the photo, below your shapes and pins) so night dimming doesn't fade them
@@ -1387,7 +1418,7 @@ const LayerCtl = L.Control.extend({
 const layerCtl = new LayerCtl().addTo(map);
 function setBase(name) {
   if (!Object.prototype.hasOwnProperty.call(bases, name)) return;   // only real style names (a bad saved value can't blank the map)
-  if (name === 'protomaps' && bases.protomaps.layer.available === false) { pmMissingNote(); toast(PM_MISSING, 3200); name = 'street'; }   // MapLibre test: no map file yet
+  if (name === 'protomaps' && bases.protomaps.layer.available === false) { pmMissingNote(); if (pmAddr()) toast(PM_FAIL, 3600); else setTimeout(pmAsk, 0); name = 'street'; }   // MapLibre test: no map file address yet, or the files don't answer
   Object.values(bases).forEach(b => map.removeLayer(b.layer));
   bases[name].layer.addTo(map).bringToBack();
   if (name === 'terrain') hillshade.addTo(map); else map.removeLayer(hillshade);
@@ -6328,10 +6359,12 @@ $('offlineBtn').onclick = async () => {
     <label class="sw-row"><input type="checkbox" id="fOff" ${offlineOn ? 'checked' : ''}> Keep maps I look at for offline use</label>
     <p class="stat" id="fOffStat">${st ? `${st.n.toLocaleString()} map tiles kept, about ${Math.max(0.1, st.mb).toFixed(1)} MB (up to ${MAX_TILES.toLocaleString()} tiles).` : ''}</p>
     <div id="fOffAreas"></div>
+    ${bases.protomaps ? pmField() : ''}
     <div class="row"><button type="button" id="fOffClear" class="bad">Delete Kept Maps</button><button value="ok" class="go">Done</button></div>`, () => {
     if (window.MT_OFF_AREAS) window.MT_OFF_AREAS.section($('fOffAreas'));   // Build 145: Download an Area and Saved Areas (offline-areas.js)
     $('fOffClear').onclick = async () => { try { await caches.delete(TILE_CACHE); } catch { } $('fOffStat').textContent = 'No map tiles kept.'; toast('Kept maps deleted'); };
   });
+  const pmIn = form.querySelector('#pmAddrIn'); if (pmIn && r === 'ok') pmSave(pmIn.value);   // MapLibre test, stage 5
   const on = !!form.querySelector('#fOff')?.checked;
   if (on !== offlineOn) { offlineOn = on; store.set(OFF_KEY, on ? '1' : '0'); toast(on ? 'Maps you look at will now be kept for offline use' : 'Maps are no longer being kept'); }
 };
