@@ -6552,7 +6552,9 @@ document.addEventListener('mapthis316:units', () => {
   try { corrChips(); if (corr.P && !$('corrbar').hidden) corrRender({}); } catch { }
   try { lowbRedraw(); } catch { }
 });
-window.mapthis316 = { map, store, toast, esc, pmCands: typeof pmCands === 'function' ? pmCands : null, pmAddr: typeof pmAddr === 'function' ? pmAddr : null, refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, meDot, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
+window.mapthis316 = { map, store, toast, esc, pmCands: typeof pmCands === 'function' ? pmCands : null, pmAddr: typeof pmAddr === 'function' ? pmAddr : null,
+  pmUse: raw => { if (typeof pmNorm !== 'function') return ''; const v = pmNorm(raw); if (v && v !== pmAddr()) { store.set(PM_ADDR, v); try { bases.protomaps.layer.recheck(); } catch { } document.querySelectorAll('.lmenu [data-base="protomaps"] .pm-miss').forEach(n => n.remove()); } return v; },   // stage 5: Save uses an address typed in the box before Done
+  refreshSearch: () => refreshResults(), freeRouteNow, tzAt, coordRow, openDirections, dirRefit, shareRoute, trkOnly, stepText, setStart, get dir() { return dir; }, ensureCluster, inClaude, showMe, meDot, stopModes, copyText, drawn, save, locationAllowed, whenLocationAllowed,
   // Build 139 (Range Finder): the Nearby kinds, dropped pins, your blue dot and the last search result for range-finder.js
   nearCats: CATS, nearKinds, tempPin, fitCard: p => fitCard(p),   // Build 140: search-outline.js re-centers a picked place's card after fitting its border
   get meLL() { return meRaw || (meMk ? meMk.getLatLng() : null); }, get tempLL() { return tempMarker ? tempMarker.getLatLng() : null; },

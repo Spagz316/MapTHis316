@@ -20,6 +20,7 @@
   const saveMeta = () => { try { LS.setItem(KEY, JSON.stringify(meta)); } catch { } };
   const jobs = {};   // state -> { stop: bool, done: bytes, total, err }
   const listeners = new Set(); const changed = st => listeners.forEach(f => { try { f(st); } catch { } });
+  const notes = new Set(); const note = m => notes.forEach(f => { try { f(m); } catch { } });   // messages for the open Offline Maps box (a toast sits under it)
   const pieceUrl = (st, i) => new URL(`./pmkeep/${st}/${i}`, location.href).href;
   const pieces = m => Math.ceil(m.size / CH);
   const isSaved = st => !!(meta[st] && meta[st].done);
@@ -66,7 +67,7 @@
     let wake = null;
     try {
       const at = await resolve(st);
-      if (!at) { job.err = 'The map file didn\u2019t answer. Check the Map File Address and your signal.'; toast(NAME[st] + ': ' + job.err, 4500); return; }
+      if (!at) { job.err = 'The map file didn\u2019t answer. Check the Map File Address and your signal.'; toast(NAME[st] + ': ' + job.err, 4500); note(NAME[st] + ': ' + job.err); return; }
       const c = await caches.open(CACHE);
       if (meta[st] && (meta[st].size !== at.size || (at.etag && meta[st].etag && meta[st].etag !== at.etag))) { await drop(st, true); }   // the file changed: start over
       meta[st] = { ...(meta[st] || {}), url: at.url, size: at.size, etag: at.etag, done: false, started: meta[st] && meta[st].started || Date.now() }; saveMeta();
@@ -75,7 +76,7 @@
       const todo = []; for (let i = 0; i < n; i++) { if (have.has(pieceUrl(st, i))) job.done += Math.min(CH, at.size - i * CH); else todo.push(i); }
       // enough room? (the browser's own estimate; a little spare on top)
       const need = at.size - job.done;
-      try { const e = await navigator.storage.estimate(); if (e && e.quota && e.quota - e.usage < need * 1.05) { job.err = `Not enough space: it needs about ${mb(need)} and about ${mb(Math.max(0, e.quota - e.usage))} is free.`; toast(job.err, 5000); return; } } catch { }
+      try { const e = await navigator.storage.estimate(); if (e && e.quota && e.quota - e.usage < need * 1.05) { job.err = `Not enough space: it needs about ${mb(need)} and about ${mb(Math.max(0, e.quota - e.usage))} is free.`; toast(job.err, 5000); note(job.err); return; } } catch { }
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch { }   // asks the browser not to clear it when space runs low
       try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch { }   // the phone would pause the download when the screen locks
       changed(st);
@@ -104,12 +105,13 @@
       if (job.stop) return;   // paused: the kept pieces stay
       if ((await haveCount(st)) >= n) {
         meta[st].done = true; meta[st].saved = Date.now(); saveMeta();
-        toast(`${NAME[st]} map saved on this phone (${mb(at.size)}).`, 3500);
+        toast(`${NAME[st]} map saved on this phone (${mb(at.size)}).`, 3500); note(`${NAME[st]} map saved on this phone.`);
         refreshMap();
       }
     } catch (e) {
       job.err = (navigator.onLine === false ? 'No signal. ' : 'The download stopped. ') + 'Tap Resume to pick up where it left off.';
       if (e && e.name === 'QuotaExceededError') job.err = 'The phone ran out of space for this map. Delete something and tap Resume.';
+      note(NAME[st] + ': ' + job.err);
     } finally {
       try { if (wake) wake.release(); } catch { }
       if (jobs[st] === job) { job.stop = true; job.finished = true; }
@@ -143,45 +145,51 @@
   }
   async function section(box) {
     if (!box) return;
-    const addr = ((window.mapthis316 || {}).pmAddr || (() => ''))();
+    const app = window.mapthis316 || {}, addrNow = () => (app.pmAddr || (() => ''))(), typed = () => ((document.getElementById('pmAddrIn') || {}).value || '').trim();
     if (!hasCache) { box.innerHTML = '<p class="n">This browser can\u2019t keep map files.</p>'; return; }
     box.innerHTML = `<h4 class="pmk-h">Save Map Files on This Phone</h4>
       <p class="n">Keeps a state\u2019s full-detail map on this phone, so Protomaps (Test) works with no signal. Downloads only when you tap Save; Wi-Fi is best. Pause any time and it picks up where it left off.</p>
-      <p class="n pmk-space" id="pmkSpace"></p><div id="pmkRows"></div>
+      <p class="n pmk-space" id="pmkSpace"></p><p class="pmk-msg" id="pmkMsg" role="status" aria-live="polite" hidden></p><div id="pmkRows"></div>
       <div class="pmk-all"><button type="button" class="bad" id="pmkAll">Delete All Saved Map Files</button><small class="mh" id="pmkAllNote">Removes every saved state map from this phone. The map still works with signal.</small></div>`;
     const paint = async () => {
       if (!box.isConnected) { listeners.delete(paint); return; }
       const rows = box.querySelector('#pmkRows'); let html = '';
       for (const [st, nm] of STATES) {
         const s = await rowState(st);
-        const main = s.btn === 'save' ? `<button type="button" class="go" data-pmk="save" data-st="${st}"${addr ? '' : ' disabled'}>Save</button>` : s.btn === 'pause' ? `<button type="button" data-pmk="pause" data-st="${st}">Pause</button>` : s.btn === 'resume' ? `<button type="button" class="go" data-pmk="save" data-st="${st}"${addr ? '' : ' disabled'}>Resume</button>` : '';
+        const main = s.btn === 'save' ? `<button type="button" class="go" data-pmk="save" data-st="${st}">Save</button>` : s.btn === 'pause' ? `<button type="button" data-pmk="pause" data-st="${st}">Pause</button>` : s.btn === 'resume' ? `<button type="button" class="go" data-pmk="save" data-st="${st}">Resume</button>` : '';
         html += `<div class="pmk-row" data-st="${st}"><div class="pmk-t"><b>${esc(nm)}</b><small class="mh">${esc(s.line)}</small>${s.pct > 0 && s.pct < 100 ? `<span class="pmk-bar"><i style="width:${s.pct}%"></i></span>` : ''}</div>
           <div class="pmk-b">${main}${s.del ? `<button type="button" class="bad" data-pmk="del" data-st="${st}">Delete</button>` : ''}</div></div>`;
       }
-      if (!addr) html = '<p class="n">Add the Map File Address above first.</p>' + html;
+      if (!addrNow() && !typed()) html = '<p class="n">Type the Map File Address above first.</p>' + html;
       rows.innerHTML = html;
       const sp = box.querySelector('#pmkSpace'); let used = 0; for (const [st] of STATES) if (meta[st]) used += isSaved(st) ? meta[st].size : Math.min(meta[st].size || 0, (await haveCount(st)) * CH);
       let free = ''; try { const e = await navigator.storage.estimate(); if (e && e.quota) free = ` \u00b7 about ${mb(Math.max(0, e.quota - e.usage))} free for this app`; } catch { }
       sp.textContent = `Saved map files: ${mb(used)}${free}. All six states: about 895 MB.`;
       box.querySelector('#pmkAll').hidden = !STATES.some(([st]) => meta[st]); box.querySelector('#pmkAllNote').hidden = box.querySelector('#pmkAll').hidden;
     };
+    const say = m => { const el = box.querySelector('#pmkMsg'); if (!el) return; el.textContent = m; el.hidden = !m; };
     let t = 0; const soon = () => { if (!t) t = setTimeout(() => { t = 0; paint(); }, 250); };
-    listeners.add(soon);
+    listeners.add(soon); const onNote = m => { if (!box.isConnected) { notes.delete(onNote); return; } say(m); }; notes.add(onNote);
     box.addEventListener('click', async e => {
       const b = e.target.closest('[data-pmk]'), all = e.target.closest('#pmkAll');
       if (all) { e.preventDefault(); if (all.dataset.sure) { all.disabled = true; await dropAll(); ((window.mapthis316 || {}).toast || (() => { }))('All saved map files deleted', 2500); paint(); } else { all.dataset.sure = '1'; all.textContent = 'Tap Again to Delete All'; setTimeout(() => { if (all.isConnected) { delete all.dataset.sure; all.textContent = 'Delete All Saved Map Files'; } }, 4000); } return; }
       if (!b) return; e.preventDefault();
       const st = b.dataset.st;
-      if (b.dataset.pmk === 'save') save(st); else if (b.dataset.pmk === 'pause') pause(st); else if (b.dataset.pmk === 'del') { await drop(st); ((window.mapthis316 || {}).toast || (() => { }))(NAME[st] + ' map deleted from this phone', 2500); }
+      if (b.dataset.pmk === 'save') {
+        // the address typed in the box counts right away (Safari and the chat app's browser each keep their own saved address)
+        if (typed() && typed() !== addrNow()) { if (!(app.pmUse && app.pmUse(typed()))) { say('That Map File Address doesn\u2019t look right. It starts with https://'); return; } }
+        if (!addrNow()) { say('Type the Map File Address above first, then tap Save.'); const i = document.getElementById('pmAddrIn'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } return; }
+        say(`Saving ${NAME[st]}\u2026 Keep this screen open.`); save(st);
+      } else if (b.dataset.pmk === 'pause') pause(st); else if (b.dataset.pmk === 'del') { await drop(st); ((window.mapthis316 || {}).toast || (() => { }))(NAME[st] + ' map deleted from this phone', 2500); }
       soon();
     });
-    paint(); if (addr && navigator.onLine !== false) sectionSizes().then(soon);
+    paint(); if (addrNow() && navigator.onLine !== false) sectionSizes().then(soon);
   }
   const css = document.createElement('style');
   css.textContent = `.pmk-h{margin:14px 0 2px;font-size:15px}.pmk-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(26,115,232,.25)}
     .pmk-t{flex:1;min-width:0}.pmk-t small{display:block}.pmk-b{display:flex;gap:6px}.pmk-b button{min-width:64px}
     .pmk-bar{display:block;height:5px;border-radius:3px;background:rgba(26,115,232,.18);margin-top:4px;overflow:hidden}.pmk-bar i{display:block;height:100%;background:#1a73e8}
-    .pmk-all{margin-top:8px}.pmk-all small{display:block;margin-top:2px}`;
+    .pmk-msg{margin:6px 0;padding:6px 8px;border:1px solid #1a73e8;border-radius:8px;font-size:13px}.pmk-all{margin-top:8px}.pmk-all small{display:block;margin-top:2px}`;
   document.head.appendChild(css);
   window.MT_PM_KEEP = { source, isSaved, save, pause, drop, dropAll, section, states: STATES, _meta: () => meta, _jobs: jobs, CH };
 })();
