@@ -1858,7 +1858,9 @@
     removeAttribution(t) { if (!t) return this; if (this._attributions[t]) { this._attributions[t]--; this._update(); } return this; },
     _update() {
       if (!this._map) return;
-      const attribs = Object.keys(this._attributions).filter(k => this._attributions[k]), parts = [];
+      // a credit already inside a longer one (OpenStreetMap inside "Protomaps, OpenStreetMap") shows once
+      const txt = h => h.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(), live = Object.keys(this._attributions).filter(k => this._attributions[k]);
+      const attribs = live.filter(k => !live.some(o => o !== k && txt(o).length > txt(k).length && txt(o).includes(txt(k)))), parts = [];
       if (this.options.prefix) parts.push(this.options.prefix); if (attribs.length) parts.push(attribs.join(', '));
       this._container.innerHTML = parts.join(' <span aria-hidden="true">|</span> ');   // app-authored credit strings, as in Leaflet
     }
@@ -2044,13 +2046,14 @@
     initialize(url, o) { this._url = url; setOptions(this, o); this.available = null; this.ready = this.check(); },
     // each entry is one file's address, or a list of names it may have (a phone can save a download as .bin): the first that answers is used
     _raw() { const u = typeof this._url === 'function' ? this._url() : this._url; return (Array.isArray(u) ? u : [u]).filter(Boolean); },
-    _urls() { return this._found || this._raw().map(e => Array.isArray(e) ? e[0] : e); },
+    _urls() { return this._found || this._raw().map(e => Array.isArray(e) ? e[0] : e); },   // strings, or { source } for a saved copy
     check() {
       if (this._checking) return this._checking;
       const raw = this._raw(); this._found = null; this.missing = [];
       if (!raw.length) { this.available = false; return (this._checking = Promise.resolve(false)); }
       const head = u => fetch(u, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok && r.status !== 204, () => false);
-      this._checking = Promise.all(raw.map(async e => { for (const u of (Array.isArray(e) ? e : [e])) if (await head(u)) return u; return null; })).then(hits => {
+      // an entry with a source is a copy saved on the phone (no need to ask the network)
+      this._checking = Promise.all(raw.map(async e => { if (e && e.source) return e; for (const u of (Array.isArray(e) ? e : [e])) if (await head(u)) return u; return null; })).then(hits => {
         this._found = hits.filter(Boolean); this.missing = raw.filter((e, i) => !hits[i]).map(e => Array.isArray(e) ? e[0] : e);
         this.available = this._found.length > 0; return this.available; });
       return this._checking;
@@ -2072,7 +2075,7 @@
       const src = this._src = 'mlpm-' + stamp(this) + '-' + (this._gen = (this._gen || 0) + 1);
       if (multi) {
         const key = this._set = src; let failed = false;
-        const set = pmSets[key] = { files: urls.map(u => ({ p: new window.pmtiles.PMTiles(new URL(u, location.href).href) })), fail: () => { if (failed) return; failed = true; this.fire('failed'); } };
+        const set = pmSets[key] = { files: urls.map(u => ({ p: new window.pmtiles.PMTiles(u && u.source ? u.source : new URL(u, location.href).href) })), fail: () => { if (failed) return; failed = true; this.fire('failed'); } };
         // the files' own zoom range, so MapLibre draws past the deepest zoom from the last tiles (the single-file reader does the same)
         Promise.all(set.files.map(f => f.hp = f.p.getHeader().then(h => { f.h = h; }, () => { f.h = null; }))).then(() => {
           if (this._set !== key || this._map !== map) return;
