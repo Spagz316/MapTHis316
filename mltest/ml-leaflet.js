@@ -2049,13 +2049,19 @@
     _urls() { return this._found || this._raw().map(e => Array.isArray(e) ? e[0] : e); },   // strings, or { source } for a saved copy
     check() {
       if (this._checking) return this._checking;
-      const raw = this._raw(); this._found = null; this.missing = [];
-      if (!raw.length) { this.available = false; return (this._checking = Promise.resolve(false)); }
+      this._found = null; this.missing = [];
       const head = u => fetch(u, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok && r.status !== 204, () => false);
-      // an entry with a source is a copy saved on the phone (no need to ask the network)
-      this._checking = Promise.all(raw.map(async e => { if (e && e.source) return e; for (const u of (Array.isArray(e) ? e : [e])) if (await head(u)) return u; return null; })).then(hits => {
-        this._found = hits.filter(Boolean); this.missing = raw.filter((e, i) => !hits[i]).map(e => Array.isArray(e) ? e[0] : e);
-        this.available = this._found.length > 0; return this.available; });
+      // options.before: wait for it first (Jan 1 fix: the record of map files saved on the phone is read from storage,
+      // which takes a moment; checking before it was read sent every state to the network, and with no signal none answered)
+      const first = this.options.before ? Promise.resolve().then(() => this.options.before()).catch(() => { }) : Promise.resolve();
+      this._checking = first.then(() => {
+        const raw = this._raw();
+        if (!raw.length) { this.available = false; return false; }
+        // an entry with a source is a copy saved on the phone (no need to ask the network)
+        return Promise.all(raw.map(async e => { if (e && e.source) return e; for (const u of (Array.isArray(e) ? e : [e])) if (await head(u)) return u; return null; })).then(hits => {
+          this._found = hits.filter(Boolean); this.missing = raw.filter((e, i) => !hits[i]).map(e => Array.isArray(e) ? e[0] : e);
+          this.available = this._found.length > 0; return this.available; });
+      });
       return this._checking;
     },
     // a new address: look again, and if the map shows this layer, draw it from the new files

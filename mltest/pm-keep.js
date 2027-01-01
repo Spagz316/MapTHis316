@@ -16,8 +16,32 @@
   const esc = s => String(s).replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
   const mb = n => (n / 1e6 >= 100 ? Math.round(n / 1e6) : (n / 1e6).toFixed(1)) + ' MB';
   const hasCache = typeof caches !== 'undefined';
+  // the record of what's saved lives next to the pieces in Cache Storage (Jan 1 fix: on MJ's iPhone the browser's small
+  // settings store, about 5 MB shared with the live app, was full, so a record kept only there was lost on reload);
+  // the settings store keeps a copy when it has room
   let meta = {}; try { meta = JSON.parse(LS.getItem(KEY) || '{}') || {}; } catch { meta = {}; }
-  const saveMeta = () => { try { LS.setItem(KEY, JSON.stringify(meta)); } catch { } };
+  const MANIFEST = () => new URL('./pmkeep/manifest.json', location.href).href;
+  const saveMeta = () => { try { LS.setItem(KEY, JSON.stringify(meta)); } catch { }
+    if (typeof caches !== 'undefined') caches.open(CACHE).then(c => c.put(MANIFEST(), new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json' } }))).catch(() => { }); };
+  // read the record from Cache Storage; a state whose pieces are all there but has no record (the settings store was full
+  // when it finished) gets its record back from the pieces themselves: every piece but the last is exactly 4 MB
+  const ready = (typeof caches === 'undefined' ? Promise.resolve() : (async () => {
+    const c = await caches.open(CACHE);
+    const r = await c.match(MANIFEST()); let m = null; try { m = r ? await r.json() : null; } catch { m = null; }
+    let fix = false;
+    if (m && typeof m === 'object') { const ls = meta; meta = m; for (const [st] of STATES) if (ls[st] && ls[st].done && !(m[st] && m[st].done)) { meta[st] = ls[st]; fix = true; } }
+    else fix = Object.keys(meta).length > 0;
+    const keys = await c.keys(), base = new URL('./pmkeep/', location.href).href;
+    for (const [st] of STATES) {
+      if (meta[st] && meta[st].done) continue;
+      const idx = new Set(); for (const k of keys) if (k.url.startsWith(base + st + '/')) { const i = +k.url.slice(base.length + st.length + 1); if (Number.isInteger(i)) idx.add(i); }
+      const n = idx.size; if (!n) continue; let whole = true; for (let i = 0; i < n; i++) if (!idx.has(i)) { whole = false; break; }
+      if (!whole) continue;
+      const last = await c.match(pieceUrl(st, n - 1)); const sz = last ? (await last.blob()).size : 0;
+      if (sz > 0 && sz < CH) { meta[st] = Object.assign({}, meta[st], { size: (n - 1) * CH + sz, done: true, saved: (meta[st] && meta[st].saved) || Date.now() }); fix = true; }
+    }
+    if (fix) saveMeta();
+  })().catch(() => { }));
   const jobs = {};   // state -> { stop: bool, done: bytes, total, err }
   const listeners = new Set(); const changed = st => listeners.forEach(f => { try { f(st); } catch { } });
   const notes = new Set(); const note = m => notes.forEach(f => { try { f(m); } catch { } });   // messages for the open Offline Maps box (a toast sits under it)
@@ -55,7 +79,7 @@
   async function haveCount(st) {
     const m = meta[st]; if (!m || !m.size || !hasCache) return 0;
     const c = await caches.open(CACHE), keys = await c.keys(), pre = new URL(`./pmkeep/${st}/`, location.href).href;
-    return keys.filter(k => k.url.startsWith(pre)).length;
+    return keys.filter(k => k.url.startsWith(pre)).length;   // the manifest sits beside the state folders, not in them
   }
 
   // ---------- saving ----------
@@ -189,7 +213,7 @@
   css.textContent = `.pmk-h{margin:14px 0 2px;font-size:15px}.pmk-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(26,115,232,.25)}
     .pmk-t{flex:1;min-width:0}.pmk-t small{display:block}.pmk-b{display:flex;gap:6px}.pmk-b button{min-width:64px}
     .pmk-bar{display:block;height:5px;border-radius:3px;background:rgba(26,115,232,.18);margin-top:4px;overflow:hidden}.pmk-bar i{display:block;height:100%;background:#1a73e8}
-    .pmk-msg{margin:6px 0;padding:6px 8px;border:1px solid #1a73e8;border-radius:8px;font-size:13px}.pmk-all{margin-top:8px}.pmk-all small{display:block;margin-top:2px}`;
+    .pmk-b button.bad,#pmkAll{background:#c5221f !important;border-color:#c5221f !important;color:#fff !important;font-weight:600}body.dark .pmk-b button.bad,body.dark #pmkAll{background:#e00000 !important;border-color:#e00000 !important}.pmk-msg{margin:6px 0;padding:6px 8px;border:1px solid #1a73e8;border-radius:8px;font-size:13px}.pmk-all{margin-top:8px}.pmk-all small{display:block;margin-top:2px}`;
   document.head.appendChild(css);
-  window.MT_PM_KEEP = { source, isSaved, save, pause, drop, dropAll, section, states: STATES, _meta: () => meta, _jobs: jobs, CH };
+  window.MT_PM_KEEP = { ready, source, isSaved, save, pause, drop, dropAll, section, states: STATES, _meta: () => meta, _jobs: jobs, CH };
 })();
