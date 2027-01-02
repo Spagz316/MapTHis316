@@ -104,6 +104,23 @@
     if (panel.style.bottom !== bottom) panel.style.bottom = bottom;
     if (panel.style.getPropertyValue('--gp-h') !== h) panel.style.setProperty('--gp-h', h);
     if (panel.style.maxWidth !== maxW) panel.style.maxWidth = maxW;
+    // Jan 2: held sideways on a short screen the panel came down over the Tools button (and the three-dots button);
+    // it then steps right of them, still level with the speed box
+    let left = '';
+    if (panel.style.left) panel.style.left = '';
+    if (app.landscape && app.landscape.on && app.landscape.on()) {
+      const a = panel.getBoundingClientRect();
+      ['csTools', 'csPeek'].map($).filter(vis).forEach(e => { const b = e.getBoundingClientRect();
+        if (a.left < b.right + 6 && b.left < a.right + 6 && a.top < b.bottom + 6 && b.top < a.bottom + 6) left = Math.max(parseFloat(left) || 0, Math.round(b.right + 8)) + 'px'; });
+    }
+    if (panel.style.left !== left) panel.style.left = left;
+    // and on the tallest speed box (the Trucking Map's two fuel prices) it stops just above the scale bar and search bar
+    if (app.landscape && app.landscape.on && app.landscape.on() && h) {
+      const a = panel.getBoundingClientRect(); let lim = innerHeight;
+      [document.querySelector('.leaflet-control-scale'), document.querySelector('#mtBar #searchForm')].filter(e => e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden').forEach(e => { const b = e.getBoundingClientRect();
+        if (b.width > 3 && a.left < b.right && b.left < a.right && b.top > a.top + 100) lim = Math.min(lim, b.top - 4); });
+      if (a.bottom > lim) { const nh = Math.max(124, Math.round(lim - a.top)); panel.style.setProperty('--gp-h', nh + 'px'); panel.style.bottom = Math.round(innerHeight - a.top - nh) + 'px'; }
+    }
   }
   new MutationObserver(place).observe(body, { attributes: true, attributeFilter: ['class'] });
   { const tk = document.getElementById('tkBox'); if (tk) new MutationObserver(place).observe(tk, { attributes: true, attributeFilter: ['class'] }); }
