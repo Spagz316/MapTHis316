@@ -44,7 +44,7 @@
   body.cs-drive:not(.cs-peek) #cross,
   body.cs-drive:not(.cs-peek) .leaflet-control-zoom,
   body.cs-drive:not(.cs-peek) .leaflet-bar.layers,
-  body.cs-drive:not(.cs-peek) .leaflet-control-scale { display:none !important; }
+  body.cs-drive:not(.cs-peek):not(.navigating) .leaflet-control-scale { display:none !important; }   /* Jan 2 (MJ): while a route runs the scale bar stays, tucked in the corner */
   #csPeek { position:absolute; z-index:1002; left:12px; bottom:calc(52px + env(safe-area-inset-bottom)); width:48px; height:48px; border:0; border-radius:50%;
     background:rgba(32,33,36,.78); color:#fff; display:none; place-items:center; box-shadow:0 1px 6px rgba(0,0,0,.35); }
   #csPeek svg { width:24px; height:24px; }

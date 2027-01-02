@@ -265,6 +265,26 @@
         locate.style.bottom = Math.round(innerHeight - b.top + 8) + 'px';
       }
     }
+    // Jan 2 (MJ, held sideways: SOS hid behind Recenter): sideways the speed box sits near the top, so "above it" pushed
+    // Recenter up onto SOS. Sideways it takes the lowest free spot down the right edge instead, under the speed box, and
+    // if that edge is full, the lowest free spot just left of the speed box; never on SOS or any other button
+    const ls = app.landscape && app.landscape.on && app.landscape.on();
+    if (locate.style.right) locate.style.right = '';   // start from the right edge each time, so it moves back once there's room
+    if (ls && vis(locate)) {
+      const obs = ['sosChip', 'spWrap', 'navLim', 'zoomPill', 'csPeek', 'navRoad', 'navTop', 'navBot', 'dirbar', 'pillTab'].map($).filter(vis).map(e => e.getBoundingClientRect())
+        .concat([...document.querySelectorAll('.leaflet-control-scale, .mt-pill.mt-top')].filter(vis).map(e => e.getBoundingClientRect()));
+      const sz = locate.offsetWidth || 48, gap = 6, rTop = 8, W = innerWidth, H = innerHeight;
+      const vb = window.visualViewport ? Math.min(H, window.visualViewport.height + window.visualViewport.offsetTop) : H;
+      const clear = (x, y) => y >= rTop && y + sz <= vb - 6 && !obs.some(b => x < b.right + gap && b.left < x + sz + gap && y < b.bottom + gap && b.top < y + sz + gap);
+      const cur = locate.getBoundingClientRect();
+      if (!clear(cur.left, cur.top)) {
+        const sp = $('spWrap'), spr = vis(sp) ? sp.getBoundingClientRect() : null;
+        const cols = [cur.left]; if (spr) cols.push(Math.min(cur.left, spr.left) - sz - 10);
+        let spot = null;
+        for (const x of cols) { for (let y = Math.floor(vb - 6 - sz); y >= rTop && !spot; y -= 4) if (clear(x, y)) spot = [x, y]; if (spot) break; }
+        if (spot) { locate.style.bottom = Math.round(H - spot[1] - sz) + 'px'; locate.style.right = spot[0] === cur.left ? '' : Math.round(W - spot[0] - sz) + 'px'; }
+      }
+    }
   }
   function onMap() { body.classList.toggle('mt-onat', (app.curMap || 'main') === 'at'); }
   onMap();

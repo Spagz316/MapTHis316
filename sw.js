@@ -1,6 +1,6 @@
 // MapTHis316 offline helper: lets the page open with no signal, and shows map tiles you kept.
 importScripts('mlt-isolate.js');   // keeps the /mltest/ copy's data apart; at the top of the website (the live app) it changes nothing
-const SHELL = 'mapthis316-shell-v149', TILES = 'mapthis316-tiles';
+const SHELL = 'mapthis316-shell-v150', TILES = 'mapthis316-tiles';
 // Build 145 (Download an Area, offline-areas.js): U.S. government map tiles you downloaded for an area live in their own
 // storage, and are answered from it first (Topographic Map, Satellite Imagery and Federal Lands), so they show with no signal
 const AREAS = 'mapthis316-areas', AREA_HOSTS = /^(basemap\.nationalmap\.gov|gis\.blm\.gov)$/;

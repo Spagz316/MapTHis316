@@ -15,13 +15,25 @@
   tab.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 4 8l8 4 8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg>';
   tab.addEventListener('click', e => { e.stopPropagation(); body.classList.toggle('pill-open'); paint(); });
   if (window.L) L.DomEvent.disableClickPropagation(tab);
+  // where the floating tab sits: just above the directions panel's top left corner
+  function floatAt() {
+    if (!tab.classList.contains('pt-float')) { if (tab.style.top) { tab.style.top = ''; tab.style.left = ''; } return; }
+    const d = document.getElementById('dirbar'); const r = d && d.getBoundingClientRect(); if (!r || !r.height) return;
+    const top = Math.round(r.top - 40 - 10) + 'px', left = Math.round(r.left + 12) + 'px';
+    if (tab.style.top !== top) tab.style.top = top; if (tab.style.left !== left) tab.style.left = left;
+  }
+  { const d = document.getElementById('dirbar'); if (d && typeof ResizeObserver === 'function') new ResizeObserver(() => floatAt()).observe(d); addEventListener('resize', () => requestAnimationFrame(paint)); }
   function paint() {
     const nt = $('navTop');
     const nav = body.classList.contains('navigating'), at = (app.curMap || 'main') === 'at';
     // MJ (Dec 24): it folds while directions are on screen too, into the top row of the directions panel
     const dirs = !nav && body.classList.contains('directions'), dh = document.querySelector('#dirbar .dh');
-    const home = nav ? nt : dirs ? dh : null;
+    // Jan 1 (fix batch, item 4): held upright the tab sat inside the route panel; it now floats on the map just above the
+    // panel's top left corner (sideways it stays in the slim panel's top row)
+    const side = !!(app.landscape && app.landscape.on()), float = dirs && !side;
+    const home = nav ? nt : dirs ? (float ? document.body : dh) : null;
     if (home && tab.parentNode !== home) { if (home === dh) home.prepend(tab); else home.appendChild(tab); }
+    tab.classList.toggle('pt-float', float); floatAt();
     const fold = (nav || dirs) && !at;
     if (body.classList.contains('pill-fold') !== fold) body.classList.toggle('pill-fold', fold);
     if (!nav && !dirs && body.classList.contains('pill-open')) body.classList.remove('pill-open');
@@ -64,6 +76,10 @@
   body.pill-open.cs-drive .mt-pill.mt-top > .leaflet-bar.layers { display:block !important; }   /* opened from the banner: the whole pill, Layers too */
   #pillTab { position:absolute; right:8px; bottom:-20px; width:40px; height:40px; border-radius:20px; border:0; padding:0; display:grid; place-items:center;
     background:#fff; color:#1a73e8; box-shadow:0 1px 5px rgba(0,0,0,.35); outline:2px solid #1a73e8; outline-offset:-2px; z-index:2; }
+  /* Jan 1 (fix batch, item 3): while navigating the tab hangs just under the turn banner instead of over its corner
+     (SOS moves down under it by itself) */
+  #navTop > #pillTab { top:calc(100% + 8px); bottom:auto; }
+  #pillTab.pt-float { position:fixed; right:auto; bottom:auto; z-index:1001; }
   #pillTab[hidden] { display:none; }
   #pillTab[aria-expanded="true"] { background:#1a73e8; color:#fff; }
   body.dark #pillTab { background:#202124; color:#8ab4f8; outline-color:#8ab4f8; } body.dark #pillTab[aria-expanded="true"] { background:#8ab4f8; color:#202124; }

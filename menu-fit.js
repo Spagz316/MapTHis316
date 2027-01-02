@@ -425,6 +425,8 @@
       const e = document.getElementById(id); if (!e || !e.offsetParent) continue;
       const r = e.getBoundingClientRect(); if (r.height && r.left < innerWidth * 0.6 && r.bottom > innerHeight - 260) low = Math.min(low, r.top);
     }
+    // Jan 1 (fix batch, item 4): the Layers tab floating just above the directions panel counts too
+    { const t = document.getElementById('pillTab'); if (t && !t.hidden && t.classList.contains('pt-float')) { const r = t.getBoundingClientRect(); if (r.height && r.left < innerWidth * 0.6) low = Math.min(low, r.top); } }
     el.parentElement.style.bottom = Math.max(0, Math.round(innerHeight - low + 2)) + 'px';
     // MJ (Dec 24): miles and kilometres sit side by side just underneath the search bar while it shows
     const sc = document.querySelector('.leaflet-control-scale'), bar = document.getElementById('mtBar');
@@ -436,7 +438,11 @@
       if (under && sc.parentElement !== document.body) document.body.appendChild(sc);
       else if (!under && sc.parentElement !== sc._mtHome) sc._mtHome.appendChild(sc);
       sc.classList.toggle('mt-scale-under', under);
-      if (under) { sc.style.top = Math.round(br.bottom + 1) + 'px'; sc.style.left = Math.round(br.left + br.width / 2) + 'px'; }
+      // Jan 1 (fix batch, item 5): on a phone the room under the search bar can be a sliver, so the scale was squeezed there;
+      // when it doesn't fit underneath, it sits just above the search bar instead, in the open middle
+      const sh = sc.offsetHeight || 14, vv = window.visualViewport, seen = vv ? Math.min(innerHeight, vv.height + vv.offsetTop) : innerHeight, above = under && seen - br.bottom < sh + 4;
+      sc.classList.toggle('mt-scale-above', above);
+      if (under) { sc.style.top = Math.round(above ? br.top - sh - 6 : br.bottom + 1) + 'px'; sc.style.left = Math.round(br.left + br.width / 2) + 'px'; }
       else { sc.style.top = ''; sc.style.left = ''; }
     }
     // MapLibre test (Jan 1, 2027, MJ: the credit showed mid-screen, over the map above the GPS Readout Panel): while the
@@ -468,7 +474,8 @@
   body.dark .leaflet-control-attribution.mt-attr { color:#c8cdd3 !important; text-shadow:0 0 2px #000, 0 0 2px #000, 0 0 3px #000; }
   .leaflet-control-attribution.mt-attr.mt-attr-off { display:none !important; }
   .leaflet-control-attribution.mt-attr { white-space:nowrap !important; overflow:hidden; text-overflow:ellipsis; max-width:calc(100vw - 12px) !important; }
-  body.mt-attr-showing .leaflet-control-scale.mt-scale-under { visibility:hidden !important; }
+  body.mt-attr-showing .leaflet-control-scale.mt-scale-under:not(.mt-scale-above) { visibility:hidden !important; }
+  .leaflet-control-scale.mt-scale-under.mt-scale-above .leaflet-control-scale-line { border-width:2px 2px 0 !important; border-bottom:0 !important; }
   .leaflet-control-scale.mt-scale-under { position:fixed !important; margin:0 !important; transform:translateX(-50%); z-index:1000;
     display:flex !important; flex-direction:row !important; align-items:center; gap:8px; pointer-events:none; }
   .leaflet-control-scale.mt-scale-under .leaflet-control-scale-line { margin:0 !important; border-width:0 2px 2px !important; border-top:0 !important;

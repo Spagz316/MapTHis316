@@ -22,7 +22,7 @@
     try { if (g.caches) g.caches.open('mapthis316-savelog').then(async c => { const u = new URL('./savelog.json', g.location.href).href, r = await c.match(u);
       let list = []; try { list = r ? await r.json() : []; } catch { list = []; } list.push(rec); await c.put(u, new Response(JSON.stringify(list.slice(-10)))); }).catch(() => { }); } catch { }
   }
-  g.mltSaveLog = () => (g.caches ? g.caches.open('mapthis316-savelog').then(c => c.match(new URL('./savelog.json', g.location.href).href)).then(r => r ? r.json() : []).catch(() => saveErrs.slice()) : Promise.resolve(saveErrs.slice()));
+  g.mltSaveLog = () => (g.caches ? g.caches.open('mapthis316-savelog').then(c => c.match(new URL('./savelog.json', g.location.href).href)).then(r => r ? r.json() : []).then(l => { const seen = new Set(l.map(x => x.at + x.key)); return l.concat(saveErrs.filter(x => !seen.has(x.at + x.key))).slice(-10); }).catch(() => saveErrs.slice())   /* Jan 1 (fix batch, item 2): this visit's problems show even when the note couldn't be kept */ : Promise.resolve(saveErrs.slice()));
   function wrapStorage(real) {
     if (!real) return null;
     const put = (k, v) => { try { real.setItem(PFX + k, String(v)); } catch (e) { noteFail(real, PFX + k, v, e); throw e; } };
