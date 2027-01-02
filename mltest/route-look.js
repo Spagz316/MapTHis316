@@ -331,8 +331,19 @@
   function placePill() {
     const bot = $('navBot'); if (!bot || pill.hidden) return;
     const b = bot.getBoundingClientRect(), wide = b.width < innerWidth * 0.6;   // landscape: the driving panel sits in a column on the left
-    const left = wide ? Math.round(b.right + (innerWidth - b.right) / 2) : Math.round(innerWidth / 2), bottom = wide ? 16 : Math.round(innerHeight - b.top + 10);
-    pill.style.left = left + 'px'; pill.style.bottom = bottom + 'px';
+    const bottom = wide ? 16 : Math.round(innerHeight - b.top + 10);
+    // Jan 2 (MJ, held sideways: the scale bar hid behind the street name): the pill keeps to the open map between
+    // whatever sits level with it on either side (the driving panel, the scale bar, the round buttons, the speed box),
+    // centred in that gap and no wider than it, so everything stays readable; upright too
+    const ph = pill.offsetHeight || 40, top = innerHeight - bottom - ph;
+    let lo = wide ? b.right + 8 : 8, hi = innerWidth - 8;
+    const mid = wide ? (b.right + innerWidth) / 2 : innerWidth / 2;
+    ['.leaflet-control-scale', '#csPeek', '#locate', '#zoomPill', '#spWrap', '#navLim'].forEach(q => { const e = document.querySelector(q); if (!e || e.hidden) return;
+      const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return;
+      const r = e.getBoundingClientRect(); if (r.width < 4 || r.bottom < top - 4 || r.top > top + ph + 4) return;
+      if ((r.left + r.right) / 2 < mid) lo = Math.max(lo, r.right + 8); else hi = Math.min(hi, r.left - 8); });
+    const room = Math.max(120, hi - lo), left = Math.round(lo + room / 2), maxW = Math.round(Math.min(room, 320)) + 'px';
+    pill.style.left = left + 'px'; pill.style.bottom = bottom + 'px'; if (pill.style.maxWidth !== maxW) pill.style.maxWidth = maxW;
   }
   function paintPill(nv) {
     const t = navOn() && !nv.arrived ? roadNow(nv) : '';

@@ -130,19 +130,28 @@
   html body #navBot .nb-row { gap:8px !important; align-items:center !important; }
   html body #navBot .ne { display:flex !important; flex:1 !important; min-width:0 !important; align-items:center !important; justify-content:space-between !important; flex-direction:row-reverse !important; }
   html body #navBot .nb-left { display:flex !important; align-items:baseline !important; gap:6px !important; white-space:nowrap; }
-  html body #navBot .nb-left b { font-size:20px !important; font-weight:800 !important; }
-  html body #navBot .nb-left span { font-size:18px !important; font-weight:700 !important; color:inherit !important; }
+  html body #navBot .nb-left b { font-size:18px !important; font-weight:800 !important; }
+  html body #navBot .nb-left span { font-size:16px !important; font-weight:700 !important; color:inherit !important; }
   html body #navBot .nb-left span::before { content:'\\2022'; margin-right:6px; }
   html body #navBot .nb-arr { display:flex !important; align-items:center !important; gap:4px !important; white-space:nowrap; }
-  html body #navBot .nb-arr small { font-size:0 !important; } html body #navBot .nb-arr small svg { width:18px !important; height:18px !important; }
-  html body #navBot .nb-arr b { font-size:20px !important; font-weight:800 !important; }
+  html body #navBot .nb-arr small { font-size:0 !important; } html body #navBot .nb-arr small svg { width:16px !important; height:16px !important; }
+  html body #navBot .nb-arr b { font-size:18px !important; font-weight:800 !important; }
   html body:not(.ls-navmenu) #navBot .nb-ic, html body:not(.ls-navmenu) #navBot #navEnd { display:none !important; }
-  html body:not(.ls-navmenu) #navBot #navX { display:grid; place-items:center; flex:none; width:36px; height:36px; border-radius:18px; border:0; padding:0; background:#d93025; color:#fff; }
+  html body:not(.ls-navmenu) #navBot #navX { display:grid; place-items:center; flex:none; width:32px; height:32px; border-radius:16px; border:0; padding:0; background:#d93025; color:#fff; }
   /* open: the trip figures keep their own line, the buttons go on the line under it */
   html body.ls-navmenu #navBot .nb-row { flex-wrap:wrap !important; justify-content:center !important; }
   html body.ls-navmenu #navBot .ne { flex:1 1 100% !important; }
   html body.ls-navmenu #navBot .nb-ic { width:44px !important; height:44px !important; min-width:44px !important; }
   html body.ls-navmenu #navBot #navEnd { height:40px !important; min-height:40px !important; margin-top:6px !important; font-size:15px !important; }
+  /* Jan 2 (MJ: the red X covered the end of the arrival time): the trip figures are a size smaller and the X a little
+     smaller, so minutes, miles and arrival all fit beside it */
+  html body #navBot .nb-row { gap:6px !important; }
+  html body #navBot .ne { gap:6px !important; }
+  /* Jan 2: held sideways the three-dots button sits in the bottom left corner, under the GPS Readout Panel, not on it */
+  html body:not(.navigating) #csPeek { top:auto !important; bottom:calc(8px + var(--ls-b)) !important; }
+  /* Jan 2: held sideways, the Layers tab (shown when the trip panel's menu is open) sits just right of the turn banner,
+     so the opened trip panel can't run into it */
+  html body #navTop > #pillTab { top:8px !important; bottom:auto !important; left:calc(100% + 8px) !important; right:auto !important; }
   /* the street you're on: big and easy to read */
   html body #navRoad { font-size:20px !important; font-weight:800 !important; padding:6px 18px !important; border-radius:22px !important; border:2px solid #1a73e8 !important; }
   /* Peek (three dots) sat behind the trip panel's corner: bottom right instead */
