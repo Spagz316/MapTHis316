@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <script src="mlt-isolate.js"></script><!-- the /mltest/ copy keeps its saved data apart from the live app; at the top of the website it changes nothing -->
-<script>if (window.mltIsolated) document.title = 'MapTHis316 MapLibre Test';   /* Jan 1, 2027: the same files run the live app and the /mltest/ copy */</script>
+<script>if (!window.mltLS && !/\/mltest\//.test(location.pathname)) { try { window.mltLS = localStorage; window.mltSS = sessionStorage; } catch { } }   /* Jan 1: if the saved-data helper ever fails to load, the live app still reads its own data; the /mltest/ copy doesn't, so it never touches the live app's */
+if (window.mltIsolated) document.title = 'MapTHis316 MapLibre Test';   /* Jan 1, 2027: the same files run the live app and the /mltest/ copy */</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MapTHis316</title>
 <meta name="claude:search" content="MapTHis316 is a personal map page built on Leaflet where you drop points, draw lines and areas on a street map, name them, add notes, pick colors and find them again with a saved-places search. It imports and exports KML files, shows your current location and a scale bar, and keeps everything in the browser, like a lightweight Google My Maps.">
@@ -1301,7 +1302,9 @@ if (L.mlProtomaps) {
 function pmMissingNote() {
   document.querySelectorAll('.lmenu [data-base="protomaps"]').forEach(b => { const n0 = b.querySelector('.pm-miss'); if (n0) { n0.textContent = pmAddr() ? PM_FAIL : PM_MISSING; return; }
     const n = document.createElement('small'); n.className = 'mh pm-miss'; n.textContent = pmAddr() ? PM_FAIL : PM_MISSING; b.appendChild(n); });
-  try { const k = 'myMapBaseMaps', m = JSON.parse(store.get(k) || '{}') || {}; let ch = false; for (const x of ['other', 'at']) if (m[x] === 'protomaps') { m[x] = 'street'; ch = true; } if (ch) store.set(k, JSON.stringify(m)); } catch { }
+  // Jan 1 (fix batch, item 1): with a map file address set, the files only didn't answer this time (no signal, nothing saved
+  // yet), so the Protomaps choice is kept and comes back once they answer; before, it went back to Street for good
+  if (!pmAddr()) try { const k = 'myMapBaseMaps', m = JSON.parse(store.get(k) || '{}') || {}; let ch = false; for (const x of ['other', 'at']) if (m[x] === 'protomaps') { m[x] = 'street'; ch = true; } if (ch) store.set(k, JSON.stringify(m)); } catch { }
 }
 // the address box (Title Case, with its micro explanation): in Offline Maps, and on its own when Protomaps (Test) is
 // picked before there's an address
